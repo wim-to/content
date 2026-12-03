@@ -109,7 +109,7 @@ content/
 ├── DESIGN.md           Design language shared with the sibling apps
 ├── PRIVACY.md          Privacy policy
 ├── docs/               Documentation
-├── scripts/            Release helpers (versioning, keystore secret) with tests
+├── scripts/            Release helpers (versioning, keystore secret) and the emulator tests, with tests
 ├── app/src/main/kotlin/to/wim/content/
 │   ├── RssReaderApp.kt Application: settings, library, background scope
 │   ├── data/           Library (feeds, articles, read state, Saved, tags, newsletters), settings, storage

@@ -13,11 +13,12 @@ On every pull request and push to `main`:
 
 | Check | Command | Catches |
 |---|---|---|
-| Release script tests | `python3 -m unittest discover -s scripts/tests` | Version maths, keystore-secret decoding |
+| Script tests | `python3 -m unittest discover -s scripts/tests` | Version maths, keystore-secret decoding, the emulator tests' screen reader |
 | Unit tests | `./gradlew testDebugUnitTest` | Logic bugs in plain-Kotlin classes (`app/src/test/`) |
 | Lint | `./gradlew lintDebug` | Android API misuse, missing translations, accessibility, hard-coded text, … (errors fail the build) |
 | Debug build | `./gradlew assembleDebug` | Compile errors; produces the APK to test on the phone |
 | Release build | `./gradlew assembleRelease` | Problems caused by R8 minification / resource shrinking |
+| Emulator tests (by hand only, not part of CI) | `scripts/emulator-flows.sh` (own workflow, see "Emulator tests" below) | The real Android app on an emulator: it opens, taps work, Saved, Search, the Add sheet, Settings, rotation, dark mode, largest text, Dutch, no crash |
 | Web app and feed loader | `npm test`, `npm run lint`, `npm run build` in `web/`; `npm test`, `npm run typecheck` in `worker/` | Parser ids that match Android, feed links only http and https (no `javascript:`), reading the Android app's sync file, merge (also settings), one sync with the account (conflicts merged again), the account client and live connection, OPML, HTML cleaning (picture sizes, lazy-loaded and tracking pictures, paragraph breaks), embed cards, items (one per link, memberships, tags), the library in IndexedDB (only changes written, older libraries read, Saved from before #106 moved in), Saved (`test/saved.test.ts`: the tabs, Liked, tags and type, folders and tags renamed or removed, saving into a folder with a note, filing and archiving, the card's note, highlight or description, an item shown like its feed article), search over saved items (folders, notes and highlights too), the Search tab's list without words and its filters, per-item sync (the same cases as Android's `ItemSyncTest`, `test/syncRows.test.ts`), Save and share's sending (the same cases as `SendToTest`, `test/sendTo.test.ts`), a saved article's reading progress (where it is, where to scroll back to, what is worth storing: `test/readingProgress.test.ts`), when to load the full article, the full-article cache, reader text settings, mark as read on scroll (and All caught up at the end of Unread: when it shows, how it comes in, when it is reached), when the header and the reader's floating toolbar slide away (`test/header.test.ts`), dragging the chip row with the mouse (`test/dragScroll.test.ts`: a short move stays a click); the Worker's origin check, address rules, redirects (garbled ones too), answers cut off halfway, size and type limits, and its accounts (device keys, versions and conflicts, encryption, sign-out and delete; item rows: changes since a version, conflicts, deletions, pages, encrypted under ids that don't show the key); newsletter addresses (`test/newsletters.test.ts`: codes and addresses, reading an email without its attachments, the inbox's limits and encryption, the Atom feed, the website found once for emails kept without one (from the address or the links, a few per load), and from sign-in through an email to the feed, its page and the web app's feed loader; wrong tokens, unknown addresses, too large emails, removing an address and deleting the account; a new address (2026-11-15): same feed, the old one delivering into it for 14 days and refused after, a second new address, removing the address removes every code it had, sign-in and the account's own address required, at most 5 old addresses at once) |
 
 Reports (test results, lint HTML) are attached to every CI run as the `reports` artifact, also
@@ -92,8 +93,8 @@ when the run fails.
 
 Everything that decides something is plain Kotlin and tested on the JVM. Network code
 (`FeedFetcher`), DataStore wiring and Compose screens are thin and checked by hand on the phone.
-No device tests (instrumented/UI tests) are set up: they need an emulator, which makes CI slow and
-flaky. Add them only if a decision in `decisions.md` says so.
+No instrumented/UI tests (AndroidX Test, Compose UI tests). What needs a device goes in the
+emulator tests below.
 
 ### Writing tests
 - Every logic change gets a test, in `app/src/test/kotlin/`, mirroring the package.
@@ -101,11 +102,67 @@ flaky. Add them only if a decision in `decisions.md` says so.
 - Network-dependent logic takes the download as a function (see `FeedFinder`), so tests pass a
   fake.
 
+## Emulator tests
+
+Unit tests run on the JVM; some bugs only show on a real phone (a gesture on a slow frame, a
+screen that loses its state when the phone turns). For those, `.github/workflows/emulator.yml`
+("Emulator tests") starts an Android 14 emulator (Pixel 6). It runs **only when started**:
+Actions → Emulator tests → Run workflow on a branch, or a Claude Code session starts it when a
+change needs a device (see `CLAUDE.md`). A run takes 10 to 15 minutes. It builds and installs the
+Android app's debug APK (the web app, the Worker and the extension are not involved) and runs
+`scripts/emulator-flows.sh`, which taps through the app with `adb` and checks what is on screen with
+`uiautomator` (`scripts/emulator_ui.py`, tested in `scripts/tests/`). The emulator has no Content
+account, and no feed is added (that would depend on a website being up), so Content starts empty and
+signed out. It checks:
+
+- the first screen, Welcome: the account first, then "start on this device only";
+- Saved: its empty To read and All views, and back to Feed;
+- Search: opening it, typing, "Nothing found", back;
+- the Add sheet: its three choices, the Add feed sheet, an address that can't be one being refused
+  (and kept when the phone turns to landscape and back), Cancel;
+- Settings: the main page and the Account, Saved and Article view pages; Hide articles with words
+  (add a word, it shows in Settings, remove it again); Appearance (Dark and Large show in its row,
+  then back to System and Medium);
+- dark mode, the largest font size (tabs, Add and Settings still reachable) and Dutch as the app's language;
+- no crash or freeze in the log, and the app still runs at the end.
+
+**Not covered:** everything that needs feeds or an account: the article list and its rows, the
+reader, saving and filing articles, Saved with items, the Inbox, sharing, newsletters, sync, and
+adding a feed (the address is checked, but not looked up online). Also not reachable: the share
+menu entries (Save, Send with Content, Add feed), the launcher's folder shortcuts and
+notifications. A possible later step is a debug-only demo mode with made-up feeds and articles (as
+Planner has), which would bring those screens into reach.
+
+Every step keeps a screenshot (and what uiautomator saw). Results: the job summary, the
+`emulator-results` artifact, and the branch `emulator-results/<branch>` (README.md with every
+check, `shots/`, `video/`, `logcat.txt`), which can be read on GitHub without downloading anything.
+These branches are overwritten on every run; delete old ones whenever you like.
+
+When you change a screen a person can see, add a check for it to the "App flows" in
+`scripts/emulator-flows.sh`. The helpers above it (`check_tap`, `check_text`, `check_gone`,
+`check_type` for a text field, `pref` for a DataStore value, `rotate`, `rec_start`/`rec_stop`) are
+the building blocks. Find things by their visible text or description from `strings.xml`; a text
+field's label is not visible to uiautomator, so check a text next to it instead.
+
+To run them yourself, start an emulator (Android Studio → Device Manager), then from the
+repository root:
+
+```sh
+./gradlew assembleDebug
+bash scripts/emulator-flows.sh
+```
+
+The emulator on GitHub's runners is slow and sometimes stalls. When a check fails, look at its
+screenshot first: a screen that was still loading is a timing problem in the script (give
+`check_text` more seconds), not a bug in the app.
+
 ## Manual checks on the phone
 
 For each pull request (before or after it is merged: merging only waits for green CI), install the
 debug APK (see [installation.md](installation.md), "Testing a pull request") and follow the steps in the pull request description. In addition, check every now
-and then (always before a release):
+and then (always before a release). The emulator tests' screenshots already show dark mode,
+rotation, Dutch and the largest text on an emulator; these checks are about how it looks on your
+own phone:
 
 - [ ] Add a feed by website address and by feed address; articles appear.
 - [ ] Open an article, change every text setting (font, size, spacing, background), go back: the

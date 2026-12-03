@@ -10,17 +10,20 @@ rss-reader/
 │   ├── pull_request_template.md      Plain-language PR description + checklist
 │   └── workflows/
 │       ├── ci.yml                    Script tests, unit tests, lint, builds, debug APK
+│       ├── emulator.yml              Emulator tests: the debug APK on an Android emulator (started by hand only)
 │       └── release.yml               Release rules → verify signing key → build APK → publish GitHub Release
 ├── CLAUDE.md                         Rules for Claude Code sessions
 ├── DESIGN.md                         Design language shared with the sibling apps
 ├── PRIVACY.md                        Privacy policy
 ├── README.md
 ├── docs/                             This documentation
-├── scripts/                          Release helpers, shared with the android-app template
+├── scripts/                          Release helpers and emulator tests, shared with the android-app template
 │   ├── release_version.py            Tag parsing, next version, versionCode, "is newer"
 │   ├── decode_keystore.py            Decodes the keystore secret tolerantly, explains failures
 │   ├── VerifySigningKey.java         Checks the key password before the build
-│   └── tests/                        unittest suites for both Python scripts
+│   ├── emulator-flows.sh             The emulator tests: taps through the app with adb (Content's "App flows" are its own)
+│   ├── emulator_ui.py                Reads the screen for emulator-flows.sh (uiautomator XML), builds its report
+│   └── tests/                        unittest suites for the Python scripts
 ├── build.gradle.kts                  Root build: plugin declarations
 ├── settings.gradle.kts               Repositories, single :app module, APK name prefix
 ├── gradle.properties                 JVM args, build and configuration cache

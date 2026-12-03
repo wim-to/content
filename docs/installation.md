@@ -23,7 +23,8 @@ cd rss-reader
 ./gradlew testDebugUnitTest lintDebug                 # what every change must pass (CI builds the APKs)
 ./gradlew installDebug                                 # install on a connected phone/emulator
 ./gradlew assembleRelease                              # minified release build (unsigned without keystore.properties)
-python3 -m unittest discover -s scripts/tests          # tests for the release scripts
+python3 -m unittest discover -s scripts/tests          # tests for the scripts
+bash scripts/emulator-flows.sh                         # emulator tests, with one emulator running (docs/testing.md)
 ```
 
 Without Android Studio, point Gradle at the SDK with `sdk.dir=/path/to/sdk` in `local.properties`
@@ -41,6 +42,12 @@ Open the pull request › **Checks** › **CI** › **Artifacts** and install
 `content-<version>-debug.apk`. Debug builds have the application ID
 `to.wim.content.debug` and the name **Content Dev**, so they install next to the
 released app with their own feeds and settings. Uninstall it when you're done testing.
+
+For a change that is hard to judge from unit tests (a gesture, a screen that must survive
+turning the phone), the **Emulator tests** run the Android app on an Android emulator and keep a
+screenshot of every step. They only run when started: **Actions → Emulator tests → Run
+workflow**, pick the pull request's branch (or ask Claude to start them). The screenshots are on
+the branch `emulator-results/<branch>`, linked as "Results" in the run's summary.
 
 ## Signing key
 
@@ -157,6 +164,9 @@ Apply these once per repository (**Settings**):
    - Require status checks to pass → add **`Test, lint and build`** (the CI job; it appears in the
      list after CI has run once).
    - Block force pushes.
+
+   Don't add **Android emulator** as a required check: it only runs when started by hand, so
+   every other pull request would wait for it forever.
 
    Branch protection/rulesets on **private** repositories need **GitHub Pro** (or Team).
    On a free account they work only for **public** repositories. Without it, CI still runs and

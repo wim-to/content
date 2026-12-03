@@ -15,6 +15,11 @@ are the safety net. Follow them every time.
    CI builds the debug and release APKs on every push, so don't build them here unless a step below asks for it.
    If you touched `scripts/` or the workflows, also run `python3 -m unittest discover -s scripts/tests`.
    Then push and make sure CI on the pull request is green.
+   **Emulator tests** (the Android app on an Android emulator, `docs/testing.md`) run only when started.
+   Start them on the branch (`gh api -X POST repos/{owner}/{repo}/actions/workflows/emulator.yml/dispatches -f ref=<branch>`)
+   only when the owner asks, or when a change can't be trusted without a device: gestures,
+   rotation or lifecycle, a bug that passed unit tests and still failed on the phone. Then add a
+   check for it to the "App flows" in `scripts/emulator-flows.sh` and make sure the run is green.
 3. **Write the pull request description in plain language** (fill in `.github/pull_request_template.md`):
    what changed and why, in words a non-developer understands, and **exactly what to tap on the
    phone to test it** (step by step, with what they should see). The owner tests by installing
