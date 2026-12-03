@@ -2,6 +2,27 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-03: Emulator tests for the Android app, started by hand when a change needs them
+
+Planner's swipe fixes passed every unit test and still failed on the phone; an emulator in CI
+reproduced the bug at once. The Android app now has the same check as the android-app template
+(`.github/workflows/emulator.yml`, `docs/testing.md`, "Emulator tests"): the debug APK on an Android
+14 emulator (Pixel 6), walked through with `adb` and `uiautomator` taps from a shell script
+(`scripts/emulator-flows.sh`), with a small, tested Python helper (`scripts/emulator_ui.py`, which
+here also finds a text field to type into). It also covers part of the manual checklist: rotation,
+dark mode, the largest text and Dutch. Every step keeps a screenshot, and the results are pushed to
+a branch `emulator-results/<branch>` so they can be read on GitHub without downloading anything.
+Wim chose to run it only by hand (Actions → Run workflow, or a session starts it), not on every
+pull request: a run takes 10 to 15 minutes and most changes don't need a device, so it is not a
+required status check. No new dependency: instrumented or Compose UI tests were rejected because
+they need AndroidX Test and Compose test libraries and are harder for Wim to read than a page of
+screenshots. Rejected too: Firebase Test Lab (an account, a service key and costs) and running it
+on every pull request that changes the app (slower pull requests for changes that don't need it).
+The web app, the Worker and the extension are not touched. The emulator has no Content account, and
+the flows add no feed so they don't depend on a website being up; they cover what an empty, signed-out
+Content does. Anything with feeds, articles, the reader, Saved items or the Inbox would need a
+debug-only demo mode with made-up data; that is a possible later step.
+
 ## 2026-11-25: The web app's Unread list ends in All caught up too
 
 Owner's wish: with **Mark as read on scroll** on, the web app's Unread list now ends in All caught
@@ -3511,8 +3532,8 @@ The owner can't review code and can't always test a pull request on the device r
   makes the app appear under Android's per-app language settings.
 - **Persistence:** DataStore when needed (version in the catalog, not added as a dependency yet). No
   network, analytics or crash-reporting libraries.
-- **No instrumented/UI tests** yet: they need an emulator in CI (slow, flaky). Logic is kept in plain
-  Kotlin and unit tested instead. Manual device checks are listed in `docs/testing.md`.
+- **No instrumented/UI tests:** logic is kept in plain Kotlin and unit tested. What only shows on a
+  device is checked by the emulator tests (2026-12-03 entry above) and by hand (`docs/testing.md`).
 - **No lint baseline:** the template has zero lint issues.
 - **Play Store upload** is prepared but commented out in `release.yml` until a Play Console app and
   service account exist.
