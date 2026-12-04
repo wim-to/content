@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArticleList } from "./components/ArticleList";
+import { BookOpenText } from "lucide-react";
+import { ArticleList, Empty } from "./components/ArticleList";
 import { ArticleView } from "./components/ArticleView";
 import { NavigationBar } from "./components/NavigationBar";
 import { AddChoiceDialog, AddFeedDialog, ManageFeedsDialog, NewsletterDialog, SenderPageDialog, SettingsDialog } from "./components/Dialogs";
@@ -250,7 +251,7 @@ export default function App() {
   return (
     <div className="flex h-full">
       {/* A wide window: the places and the filters at the side (the navigation bar and the chips on a phone). */}
-      <aside className="hidden w-72 shrink-0 border-r bg-muted/40 lg:block">
+      <aside className="hidden w-72 shrink-0 border-r lg:block">
         <Sidebar onSettings={() => setDialog("settings")} />
       </aside>
       <main className={`min-w-0 flex-1 flex-col border-r lg:max-w-md ${openArticle ? "hidden lg:flex" : "flex"}`}>
@@ -278,11 +279,14 @@ export default function App() {
         </div>
         <NavigationBar searching={searching} onNavigate={() => setSearching(false)} />
       </main>
-      <div className={`min-w-0 flex-1 ${openArticle ? "block" : "hidden lg:block"}`}>
+      {/* The page you read on: the one white surface beside the two toned columns. */}
+      <div className={`min-w-0 flex-1 bg-card ${openArticle ? "block" : "hidden lg:block"}`}>
         {openArticle ? (
           <ArticleView key={articleKey(openArticle)} article={openArticle} onBack={() => setOpenArticle(null)} onMessage={(text, action) => setMessage({ text, action })} />
         ) : (
-          <div className="flex h-full items-center justify-center p-8 text-center text-sm text-muted-foreground">{t("pickArticle")}</div>
+          <div className="flex h-full items-center justify-center">
+            <Empty icon={BookOpenText} title={t("noArticleOpen")} text={t("pickArticle")} />
+          </div>
         )}
       </div>
 

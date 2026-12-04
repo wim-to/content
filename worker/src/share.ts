@@ -28,7 +28,7 @@
 
 import { allowedOrigins, corsHeaders, plain } from "./account";
 import { emailIdOf, normalEmail } from "./email";
-import type { Env } from "./index";
+import { checkTarget, type Env } from "./index";
 import { anyPushReady, poke, pushReady, pushTargetOf, type PushTarget, type SharePreview } from "./push";
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
@@ -66,6 +66,8 @@ export async function handleShare(request: Request, env: Env, url: URL, fetcher:
     let target: PushTarget | null = null;
     if (route === "pushSet") {
       target = pushTargetOf(await request.json().catch(() => null));
+      // A browser's push address is on a public push service, never a local or numbered host.
+      if (target?.kind === "web" && !checkTarget(target.endpoint)) target = null;
       if (!target) return plain(400, "Not a push address", cors);
     }
     const answer = await own.fetch("https://account/pushSet", { method: "POST", headers: auth, body: JSON.stringify({ target }) });

@@ -82,6 +82,8 @@ export async function poke(target: PushTarget, env: Env, fetcher: Fetcher, now =
     const jwt = await vapidJwt(audience, env.WEB_APP_ORIGIN ?? "https://github.com/wimvdon/content", env.VAPID_PUBLIC_KEY!, env.VAPID_PRIVATE_KEY!, now);
     const answer = await fetcher(target.endpoint, {
       method: "POST",
+      // A push service answers directly; a redirect would send the signed request somewhere else.
+      redirect: "manual",
       headers: { TTL: String(TTL_SECONDS), Urgency: "normal", Authorization: `vapid t=${jwt}, k=${env.VAPID_PUBLIC_KEY}` },
     });
     if (answer.status === 404 || answer.status === 410) return "gone";

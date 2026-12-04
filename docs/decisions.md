@@ -53,6 +53,17 @@ They still go through Resend; wim.to is verified there as a sending domain. Rese
 (DKIM at `resend._domainkey`, the bounce address at `send.wim.to`) don't touch wim.to's own mail
 or the newsletter addresses at in.wim.to.
 
+## 2026-12-04: The web app joins the family look, in shadcn/ui's own parts
+
+The owner asked for one cohesive look across the Android, Windows and web apps, after liking the
+Assistant app's grouped tiles, bold titles and settings pages. On the web this is done with
+shadcn/ui's parts, not Material ("No Material on the web" stands): a toned page with white cards,
+rows grouped in one bordered card with an icon each, bolder dialog and empty-state titles, alert
+bars for warnings, and a real empty state in the reader pane. Details in `docs/design.md`, "Other
+platforms". Behaviour is unchanged; one new text ("No article open") in all six languages. Rejected:
+Material's tinted containers, 28 px corners and pill switches on the web (the web keeps its own
+language), and a new colour for each kind of setting (one accent stays the rule).
+
 ## 2026-12-04: No shared DESIGN.md; this app's decisions stay in this app
 
 `DESIGN.md` was a copy of design rules shared with the sibling apps, and choices made while

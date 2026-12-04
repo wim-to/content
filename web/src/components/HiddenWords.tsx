@@ -1,10 +1,11 @@
-import { Plus, X } from "lucide-react";
+import { EyeOff, Plus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { app, useApp } from "@/lib/app";
 import { entriesText, hiddenPreview, hiddenWords, withEntry, withoutEntry } from "@/lib/articleFilter";
 import { plural, t } from "@/lib/i18n";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
+import { GroupLink } from "./ui/group";
 import { Input } from "./ui/input";
 
 /**
@@ -20,10 +21,7 @@ export function HiddenWordsRow() {
   const words = hiddenWords(settings.hiddenWords);
   return (
     <>
-      <button type="button" onClick={() => setEditing(true)} className="flex w-full cursor-pointer flex-col rounded-lg py-2 text-left">
-        <span className="block text-sm font-medium">{t("hiddenWordsTitle")}</span>
-        <span className="block text-sm text-muted-foreground">{words.length === 0 ? t("hiddenWordsNone") : words.join(", ")}</span>
-      </button>
+      <GroupLink icon={EyeOff} title={t("hiddenWordsTitle")} summary={words.length === 0 ? t("hiddenWordsNone") : words.join(", ")} onClick={() => setEditing(true)} />
       {editing ? <HiddenWordsDialog initial={settings.hiddenWords} onClose={() => setEditing(false)} /> : null}
     </>
   );
