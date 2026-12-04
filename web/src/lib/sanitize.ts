@@ -12,6 +12,11 @@ import { candidateSize, parseSrcset, type SrcsetCandidate } from "./srcset";
  * https. With `showImages` off (Settings), pictures and embed previews are left out. A newsletter
  * (`newsletter`, 2026-11-15) first loses the email's own chrome (`cleanEmail`).
  */
+// Both patterns stop at the next "<" or the next "<iframe", so a feed that repeats an unclosed
+// tag thousands of times can't make them start over from every one (which froze the page).
+const IFRAME_WITH_FALLBACK = /(<iframe\b[^<>]*>)(?:(?!<iframe\b)[\s\S])*?<\/iframe\s*>/gi;
+const IMG_TAG = /<img\b[^<>]*>/gi;
+
 export function sanitizeArticle(html: string, baseUrl: string, showImages = true, newsletter = false): string {
   // Styles are removed below, so a picture that is 0 or 1 pixel by its style (a tracking pixel) goes first.
   html = withoutStylePixels(newsletter ? cleanEmail(html) : html);
@@ -19,7 +24,7 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
   // iframe (and so its card).
   // Posts written for a service's script (Bluesky, Mastodon, Threads, Reddit) become their iframes.
   // The height a site gives an iframe in its style is kept as data-stated-height (styles are removed).
-  const clean = DOMPurify.sanitize(postQuotesToFrames(html).replace(/(<iframe\b[^>]*>)[\s\S]*?<\/iframe\s*>/gi, (_, tag: string) => `${withStatedHeight(tag)}</iframe>`), {
+  const clean = DOMPurify.sanitize(postQuotesToFrames(html).replace(IFRAME_WITH_FALLBACK, (_, tag: string) => `${withStatedHeight(tag)}</iframe>`), {
     FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "object", "embed"],
     // width and height stay for now: they say how big a picture is meant to be (see below).
     FORBID_ATTR: ["style", "class", "id"],
@@ -82,7 +87,7 @@ const TRACKERS = [
 
 /** Pictures whose inline style makes them 0 or 1 pixel wide or high are tracking pixels (as on Android). */
 function withoutStylePixels(html: string): string {
-  return html.replace(/<img\b[^>]*>/gi, (tag) => {
+  return html.replace(IMG_TAG, (tag) => {
     const style = /\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
     return style && isPixelStyle(style[1] ?? style[2] ?? "") ? "" : tag;
   });

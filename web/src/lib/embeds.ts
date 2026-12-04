@@ -91,7 +91,9 @@ const MASTODON = /^https:\/\/([a-z0-9.-]+\.[a-z]{2,})\/@([A-Za-z0-9_]+(?:@[a-z0-
 const THREADS = /^https:\/\/(?:www\.)?threads\.(?:net|com)\/@([A-Za-z0-9._]+)\/post\/([A-Za-z0-9_-]+)\/embed/;
 const REDDIT = /^https:\/\/(?:embed\.reddit\.com|(?:www\.)?redditmedia\.com)\/(r\/[A-Za-z0-9_]+\/comments\/[A-Za-z0-9]+(?:\/[^?#]*)?)/;
 const TWITCH = /^https:\/\/(?:player\.twitch\.tv\/\?|clips\.twitch\.tv\/embed\?)/;
-const GOOGLE_MAPS = /^https:\/\/(?:www\.|maps\.)?google\.[a-z.]+\/maps\/embed/;
+// Google's own country domains only (google.com, google.be, google.co.uk, google.com.au): a looser
+// pattern also let "google.example.com" through.
+const GOOGLE_MAPS = /^https:\/\/(?:www\.|maps\.)?google\.(?:com|[a-z]{2}|com?\.[a-z]{2})\/maps\/embed/;
 const CODEPEN = /^https:\/\/codepen\.io\/([A-Za-z0-9_-]+)\/embed\/(?:preview\/)?([A-Za-z0-9]+)/;
 const GIPHY = /^https:\/\/giphy\.com\/embed\/([A-Za-z0-9]+)/;
 
@@ -100,7 +102,9 @@ const PLAYER_HOST = "content.wim.to";
 
 // Posts written as a quote that the service's script turns into the post (scripts never run in
 // the reader): the class and the attribute that name the post.
-const POST_QUOTE = /<blockquote\b[^>]*\bclass\s*=\s*["'][^"']*\b(bluesky-embed|mastodon-embed|text-post-media|reddit-embed-bq)\b[^>]*>[\s\S]*?<\/blockquote\s*>/gi;
+// Stops at the next "<" inside the tag and at the next "<blockquote" inside the quote, so a feed
+// that repeats an unclosed quote can't make it start over from every one.
+const POST_QUOTE = /<blockquote\b[^<>]*\bclass\s*=\s*["'][^"'<>]*\b(bluesky-embed|mastodon-embed|text-post-media|reddit-embed-bq)\b[^<>]*>(?:(?!<blockquote\b)[\s\S])*?<\/blockquote\s*>/gi;
 const BLUESKY_URI = /data-bluesky-uri\s*=\s*["']at:\/\/(did:[^/"']+)\/app\.bsky\.feed\.post\/([A-Za-z0-9]+)["']/;
 const MASTODON_EMBED = /data-embed-url\s*=\s*["'](https:\/\/[^"']+\/embed)["']/;
 const THREADS_PERMALINK = /data-text-post-permalink\s*=\s*["'](https:\/\/(?:www\.)?threads\.(?:net|com)\/@[A-Za-z0-9._]+\/post\/[A-Za-z0-9_-]+)/;

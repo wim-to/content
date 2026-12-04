@@ -305,6 +305,10 @@ describe("sanitize", () => {
     expect([twitch.kind, twitch.url, twitch.player]).toEqual(["twitch", "https://www.twitch.tv/videos/123456", "https://player.twitch.tv/?video=v123456&parent=content.wim.to&autoplay=false"]);
     expect(embedOf("https://clips.twitch.tv/embed?clip=FunnyClip&parent=example.com").url).toBe("https://clips.twitch.tv/FunnyClip");
     expect(embedOf("https://www.google.com/maps/embed?pb=!1m18!1m12").kind).toBe("googleMaps");
+    expect(embedOf("https://www.google.co.uk/maps/embed?pb=!1m18").kind).toBe("googleMaps");
+    expect(embedOf("https://maps.google.be/maps/embed?pb=!1m18").kind).toBe("googleMaps");
+    // Only Google's own domains: "google." followed by someone else's site is not Google.
+    expect(embedOf("https://www.google.evil.example/maps/embed?pb=!1m18").kind).not.toBe("googleMaps");
     const pen = embedOf("https://codepen.io/someone/embed/preview/abcDEF?default-tab=result");
     expect([pen.kind, pen.url, pen.size?.height]).toEqual(["codepen", "https://codepen.io/someone/pen/abcDEF", 400]);
     const gif = embedOf("https://giphy.com/embed/xT9IgG50Fb7Mi0prBC");
@@ -588,5 +592,27 @@ describe("icons", () => {
     expect(icons.get("sports-soccer")!.paths).toEqual(["M1 1", "M2 2"]);
     expect(searchIcons(icons, "soccer").map((i) => i.name)).toEqual(["sports-soccer"]);
     expect(searchIcons(icons, "").map((i) => i.name)).toEqual(["folder", "sports-soccer"]);
+  });
+});
+
+describe("hostile feed markup", () => {
+  it("doesn't freeze on thousands of unclosed tags", () => {
+    for (const tag of ["<iframe ", "<iframe>", "<img ", '<blockquote class="']) {
+      const started = Date.now();
+      sanitizeArticle(`<p>ok</p>${tag.repeat(20_000)}`, "https://a.example/post");
+      expect(Date.now() - started).toBeLessThan(3000);
+    }
+  });
+
+  it("finds no post in thousands of unclosed post quotes, quickly", () => {
+    const started = Date.now();
+    const html = '<blockquote class="bluesky-embed">'.repeat(20_000);
+    expect(postQuotesToFrames(html)).toBe(html);
+    expect(Date.now() - started).toBeLessThan(3000);
+  });
+
+  it("still tidies an ordinary iframe with fallback text", () => {
+    const html = sanitizeArticle('<iframe src="https://www.youtube.com/embed/abc"><p>fallback</p></iframe>', "https://a.example/post");
+    expect(html).not.toContain("fallback");
   });
 });
