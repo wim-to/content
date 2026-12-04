@@ -4,24 +4,36 @@
     <meta charset="utf-8" />
     <title>Save to Content</title>
     <style>
-      /* The web app's tokens (web/src/index.css): shadcn's neutral look with the brand blue, not Material. */
-      :root { --bg: #ffffff; --fg: #0f171f; --muted: #5b646f; --primary: #006dc2; --primary-fg: #fcfcfc; --ring: #006dc2; }
+      /* The web app's tokens (web/src/index.css): shadcn's neutral look with the brand blue, not Material.
+         Two tones as there: a light grey-blue page, the page you save on a white card. */
+      :root { --bg: #f1f5f9; --card: #ffffff; --border: #dbe1e7; --fg: #0f171f; --muted: #56606b; --primary: #006dc2; --primary-fg: #fcfcfc; --ring: #006dc2; }
       @media (prefers-color-scheme: dark) {
-        :root { --bg: #14191e; --fg: #e8ecee; --muted: #989fa8; --primary: #3faff3; --primary-fg: #07121e; --ring: #3faff3; }
+        :root { --bg: #0f1418; --card: #181e24; --border: #2c343c; --fg: #e8ecee; --muted: #989fa8; --primary: #3faff3; --primary-fg: #07121e; --ring: #3faff3; }
       }
-      body { font: 14px system-ui, sans-serif; margin: 0; padding: 14px; width: 260px; background: var(--bg); color: var(--fg); }
-      h1 { font-size: 15px; margin: 0 0 6px; }
-      p { margin: 0 0 12px; color: var(--muted); overflow-wrap: anywhere; }
-      button { width: 100%; min-height: 36px; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--primary); color: var(--primary-fg); font: inherit; font-weight: 500; cursor: pointer; }
+      body { font: 14px system-ui, sans-serif; margin: 0; padding: 14px; width: 280px; background: var(--bg); color: var(--fg); }
+      header { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+      header img { width: 24px; height: 24px; }
+      h1 { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+      .page { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+      .page svg { flex: none; width: 20px; height: 20px; color: var(--muted); }
+      p { margin: 0; min-width: 0; color: var(--fg); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+      button { width: 100%; min-height: 36px; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--primary); color: var(--primary-fg); font: inherit; font-weight: 500; cursor: pointer; transition: filter 150ms ease-out; }
       button:hover:not(:disabled) { filter: brightness(0.92); }
       button:active:not(:disabled) { filter: brightness(0.84); }
       button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
       button:disabled { opacity: 0.5; cursor: not-allowed; }
+      @media (prefers-reduced-motion: reduce) { button { transition: none; } }
     </style>
   </head>
   <body>
-    <h1 id="title">Save to Content</h1>
-    <p id="page"></p>
+    <header>
+      <img src="icon-48.png" alt="" />
+      <h1 id="title">Save to Content</h1>
+    </header>
+    <div class="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /><path d="M2 12h20" /></svg>
+      <p id="page"></p>
+    </div>
     <button id="save" disabled>Save to Content</button>
     <script src="popup.js"></script>
   </body>

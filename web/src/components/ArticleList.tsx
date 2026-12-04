@@ -21,6 +21,7 @@ import { FeedIcon } from "./FeedIcon";
 import { EmailLinkForm } from "./Dialogs";
 import { feedChipRow, sendersOf, showsFeedChip, topicIcons } from "@/lib/topics";
 import { FolderIcon } from "./FolderIcon";
+import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
 import { cn } from "./ui/cn";
 import { WithRowMenu } from "./RowMenu";
@@ -1170,7 +1171,7 @@ export function Empty({
       <div className={cn("mb-1 flex size-12 items-center justify-center rounded-lg bg-muted text-foreground", celebrate && "spring-in")}>
         <Icon className="size-6" aria-hidden="true" />
       </div>
-      <h2 className="text-lg font-semibold">{title}</h2>
+      <h2 className="text-xl font-bold tracking-tight">{title}</h2>
       {text ? <p className="text-sm text-muted-foreground">{text}</p> : null}
       <div className="flex flex-wrap justify-center gap-2 pt-2">{children}</div>
     </div>
@@ -1209,9 +1210,9 @@ function RefreshFailures({ library, problems }: { library: Library; problems: Re
   if (problems.size === 0) return null;
   const { blocked, failed } = refreshFailures(library, problems, extensionPresent());
   return (
-    <>
-      {failed.length > 0 ? <p className="px-4 pb-1 text-xs text-destructive">{plural("feedsFailed", failed.length).replace("{names}", failed.join(", "))}</p> : null}
-      {blocked.length > 0 ? <p className="px-4 pb-1 text-xs text-destructive">{plural("feedsBlocked", blocked.length).replace("{names}", blocked.join(", "))}</p> : null}
-    </>
+    <div className="space-y-2 px-4 pb-2 empty:hidden">
+      {failed.length > 0 ? <Alert tone="warning">{plural("feedsFailed", failed.length).replace("{names}", failed.join(", "))}</Alert> : null}
+      {blocked.length > 0 ? <Alert tone="warning">{plural("feedsBlocked", blocked.length).replace("{names}", blocked.join(", "))}</Alert> : null}
+    </div>
   );
 }

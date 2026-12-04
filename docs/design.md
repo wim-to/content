@@ -270,6 +270,26 @@ each platform's own, so no app feels like a port.
   | `primaryContainer` / `secondaryContainer` tints | `accent` and `secondary` are neutral; only `primary` is blue |
   | Shape scale (12–28 px corners), Expressive shapes | shadcn's radii (`--radius-lg` 10 px, `md` 8 px) |
   | Springy, bouncy motion | Short ease-out fades and zooms (≈200 ms) |
+
+  **The family look, in shadcn/ui's parts (2026-12-04).** The owner's apps share a few ideas, each
+  in its platform's own language. On the web:
+  - Two tones: the page (`background`) is a light grey-blue, what you read or change sits on white
+    cards (`card`). The sidebar and the article list are on the page tone, unread rows and the open
+    article on white. Dialogs are on the page tone, their content in cards.
+  - Rows that belong together share one bordered card with a line between them
+    (`web/src/components/ui/group.tsx`: `Group`, `GroupLink`, `GroupRow`, `GroupBody`). Settings keeps
+    its large buttons (RSS feeds, Newsletter feeds, Manage tags) and lists its pages as one group of
+    rows; a page is one or more groups. Every row has its icon
+    in the muted colour, a title and, where it helps, one line under it.
+  - Dialog and empty-state titles are bold (`text-xl font-bold`); group labels stay small and
+    semibold in the text colour, never blue.
+  - What you should know is an alert bar (`ui/alert.tsx`): icon, one sentence, at most one button.
+    `warning` (amber icon and edge, text in the text colour) for a feed or full article that
+    couldn't load, `error` for a sync that failed.
+  - An empty place says what it is: icon on a muted square, a bold title, one sentence, and a button
+    where there is something to do. The reader pane does this too ("No article open").
+  - The corners, buttons and colours stay shadcn's: 10 px and 8 px, no pills, only `primary` blue.
+  The browser extension's popup uses the same two tones and one card.
 - iOS: Apple's Human Interface Guidelines with standard SwiftUI parts (navigation bar, tab bar or
   sidebar, swipe actions, sheets).
 - Shared code is the logic (feeds, library, read state, sync), not the screens.
