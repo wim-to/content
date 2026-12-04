@@ -43,14 +43,20 @@ class ItemSyncTest {
             return ItemsPage(cut, page, true)
         }
 
+        /** Keys this account refuses for their size, as the Worker does. */
+        val refuse = mutableSetOf<String>()
+
         override suspend fun writeItems(rows: List<ItemChange>): ItemsWritten {
             sent += Json.write(rows.map { mapOf("key" to it.key, "baseVersion" to it.baseVersion, "data" to it.data) })
             val next = version + 1
             val saved = LinkedHashMap<String, Long>()
             val conflicts = mutableListOf<ItemRow>()
+            val refused = mutableSetOf<String>()
             for (change in rows) {
                 val current = this.rows[change.key]
-                if ((current?.version ?: 0L) != change.baseVersion) {
+                if (change.key in refuse) {
+                    refused += change.key
+                } else if ((current?.version ?: 0L) != change.baseVersion) {
                     conflicts += current!!
                 } else {
                     this.rows[change.key] = ItemRow(change.key, next, change.data)
@@ -58,7 +64,7 @@ class ItemSyncTest {
                 }
             }
             if (saved.isNotEmpty()) version = next
-            return ItemsWritten(version, saved, conflicts)
+            return ItemsWritten(version, saved, conflicts, refused)
         }
     }
 
@@ -81,6 +87,45 @@ class ItemSyncTest {
     ) = Article(feed, id, "Title $id", "https://news.example/$id", null, "<p>SECRET ARTICLE TEXT $id</p>", date, date, read)
 
     private fun libraryWith(vararg articles: Article) = Library(feeds = listOf(Feed(feed, "News")), articles = articles.toList())
+
+    @Test
+    fun `a row that is too large stays on this device and the rest syncs`() {
+        val account = FakeItems()
+        val long = "https://news.example/" + "x".repeat(3000)
+        val phone = Device(libraryWith(article("2")))
+        phone.library = phone.library.addToReadingList("https://news.example/2", null, now).first
+        phone.library = phone.library.addToReadingList(long, null, now).first
+        phone.sync(account)
+        assertTrue(account.rows.keys.any { "news.example/2" in it })
+        assertFalse(account.rows.keys.any { "xxxx" in it })
+        assertFalse(account.sent.any { "xxxx" in it })
+        assertEquals(2, phone.library.items.size)
+        // And again: nothing left to send, and no error.
+        val calls = account.sent.size
+        phone.sync(account)
+        assertEquals(calls, account.sent.size)
+    }
+
+    @Test
+    fun `a row the account refuses is not sent again and the sync still ends`() {
+        val account = FakeItems()
+        val phone = Device(libraryWith(article("2")))
+        phone.library = phone.library.addToReadingList("https://news.example/2", null, now).first
+        phone.library = phone.library.addToReadingList("https://news.example/3", null, now).first
+        account.refuse += "item:news.example/3"
+        phone.sync(account)
+        assertEquals(1, account.sent.count { "item:news.example/3" in it })
+        assertTrue("item:news.example/2" in account.rows.keys)
+        assertFalse("item:news.example/3" in account.rows.keys)
+    }
+
+    @Test
+    fun `a row is measured the way the account does`() {
+        assertFalse(ItemSync.tooLarge(ItemChange("k".repeat(ItemSync.MAX_KEY_LENGTH), 0, null)))
+        assertTrue(ItemSync.tooLarge(ItemChange("k".repeat(ItemSync.MAX_KEY_LENGTH + 1), 0, null)))
+        assertTrue(ItemSync.tooLarge(ItemChange("a", 0, mapOf("note" to "x".repeat(ItemSync.MAX_ROW_BYTES)))))
+        assertFalse(ItemSync.tooLarge(ItemChange("a", 0, mapOf("note" to "x"))))
+    }
 
     @Test
     fun `items and read marks reach another device`() {
@@ -347,7 +392,9 @@ class ItemSyncTest {
         assertEquals(4L, page.version)
         assertTrue(page.more)
         assertEquals(listOf(ItemRow("item:a", 3, mapOf("url" to "https://a")), ItemRow("read:f 1", 4, null)), page.rows)
-        val written = AccountClient.itemsWrittenFrom("""{"version":5,"saved":[{"key":"item:a","version":5}],"conflicts":[{"key":"item:b","version":2,"data":null}]}""")
-        assertEquals(ItemsWritten(5, mapOf("item:a" to 5L), listOf(ItemRow("item:b", 2, null))), written)
+        val written = AccountClient.itemsWrittenFrom("""{"version":5,"saved":[{"key":"item:a","version":5}],"conflicts":[{"key":"item:b","version":2,"data":null}],"refused":["item:c",1]}""")
+        assertEquals(ItemsWritten(5, mapOf("item:a" to 5L), listOf(ItemRow("item:b", 2, null)), setOf("item:c")), written)
+        // An answer from before rows could be refused.
+        assertEquals(emptySet<String>(), AccountClient.itemsWrittenFrom("""{"version":5,"saved":[],"conflicts":[]}""").refused)
     }
 }

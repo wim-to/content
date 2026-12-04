@@ -29,6 +29,8 @@ data class ItemsWritten(
     val saved: Map<String, Long>,
     /** Rows another device changed first: what is there now. */
     val conflicts: List<ItemRow>,
+    /** Keys of rows the account found too large to keep: not saved, and not sent again in this sync. */
+    val refused: Set<String> = emptySet(),
 )
 
 /** The account's items (worker/src/account.ts). [AccountClient] is the real one; tests use a fake. */
@@ -61,6 +63,14 @@ object ItemSync {
     /** At most this many rows per save (the account's limit). */
     const val BATCH = 500
 
+    /** The account keeps no row with a longer key or more data than this (worker/src/account.ts). */
+    const val MAX_KEY_LENGTH = 2048
+    const val MAX_ROW_BYTES = 64 * 1024
+
+    /** Whether the account would refuse this row for its size. Such a row stays on this device only. */
+    fun tooLarge(change: ItemChange): Boolean =
+        change.key.length > MAX_KEY_LENGTH || (change.data != null && Json.write(change.data).length > MAX_ROW_BYTES)
+
     /**
      * [update] changes the library in one step (nothing else changes it meanwhile) and returns it.
      * Returns the new state, to keep for the next sync.
@@ -83,18 +93,21 @@ object ItemSync {
             if (!page.more) break
         }
 
-        // Then this device's changes.
+        // Then this device's changes. Rows too large for the account (a very long link, very many
+        // highlights) are left out, so the others still sync; they are looked at again next time.
+        val refused = HashSet<String>()
         var attempt = 0
         while (true) {
             var changes: List<ItemChange> = emptyList()
             update { library ->
-                changes = changes(library, base, keepSince)
+                changes = changes(library, base, keepSince).filter { it.key !in refused && (!tooLarge(it) || !refused.add(it.key)) }
                 library
             }
             if (changes.isEmpty()) break
             if (attempt++ >= MAX_ATTEMPTS) throw SyncException(SyncProblem.ServerError)
             for (batch in changes.chunked(BATCH)) {
                 val written = target.writeItems(batch)
+                refused.addAll(written.refused)
                 for (change in batch) {
                     val saved = written.saved[change.key] ?: continue
                     if (change.data == null) base.remove(change.key) else base[change.key] = ItemRow(change.key, saved, change.data)

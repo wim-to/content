@@ -2,6 +2,19 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-04: A row that is too large no longer stops all syncing
+
+The account refused a whole save (`400`) when one row had a key over 2,048 characters or data over
+64 KB, and the apps then sent the same save again at every sync: one saved article with a very
+long link, or one with very many highlights, stopped everything from syncing. Now the feed loader
+leaves that row out, saves the others and names the row in `refused`; the web app and the Android
+app don't send such a row at all and stop sending one the account refuses. The row stays on its
+device and is looked at again next time. Both apps, as they share the format (`docs/sync.md`). An
+older app version that meets the new answer behaves as before (it gives up after four rounds).
+Rejected: raising the limits (a row is one storage value of the Durable Object, which has its own
+ceiling) and telling the user (it needs a text in six languages for something that almost never
+happens; worth doing if it ever does).
+
 ## 2026-12-04: Instapaper's text of an email only for someone signed in to Content
 
 From the security check; the owner approved it. `POST /instapaper/text` spends one of Content's

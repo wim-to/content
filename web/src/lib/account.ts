@@ -69,13 +69,14 @@ export class AccountClient {
   /** Saves item rows; those another device changed first come back as conflicts. */
   async writeItems(rows: ItemChange[]): Promise<ItemsWritten> {
     const response = await this.call("/account/items", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rows }) });
-    const body = (await response.json().catch(() => null)) as { version?: unknown; saved?: unknown; conflicts?: unknown } | null;
+    const body = (await response.json().catch(() => null)) as { version?: unknown; saved?: unknown; conflicts?: unknown; refused?: unknown } | null;
     if (!body || typeof body.version !== "number") throw new SyncError("server");
     const saved: Record<string, number> = {};
     for (const s of Array.isArray(body.saved) ? body.saved : []) {
       if (typeof s?.key === "string" && typeof s.version === "number") saved[s.key] = s.version;
     }
-    return { version: body.version, saved, conflicts: rowsOf(body.conflicts) };
+    const refused = Array.isArray(body.refused) ? body.refused.filter((key): key is string => typeof key === "string") : [];
+    return { version: body.version, saved, conflicts: rowsOf(body.conflicts), refused };
   }
 
   /** The name on email's Gravatar profile (#234), which the feed loader looks up; "" when there is none. */
