@@ -91,7 +91,7 @@ const MASTODON = /^https:\/\/([a-z0-9.-]+\.[a-z]{2,})\/@([A-Za-z0-9_]+(?:@[a-z0-
 const THREADS = /^https:\/\/(?:www\.)?threads\.(?:net|com)\/@([A-Za-z0-9._]+)\/post\/([A-Za-z0-9_-]+)\/embed/;
 const REDDIT = /^https:\/\/(?:embed\.reddit\.com|(?:www\.)?redditmedia\.com)\/(r\/[A-Za-z0-9_]+\/comments\/[A-Za-z0-9]+(?:\/[^?#]*)?)/;
 const TWITCH = /^https:\/\/(?:player\.twitch\.tv\/\?|clips\.twitch\.tv\/embed\?)/;
-const GOOGLE_MAPS = /^https:\/\/(?:www\.|maps\.)?google\.[a-z.]+\/maps\/embed/;
+const GOOGLE_MAPS = /^https:\/\/(?:www\.|maps\.)?google\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})\/maps\/embed/;
 const CODEPEN = /^https:\/\/codepen\.io\/([A-Za-z0-9_-]+)\/embed\/(?:preview\/)?([A-Za-z0-9]+)/;
 const GIPHY = /^https:\/\/giphy\.com\/embed\/([A-Za-z0-9]+)/;
 
