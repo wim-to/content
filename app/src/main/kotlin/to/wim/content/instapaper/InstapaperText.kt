@@ -16,7 +16,9 @@ import java.io.IOException
  * Instaparser key (`POST /instapaper/text`, docs/instapaper.md). Null when there is none: not
  * connected to Instapaper, offline, the month's free credits used up (402) or no text to give; the
  * reader then offers to open it in Instapaper. Asked once per article: the text is then stored in
- * the account like any other ([to.wim.content.data.SharedText]).
+ * the account like any other ([to.wim.content.data.SharedText]). The feed loader only answers someone
+ * signed in to Content (the account's key, sent as `X-Content-Key`), so its Instaparser credits
+ * can't be spent by outsiders.
  */
 class InstapaperText(
     private val http: OkHttpClient,
@@ -25,6 +27,7 @@ class InstapaperText(
     suspend fun load(
         token: String,
         bookmarkId: Long,
+        accountKey: String,
     ): String? =
         withContext(Dispatchers.IO) {
             val request =
@@ -32,6 +35,7 @@ class InstapaperText(
                     .Builder()
                     .url(url)
                     .header("Authorization", "Bearer $token")
+                    .header("X-Content-Key", accountKey)
                     .post(Json.write(mapOf("id" to bookmarkId)).toRequestBody(JSON_TYPE))
                     .build()
             try {

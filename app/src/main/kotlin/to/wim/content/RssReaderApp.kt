@@ -121,7 +121,8 @@ class RssReaderApp :
     suspend fun articleText(url: String): String? {
         val bookmark = InstapaperLinks.bookmarkId(url) ?: return (fullArticles.load(url) as? FullArticle.Loaded)?.html
         val token = instapaper.session()?.token ?: return null
-        return instapaperText.load(token, bookmark)
+        val accountKey = account.session()?.key ?: return null
+        return instapaperText.load(token, bookmark, accountKey)
     }
 
     val fullArticles: FullArticles by lazy {
