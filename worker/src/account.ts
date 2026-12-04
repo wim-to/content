@@ -588,8 +588,11 @@ function versionOf(storageKey: string): number {
   return Number(storageKey.slice(2, 17));
 }
 
-/** What a device may save to /account/items, or null when it isn't that. */
-export function itemChanges(body: string): ItemChange[] | null {
+/**
+ * What a device may save to /account/items, or null when it isn't that. A row that is too large
+ * (its key or its data) is left out and named in `refused`, so one such row doesn't stop the rest.
+ */
+export function itemChanges(body: string): { changes: ItemChange[]; refused: string[] } | null {
   let value: unknown;
   try {
     value = JSON.parse(body);
@@ -598,16 +601,18 @@ export function itemChanges(body: string): ItemChange[] | null {
   }
   if (!isObject(value) || !Array.isArray(value.rows) || value.rows.length > MAX_ROWS) return null;
   const changes: ItemChange[] = [];
+  const refused: string[] = [];
   const keys = new Set<string>();
   for (const row of value.rows) {
-    if (!isObject(row) || typeof row.key !== "string" || row.key.length === 0 || row.key.length > MAX_KEY_LENGTH || keys.has(row.key)) return null;
+    if (!isObject(row) || typeof row.key !== "string" || row.key.length === 0 || keys.has(row.key)) return null;
     if (!Number.isSafeInteger(row.baseVersion) || (row.baseVersion as number) < 0) return null;
     const data = row.data ?? null;
-    if (data !== null && (!isObject(data) || JSON.stringify(data).length > MAX_ROW_BYTES)) return null;
+    if (data !== null && !isObject(data)) return null;
     keys.add(row.key);
-    changes.push({ key: row.key, baseVersion: row.baseVersion as number, data });
+    if (row.key.length > MAX_KEY_LENGTH || (data !== null && JSON.stringify(data).length > MAX_ROW_BYTES)) refused.push(row.key);
+    else changes.push({ key: row.key, baseVersion: row.baseVersion as number, data });
   }
-  return changes;
+  return { changes, refused };
 }
 
 /** What a device may store at /account/texts: an item key and its article's HTML; "tooLarge", or null. */
@@ -680,9 +685,10 @@ export async function answer(data: AccountData, route: string, request: Request)
       return json(await data.readItems(since));
     }
     case "writeItems": {
-      const changes = itemChanges(await request.text());
-      if (!changes) return plain(400, `Send {"rows": [{"key", "baseVersion", "data"}]}, at most ${MAX_ROWS}`);
-      return json(await data.writeItems(changes));
+      const asked = itemChanges(await request.text());
+      if (!asked) return plain(400, `Send {"rows": [{"key", "baseVersion", "data"}]}, at most ${MAX_ROWS}`);
+      // "refused": the keys of rows too large to keep (itemChanges). They aren't saved; the rest is.
+      return json({ ...(await data.writeItems(asked.changes)), refused: asked.refused });
     }
     case "readText": {
       const key = new URL(request.url).searchParams.get("key") ?? "";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Account, AccountData, MAX_DEVICES, MAX_ROWS, MAX_TEXT_BYTES, accountIdOf, addDeviceKey, documentText, itemChanges, knownVersionOf, sinceOf, type ItemsPage, type ItemsWritten, type Storage } from "../src/account";
+import { Account, AccountData, MAX_DEVICES, MAX_KEY_LENGTH, MAX_ROW_BYTES, MAX_ROWS, MAX_TEXT_BYTES, accountIdOf, addDeviceKey, documentText, itemChanges, knownVersionOf, sinceOf, type ItemsPage, type ItemsWritten, type Storage } from "../src/account";
 import { handle, type Env } from "../src/index";
 import { TOKEN_URL } from "../src/instapaper";
 
@@ -323,6 +323,7 @@ describe("/account/items (#106)", () => {
         { key: "read:f 1", version: 1 },
       ],
       conflicts: [],
+      refused: [],
     });
     expect(await write(env, phone, [row("item:a", 1, { title: "A2" })])).toMatchObject({ version: 2 });
 
@@ -385,6 +386,23 @@ describe("/account/items (#106)", () => {
     }
   });
 
+  it("leaves out a row that is too large and saves the rest", async () => {
+    const { env } = accounts();
+    const key = await signIn(env);
+    const longKey = "item:" + "k".repeat(MAX_KEY_LENGTH);
+    const answer = await call(env, "POST", "/account/items", key, { rows: [row("item:a", 0, { title: "A" }), row("item:big", 0, { note: "x".repeat(MAX_ROW_BYTES) }), row(longKey, 0, { title: "B" })] });
+    expect(answer.status).toBe(200);
+    const written = (await answer.json()) as ItemsWritten & { refused: string[] };
+    expect(written.saved.map((s) => s.key)).toEqual(["item:a"]);
+    expect(written.refused).toEqual(["item:big", longKey]);
+    const page = (await (await call(env, "GET", "/account/items?since=0", key)).json()) as ItemsPage;
+    expect(page.rows.map((r) => r.key)).toEqual(["item:a"]);
+    // Only rows that are too large: nothing is saved, and it still isn't an error.
+    const none = await call(env, "POST", "/account/items", key, { rows: [row("item:big", 0, { note: "x".repeat(MAX_ROW_BYTES) })] });
+    expect(none.status).toBe(200);
+    expect(((await none.json()) as { refused: string[] }).refused).toEqual(["item:big"]);
+  });
+
   it("refuses what isn't a list of rows", async () => {
     const { env } = accounts();
     const key = await signIn(env);
@@ -394,7 +412,7 @@ describe("/account/items (#106)", () => {
     expect(itemChanges(JSON.stringify({ rows: [row("a", 0, null), row("a", 0, null)] }))).toBeNull();
     expect(itemChanges(JSON.stringify({ rows: [row("a", 0, [1])] }))).toBeNull();
     expect(itemChanges(JSON.stringify({ rows: Array.from({ length: MAX_ROWS + 1 }, (_, i) => row(`k${i}`, 0, null)) }))).toBeNull();
-    expect(itemChanges(JSON.stringify({ rows: [row("a", 0, { x: 1 })] }))).toEqual([{ key: "a", baseVersion: 0, data: { x: 1 } }]);
+    expect(itemChanges(JSON.stringify({ rows: [row("a", 0, { x: 1 })] }))).toEqual({ changes: [{ key: "a", baseVersion: 0, data: { x: 1 } }], refused: [] });
     expect(sinceOf("https://x/account/items")).toBe(0);
     expect(sinceOf("https://x/account/items?since=12")).toBe(12);
   });

@@ -145,6 +145,11 @@ One sync, after the document:
    version (`POST /account/items`, at most 500 rows per call). A row another device saved first comes
    back as a conflict with what is there now; it is merged the same way and saved again (at most
    four rounds per sync).
+   A row that is too large for the account (a key over 2,048 characters or data over 64 KB: a very
+   long link, very many highlights) is not sent, and one the account still finds too large comes
+   back by its key in `refused`. Such a row stays on its device, the others are saved, and it is
+   looked at again at the next sync. Before 2026-12-04 one such row made the account refuse the
+   whole save, so nothing synced any more.
 
 The live connection's message carries both versions (`{"version": n, "items": m}`), so a save by
 another device to either brings a sync.
