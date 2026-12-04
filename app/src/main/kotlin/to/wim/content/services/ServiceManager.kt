@@ -149,6 +149,26 @@ class ServiceManager(
         lock.withLock { refreshNotCopied() }
     }
 
+    /**
+     * Another Content account takes this device (sync/AccountSwitch.kt): every service is disconnected
+     * here only, once a sync that is running has finished, and what was synced with it is forgotten.
+     * The library can then be emptied without anything being removed at the service, and the
+     * connection isn't carried into the new account. The old account's other devices stay connected.
+     */
+    suspend fun leave() {
+        lock.withLock {
+            services = emptyMap()
+            for (id in ORDER) {
+                library.saveServiceState(id, library.serviceState(id), null)
+                recordImport(id, null)
+            }
+            editedAt.clear()
+            _statuses.value = emptyMap()
+            _notCopied.value = emptyMap()
+        }
+        instapaper.signOut()
+    }
+
     private suspend fun refreshNotCopied() {
         val notCopied = HashMap<String, MutableSet<String>>()
         for (id in services.keys) {
@@ -171,6 +191,8 @@ class ServiceManager(
     suspend fun sync(full: Boolean = true) {
         for ((id, service) in services) {
             lock.withLock {
+                // Disconnected while this waited: nothing of that connection is synced any more.
+                if (services[id] !== service) return@withLock
                 val state = library.serviceState(id)
                 if (importOf(id) == null && state.rows.isEmpty()) {
                     _statuses.update { it + (id to ServiceStatus.ImportChoice) }

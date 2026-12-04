@@ -116,6 +116,19 @@ class SettingsStore(
             }
         }
 
+    /**
+     * Forgets what belongs to the account this device had, when another one signs in
+     * (sync/AccountSwitch.kt): the people shared with, the hidden words, the newsletter senders and
+     * what was imported. How the app looks stays.
+     */
+    suspend fun forgetPersonal() =
+        edit {
+            it.remove(RECIPIENTS)
+            it.remove(HIDDEN_WORDS)
+            it.remove(NEWSLETTER_SENDERS)
+            it.remove(IMPORTS)
+        }
+
     /** Forgets when the last sync was, for a new sign-in. */
     suspend fun clearLastSyncedAt() = edit { it.remove(LAST_SYNCED_AT) }
 

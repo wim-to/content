@@ -136,6 +136,23 @@ account holds nothing, and the address moves. This also frees addresses of accou
 the change. Rejected: keeping a list of addresses in each account and clearing them on delete (it
 misses accounts deleted earlier and stores more about each address).
 
+## 2026-12-04: Android: what belongs to an account never follows the device into another one
+
+The owner asked for a check that data on the device can't end up in another account, after it
+happened in this app (the web app and server: the entry above). The fix of earlier today (below) covered a sign-in link opened while signed
+in, and only the library. Found on Android and closed (the web app gets the same in its own
+change): signing out, or Delete synced data, and then signing in to another account still combined;
+a switch carried the Instapaper connection, the people shared with, the hidden words, the
+newsletter senders and the import record into the new account's settings; the articles kept for
+reading again stayed; the old account kept
+this phone's notification address; and the library was emptied outside the sync lock, so a sync
+with the old account that was running (opening the link starts one) could read the empty library
+and remove the old account's feeds and saved items, and the Instapaper sync could remove them at
+Instapaper. Now the device remembers the account it last synced with and does the whole switch in
+one step before the first sync (`docs/account.md`, "Signing out and deleting"). Rejected: emptying
+the device on every sign-out (the library staying is documented and wanted), and asking "keep or
+replace?" at sign-in (a new text and choice in both apps; the owner can ask for it).
+
 ## 2026-12-04: Signing in to another account replaces the library on the device
 
 Opening a sign-in link for another address while signed in used to keep the library on the device

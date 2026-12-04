@@ -102,16 +102,25 @@ End-to-end encryption (a passphrase on every device) was considered and not chos
   Until December 2026 the library here was combined with the new account's, which copied one
   account's feeds and saved items into the other. Signing in while signed out still combines,
   unless the device was last signed in to another account (see below).
-- **Nothing of one account goes along to another** (web app, 2026-12-04; the Android app follows in
-  its own change). The browser remembers which account it was last signed in to (IndexedDB
-  `lastAccount`: the account id and address, kept after signing out, never synced). Signing in to
+- **Nothing of one account goes along to another** (both apps, 2026-12-04). The device remembers
+  which account it was last signed in to (web: IndexedDB `lastAccount`; Android: `last_id` and
+  `last_email` in the `account` DataStore file, never backed up: the account id and address, kept
+  after signing out, never synced). Signing in to
   another one, while signed in or after signing out, starts empty: the library, what was synced,
   the Instapaper connection (it stays connected in the account it belongs to), the people shared
   with, hidden words, newsletter names and import records, the articles kept for reading again, and
-  this browser's notifications. The old device key is signed out. Theme, reader style and list view
+  this device's notifications. The old device key is signed out. Theme, reader style and list view
   stay. The same account again, a new account with the same address (after Delete synced data), and
-  a browser that never had an account still combine. Other open tabs load again when the account
+  a device that never had an account still combine. Other open tabs load again when the account
   changes in one.
+- **On Android** (`sync/AccountSwitch.kt`, `SyncManager.settle`) the switch is one step before the
+  first sync with the new account, in this order: Instapaper is disconnected here only and what was
+  synced with it forgotten (so emptying the library removes nothing at Instapaper), notifications
+  are turned off and the Firebase token forgotten, the kept articles are deleted, the library is
+  emptied, the personal settings and the last synced copy are forgotten. It runs under the sync
+  lock, so a sync that was running finishes with its own account first (before, it could read the
+  emptied library and remove the old account's feeds and saved items). The account is remembered
+  only afterwards, so a switch that was cut off (the app closed) is done again at the next start.
 - **A push address has one owner.** When a browser or phone registers its address with another
   account or device than before, the one before forgets it (`worker/src/share.ts`,
   `claimPushAddress`; the directory keeps only the account id and device hash under a hash of the

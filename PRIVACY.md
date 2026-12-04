@@ -86,8 +86,8 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   its own key, of which only a scrambled form (hash) is stored. Nothing is logged. Cloudflare sees
   your IP address, under Cloudflare's privacy policy. **Sign out** (Settings › Account) forgets this
   device's key; **Delete synced data** deletes the document, the records, the stored article texts and every device's key from the server
-  at once (your devices keep their own copy of the library). After signing out, the web app keeps in
-  the browser which account was signed in last (its code and your address), only to tell whether the
+  at once (your devices keep their own copy of the library). After signing out, the web app and the Android app keep
+  on the device (in the browser; on the phone in a file that is never backed up) which account was signed in last (its code and your address), only to tell whether the
   next sign-in is the same account: another account starts empty, so nothing of yours goes along.
 - **Instapaper (off unless you sign in).** Settings › Saved › Instapaper › Sign in opens Instapaper's own
   page in your browser, where you approve Reader; Reader never sees your Instapaper password.

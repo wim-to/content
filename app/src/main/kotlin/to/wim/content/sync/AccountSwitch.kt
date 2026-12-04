@@ -1,15 +1,61 @@
 package to.wim.content.sync
 
+/** An account as this device knows it: its id (the part of a device key before the dot) and its address. */
+data class AccountRef(
+    val id: String,
+    val email: String?,
+)
+
 /**
- * Signing in to another account while signed in (an emailed link for another address): the library
- * on this device belongs to the account it was signed in to, so it isn't carried into the new one.
- * A device key is "<account id>.<secret>"; a new key for the same account is not a switch.
+ * Whose library is on this device. What is here (the library, the Instapaper connection, the
+ * people shared with) belongs to the account this device last synced with, so it isn't carried
+ * into another one: not by an emailed link for another address while signed in, and not by signing
+ * out (or deleting the synced data) and signing in to another account. A device key is
+ * "<account id>.<secret>"; a new key for the same account is not a switch.
  */
 object AccountSwitch {
+    /** What a sync does first, for the account now signed in. */
+    enum class Step {
+        /** The same account as before: sync goes on from the last synced copy. */
+        Keep,
+
+        /** Just signed in to the account this device had, or its first: the library here is combined with the account's. */
+        Combine,
+
+        /** Another account than the one this device had: it starts empty and the account's library comes down. */
+        Replace,
+    }
+
     fun switches(
         before: String?,
         after: String?,
-    ): Boolean = before != null && after != null && accountIdOf(before) != accountIdOf(after)
+    ): Boolean = before != null && after != null && idOf(before) != idOf(after)
 
-    private fun accountIdOf(key: String): String = key.substringBefore('.')
+    fun idOf(key: String): String = key.substringBefore('.')
+
+    /**
+     * [last] is the account this device last synced with (kept through signing out; null when it
+     * never had one), [now] the one signed in, [keyChanged] whether the device key changed while
+     * the app runs (signed in, or a new link). The same address is the same person's account even
+     * with another id (signed in again after Delete synced data), so it still combines.
+     */
+    fun step(
+        last: AccountRef?,
+        now: AccountRef,
+        keyChanged: Boolean,
+    ): Step =
+        when {
+            last != null && !same(last, now) -> Step.Replace
+            keyChanged -> Step.Combine
+            else -> Step.Keep
+        }
+
+    private fun same(
+        a: AccountRef,
+        b: AccountRef,
+    ): Boolean {
+        if (a.id == b.id) return true
+        val first = a.email?.trim()?.lowercase().orEmpty()
+        return first.isNotEmpty() && first == b.email?.trim()?.lowercase()
+    }
 }
