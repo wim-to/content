@@ -205,7 +205,7 @@ async function sendEmail(env: Env, fetcher: Fetcher, to: string, link: string, k
     const answer = await fetcher(RESEND_URL, {
       method: "POST",
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: env.EMAIL_FROM ?? "Content <signin@resend.wimvandonck.be>", to: [to], subject, text, html }),
+      body: JSON.stringify({ from: env.EMAIL_FROM ?? "Content <hey@wim.to>", to: [to], subject, text, html }),
     });
     return answer.ok;
   } catch {
