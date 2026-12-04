@@ -2,6 +2,24 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-04: A share's notification has no picture
+
+Found in the full audit (C-2), and approved by the owner. The Android "shared with you" notification
+downloaded the first article's picture for its thumbnail as soon as the push arrived (see
+"Notifications show what was shared, silently", 2026-10-30). The picture's address comes from whoever
+shares, and anyone with an account who knows an address can share with it, so a sender could learn a
+phone's IP address, and when it was online, without the owner tapping anything. The notification is
+now text only (title, intro, sender, how many more): `SharedPreview` no longer reads a picture
+address and `PushNotifications` downloads nothing. The feed loader no longer puts the address in the
+Firebase message either (`previewData`), so phones with an older version of the app stop downloading
+it as soon as the feed loader is deployed, and Firebase no longer sees it. Pictures load as before
+once the app is open (the inbox and Saved lists). Rejected: loading the picture only for senders you
+have shared with (more to build, and the name of a sender isn't verified), and fetching it through
+the feed loader (it would download for every share).
+Parity: nothing to change in the web app or the extension. The browser's notification is a fixed
+text with the app's own icon (`web/public/sw.js`), its push carries no data, and the extension shows
+no notifications; so no share picture was loaded there before a click.
+
 ## 2026-12-04: The extension only fetches pages on the public web
 
 Found in the full audit. The extension fetched any https address the web app asked for, with the

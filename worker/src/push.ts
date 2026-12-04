@@ -49,11 +49,14 @@ export const fcmReady = (env: Env) => Boolean(env.FCM_SERVICE_ACCOUNT);
 /** Whether any notification can be sent. */
 export const anyPushReady = (env: Env) => pushReady(env) || fcmReady(env);
 
-/** What an Android notification shows of a share: the first article, who shared it, and how many. */
+/**
+ * What an Android notification shows of a share: the first article, who shared it, and how many.
+ * No picture: its address is the sender's choice, and a phone loading it for the notification would
+ * tell that server its IP address before anyone tapped anything.
+ */
 export interface SharePreview {
   title: string;
   intro: string;
-  imageUrl: string | null;
   from: string;
   count: number;
 }
@@ -61,21 +64,18 @@ export interface SharePreview {
 /** Firebase allows 4 KB of data per message; these keep a preview well within it. */
 const PREVIEW_TITLE = 150;
 const PREVIEW_INTRO = 300;
-const PREVIEW_IMAGE = 1000;
 
 /**
  * The preview as FCM data (strings only), cut to fit. Firebase refuses a message whose data uses one
  * of its own keys ("from", "notification", "message_type", "google…", "gcm…"), so the sender is "sender".
  */
 export function previewData(preview: SharePreview): Record<string, string> {
-  const data: Record<string, string> = {
+  return {
     title: preview.title.slice(0, PREVIEW_TITLE),
     intro: preview.intro.slice(0, PREVIEW_INTRO),
     sender: preview.from.slice(0, 100),
     count: String(preview.count),
   };
-  if (preview.imageUrl && preview.imageUrl.length <= PREVIEW_IMAGE) data.image = preview.imageUrl;
-  return data;
 }
 
 /** Pokes one device: "sent", "gone" (the address no longer works: forget it) or "failed". Only a phone gets the preview. */

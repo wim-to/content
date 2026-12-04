@@ -232,9 +232,9 @@ shortcuts on the phone; they go nowhere else.
 
 ## Background activity
 
-The app only downloads feeds and articles, and syncs, while you use it. The one exception is a
-notification you turned on: when one arrives, the phone downloads the shared article's picture for
-its thumbnail.
+The app only downloads feeds and articles, and syncs, while you use it. A notification you turned
+on downloads nothing: it shows the shared article's title, intro and sender as text, without its
+picture, so the picture's website learns nothing until you open the app.
 
 ## Permissions
 

@@ -257,7 +257,8 @@ describe("sharing with other Content users (#167)", () => {
       items: [{ url: "https://x.be/1", title: "One", imageUrl: "https://x.be/p.jpg", description: "Its intro." }, { url: "https://x.be/2" }],
       message: "Look",
     })!;
-    expect(previewOf(share)).toEqual({ title: "One", intro: "Its intro.", imageUrl: "https://x.be/p.jpg", from: "a@x.be", count: 2 });
+    // The first article has a picture (https://x.be/p.jpg); the notification's preview leaves it out.
+    expect(previewOf(share)).toEqual({ title: "One", intro: "Its intro.", from: "a@x.be", count: 2 });
     // Without an intro, the message stands in.
     expect(previewOf({ ...share, items: [{ ...share.items[0], description: "" }] }).intro).toBe("Look");
   });

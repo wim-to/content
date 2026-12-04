@@ -184,7 +184,7 @@ export function shareOf(body: Record<string, unknown>): { to: string; from: { em
 /** What a phone's notification shows of a share: the first article, its intro (or the message), who shared it. */
 export function previewOf(message: NonNullable<ReturnType<typeof shareOf>>): SharePreview {
   const first = message.items[0];
-  return { title: first.title, intro: first.description || message.message || "", imageUrl: first.imageUrl, from: message.from.name || message.from.email, count: message.items.length };
+  return { title: first.title, intro: first.description || message.message || "", from: message.from.name || message.from.email, count: message.items.length };
 }
 
 /** Pokes every device of the receiver (#235); addresses that no longer work are forgotten. Never fails the share. */
