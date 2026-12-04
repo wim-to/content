@@ -33,7 +33,18 @@ Details of each finding (what happens, how it is reached, evidence) are in `docs
 
 # Visual pass
 
-Not done yet.
+Web app at 360, 820 and 1440 px, light and dark, English, Dutch and German (Playwright, sample library, no backend), and the Android app (101 emulator screenshots on `main`, six languages).
+
+| id | what | severity | status |
+| --- | --- | --- | --- |
+| CV-1 | Web: a long word in an article title was cut off at the card edge. | Medium | FIXED |
+| CV-2 | Web, German, 360 px: the label "Ansicht" was squeezed to "Ans" by its control. The control now moves under the label. | Medium | FIXED |
+| X2 | Android: in Search, the line under "Nothing found" was hidden behind the keyboard. | Medium | FIXED |
+| X1 | Android, light theme: a slightly lighter band under the bottom bar (the system's scrim for the navigation bar). Left alone: it protects the three-button navigation. | Low | OPEN |
+| CV-3 | Web, German: alert text squeezed beside its button. | Low | OPEN |
+| CV-4 | Web: red text on the page tone is 4.38:1 (computed). | Low | SUSPECTED |
+
+Also found while re-running the gate: the new extension test broke `npm run build` (missing Node types in that file); fixed. Not judged: screens with a real account and feeds, the sepia reader theme, widgets and notifications.
 
 # Verified sound
 
