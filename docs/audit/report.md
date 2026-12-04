@@ -1,0 +1,77 @@
+Full audit of Content, 2026-12-04. Areas: functional bugs, visual bugs, architecture, account and data security.
+
+# Counts
+
+| Severity | Found | Fixed | Open or proposal |
+| --- | --- | --- | --- |
+| Critical | 0 | 0 | 0 |
+| High | 0 | 0 | 0 |
+| Medium | 2 | 1 | 1 |
+| Low | 8 | 0 | 8 |
+
+# Findings
+
+Details of each finding (what happens, how it is reached, evidence) are in `docs/audit/findings.md`.
+
+| Id | Title | Severity | Evidence | Status | Note |
+| --- | --- | --- | --- | --- | --- |
+| C-1 | Extension fetches any https URL (incl. IPs/intranet) with all of the browser's cookies, for links taken from feed items | Medium | CONFIRMED (code path) | **FIXED** | test added (web/test/extensionBackground.test.ts) |
+| C-2 | Unsolicited shares: sender-controlled title/image/from-name go straight into the recipient's Saved; Android push fetches sender's image URL with no tap | Medium | CONFIRMED (code path) | **PROPOSAL** | Sharing stays as it is on your word; the new part is the picture fetched without a tap, see proposals |
+| C-3 | Inbox flood evicts real shares; no per-account storage cap (rows, texts) | Low | SUSPECTED | **OPEN** | Low: not fixed in this audit |
+| C-4 | Device key in WebSocket URL query | Low | CONFIRMED | **OPEN** | Low: not fixed in this audit |
+| C-5 | Web Push endpoint is any public https host; worker POSTs a VAPID JWT to it | Low | CONFIRMED | **OPEN** | Low: not fixed in this audit |
+| C-6 | dompurify 3.4.17 has 2 advisories (SAFE_FOR_TEMPLATES only, not used) | Low | CONFIRMED | **OPEN** | Low: not fixed in this audit |
+| C-7 | Android feed/page fetch has no private/IP/localhost host check, worker and extension differ too | Low | CONFIRMED | **OPEN** | Low: not fixed in this audit |
+| C-8 | Proxy cache key ignores Accept / Accept-Language (cacheEverything) | Low | SUSPECTED | **OPEN** | Low: not fixed in this audit |
+| C-9 | Android FeedFetcher has per-read timeout only (slow trickle never ends) | Low | SUSPECTED | **OPEN** | Low: not fixed in this audit |
+| C-10 | Newsletter feed/email GET has no rate limit; mail to random codes creates DOs | Low | SUSPECTED | **OPEN** | Low: not fixed in this audit |
+
+# Proposals
+
+- **C-2, a share's picture is downloaded before you tap anything (Android notification).** Anyone with an account who knows your address can send you an item; the notification then loads the sender's picture address, which tells that server your IP address. Proposed: show the notification without the picture, or load pictures only for senders you have shared with. You decided earlier to leave sharing as it is, so this is yours to weigh.
+- **C-7, the Android app's own fetcher has no check on private addresses** (the server and now the extension have it). Proposed: the same host rules in `FeedDiscovery`/`FeedFetcher`. Low, and it would stop feeds on a home network from loading, so it is your call.
+
+# Visual pass
+
+Web app at 360, 820 and 1440 px, light and dark, English, Dutch and German (Playwright, sample library, no backend), and the Android app (101 emulator screenshots on `main`, six languages).
+
+| id | what | severity | status |
+| --- | --- | --- | --- |
+| CV-1 | Web: a long word in an article title was cut off at the card edge. | Medium | FIXED |
+| CV-2 | Web, German, 360 px: the label "Ansicht" was squeezed to "Ans" by its control. The control now moves under the label. | Medium | FIXED |
+| X2 | Android: in Search, the line under "Nothing found" was hidden behind the keyboard. | Medium | FIXED |
+| X1 | Android, light theme: a slightly lighter band under the bottom bar (the system's scrim for the navigation bar). Left alone: it protects the three-button navigation. | Low | OPEN |
+| CV-3 | Web, German: alert text squeezed beside its button. | Low | OPEN |
+| CV-4 | Web: red text on the page tone is 4.38:1 (computed). | Low | SUSPECTED |
+
+Also found while re-running the gate: the new extension test broke `npm run build` (missing Node types in that file); fixed. Not judged: screens with a real account and feeds, the sepia reader theme, widgets and notifications.
+
+# Verified sound
+
+- Account/sync IDOR: every external route derives account id and secret only from the device key, DO chosen by idFromName(accountId), `knows` checked for every route (read/write/items/texts/live/signout/delete/inbox/push/newsletters); internal routes not reachable (routeOf whitelist). Device secret stored as SHA-256 only; rows/docs/texts/inbox/push encrypted with AAD binding account+id+version.
+- Sign-in links: HMAC token in URL fragment, 30 min, single use via directory DO, link origin from WEB_APP_ORIGIN (no Host injection); address-add conflicts return 409; deleted accounts release addresses.
+- Share: sender address verified against directory; recipient deleted-account check.
+- SSRF (worker): https/443 only, no credentials, IP literals (URL parser normalises hex/octal/decimal forms) and local suffixes refused, each redirect re-checked, size/type limits, Origin required so the proxy cannot be opened as a top-level page. DNS rebinding not testable here; Workers cannot reach private ranges.
+- Instapaper forward: path regex allow-list (\d+ only), token never follows redirects, /instapaper/text needs a Content device key (#453).
+- Newsletter page: CSP sandbox + default-src none; tokens HMAC, separate email token; feed token checked before touching the DO.
+- Web XSS: DOMPurify then DOM post-processing; probe of 14 payloads (svg/mathml/mXSS/template/iframe srcdoc/javascript: links/data: img/form/meta/base/noscript) all neutralised (/tmp/xss/probe.test.ts). class/id forbidden so a hostile `data-player` attribute cannot match `a.embed[data-player]`. CSP script-src 'self', frame-ancestors none. Stored texts and shared items pass through sanitizeArticle on display.
+- Extractor runs on DOMParser documents (inert); Android extractor WebView has blockNetworkLoads, no file access, shouldOverrideUrlLoading true.
+- Android: exports limited to MainActivity, share aliases, AddFeedFromShare; services unexported; openLink allows http/https/mailto only; no FileProvider, no addJavascriptInterface; backup rules exclude tokens/cookies; minSdk 31 so data_extraction_rules apply; PendingIntent for custom tab is mutable but explicit.
+- Account switch: web startEmpty and Android AccountSwitch clear library, Instapaper, recipients, texts and sign out the old device key.
+- Instapaper OAuth state checked on web (sessionStorage) and Android (PENDING_STATE).
+- Date parsing and sync row (de)serialisation match between web and Android; i18n complete in all languages; Playwright renders (320, 900, 2560 px, light/dark) show no overflow (docs/audit/screens).
+- Git history: no key-like secrets found.
+- Not checked: Android runtime behaviour (process death, rotation), ArticleBlocks/Compose rendering, real Cloudflare DNS behaviour, defuddle's index.full.js global-document use.
+
+# Residual risks
+
+Android was not built or run here. DNS rebinding against the real feed loader could not be checked. dompurify has two advisories that do not apply to how it is used (C-6).
+
+# Gates, baseline and final
+
+| Gate | Baseline | Final |
+| --- | --- | --- |
+| Web `npm test` | 410 pass | 413 pass |
+| Web lint | clean | clean |
+| Worker `npm test` | 138 pass | 138 pass (untouched) |
+| Android tests and lint | green on main (CI) | CI on this pull request |

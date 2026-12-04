@@ -2,6 +2,18 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-04: The extension only fetches pages on the public web
+
+Found in the full audit. The extension fetched any https address the web app asked for, with the
+browser's cookies. The address is an article's link, and that comes from its feed, so a feed could
+point the browser at a router, an intranet page or an address by number. The feed loader already
+refused those (`checkTarget` in `worker/src/index.ts`); the extension now applies the same rules
+(`allowed` in `extension/background.js`: https on port 443, a name with a dot, no `localhost`,
+`.local`, `.internal`, no numbers) and doesn't pass on a page that a redirect took outside them.
+Sites on the public web, paywalls included, load as before. Rejected: asking per site, which would
+make the extension pointless for the feeds it exists for. Not done: the same check in the Android
+app's own fetcher, which is left for the owner to decide (`docs/audit/report.md`).
+
 ## 2026-12-04: Nothing of one account goes along to another (web app and server)
 
 The owner asked for a check that data can't unintentionally end up in another account, after a

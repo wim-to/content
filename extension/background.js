@@ -8,13 +8,26 @@
 const MAX_BYTES = 10 * 1024 * 1024;
 const TIMEOUT_MS = 30000;
 
-/** True for an address the extension may fetch: https only. */
+/**
+ * True for an address the extension may fetch: an https page on the public web, by name. The same
+ * rules as the feed loader (worker/src/index.ts, checkTarget): an article's link comes from its
+ * feed, and a feed must not be able to point this browser, with its cookies, at a router, a
+ * company intranet or a program on this computer.
+ */
 function allowed(url) {
+  let parsed;
   try {
-    return new URL(url).protocol === "https:";
+    parsed = new URL(url);
   } catch {
     return false;
   }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) return false;
+  if (parsed.port && parsed.port !== "443") return false;
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return false;
+  // Addresses by number (IPv4 or IPv6) and names without a dot are refused: pages have names.
+  if (/^[\d.]+$/.test(host) || host.startsWith("[") || !host.includes(".")) return false;
+  return true;
 }
 
 async function load(url) {
@@ -23,6 +36,8 @@ async function load(url) {
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const response = await fetch(url, { credentials: "include", redirect: "follow", signal: controller.signal });
+    // A redirect that left the public web: what came back is not passed on.
+    if (response.url && !allowed(response.url)) return { ok: false, problem: "notAllowed" };
     if (!response.ok) return { ok: false, problem: response.status === 404 || response.status === 410 ? "notFound" : "server" };
     const buffer = await response.arrayBuffer();
     if (buffer.byteLength > MAX_BYTES) return { ok: false, problem: "tooLarge" };

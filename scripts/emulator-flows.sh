@@ -208,6 +208,8 @@ check_tap open "Search articles"
 check_text start "Search your feeds" 10
 check_type typed "hello"
 check_text nothing "Nothing found" 10
+# The line under "Nothing found" stays above the keyboard.
+check_text nothing-line "No article contains" 5
 check_tap back "Back"
 check_text welcome "Welcome to Content" 10
 
