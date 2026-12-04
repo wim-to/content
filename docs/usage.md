@@ -169,7 +169,9 @@ for the first time combines its feeds with the account's and takes the settings 
 **Signing in:** Settings › **Account**: type your email address and tap **Email me a sign-in link**.
 Open the link in that email on the same phone (it opens Content) or in the same browser. A link
 works once, for 30 minutes. No password. Your Gravatar picture shows next to your address, and your Gravatar name above it (#234; also the name people see on what you share with them), if you
-have one. **Add an email address** adds a second address to the same library. Instapaper is only a
+have one. Opening a sign-in link for another address while you are signed in switches to that
+account: the library on this phone or browser is replaced by that account's (a new account starts
+empty), and the account you were in keeps its own. **Add an email address** adds a second address to the same library. Instapaper is only a
 connected service (#215), not a way to sign in (Settings › Saved › Instapaper): connecting or
 disconnecting it doesn't sign you in or out.
 

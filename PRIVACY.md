@@ -41,7 +41,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   the same website the article itself comes from.
 - **Signing in with your email address (#166).** Settings › Account › Email me a sign-in link
   sends the address you type to the owner's feed loader, which emails you a link through Resend
-  (resend.com, from resend.wimvandonck.be), under Resend's privacy policy: Resend sees the address
+  (resend.com, from hey@wim.to), under Resend's privacy policy: Resend sees the address
   and the email. The link works once, for 30 minutes. The feed loader doesn't store the address:
   it keeps only a scrambled code of it (HMAC, with a secret only the feed loader has) to find your
   account, and the ids of used links. The app keeps the address on your device, to show it and
