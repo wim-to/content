@@ -2,6 +2,17 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-04: No shared DESIGN.md; this app's decisions stay in this app
+
+`DESIGN.md` was a copy of design rules shared with the sibling apps, and choices made while
+working on one app ended up as rules for all of them without the owner noticing. It is removed.
+This app's own design choices are in `docs/design.md`; everything else follows Material 3 (the
+`material-design-3-ui` skill). `CLAUDE.md` gained "Decisions stay in this repository": a choice
+made for this app is never copied into the template or another app, or written down as a rule
+for all apps, unless the owner asks for exactly that. The shared wording table moved into
+`CLAUDE.md`. Rejected: keeping a shared design file (it turned one app's choices into rules for
+every app).
+
 ## 2026-12-03: Emulator tests for the Android app, started by hand when a change needs them
 
 Planner's swipe fixes passed every unit test and still failed on the phone; an emulator in CI
@@ -50,6 +61,8 @@ that says the site blocks the loader and points to the extension; other failures
 Web only: the Android app loads feeds from the phone itself and has no feed loader to be blocked.
 
 ## 2026-11-22: Icons: same padding in every app, white background, white details; colour scheme follows the icon
+
+_Replaced on 2026-12-04: the shared DESIGN.md was removed; see that entry. Kept for history, not as a rule._
 
 The owner approved one icon direction for all apps. Content's C is unchanged, but it now sits in a
 group scaled 1.0936 around the middle (launcher foreground and themed layer), so its furthest point
@@ -506,6 +519,8 @@ on screen), with no history.
   sign-in), so there is nothing to wait for there.
 
 ## 2026-11-08: The line round the cookie comes back at the end of the list; bigger empty-page cookies
+
+_Replaced on 2026-12-04: the shared DESIGN.md was removed; see that entry. Kept for history, not as a rule._
 
 Owner's choice from mockups: the outline effect of the old pull past the end (a `primary` line
 running round the cookie, then it fills and pops) comes back, driven by scrolling into All caught up
@@ -1251,6 +1266,8 @@ parity; that was a miss):
   `menuFeeds`, `toggleFeed`, `withTopic`, all tested.
 
 ## 2026-11-01: Tabs, one +, one Search row, Settings as pages
+
+_Replaced on 2026-12-04: the shared DESIGN.md was removed; see that entry. Kept for history, not as a rule._
 
 At the owner's request (Android; the web app followed in the next entry):
 - **Tabs replace the state chip** (#205): Feeds has **Unread** and **Read** (only the articles
@@ -2982,6 +2999,8 @@ The ☰ drawer and the web app's sidebar opened with a generated mark (a plain f
 
 ## 2026-10-17: One way to reorder, shared with the sibling apps
 
+_Replaced on 2026-12-04: the shared DESIGN.md was removed; see that entry. Kept for history, not as a rule._
+
 A design review of the sibling apps found four ways to put a list in order. The rule is now shared (`DESIGN.md`, "Reordering"): a drag handle at the end of each row, from `ui/theme/Reorder.kt`, which every app copies. Reader's feeds and folders already worked that way; the Instapaper folders on Manage feeds and folders had up and down arrows and now have the same handle (screen readers keep Move up and Move down). The article lists and Manage feeds and folders keep a readable width (640dp, `Layout.kt`) on tablets and in landscape, as the shared rule asks. Rejected: keeping the arrows for the short Instapaper list (two ways to do the same thing on one page).
 
 ## 2026-10-17: Instapaper lives in the reader's own navigation
@@ -3166,9 +3185,13 @@ what a small splitter does).
 
 ## 2026-10-17: Less help text
 
+_Replaced on 2026-12-04: the shared DESIGN.md was removed; see that entry. Kept for history, not as a rule._
+
 The owner found the app over-explanatory; the shared rule is in `DESIGN.md` ("Wording"): help text only says what the screen can't. Removed: the paragraph above the Save and Share rows, the sentence above the address field in Add feed, and the subtitle under "Mark as read on scroll". Shortened: the feeds-screen hints (only the non-obvious "drag a feed onto a folder" stays), the OPML hint, the sync, images, auto-dark and Instapaper summaries, the caught-up text and the Dynamic color line. The web app's sync summary matches. Kept: consequences, privacy notes and setup steps. Rejected: removing every hint (the remaining ones say something the screen doesn't).
 
 ## 2026-10-16: Shared empty state on Android, same layout on the web
+
+_Replaced on 2026-12-04: the shared DESIGN.md was removed; see that entry. Kept for history, not as a rule._
 
 A Material 3 audit of the sibling apps found empty screens drawn differently in each app. Here the empty list's feed icon never showed: it was 48dp tall with 48dp of padding inside, which left nothing to draw. Android now uses the shared `ui/theme/EmptyState.kt` (`DESIGN.md`, "Empty and setup states"): an icon in a circle that fits the state (feed, all read, article), a title, one sentence and buttons. The web app's `Empty` got the same icon circle, and its empty list without the Unread filter now says "No articles yet" instead of "All caught up". "Show all articles" became "Show all", as on the web. Rejected: fixing only the padding (the three empty states would still differ between the apps).
 
@@ -3252,6 +3275,8 @@ filter for the content sits below them. Rejected: putting Unread | All in the ap
 don't fit next to a long title) and above the tabs (it would split the tabs from the app bar).
 
 ## 2026-10-16: Material 3 audit: settings list, folder tabs, normal-sized Unread | All
+
+_Replaced on 2026-12-04: the shared DESIGN.md was removed; see that entry. Kept for history, not as a rule._
 
 An audit against Material 3 (owner's request) changed three things. Settings are one list with
 section headers instead of collapsed cards, from the shared `SettingsKit.kt` (see the template's
@@ -3410,6 +3435,8 @@ dot (owner's pick "T3" from mockups).
 
 ## 2026-10-15: Settings screens make room for the keyboard
 
+_Replaced on 2026-12-04: the shared DESIGN.md was removed; see that entry. Kept for history, not as a rule._
+
 The app targets Android 15+ and draws edge to edge, so the system no longer shrinks the screen when the keyboard opens. `SettingsScaffold` (shared design kit, same change in every app) now adds the keyboard to its content insets, so a focused text field scrolls into view instead of hiding behind the keyboard. Rejected: opting out of edge-to-edge (not possible for apps targeting Android 15+).
 
 ## 2026-10-15: Import from Inoreader through its OPML export
@@ -3421,6 +3448,8 @@ secret), an OAuth sign-in screen and inoreader.com as a new network destination.
 read and starred states are not imported, only the feeds.
 
 ## 2026-10-15: Icon without a box
+
+_Replaced on 2026-12-04: the shared DESIGN.md was removed; see that entry. Kept for history, not as a rule._
 
 The owner chose the feed symbol on its own, with the blue gradient, over the first design (a
 gradient rounded square with a white symbol inside), after comparing mockups, drawn with the proportions of the
@@ -3492,6 +3521,8 @@ the master copy in the template should mention the exception.
 The owner can't review code and can't always test a pull request on the device right away, so pull requests waited for a manual test that adds little over CI. Green CI (unit tests, lint, builds) is now enough to merge; the owner tests afterwards with the steps from the pull request and always before a release, and problems are fixed in a new pull request. Merging to `main` does not reach users: releases stay manual. Rejected: keeping the phone test as a merge gate (pull requests pile up and go stale).
 
 ## 2026-10-14: Shared design rules have their master copy in the template
+
+_Replaced on 2026-12-04: the shared DESIGN.md was removed; see that entry. Kept for history, not as a rule._
 
 `DESIGN.md` was kept identical in the three sibling apps by hand, with no single place to start a change, and the copies had drifted (Snoozer was missing the Loading section; the Tracker for Simkl icon row was out of date in two apps). The android-app template (`wimvdon/android-app`) now holds the master copy; each app keeps a full copy so Claude sessions can read the rules without opening another repository, and only its "This app" section is its own. Rejected: keeping the file only in the template (sessions in an app would have to fetch it every time) and a shared library for the design kit (a new dependency and more setup than three small apps need). The design kit files (`ui/theme/`) stay in the apps.
 

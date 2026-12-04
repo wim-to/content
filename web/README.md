@@ -6,7 +6,7 @@ synced through the Reader account that signing in with Instapaper opens (see
 in the browser and keeps its data there (IndexedDB).
 
 - Design: shadcn/ui style (Radix primitives with Tailwind), themed with the app's colours
-  (`DESIGN.md`, "Other platforms"). Three panes on wide screens; one at a time on phones.
+  (`docs/design.md`, "Other platforms"). Three panes on wide screens; one at a time on phones.
 - Feeds and article pages load through the feed loader in `../worker/` (browsers block most
   feeds otherwise). Pictures load directly.
 - Full articles for feeds that send a summary or a teaser use Defuddle

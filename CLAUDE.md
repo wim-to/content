@@ -57,7 +57,7 @@ Secrets, keystores (`*.jks`, `*.keystore`), `keystore.properties`, passwords or 
 - **All user-visible text goes in `app/src/main/res/values/strings.xml`**, never hard-coded. In
   Compose, read strings with `stringResource` or `LocalResources`, not `LocalContext`.
   Add the translation to **every** `values-xx/strings.xml` (currently: `nl`, `fr`, `de`, `es`, `it`),
-  using the shared wording in `DESIGN.md`.
+  using the wording table below.
 - Dependency versions live only in `gradle/libs.versions.toml`.
 - Versions are automatic (git tags / release workflow). Don't edit `versionName`/`versionCode`.
 
@@ -83,8 +83,8 @@ Secrets, keystores (`*.jks`, `*.keystore`), `keystore.properties`, passwords or 
   (icon, seed blue, wording), never what they *look like*. "As on Android" in a web change means the
   same behaviour, not the same widget.
 - **Android UI work** (new screens, changes, reviews): use the `material-design-3-ui` skill in
-  `.claude/skills/` together with `DESIGN.md`; where they differ, `DESIGN.md` (the owner's
-  choices) wins.
+  `.claude/skills/` together with `docs/design.md`; where they differ, `docs/design.md` (the
+  owner's choices) wins.
 - **Web UI work: no Material on the web.** Build from the parts in `web/src/components/ui/` and
   shadcn/ui's look. Never use the Material skill there, and never bring in Material's components,
   shapes, colour roles or motion: no filled tonal buttons, pill-shaped (`rounded-full`) buttons or
@@ -92,7 +92,7 @@ Secrets, keystores (`*.jks`, `*.keystore`), `keystore.properties`, passwords or 
   navigation item, a round 56 px search bar, snackbars, floating action buttons or floating
   toolbars, text buttons in `primary` for Cancel or Done, `primary` section headings, a tinted
   `accent`, 12–28 px corners, Expressive shapes or bouncy springs. Their shadcn counterparts are
-  listed in `DESIGN.md`, "Other platforms". A feature that needs a new kind of part on the web takes
+  listed in `docs/design.md`, "Other platforms". A feature that needs a new kind of part on the web takes
   shadcn/ui's version of it (or its nearest look), and says so in the pull request.
 
 ## Keep docs in sync
@@ -101,11 +101,56 @@ Secrets, keystores (`*.jks`, `*.keystore`), `keystore.properties`, passwords or 
   `docs/decisions.md`.
 - Structure: `docs/structure.md`. Design and flow: `docs/architecture.md`. What is tested and how:
   `docs/testing.md`. User guide: `docs/usage.md`. Building and releasing: `docs/installation.md`.
-- `DESIGN.md`: only its "This app" section belongs to this repository. The other sections are
-  copied from the master copy in the android-app template (`wimvdon/android-app`): change a
-  shared rule there first, then copy it unchanged to every app (Tracker for Simkl, Time Tracker
-  for Notion, Snoozer, Reader). The design kit in `ui/theme/` (all files except `Theme.kt`)
-  is identical in every app apart from the package line.
+- Look and feel: follow Material 3 (the `material-design-3-ui` skill) and this app's own choices in
+  `docs/design.md`.
+
+## Shared wording
+
+Shared settings and actions use the same words in every app and language (strings are kept in
+English, Dutch, German, French, Spanish and Italian).
+
+| Meaning | en | nl | de | fr | es | it |
+| --- | --- | --- | --- | --- | --- | --- |
+| Theme: follow the device | System | Systeem | System | Système | Sistema | Sistema |
+| Theme: light / dark | Light / Dark | Licht / Donker | Hell / Dunkel | Clair / Sombre | Claro / Oscuro | Chiaro / Scuro |
+| Settings section | Appearance | Weergave | Darstellung | Apparence | Apariencia | Aspetto |
+| Wallpaper colours | Dynamic color | Dynamische kleuren | Dynamische Farben | Couleurs dynamiques | Color dinámico | Colori dinamici |
+| Back | Back | Terug | Zurück | Retour | Atrás | Indietro |
+| Cancel / Save | Cancel / Save | Annuleren / Opslaan | Abbrechen / Speichern | Annuler / Enregistrer | Cancelar / Guardar | Annulla / Salva |
+| Clear | Clear | Wissen | Löschen | Effacer | Borrar | Cancella |
+| Retry | Retry | Opnieuw proberen | Wiederholen | Réessayer | Reintentar | Riprova |
+| Dynamic color, supporting text | Use colors from your wallpaper | Kleuren van je achtergrond gebruiken | Farben deines Hintergrundbilds verwenden | Utiliser les couleurs du fond d’écran | Usar los colores del fondo de pantalla | Usa i colori dello sfondo |
+| Go to settings | Open settings | Naar instellingen | Zu den Einstellungen | Ouvrir les paramètres | Abrir ajustes | Apri impostazioni |
+| Setup needed (Notion apps) | Connect to Notion | Verbind met Notion | Mit Notion verbinden | Connexion à Notion | Conéctate a Notion | Collegati a Notion |
+| Close a dialog that only shows something | Close | Sluiten | Schließen | Fermer | Cerrar | Chiudi |
+| Finish an editing mode | Done | Klaar | Fertig | OK | Listo | Fine |
+| Leave an account | Sign out | Uitloggen | Abmelden | Se déconnecter | Cerrar sesión | Esci |
+| Screen reader: reorder handle | Reorder | Volgorde wijzigen | Neu anordnen | Réorganiser | Reordenar | Riordina |
+| Screen reader: move a row | Move up / Move down | Omhoog / Omlaag | Nach oben / Nach unten | Monter / Descendre | Subir / Bajar | Sposta su / Sposta giù |
+
+- Prefer the shortest clear wording ("System", not "Follow device (Auto)").
+- American spelling in English ("color").
+- Address the user informally in Dutch, German, Spanish and Italian (je, du, tú, tu) and with
+  "vous" in French.
+- Labels and buttons in sentence case.
+- Help text only says what the screen doesn't: a consequence ("Your SIMKL lists stay as they
+  are"), where data goes, or a term people may not know. It never restates a label ("Hide
+  specials" needs no "Leave out special episodes"), describes a standard control (drag handles,
+  switches, tapping a row) or explains why the app was built this way. One sentence where
+  possible; longer setup steps go in an `ExpandableSetting` or the user guide.
+- Buttons name the action as briefly as the language allows; drop "mark as", "markeren als",
+  "als … markieren" and the like when the screen already makes it clear ("Gezien", not
+  "Markeren als gezien").
+
+## Decisions stay in this repository
+A choice made for this app (a look, a component, a rule) applies to this app only.
+- Never copy it into the template (`wimvdon/android-app`) or another app's repository, and
+  never write it down as a rule for "all apps" or "every app", unless the owner asks for exactly
+  that in their own words.
+- When a change looks useful for other apps, say so in the pull request description and let the
+  owner decide.
+- In the template itself, change only what the owner asks for. Apps made from the template
+  later get it; existing apps don't, unless the owner asks.
 
 ## Releasing (only when the owner asks)
 Actions → Release → Run workflow on `main` → choose `patch`, `minor` or `major`.

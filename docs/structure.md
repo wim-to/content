@@ -13,7 +13,6 @@ rss-reader/
 │       ├── emulator.yml              Emulator tests: the debug APK on an Android emulator (started by hand only)
 │       └── release.yml               Release rules → verify signing key → build APK → publish GitHub Release
 ├── CLAUDE.md                         Rules for Claude Code sessions
-├── DESIGN.md                         Design language shared with the sibling apps
 ├── PRIVACY.md                        Privacy policy
 ├── README.md
 ├── docs/                             This documentation
