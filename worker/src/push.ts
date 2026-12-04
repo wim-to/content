@@ -22,6 +22,11 @@ type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
 export type PushTarget = { kind: "web"; endpoint: string } | { kind: "fcm"; token: string };
 
+/** The address itself: a browser's endpoint or a phone's token. One browser or phone has one. */
+export function pushAddressOf(target: PushTarget): string {
+  return target.kind === "web" ? target.endpoint : target.token;
+}
+
 /** How long a push service keeps a poke for a device that is offline. */
 const TTL_SECONDS = 24 * 60 * 60;
 

@@ -2,6 +2,32 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-04: Nothing of one account goes along to another (web app and server)
+
+The owner asked for a check that data can't unintentionally end up in another account, after a
+library was combined into a second account (see "Signing in to another account replaces the library
+on the device" below). That fix only covered a sign-in link opened while signed in. Still open were:
+signing out (or Delete synced data) and then signing in as someone else, which combined the library
+left in the browser with the new account; the Instapaper connection and the synced personal settings
+(people shared with, hidden words, newsletter names, imports), which a switch left in place and the
+first sync then wrote into the new account when it had none; and the push address, which stayed
+registered with the old account, so a share for that account could show up for the next one.
+
+The web app now remembers the account it was last signed in to (`lastAccount`, this browser only)
+and starts empty whenever another one signs in (`belongsToAnother`, `startEmpty`); it signs the old
+device key out and drops the browser's push subscription, and other tabs load again. The same
+account, a new account with the same address and a browser that never had an account still combine,
+so nobody loses feeds added before signing in. On the server a push address has one owner (the one
+before forgets it), a device that drops off the list loses its address, an address whose account was
+deleted counts as having none for sharing, and an add-address link of a deleted account is refused.
+
+Parity exception, named as the rules ask: the Android app gets the same client rules in its own pull
+request (its audit and release are done separately), so for a short while only the web app has them.
+The server part covers both. Rejected: emptying the library on every sign-out (people sign out and
+in again with the same address and would lose unsynced changes and wait for a full download) and
+keying everything in the browser by account (a second copy of every store, for a case that starting
+empty covers).
+
 ## 2026-12-04: A row that is too large no longer stops all syncing
 
 The account refused a whole save (`400`) when one row had a key over 2,048 characters or data over

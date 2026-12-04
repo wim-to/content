@@ -341,6 +341,31 @@ export function switchesAccount(before: string | null | undefined, after: string
   return Boolean(before && after && before.split(".")[0] !== after.split(".")[0]);
 }
 
+/** The account this browser last signed in to (kept in this browser only): what the browser holds belongs to that one. */
+export interface LastAccount {
+  id: string;
+  email: string | null;
+}
+
+export function lastAccountOf(session: AccountSession): LastAccount {
+  return { id: session.key.split(".")[0], email: session.email };
+}
+
+/**
+ * Whether what this browser holds belongs to another account than `after`, the one signing in, so it
+ * must not be combined with it. Signed in (`before`): another account id. Signed out: `last`, the
+ * account that was signed in here before, is another one (another id and another email address, so
+ * someone who deleted their account data and signs in again keeps what is here). A browser that
+ * never had an account (`last` empty) holds nobody else's library: that one is combined.
+ */
+export function belongsToAnother(before: string | null | undefined, last: LastAccount | null | undefined, after: AccountSession): boolean {
+  if (before) return switchesAccount(before, after.key);
+  if (!last?.id) return false;
+  if (last.id === after.key.split(".")[0]) return false;
+  const email = (e: string | null) => e?.trim().toLowerCase() || null;
+  return !(email(last.email) && email(last.email) === email(after.email));
+}
+
 /** The token of an emailed link's address part ("#token=..."), or null. */
 export function emailLinkToken(hash: string): string | null {
   const params = new URLSearchParams(hash.replace(/^#/, ""));

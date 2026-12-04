@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AccountClient, liveUrl, retryDelay, SyncError, versionOf } from "../src/lib/account";
+import { AccountClient, belongsToAnother, lastAccountOf, liveUrl, retryDelay, SyncError, versionOf } from "../src/lib/account";
 import * as S from "../src/lib/sync";
 
 const BASE = "https://worker.example";
@@ -139,5 +139,36 @@ describe("syncRound", () => {
   it("refuses a document from a newer version", async () => {
     const { target } = account({ version: 1, text: '{"format":"rss-reader-sync","version":99}' });
     await expect(S.syncRound(target, null, () => doc())).rejects.toMatchObject({ problem: "unreadableFile" });
+  });
+});
+
+describe("belongsToAnother", () => {
+  const a = { key: "aaaa.secret1", email: "a@example.com" };
+  const b = { key: "bbbb.secret2", email: "b@example.com" };
+
+  it("signed in: only another account's link", () => {
+    expect(belongsToAnother(a.key, lastAccountOf(a), b)).toBe(true);
+    expect(belongsToAnother(a.key, lastAccountOf(a), { key: "aaaa.other", email: "a@example.com" })).toBe(false);
+  });
+
+  it("signed out: another account than the one before starts empty", () => {
+    expect(belongsToAnother(null, lastAccountOf(a), b)).toBe(true);
+  });
+
+  it("signed out: the same account again keeps what is here", () => {
+    expect(belongsToAnother(null, lastAccountOf(a), { key: "aaaa.new", email: "a@example.com" })).toBe(false);
+  });
+
+  it("signed out: a new account with the same address (after deleting the data) keeps what is here", () => {
+    expect(belongsToAnother(null, lastAccountOf(a), { key: "cccc.new", email: " A@Example.com" })).toBe(false);
+  });
+
+  it("signed out: without addresses, another id is another account", () => {
+    expect(belongsToAnother(null, { id: "aaaa", email: null }, { key: "cccc.new", email: null })).toBe(true);
+  });
+
+  it("a browser that never had an account combines", () => {
+    expect(belongsToAnother(null, undefined, b)).toBe(false);
+    expect(belongsToAnother(null, null, b)).toBe(false);
   });
 });
