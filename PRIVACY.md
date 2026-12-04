@@ -44,7 +44,8 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   (resend.com, from hey@wim.to), under Resend's privacy policy: Resend sees the address
   and the email. The link works once, for 30 minutes. The feed loader doesn't store the address:
   it keeps only a scrambled code of it (HMAC, with a secret only the feed loader has) to find your
-  account, and the ids of used links. The app keeps the address on your device, to show it and
+  account, the ids of used links, and for an hour the times it emailed that code (so nobody can
+  have a stream of emails sent to you). The app keeps the address on your device, to show it and
   your picture: signed in with an address, the app loads your picture from Gravatar
   (gravatar.com/avatar/ followed by a scrambled form, SHA-256, of the address), under Gravatar's
   privacy policy; there is none when the address has no Gravatar. Turn pictures off in Settings ›

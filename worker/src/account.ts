@@ -35,7 +35,7 @@
  */
 
 import type { PushTarget } from "./push";
-import { emailClaim } from "./email";
+import { emailClaim, emailMail } from "./email";
 import type { Env } from "./index";
 import { addressesAnswer, deleteAddresses, inboxAnswer, isInboxRoute } from "./newsletters";
 
@@ -742,6 +742,8 @@ export class Account {
     }
     // An address's directory (email.ts): which account it opens and which links were used.
     if (route === "emailClaim") return emailClaim(this.state.storage, await request.text(), Date.now());
+    // And when emails last went to it, so nobody can have a stream of them sent (email.ts).
+    if (route === "emailMail") return emailMail(this.state.storage, await request.text(), Date.now());
     // Whether this account holds anything: a deleted account holds nothing, so its address can move (email.ts).
     if (route === "holds") return (await this.state.storage.list({ prefix: "", limit: 1 })).size > 0 ? new Response(null, { status: 204 }) : plain(404, "Nothing");
     if (route === "emailAccount") {

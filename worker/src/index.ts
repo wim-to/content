@@ -46,6 +46,8 @@ export interface Env {
   NEWSLETTER_ADDRESS?: string;
   /** Optional Cloudflare rate limiting binding (see wrangler.toml). */
   LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  /** Optional, stricter: how many sign-in emails one IP address may ask for (see wrangler.toml). */
+  MAIL_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
 
 export const MAX_BYTES = 10 * 1024 * 1024;
