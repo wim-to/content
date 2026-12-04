@@ -1,0 +1,107 @@
+OK	start	opens	shows Welcome to Content after 6 s	start-opens.png
+OK	start	body	shows Create an account or sign in after 7 s	start-body.png
+OK	start	without-account	shows Or start on this device only after 5 s	start-without-account.png
+OK	start	add-feed	shows Add feed after 6 s	start-add-feed.png
+OK	start	import	shows Import from another reader after 4 s	start-import.png
+OK	start	tabs	shows Saved after 6 s	start-tabs.png
+OK	saved	tab	tapped Saved	saved-tab.png
+OK	saved	to-read	shows Nothing to read after 5 s	saved-to-read.png
+OK	saved	hint	shows Swipe a feed article left after 5 s	saved-hint.png
+OK	saved	all	tapped All	saved-all.png
+OK	saved	all-empty	shows Nothing here after 5 s	saved-all-empty.png
+OK	saved	to-read-again	tapped To read	saved-to-read-again.png
+OK	saved	to-read-back	shows Nothing to read after 5 s	saved-to-read-back.png
+OK	saved	feed	tapped Feed	saved-feed.png
+OK	saved	welcome	shows Welcome to Content after 5 s	saved-welcome.png
+OK	search	open	tapped Search articles	search-open.png
+OK	search	start	shows Search your feeds after 4 s	search-start.png
+OK	search	typed	typed hello	search-typed.png
+OK	search	nothing	shows Nothing found after 5 s	search-nothing.png
+OK	search	nothing-line	shows No article contains after 5 s	search-nothing-line.png
+OK	search	back	tapped Back	search-back.png
+OK	search	welcome	shows Welcome to Content after 5 s	search-welcome.png
+OK	add	plus	tapped Add	add-plus.png
+OK	add	choices	shows RSS feed after 5 s	add-choices.png
+OK	add	newsletter	shows Newsletter feed after 5 s	add-newsletter.png
+OK	add	article	shows Keep an article to read later after 4 s	add-article.png
+OK	add	rss	tapped RSS feed	add-rss.png
+OK	add	sheet	shows No tag after 5 s	add-sheet.png
+OK	add	typed	typed not an address	add-typed.png
+OK	add	add	tapped Add	add-add.png
+OK	add	invalid	shows look like a web address after 5 s	add-invalid.png
+OK	add	landscape-keeps-text	shows not an address after 4 s	add-landscape-keeps-text.png
+OK	add	portrait-keeps-text	shows not an address after 5 s	add-portrait-keeps-text.png
+OK	add	cancel	tapped Cancel	add-cancel.png
+OK	add	closed	no longer shows No tag after 5 s	add-closed.png
+OK	settings	settings	tapped Settings	settings-settings.png
+OK	settings	settings-page	shows RSS feeds after 5 s	settings-settings-page.png
+OK	settings	newsletters	shows Newsletter feeds after 4 s	settings-newsletters.png
+OK	settings	account-row	shows Not signed in after 5 s	settings-account-row.png
+OK	settings	account	tapped Not signed in	settings-account.png
+OK	settings	account-page	shows Email me a sign-in link after 4 s	settings-account-page.png
+OK	settings	back-account	tapped Back	settings-back-account.png
+OK	settings	saved	tapped Instapaper	settings-saved.png
+OK	settings	saved-page	shows Instapaper after 5 s	settings-saved-page.png
+OK	settings	back-saved	tapped Back	settings-back-saved.png
+OK	settings	article-view	tapped Text, full articles, sites you pay for	settings-article-view.png
+OK	settings	article-view-page	shows Show images after 5 s	settings-article-view-page.png
+OK	settings	always-website	shows Always open the website after 4 s	settings-always-website.png
+OK	settings	back-article-view	tapped Back	settings-back-article-view.png
+OK	hidden-words	feed-page	tapped hidden words, OPML	hidden-words-feed-page.png
+OK	hidden-words	feed-page-open	shows Mark as read on scroll after 5 s	hidden-words-feed-page-open.png
+OK	hidden-words	open	tapped Hide articles with words	hidden-words-open.png
+OK	hidden-words	dialog	shows An article is hidden when every word after 4 s	hidden-words-dialog.png
+OK	hidden-words	typed	typed zzfilter	hidden-words-typed.png
+OK	hidden-words	add	tapped Add	hidden-words-add.png
+OK	hidden-words	chip	shows Remove zzfilter after 5 s	hidden-words-chip.png
+OK	hidden-words	save	tapped Save	hidden-words-save.png
+OK	hidden-words	dialog-closed	no longer shows An article is hidden when every word after 5 s	hidden-words-dialog-closed.png
+OK	hidden-words	kept	shows zzfilter after 4 s	hidden-words-kept.png
+OK	hidden-words	reopen	tapped Hide articles with words	hidden-words-reopen.png
+OK	hidden-words	remove	tapped Remove zzfilter	hidden-words-remove.png
+OK	hidden-words	save-again	tapped Save	hidden-words-save-again.png
+OK	hidden-words	removed	no longer shows zzfilter after 5 s	hidden-words-removed.png
+OK	hidden-words	back-feed	tapped Back	hidden-words-back-feed.png
+OK	appearance	open	tapped Appearance	appearance-open.png
+OK	appearance	theme	shows Theme after 4 s	appearance-theme.png
+OK	appearance	dark	tapped Dark	appearance-dark.png
+OK	appearance	large	tapped Large	appearance-large.png
+OK	appearance	back	tapped Back	appearance-back.png
+OK	appearance	summary	shows Dark · Large after 4 s	appearance-summary.png
+OK	appearance	open-again	tapped Appearance	appearance-open-again.png
+OK	appearance	system	tapped System	appearance-system.png
+OK	appearance	medium	tapped Medium	appearance-medium.png
+OK	appearance	back-again	tapped Back	appearance-back-again.png
+OK	appearance	summary-back	shows System · Medium after 4 s	appearance-summary-back.png
+OK	appearance	back-settings	tapped Back	appearance-back-settings.png
+OK	appearance	home	shows Welcome to Content after 5 s	appearance-home.png
+OK	dark	opens	shows Welcome to Content after 4 s	dark-opens.png
+OK	dark	saved	tapped Saved	dark-saved.png
+OK	dark	saved-empty	shows Nothing to read after 5 s	dark-saved-empty.png
+OK	dark	settings	tapped Settings	dark-settings.png
+OK	dark	settings	shows RSS feeds after 5 s	dark-settings.png
+OK	large-text	opens	shows Welcome to Content after 5 s	large-text-opens.png
+OK	large-text	saved	tapped Saved	large-text-saved.png
+OK	large-text	saved-empty	shows Nothing to read after 5 s	large-text-saved-empty.png
+OK	large-text	feed	tapped Feed	large-text-feed.png
+OK	large-text	plus	tapped Add	large-text-plus.png
+OK	large-text	choices	shows RSS feed after 5 s	large-text-choices.png
+OK	large-text	cancel	tapped Cancel	large-text-cancel.png
+OK	large-text	settings	tapped Settings	large-text-settings.png
+OK	large-text	settings	shows RSS feeds after 4 s	large-text-settings.png
+OK	dutch	opens	shows Welkom bij Content after 4 s	dutch-opens.png
+OK	dutch	saved	tapped Bewaard	dutch-saved.png
+OK	dutch	saved-empty	shows Niets te lezen after 5 s	dutch-saved-empty.png
+OK	dutch	all	tapped Alle	dutch-all.png
+OK	dutch	all-empty	shows Niets hier after 5 s	dutch-all-empty.png
+OK	dutch	feed	tapped Feed	dutch-feed.png
+OK	dutch	search	tapped Artikels zoeken	dutch-search.png
+OK	dutch	search-start	shows Zoeken in je feeds after 4 s	dutch-search-start.png
+OK	dutch	back	tapped Terug	dutch-back.png
+OK	dutch	plus	tapped Toevoegen	dutch-plus.png
+OK	dutch	choices	shows RSS-feed after 5 s	dutch-choices.png
+OK	dutch	cancel	tapped Annuleren	dutch-cancel.png
+OK	dutch	settings	tapped Instellingen	dutch-settings.png
+OK	dutch	settings	shows Niet aangemeld after 4 s	dutch-settings.png
+OK	health	crashes	no crash or freeze in logcat	
+OK	health	running	the app still runs	
