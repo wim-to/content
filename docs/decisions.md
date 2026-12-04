@@ -15,6 +15,44 @@ Rejected: raising the limits (a row is one storage value of the Durable Object, 
 ceiling) and telling the user (it needs a text in six languages for something that almost never
 happens; worth doing if it ever does).
 
+## 2026-12-04: Instapaper's text of an email only for someone signed in to Content
+
+From the security check; the owner approved it. `POST /instapaper/text` spends one of Content's
+Instaparser credits (1,000 a month) per call, and all it asked for was an Instapaper token. Anyone
+with an Instapaper account of their own could call it from a script and use up the month's credits,
+after which forwarded emails and PDFs show only their opening lines for everyone. Now the apps send
+their Content account key with the call (`X-Content-Key`) and the feed loader checks, with the
+account's own Durable Object, that it is one of that account's devices before it asks Instapaper.
+
+- Both apps changed together (parity). The call is skipped when not signed in to Content.
+- An Android app from before this change gets 401 for these articles and shows the opening lines
+  with Open in browser, as it already does when the credits are used up, until it is updated.
+- Rejected: a limit per Instapaper user instead (needs an extra Instapaper call per request to learn
+  who the token belongs to, and still lets every outsider spend a share).
+
+## 2026-12-04: The web app is served with a Content-Security-Policy
+
+From the security check; the owner approved it on the condition that embeds keep working. The web
+app shows HTML from feeds and websites. `web/src/lib/sanitize.ts` cleans it, and until now that
+cleaning was the only thing between a feed and code running in the reader's signed-in page. The
+policy in `web/public/_headers` (Cloudflare adds it to every file it serves) is a second lock:
+
+- **Scripts: only the app's own files.** No inline scripts, no `onerror=` handlers, no `eval`.
+  Checked in a browser: an `<img onerror>` put in the page does not run.
+- **Pictures, sound, video and players: any `https` address**, because they come from whatever
+  websites the reader follows (a Mastodon post can be on any server, a site's own video on any
+  host). A list of allowed services would break embeds every time a feed uses a new one.
+- **The app's own requests: only the feed loader** (`PROXY_URL`, also over `wss` for live updates).
+- Styles allow inline `style` attributes: the reader and Radix set sizes that way.
+- The page can't be put in a frame on another site.
+
+Tested in a browser with the exact policy on the built app (it starts, a deep link works, no
+violations) and with an article holding YouTube, Google Maps, Vimeo, Spotify, SoundCloud, Mastodon,
+GIPHY and Bluesky players, a picture, a sound and a video: all load, none blocked.
+`web/test/headers.test.ts` keeps the policy and `PROXY_URL` in step. Web only: a
+Content-Security-Policy is something a browser applies to a web page, so the Android app has no
+counterpart.
+
 ## 2026-12-04: Sign-in emails are limited; sound players follow the pictures' rules
 
 Three points from the security check that the owner approved.

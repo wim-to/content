@@ -1,0 +1,12 @@
+# Response headers for every file of the web app (Cloudflare reads this file on deploy).
+# The Content-Security-Policy says what the page may load. Scripts: only the app's own files, so
+# markup in a feed or an article can never run code here, even if the cleaning in
+# src/lib/sanitize.ts missed something. Pictures, sound, video and embedded players come from
+# the websites the reader follows, so any https address is allowed for those. The app itself
+# talks only to the feed loader (PROXY_URL in src/lib/config.ts): keep the two in step, the test
+# in test/headers.test.ts checks it.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob:; font-src 'self' data:; connect-src 'self' https://content-worker.wim.to wss://content-worker.wim.to; frame-src https:; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer

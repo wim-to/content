@@ -879,7 +879,8 @@ class AppStore {
     const bookmark = instapaperBookmarkId(url);
     if (bookmark !== null) {
       const token = this.state.instapaper?.token;
-      return token ? instapaperText(token, bookmark) : null;
+      const key = this.accountKey();
+      return token && key ? instapaperText(token, bookmark, key) : null;
     }
     const known = await cached(url);
     if (known) return known;

@@ -8,7 +8,10 @@
  *  - POST /instapaper/text {"id": 123}: the text of one of the user's Instapaper articles that has
  *    no web address (a forwarded email, a PDF), from Instapaper's parser with Content's Instaparser
  *    key, the only place the key exists. Both apps use it, only for such articles, once each (the
- *    text is then stored in the account like any article's). Answers {"title", "html"}.
+ *    text is then stored in the account like any article's). Answers {"title", "html"}. Only for
+ *    someone signed in to Content: the request names one of an account's devices in X-Content-Key
+ *    (the key the apps send as Authorization to /account/...), so an outsider with an Instapaper
+ *    account of their own can't spend Content's Instaparser credits.
  *
  * Nothing is stored or logged. The access token only passes through. Instapaper is only a
  * connected service (#215): signing in to it opens no Content account.
@@ -63,7 +66,7 @@ export async function handleInstapaper(request: Request, env: Env, fetcher: Fetc
 
   // The web app always sends its address. The Android app sends none: fine for the token exchange
   // (it needs a one-time code and the redirect address is fixed here) and for an article's text (it
-  // needs the user's Instapaper token), never for forwarded calls.
+  // needs the user's Instapaper token and a Content account), never for forwarded calls.
   const origin = request.headers.get("Origin");
   if (origin ? !allowedOrigins(env).includes(origin) : isApi) return plain(403, "Not allowed");
   const cors = origin ? corsHeaders(origin) : {};
@@ -93,6 +96,7 @@ async function articleText(request: Request, env: Env, fetcher: Fetcher, cors: R
   if (!/^Bearer [\w.~+/=-]{8,512}$/.test(auth)) {
     return plain(401, "Send the Instapaper token as Authorization: Bearer <token>", cors);
   }
+  if (!(await signedIn(request, env))) return plain(401, "Sign in to Content first", cors);
   const body = await readJson(request);
   const id = body && typeof body.id === "number" && Number.isSafeInteger(body.id) && body.id > 0 ? body.id : 0;
   if (!id) return plain(400, 'Send the bookmark as JSON: {"id": 123}', cors);
@@ -123,6 +127,19 @@ async function articleText(request: Request, env: Env, fetcher: Fetcher, cors: R
   if (!html.trim()) return plain(502, "Instapaper sent no text", cors);
   const title = typeof parsed?.metadata?.title === "string" ? parsed.metadata.title : "";
   return json({ title, html }, 200, cors);
+}
+
+/** Whether the request names a device of a Content account in X-Content-Key ("<account>.<secret>"). */
+async function signedIn(request: Request, env: Env): Promise<boolean> {
+  const key = /^([0-9a-f]{32})\.([A-Za-z0-9_-]{43})$/.exec(request.headers.get("X-Content-Key") ?? "");
+  if (!key || !env.ACCOUNTS) return false;
+  try {
+    const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName(key[1]));
+    const known = await stub.fetch("https://account/knows", { method: "POST", headers: { "X-Account": key[1], "X-Secret": key[2] } });
+    return known.ok;
+  } catch {
+    return false;
+  }
 }
 
 async function exchangeCode(
@@ -241,7 +258,7 @@ function corsHeaders(origin: string): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Content-Key",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };

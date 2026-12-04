@@ -48,7 +48,7 @@ npx wrangler dev
   address can't be chosen by the caller).
 - `/instapaper/api/...` forwards a short list of Instapaper calls for the web app (browsers can't call
   Instapaper). Only the web app's own addresses are answered; everything else is refused.
-- `POST /instapaper/text` with `{"id": 123}` and the user's token gives the text of one of their
+- `POST /instapaper/text` with `{"id": 123}`, the user's token and a Content account key in `X-Content-Key` (401 without one) gives the text of one of their
   Instapaper articles that has no web address (a forwarded email, a PDF): Instapaper's parser with
   Content's Instaparser key (`INSTAPARSER_API_KEY`), answered as `{"title", "html"}`. Both apps use
   it, only for such articles; 402 (the month's free credits used up) and 429 pass on as they are.

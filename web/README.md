@@ -42,6 +42,11 @@ It is published as a Worker with static assets (`wrangler.jsonc`), next to the f
 Every push to `main` then publishes the new version; pull requests get a preview build. Any
 static host with https works too: upload the contents of `dist/` after `npm run build`.
 
+`public/_headers` holds the response headers Cloudflare adds to every file, among them the
+Content-Security-Policy (what the page may load). When the app needs a new address (another
+server of its own), add it there; `test/headers.test.ts` fails when the feed loader's address and
+the policy differ.
+
 ## Developing
 
 ```sh

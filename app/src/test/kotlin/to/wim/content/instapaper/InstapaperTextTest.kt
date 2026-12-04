@@ -25,7 +25,7 @@ class InstapaperTextTest {
             .addInterceptor(
                 Interceptor { chain ->
                     val r = chain.request()
-                    sent += "${r.method} ${r.url} ${r.header("Authorization")} ${r.body?.let { b -> Buffer().also { b.writeTo(it) }.readUtf8() }}"
+                    sent += "${r.method} ${r.url} ${r.header("Authorization")} ${r.header("X-Content-Key")} ${r.body?.let { b -> Buffer().also { b.writeTo(it) }.readUtf8() }}"
                     Response
                         .Builder()
                         .request(r)
@@ -39,18 +39,18 @@ class InstapaperTextTest {
     )
 
     @Test
-    fun `asks the feed loader with the token and the article, and takes its HTML`() =
+    fun `asks the feed loader with the token, the Content account and the article, and takes its HTML`() =
         runBlocking {
-            val html = client(200, """{"title":"News","html":"<p>Hi</p>"}""").load("tok123", 42)
+            val html = client(200, """{"title":"News","html":"<p>Hi</p>"}""").load("tok123", 42, "acc.key")
             assertEquals("<p>Hi</p>", html)
-            assertEquals(listOf("""POST ${InstapaperText.URL} Bearer tok123 {"id":42}"""), sent)
+            assertEquals(listOf("""POST ${InstapaperText.URL} Bearer tok123 acc.key {"id":42}"""), sent)
         }
 
     @Test
     fun `no text when the credits are used up or nothing came`() =
         runBlocking {
-            assertNull(client(402, "Payment required").load("tok123", 42))
-            assertNull(client(200, """{"title":"","html":""}""").load("tok123", 42))
-            assertNull(client(200, "not json").load("tok123", 42))
+            assertNull(client(402, "Payment required").load("tok123", 42, "acc.key"))
+            assertNull(client(200, """{"title":"","html":""}""").load("tok123", 42, "acc.key"))
+            assertNull(client(200, "not json").load("tok123", 42, "acc.key"))
         }
 }
