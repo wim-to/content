@@ -300,7 +300,8 @@ class AccountClient(
                     val key = m["key"] as? String ?: return@mapNotNull null
                     key to ((m["version"] as? Number)?.toLong() ?: return@mapNotNull null)
                 }.toMap()
-            return ItemsWritten(version, saved, rowsFrom(map["conflicts"]))
+            val refused = (map["refused"] as? List<*>).orEmpty().filterIsInstance<String>().toSet()
+            return ItemsWritten(version, saved, rowsFrom(map["conflicts"]), refused)
         }
 
         /** The live connection's address (see [LiveUpdates]). */
