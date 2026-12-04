@@ -664,6 +664,15 @@ class AppStore {
     this.set({ readThisVisit: new Set() });
   }
 
+  /**
+   * New articles came in above the ones on screen and the list went to the top (#394): it starts
+   * afresh, like after a refresh, so the articles read this visit leave the Unread list instead of
+   * waiting under the new ones to be scrolled past again.
+   */
+  newArticlesOnTop() {
+    if (this.state.readThisVisit.size > 0) this.set({ readThisVisit: new Set() });
+  }
+
   /** Done with the section: everything unread in it is read, and nothing read stays in the Unread list (#157). */
   markAllRead(): Set<string> {
     // What the list shows: not the articles the hidden words leave out.

@@ -56,4 +56,49 @@ class ScrollReadTest {
         assertEquals(false, ScrollRead.arrivedAbove(emptyList(), listOf("new", "a"), visible = listOf("a")))
         assertEquals(false, ScrollRead.arrivedAbove(before, listOf("new", "a"), visible = listOf("day:today")))
     }
+
+    @Test
+    fun `a batch gives the articles scrolled past once, in order, then nothing`() {
+        val batch = ScrollReadBatch()
+        assertEquals(emptySet<String>(), batch.take())
+        batch.add(setOf("1", "2"))
+        batch.add(setOf("2", "3"))
+        assertEquals(listOf("1", "2", "3"), batch.take().toList())
+        assertEquals(emptySet<String>(), batch.take())
+        batch.add(setOf("4"))
+        assertEquals(setOf("4"), batch.take())
+    }
+
+    @Test
+    fun `a list shown for the first time stays where it is`() {
+        assertEquals(false, ShownList().arrived("all", listOf("a", "b"), listOf("a")))
+    }
+
+    @Test
+    fun `new articles above the ones on screen send the list to the top`() {
+        val shown = ShownList()
+        shown.arrived("all", listOf("a", "b", "c"), listOf("b", "c"))
+        assertEquals(true, shown.arrived("all", listOf("new", "a", "b", "c"), listOf("b", "c")))
+        // Only new ones below: it stays.
+        assertEquals(false, shown.arrived("all", listOf("new", "a", "b", "c", "old"), listOf("b", "c")))
+    }
+
+    @Test
+    fun `back from an article, what was on screen when the list left counts`() {
+        val shown = ShownList()
+        shown.arrived("all", listOf("a", "b", "c"), listOf("a"))
+        shown.left("all", listOf("c"))
+        // Not laid out yet when it comes back: nothing on screen.
+        assertEquals(true, shown.arrived("all", listOf("a", "new", "b", "c"), emptyList()))
+    }
+
+    @Test
+    fun `another feed starts afresh`() {
+        val shown = ShownList()
+        shown.arrived("all", listOf("a", "b"), listOf("b"))
+        assertEquals(false, shown.arrived("feed", listOf("new", "x"), listOf("x")))
+        // The old list leaving later doesn't change the new one.
+        shown.left("all", listOf("b"))
+        assertEquals(true, shown.arrived("feed", listOf("newer", "new", "x"), emptyList()))
+    }
 }

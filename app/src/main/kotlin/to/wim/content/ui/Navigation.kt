@@ -10,6 +10,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import to.wim.content.data.LauncherFolders
 import to.wim.content.data.ShareApps
 import to.wim.content.data.Sharing
+import to.wim.content.data.ShownList
 import to.wim.content.instapaper.InstapaperReadingList
 import to.wim.content.services.ServiceStatus
 import to.wim.content.ui.reader.ShareSheet
@@ -287,6 +288,10 @@ fun RssReaderNavigation(
     // Keeps each screen's saved state (such as the list's scroll position) while it is in the
     // back stack, and forgets it when the screen is closed.
     val screenStates = rememberSaveableStateHolder()
+
+    // What the feed list showed, kept while an article is open too, so new articles that came in
+    // meanwhile above the ones you were at send it back to the top (#394).
+    val feedListShown = remember { ShownList() }
 
     fun pop() {
         if (backStack.size > 1) screenStates.removeState(Screen.encode(backStack.removeAt(backStack.lastIndex)))
@@ -988,6 +993,7 @@ fun RssReaderNavigation(
                                     accountEmail = accountEmail,
                                 ),
                             snackbarHostState = snackbar,
+                            shownList = feedListShown,
                             actions =
                                 HomeActions(
                                     onSendLink = { email, result ->
@@ -1041,6 +1047,17 @@ fun RssReaderNavigation(
                                         uiScope.launch {
                                             pending?.join()
                                             readThisVisit = emptySet()
+                                        }
+                                    },
+                                    onNewArticlesOnTop = {
+                                        // Gone to the top for new articles (#394): a fresh list, as after a
+                                        // refresh, once what was scrolled past is stored read.
+                                        if (readThisVisit.isNotEmpty()) {
+                                            val pending = scrollReadJob.get()
+                                            uiScope.launch {
+                                                pending?.join()
+                                                readThisVisit = emptySet()
+                                            }
                                         }
                                     },
                                     onAddFeed = { addDialogOpen = true },

@@ -2,6 +2,36 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-04: Each place keeps its scroll position; scroll-read marks wait for the list to stop
+
+The owner asked for each tab to keep its scroll position, and for the stutter while scrolling the
+Android feed list to be looked into.
+
+- **Scroll position.** On Android, Feeds, Saved and the Inbox each sit in their own entry of a
+  `SaveableStateHolder` inside Home, so their lists (and anything else they remember) survive
+  switching tabs; before, switching dropped the list and it started at the top. The web app keeps
+  each place's scroll position in `lib/listPlaces.ts`. As before, another feed, tag or Saved view
+  starts at the top, and so does a fresh start of the app. What the feed list showed is kept
+  outside it (Android: `ShownList`, for as long as the app runs), so new articles that arrived
+  while you were in another tab or reading an article still send it back to the top (#394); before,
+  coming back from an article forgot what had been on screen, so articles synced in meanwhile
+  could sit unseen above the list. The web app does the same when its list was hidden behind an
+  open article on a phone. Rejected: holding new articles behind an "N new" button, or only
+  showing them after a pull to refresh; the owner asked for the list to go to the top, which
+  #394 already does while the list is on screen. Going to the top this way also starts the list
+  afresh, as a refresh does: the articles read this visit (opened, or marked by Mark as read on
+  scroll) leave the Unread list, so they don't wait under the new ones to be scrolled past again.
+- **Stutter.** With Mark as read on scroll on, every article that went past the top was stored read
+  at once, and each store made Home work out the library's lists, counts and chips again on the main
+  thread, several times a second while scrolling. Because the list still showed them unread until
+  the library caught up, the same articles were stored again and again, each time copying the whole
+  library: during a long fling this used so much memory that Android stopped other apps (the owner's
+  music) and the phone slowed down. Now the articles scrolled past wait in a
+  `ScrollReadBatch` and are stored together when the list stops (or leaves the screen, or reaches
+  All caught up). All caught up's height also no longer redraws on every scroll frame. Rejected:
+  moving all of Home's list building off the main thread, a much larger change for the same effect
+  while scrolling. The web app marks per animation frame and wasn't reported; left as it is.
+
 ## 2026-12-04: A share's notification has no picture
 
 Found in the full audit (C-2), and approved by the owner. The Android "shared with you" notification
