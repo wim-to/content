@@ -913,7 +913,7 @@ function NoteCardButton({ note, feed, open, onOpen, label }: { note: NoteContent
       <div className="flex flex-col gap-2 px-4 py-3">
         {label ? <span className="text-xs font-medium text-muted-foreground">{label}</span> : null}
         {/* An unread newsletter: bold, with a dot, as unread articles in Feeds and the Inbox. */}
-        <h3 className={cn("line-clamp-3 font-serif leading-snug", note.unread ? "font-bold" : "font-medium")}>
+        <h3 className={cn("line-clamp-3 font-serif leading-snug break-words", note.unread ? "font-bold" : "font-medium")}>
           {note.unread ? <span role="img" className="mr-2 mb-0.5 inline-block size-2 rounded-full bg-unread align-middle" aria-label={t("unread")} /> : null}
           {note.title}
         </h3>
@@ -1107,7 +1107,7 @@ function RowButton({
           {unread ? <span className="mt-2 size-2 shrink-0 rounded-full bg-unread" aria-label={t("unread")} /> : null}
           <h3
             className={cn(
-              "leading-snug",
+              "min-w-0 leading-snug break-words",
               view === "small" ? "line-clamp-2 text-sm" : view === "large" ? "line-clamp-3 text-lg" : "line-clamp-3 text-[0.95rem]",
               unread || noReadState ? "font-semibold" : "text-muted-foreground",
             )}
