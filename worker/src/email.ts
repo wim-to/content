@@ -105,11 +105,16 @@ async function finish(env: Env, claims: LinkClaims, cors: Record<string, string>
   const ns = env.ACCOUNTS!;
   const emailId = await emailIdOf(masterKey, claims.email);
   const directory = ns.get(ns.idFromName(`email:${emailId}`));
-  const claim = await directory.fetch("https://account/emailClaim", {
-    method: "POST",
-    headers: { "X-Account": emailId },
-    body: JSON.stringify({ id: claims.id, expires: claims.expires, account: claims.account ?? (await accountIdOf(masterKey, "email", emailId)), add: Boolean(claims.account) }),
-  });
+  const body = { id: claims.id, expires: claims.expires, account: claims.account ?? (await accountIdOf(masterKey, "email", emailId)), add: Boolean(claims.account) };
+  const ask = (replace?: string) => directory.fetch("https://account/emailClaim", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ ...body, replace }) });
+  let claim = await ask();
+  if (claim.status === 409) {
+    // The address opens another account. When that account was deleted, it holds nothing, and the address moves.
+    const { current } = (await claim.json()) as { current: string };
+    const held = await ns.get(ns.idFromName(current)).fetch("https://account/holds", { method: "POST", headers: { "X-Account": current } });
+    if (held.status !== 404) return plain(409, "This address belongs to another account", cors);
+    claim = await ask(current);
+  }
   if (claim.status === 410) return plain(410, "This link is used or too old", cors);
   if (claim.status === 409) return plain(409, "This address belongs to another account", cors);
   if (!claim.ok) return plain(503, "Try again", cors);
@@ -123,14 +128,17 @@ async function finish(env: Env, claims: LinkClaims, cors: Record<string, string>
 /**
  * The directory side, in the address's own Durable Object: which account the address opens (set the
  * first time) and which links were used. An added address may only join when it has no account yet,
- * or already that one.
+ * or already that one, or when the feed loader found its account deleted (replace names that account).
  */
 export async function emailClaim(storage: { get<T>(key: string): Promise<T | undefined>; put<T>(key: string, value: T): Promise<void> }, body: string, now: number): Promise<Response> {
-  const { id, expires, account, add } = JSON.parse(body) as { id: string; expires: number; account: string; add: boolean };
+  const { id, expires, account, add, replace } = JSON.parse(body) as { id: string; expires: number; account: string; add: boolean; replace?: string };
   const used = (await storage.get<Record<string, number>>("used")) ?? {};
   if (used[id] || expires < now) return plain(410, "Used");
-  const current = await storage.get<string>("account");
-  if (add && current && current !== account) return plain(409, "Taken");
+  let current = await storage.get<string>("account");
+  if (add && current && current !== account) {
+    if (replace !== current) return new Response(JSON.stringify({ current }), { status: 409, headers: { "Content-Type": "application/json" } });
+    current = undefined;
+  }
   for (const [k, until] of Object.entries(used)) if (until < now) delete used[k];
   used[id] = expires;
   await storage.put("used", used);
