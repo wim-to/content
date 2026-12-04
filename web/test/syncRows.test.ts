@@ -10,7 +10,10 @@ import {
   mergeHighlights,
   mergeItems,
   mergeTags,
+  MAX_KEY_LENGTH,
+  MAX_ROW_BYTES,
   syncItems,
+  tooLarge,
   type ItemChange,
   type ItemRow,
   type ItemsPage,
@@ -28,6 +31,8 @@ class FakeItems implements ItemsTarget {
   version = 0;
   rows = new Map<string, ItemRow>();
   sent: string[] = [];
+  /** Keys this account refuses for their size, as the Worker does. */
+  refuse = new Set<string>();
   private readonly pageSize: number;
   constructor(pageSize = 1000) {
     this.pageSize = pageSize;
@@ -45,16 +50,18 @@ class FakeItems implements ItemsTarget {
     const next = this.version + 1;
     const saved: Record<string, number> = {};
     const conflicts: ItemRow[] = [];
+    const refused: string[] = [];
     for (const change of rows) {
       const current = this.rows.get(change.key);
-      if ((current?.version ?? 0) !== change.baseVersion) conflicts.push(current!);
+      if (this.refuse.has(change.key)) refused.push(change.key);
+      else if ((current?.version ?? 0) !== change.baseVersion) conflicts.push(current!);
       else {
         this.rows.set(change.key, { key: change.key, version: next, data: change.data });
         saved[change.key] = next;
       }
     }
     if (Object.keys(saved).length > 0) this.version = next;
-    return { version: this.version, saved, conflicts };
+    return { version: this.version, saved, conflicts, refused };
   }
 }
 
@@ -95,6 +102,39 @@ const KEY = "news.example/2";
 const saved = (lib: Library) => addToReadingList(lib, "https://news.example/2", null, NOW)[0];
 
 describe("per-item sync (#106)", () => {
+  it("leaves a row that is too large on this device and syncs the rest", async () => {
+    const account = new FakeItems();
+    const long = "https://news.example/" + "x".repeat(3000);
+    const phone = new Device(addToReadingList(saved(libraryWith(article("2"))), long, null, NOW)[0]);
+    await phone.sync(account);
+    expect([...account.rows.keys()].some((key) => key.includes(KEY))).toBe(true);
+    expect([...account.rows.keys()].some((key) => key.includes("xxxx"))).toBe(false);
+    expect(account.sent.join("")).not.toContain("xxxx");
+    expect(phone.library.items).toHaveLength(2);
+    // And again: nothing left to send, and no error.
+    const calls = account.sent.length;
+    await phone.sync(account);
+    expect(account.sent).toHaveLength(calls);
+  });
+
+  it("stops sending a row the account refuses, without failing the sync", async () => {
+    const account = new FakeItems();
+    const phone = new Device(addToReadingList(saved(libraryWith(article("2"))), "https://news.example/3", null, NOW)[0]);
+    const refusedKey = "item:news.example/3";
+    account.refuse.add(refusedKey);
+    await phone.sync(account);
+    expect(account.sent.filter((body) => body.includes(refusedKey))).toHaveLength(1);
+    expect([...account.rows.keys()]).toContain("item:" + KEY);
+    expect([...account.rows.keys()]).not.toContain(refusedKey);
+  });
+
+  it("measures a row the way the account does", () => {
+    expect(tooLarge({ key: "k".repeat(MAX_KEY_LENGTH), baseVersion: 0, data: null })).toBe(false);
+    expect(tooLarge({ key: "k".repeat(MAX_KEY_LENGTH + 1), baseVersion: 0, data: null })).toBe(true);
+    expect(tooLarge({ key: "a", baseVersion: 0, data: { note: "x".repeat(MAX_ROW_BYTES) } as never })).toBe(true);
+    expect(tooLarge({ key: "a", baseVersion: 0, data: { note: "x" } as never })).toBe(false);
+  });
+
   it("brings items and read marks to another device", async () => {
     const account = new FakeItems();
     const phone = new Device(saved(libraryWith(article("1", true), article("2"))));
@@ -317,6 +357,7 @@ describe("per-item sync (#106)", () => {
       version: 6,
       saved: { "read:f 1": 6 },
       conflicts: [{ key: "item:b", version: 2, data: null }],
+      refused: [],
     });
     expect(calls[1].path).toBe("https://w/account/items");
     expect(JSON.parse(calls[1].init.body as string)).toEqual({ rows: [{ key: "read:f 1", baseVersion: 0, data: { time: 1 } }] });

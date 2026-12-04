@@ -37,6 +37,8 @@ export interface ItemsWritten {
   version: number;
   saved: Record<string, number>;
   conflicts: ItemRow[];
+  /** Keys of rows the account found too large to keep: not saved, and not sent again in this sync. */
+  refused?: string[];
 }
 
 /** The account's items (worker/src/account.ts): AccountClient in the app, a fake in tests. */
@@ -307,6 +309,14 @@ export function applyReads(lib: Library, reads: Map<string, number | null>, keep
 const MAX_ATTEMPTS = 4;
 /** At most this many rows per save (the account's limit). */
 const BATCH = 500;
+/** The account keeps no row with a longer key or more data than this (worker/src/account.ts). */
+export const MAX_KEY_LENGTH = 2048;
+export const MAX_ROW_BYTES = 64 * 1024;
+
+/** Whether the account would refuse this row for its size. Such a row stays on this device only. */
+export function tooLarge(change: ItemChange): boolean {
+  return change.key.length > MAX_KEY_LENGTH || (change.data !== null && JSON.stringify(change.data).length > MAX_ROW_BYTES);
+}
 
 /**
  * The library after merging rows from the account into it; base then holds them as synced. Rows
@@ -372,10 +382,13 @@ export async function syncItems(
     version = page.version;
     if (!page.more) break;
   }
+  // Rows too large for the account (a very long link, very many highlights) are left out, so the
+  // others still sync; they are looked at again next time.
+  const refused = new Set<string>();
   for (let attempt = 0; ; attempt++) {
     let changes: ItemChange[] = [];
     update((lib) => {
-      changes = itemChanges(lib, base, keepSince);
+      changes = itemChanges(lib, base, keepSince).filter((change) => !refused.has(change.key) && (!tooLarge(change) || !refused.add(change.key)));
       return lib;
     });
     if (changes.length === 0) break;
@@ -383,6 +396,7 @@ export async function syncItems(
     for (let i = 0; i < changes.length; i += BATCH) {
       const batch = changes.slice(i, i + BATCH);
       const written = await target.writeItems(batch);
+      for (const key of written.refused ?? []) refused.add(key);
       for (const change of batch) {
         const saved = written.saved[change.key];
         if (saved === undefined) continue;
