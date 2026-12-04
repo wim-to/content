@@ -20,38 +20,36 @@ import to.wim.content.ui.theme.ExpandableSetting
 
 /**
  * How to bring feeds over from Feedly, Inoreader and Substack, under Import OPML: each a row that
- * opens its numbered steps, as the guides in the owner's other apps (Snoozer's `NumberedSteps`).
+ * opens its numbered steps (each a tile of the group it is called in), as the guides in the owner's other apps (Snoozer's `NumberedSteps`).
  */
 @Composable
 fun ImportGuides() {
-    Column {
-        ExpandableSetting(key = "import-feedly", title = stringResource(R.string.import_feedly_title)) {
-            NumberedSteps(
-                listOf(
-                    stringResource(R.string.import_feedly_step1),
-                    stringResource(R.string.import_step_import),
-                ),
-            )
-            Text(stringResource(R.string.import_feedly_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        ExpandableSetting(key = "import-inoreader", title = stringResource(R.string.import_inoreader_title)) {
-            NumberedSteps(
-                listOf(
-                    stringResource(R.string.import_inoreader_step1),
-                    stringResource(R.string.import_inoreader_step2),
-                    stringResource(R.string.import_step_import),
-                ),
-            )
-        }
-        ExpandableSetting(key = "import-substack", title = stringResource(R.string.import_substack_title)) {
-            NumberedSteps(
-                listOf(
-                    stringResource(R.string.import_substack_step1),
-                    stringResource(R.string.import_substack_step2),
-                    stringResource(R.string.import_substack_step3),
-                ),
-            )
-        }
+    ExpandableSetting(key = "import-feedly", title = stringResource(R.string.import_feedly_title)) {
+        NumberedSteps(
+            listOf(
+                stringResource(R.string.import_feedly_step1),
+                stringResource(R.string.import_step_import),
+            ),
+        )
+        Text(stringResource(R.string.import_feedly_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    ExpandableSetting(key = "import-inoreader", title = stringResource(R.string.import_inoreader_title)) {
+        NumberedSteps(
+            listOf(
+                stringResource(R.string.import_inoreader_step1),
+                stringResource(R.string.import_inoreader_step2),
+                stringResource(R.string.import_step_import),
+            ),
+        )
+    }
+    ExpandableSetting(key = "import-substack", title = stringResource(R.string.import_substack_title)) {
+        NumberedSteps(
+            listOf(
+                stringResource(R.string.import_substack_step1),
+                stringResource(R.string.import_substack_step2),
+                stringResource(R.string.import_substack_step3),
+            ),
+        )
     }
 }
 

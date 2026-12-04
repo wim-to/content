@@ -464,7 +464,7 @@ a web link says "No link to save".
 At the top of Settings, two large buttons side by side, **RSS feeds** and **Newsletter feeds** (how
 many of each; see Managing feeds), and under them **Manage tags** across the width (see Tags); they
 open as sheets, so the sheets that edit tags can open Manage tags too. Under them a short list
-of pages, one per part of the app, each with its icon and what it holds; tap one to open it, and the back arrow returns to
+of pages, one per part of the app, each with its icon and what it holds (on the phone as rounded tiles: Account on its own, then Feed, Saved, Article view and Appearance together); tap one to open it, and the back arrow returns to
 the list. The app's version is at the bottom. The web app's Settings is the same, in one dialog.
 
 - **Account:** your Content account: sign in with an emailed link to sync; signed in, your

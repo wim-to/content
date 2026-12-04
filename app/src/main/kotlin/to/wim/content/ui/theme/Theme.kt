@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -13,6 +14,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import to.wim.content.data.Appearance
 import to.wim.content.rssReaderApp
@@ -96,6 +98,10 @@ private val DarkColors =
         surfaceContainerHighest = Color(0xFF333538),
     )
 
+/** Material 3's type scale, with bold screen titles (top bars, sheets, empty pages). */
+private val AppTypography: Typography =
+    Typography().run { copy(titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold)) }
+
 /** The app's colours for the given darkness: wallpaper colours with [dynamicColor], else its own blue. */
 fun appColorScheme(
     context: Context,
@@ -117,7 +123,7 @@ fun RssReaderTheme(
 ) {
     val dark = appearance.isDark(isSystemInDarkTheme())
     SystemBarsFollowTheme(dark)
-    MaterialTheme(colorScheme = appColorScheme(LocalContext.current, dark, appearance.dynamicColor)) {
+    MaterialTheme(colorScheme = appColorScheme(LocalContext.current, dark, appearance.dynamicColor), typography = AppTypography) {
         // Content's own shape behind the icon of an empty page (2026-11-03): its cookie, springing in.
         CompositionLocalProvider(LocalEmptyStateBadge provides CookieBadge, content = content)
     }

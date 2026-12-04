@@ -3,7 +3,12 @@ package to.wim.content.ui.settings
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.remember
-import androidx.compose.material3.Switch
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.ui.graphics.Color
+import to.wim.content.ui.theme.SettingItem
+import to.wim.content.ui.theme.SwitchSetting
+import to.wim.content.ui.theme.Tile
+import to.wim.content.ui.theme.TileItem
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.content.pm.PackageManager
@@ -45,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import to.wim.content.R
 import to.wim.content.ui.home.rememberFolderIconPainter
 import to.wim.content.ui.ExternalApps
-import androidx.compose.foundation.clickable
 import to.wim.content.sync.AccountState
 import to.wim.content.sync.Gravatar
 import to.wim.content.sync.SyncProblem
@@ -79,12 +83,13 @@ fun AccountSection(
 ) {
     if (state is AccountState.Loading) return
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
-    SettingsSection(title = stringResource(R.string.account_title)) {
+    // Signed out, the first row already says "Content account".
+    SettingsSection(title = if (state is AccountState.SignedIn) stringResource(R.string.account_title) else null) {
         if (state !is AccountState.SignedIn) {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.account_title)) },
-                supportingContent = { Text(stringResource(R.string.account_summary)) },
-                leadingContent = { Icon(painterResource(R.drawable.ic_cloud_sync), contentDescription = null) },
+            TileItem(
+                title = stringResource(R.string.account_title),
+                summary = stringResource(R.string.account_summary),
+                leading = { Icon(painterResource(R.drawable.ic_cloud_sync), contentDescription = null) },
             )
             EmailLinkForm(R.string.account_email_send, onSendLink)
             WebAppRow()
@@ -92,8 +97,10 @@ fun AccountSection(
         }
         val email = state.session.email
         val signedOutThere = (status as? SyncStatus.Failed)?.problem == SyncProblem.SignedOut
+        Tile {
         ListItem(
-            headlineContent = { Text(name?.takeIf { it.isNotBlank() } ?: email ?: stringResource(R.string.account_title)) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            headlineContent = { Text(name?.takeIf { it.isNotBlank() } ?: email ?: stringResource(R.string.account_title), style = MaterialTheme.typography.titleMedium) },
             // With a name, the address goes under it.
             overlineContent = if (email != null && !name.isNullOrBlank()) ({ Text(email) }) else null,
             supportingContent = {
@@ -126,6 +133,7 @@ fun AccountSection(
                 }
             },
         )
+        }
         SettingsBlock {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!signedOutThere) {
@@ -141,9 +149,9 @@ fun AccountSection(
         if (notifyShared != null) NotifySharedSwitch(notifyShared, onNotifyShared)
         if (email == null) {
             // Opened with Instapaper: an address added once opens the same account.
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.account_add_email)) },
-                supportingContent = { Text(stringResource(R.string.account_add_email_summary)) },
+            TileItem(
+                title = stringResource(R.string.account_add_email),
+                summary = stringResource(R.string.account_add_email_summary),
             )
             EmailLinkForm(R.string.account_email_send, onSendLink)
         }
@@ -253,25 +261,24 @@ private fun NotifySharedSwitch(
             denied = !granted
             if (granted) turnOn()
         }
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.notify_shared_setting)) },
-        supportingContent = if (denied) ({ Text(stringResource(R.string.notify_shared_denied), color = MaterialTheme.colorScheme.error) }) else null,
-        trailingContent = {
-            Switch(
-                checked = on,
-                enabled = !busy,
-                onCheckedChange = { value ->
-                    denied = false
-                    when {
-                        !value -> {
-                            busy = true
-                            onChange(false) { busy = false }
-                        }
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED -> turnOn()
-                        else -> permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    SwitchSetting(
+        title = stringResource(R.string.notify_shared_setting),
+        summary = null,
+        checked = on,
+        warning = if (denied) stringResource(R.string.notify_shared_denied) else null,
+        onCheckedChange = { value ->
+            // While the last change is still being sent, a tap does nothing.
+            if (!busy) {
+                denied = false
+                when {
+                    !value -> {
+                        busy = true
+                        onChange(false) { busy = false }
                     }
-                },
-            )
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED -> turnOn()
+                    else -> permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
         },
     )
 }
@@ -280,12 +287,12 @@ private fun NotifySharedSwitch(
 @Composable
 private fun WebAppRow() {
     val context = LocalContext.current
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.account_web_title)) },
-        supportingContent = { Text(stringResource(R.string.account_web_summary)) },
-        leadingContent = { Icon(rememberFolderIconPainter("computer"), contentDescription = null) },
-        trailingContent = { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null) },
-        modifier = Modifier.clickable { ExternalApps.openLink(context, WEB_APP_URL) },
+    SettingItem(
+        title = stringResource(R.string.account_web_title),
+        summary = stringResource(R.string.account_web_summary),
+        icon = rememberFolderIconPainter("computer"),
+        trailing = { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null) },
+        onClick = { ExternalApps.openLink(context, WEB_APP_URL) },
     )
 }
 

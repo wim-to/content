@@ -94,7 +94,7 @@ rss-reader/
         │   │       ├── reader/                Reader screen, text settings, reader colours, Organise sheet, Content's share sheet, SheetPages.kt (ContentSheet: every sheet; one opened from within a sheet is a page of it)
         │   │       ├── feeds/                 Topic chips, the Manage feeds and Manage topics sheets, the topic and Edit feed sheets
         │   │       ├── settings/              Settings and its pages (Account, Feed, Saved, Article view, Appearance), Instapaper
-        │   │       └── theme/                 Theme.kt (palette) + shared design kit (incl. EmptyState)
+        │   │       └── theme/                 Theme.kt (palette, bold titles) + design kit (Tiles, SettingsKit, TopBars, EmptyState)
         │   ├── assets/                  material_symbols.txt (folder icons) and its licence
         │   └── res/
         │       ├── drawable/                  Launcher icon layers, Material icons

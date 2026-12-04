@@ -24,6 +24,7 @@ import to.wim.content.services.ServiceProblem
 import to.wim.content.services.ServiceStatus
 import to.wim.content.ui.theme.SettingsBlock
 import to.wim.content.ui.theme.SwitchSetting
+import to.wim.content.ui.theme.Tile
 
 /** What the Instapaper part of Manage › Saved shows (#109, #251). */
 data class InstapaperSettingsState(
@@ -50,8 +51,9 @@ fun InstapaperSettings(
 ) {
     val signedIn = state.instapaper as? InstapaperState.SignedIn
     val status = state.status
+    Tile {
     ListItem(
-        headlineContent = { Text(signedIn?.session?.username?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.section_instapaper)) },
+        headlineContent = { Text(signedIn?.session?.username?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.section_instapaper), style = MaterialTheme.typography.titleMedium) },
         supportingContent = {
             when {
                 signedIn == null -> Text(stringResource(R.string.services_reading_body))
@@ -64,6 +66,7 @@ fun InstapaperSettings(
         leadingContent = { Icon(painterResource(R.drawable.ic_reading_list), contentDescription = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
+    }
     SettingsBlock {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (signedIn == null) {
