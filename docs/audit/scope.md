@@ -1,0 +1,5 @@
+# Scope (Content, audit find phase)
+
+In scope: source in app/, web/, worker/, extension/, .github/workflows; local runs of `web` (npm ci, test, lint, vite dev on 127.0.0.1 with all other hosts blocked in Playwright), `worker` (npm ci, test, typecheck), `npm audit --omit=dev`; git history grep for secrets. Test data: testdata/ and the repo's own vitest fixtures; my own probe test in /tmp/xss (not in the repo).
+
+Out of scope (never contacted): content.wim.to (web app, App Links assetlinks), content-worker.wim.to (worker), content-web.wim-d57.workers.dev, content-worker.wim.to, in.wim.to / content@in.wim.to (Email Routing), hey@wim.to sender, api.resend.com, api.instapaper.com / www.instapaper.com (client id 94f820c9... public, secret is a Worker secret), Instaparser, api.gravatar.com, fcm.googleapis.com, oauth2.googleapis.com, Firebase project (GOOGLE_SERVICES_JSON CI secret), Web Push services, the VAPID public key in wrangler.toml (public half only), Play Store listing, GitHub Actions secrets (ANDROID_KEYSTORE_*, PLAY_SERVICE_ACCOUNT_JSON, GOOGLE_SERVICES_JSON). Gradle/Android builds and device tests not run.

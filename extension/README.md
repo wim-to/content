@@ -15,7 +15,7 @@ A small extension for Chrome, Edge and Firefox that helps the Content web app:
   (`_locales/`), as the app.
 
 It only answers the Content web app's own address (`bridge.js` runs nowhere else), fetches only
-what the web app asks for (https only, up to 10 MB), keeps nothing, and doesn't look at your
+what the web app asks for (https pages on the public web only, up to 10 MB), keeps nothing, and doesn't look at your
 browsing. It needs access to every site because the articles you read can be on any site; it uses
 that access only when the web app asks for one page.
 
@@ -45,7 +45,7 @@ address.
 | File | What it does |
 |---|---|
 | `manifest.json` | Manifest V3: the toolbar button, the right-click menu (`contextMenus`), access to sites, and `bridge.js` on the web app's address only |
-| `background.js` | Fetches one https address with the browser's cookies when the web app asks, and sends the bytes back; the right-click menu |
+| `background.js` | Fetches one public https address with the browser's cookies when the web app asks, and sends the bytes back; the right-click menu |
 | `bridge.js` | On the web app's pages: says the extension is there and passes the page's requests on |
 | `popup.html`, `popup.js` | Save to Content |
 | `_locales/<language>/messages.json` | The extension's name, description and texts in each language |
