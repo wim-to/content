@@ -2,6 +2,18 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-04: Signing in to another account replaces the library on the device
+
+Opening a sign-in link for another address while signed in used to keep the library on the device
+and combine it with the new account's, so the owner's library was copied into a new account the
+first time he opened a link for a second address. Now a switch to another account (another account
+id in the device key, `AccountSwitch` on Android, `switchesAccount` on the web) empties the local
+library before the first sync, so the device shows the new account's library and the old account
+keeps its own. Signing in while signed out still combines this device's library with the account's,
+so a new phone or browser doesn't lose feeds added before signing in. Rejected: refusing the link
+while signed in (signing out and in again would still combine) and syncing the old account first on
+the web only (the apps behave the same; changes sync seconds after they are made).
+
 ## 2026-12-04: Sign-in emails come from hey@wim.to
 
 At the owner's request the sign-in emails are sent from `Content <hey@wim.to>` instead of

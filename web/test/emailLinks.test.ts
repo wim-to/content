@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emailLinkToken, finishEmailLink, gravatarUrl, profileNameOf, sendEmailLink } from "../src/lib/account";
+import { emailLinkToken, finishEmailLink, gravatarUrl, profileNameOf, sendEmailLink, switchesAccount } from "../src/lib/account";
 
 const BASE = "https://worker.example";
 
@@ -51,5 +51,18 @@ describe("signing in with an email link (#166)", () => {
     const url = await gravatarUrl("  Me@Example.com ");
     expect(url).toBe(await gravatarUrl("me@example.com"));
     expect(url).toMatch(/^https:\/\/gravatar\.com\/avatar\/[0-9a-f]{64}\?s=96&d=404$/);
+  });
+});
+
+describe("switchesAccount", () => {
+  it("is another account's key", () => {
+    expect(switchesAccount("aaa.secret1", "bbb.secret2")).toBe(true);
+  });
+  it("is not a new key for the same account", () => {
+    expect(switchesAccount("aaa.secret1", "aaa.secret2")).toBe(false);
+  });
+  it("is not signing in or out", () => {
+    expect(switchesAccount(null, "aaa.secret")).toBe(false);
+    expect(switchesAccount("aaa.secret", null)).toBe(false);
   });
 });

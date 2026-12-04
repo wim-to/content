@@ -13,6 +13,7 @@ import androidx.datastore.dataStoreFile
 import to.wim.content.data.Item
 import to.wim.content.instapaper.InstapaperAccount
 import to.wim.content.instapaper.InstapaperState
+import to.wim.content.data.Library
 import to.wim.content.data.LibraryRepository
 import to.wim.content.data.Received
 import to.wim.content.data.SharedArticle
@@ -123,13 +124,23 @@ class SyncManager(
         }
         scope.launch {
             // Signing in starts with a fresh base (the new account's document is combined with this
-            // library); signing out, here or because the key no longer works, forgets it.
+            // library); signing out, here or because the key no longer works, forgets it. Signing in
+            // to another account while signed in starts from an empty library instead: what is here
+            // belongs to the old account, which keeps it, and the new one's library comes down.
+            var previous: String? = null
+            var first = true
             account.state
                 .filter { it != AccountState.Loading }
                 .map { accountKeyOf(it) }
                 .distinctUntilChanged()
-                .drop(1)
                 .collect { key ->
+                    val before = previous
+                    previous = key
+                    if (first) {
+                        first = false
+                        return@collect
+                    }
+                    if (AccountSwitch.switches(before, key)) library.edit { Library() }
                     forget()
                     if (key != null) sync()
                 }

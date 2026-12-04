@@ -94,6 +94,11 @@ End-to-end encryption (a passphrase on every device) was considered and not chos
 
 - **Sign out** forgets this device's key on the server and on the device. Instapaper stays connected (#166).
   The library stays on the device; other devices keep syncing.
+- **Signing in to another account** while signed in (an emailed link for an address of another
+  account, or one with no account yet) empties the library on this device first and then syncs: it
+  shows that account's library (nothing, for a new one), and the account it left keeps its own.
+  Until December 2026 the library here was combined with the new account's, which copied one
+  account's feeds and saved items into the other. Signing in while signed out still combines.
 - **Delete synced data** (Settings › Account) deletes the document, the item rows and every device key. Every
   device is signed out of sync; the library stays on each device. Signing in again starts a new
   document from that device's library.

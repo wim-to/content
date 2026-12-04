@@ -332,6 +332,14 @@ export interface EmailLinkResult {
 /** Why an emailed link couldn't be used. */
 export type EmailLinkProblem = "expired" | "taken" | "failed";
 
+/**
+ * Whether signing in with key `after` leaves the account of key `before` for another one (an emailed
+ * link for another address while signed in). A device key is "<account id>.<secret>".
+ */
+export function switchesAccount(before: string | null | undefined, after: string | null | undefined): boolean {
+  return Boolean(before && after && before.split(".")[0] !== after.split(".")[0]);
+}
+
 /** The token of an emailed link's address part ("#token=..."), or null. */
 export function emailLinkToken(hash: string): string | null {
   const params = new URLSearchParams(hash.replace(/^#/, ""));

@@ -4,7 +4,7 @@ import { codeOfFeed, missingTags, orphans, reconcile, tagHashes, type Newsletter
 import { instapaperBookmarkId } from "./instapaperLinks";
 import { forgetRecipient, rememberRecipient } from "./recipients";
 import { notificationsOn, refreshServiceWorker, turnOff as turnOffNotifications, turnOn as turnOnNotifications, type TurnOnResult } from "./notifications";
-import { AccountClient, emailLinkToken, finishEmailLink, LiveUpdates, sendEmailLink, SIGNIN_PATH, SyncError, type AccountSession, type EmailLinkProblem, type SyncProblem } from "./account";
+import { AccountClient, emailLinkToken, finishEmailLink, LiveUpdates, sendEmailLink, SIGNIN_PATH, switchesAccount, SyncError, type AccountSession, type EmailLinkProblem, type SyncProblem } from "./account";
 import { findFeed } from "./discovery";
 import { parseFeed } from "./feedParser";
 import {
@@ -741,9 +741,13 @@ class AppStore {
       return;
     }
     if (result.key) {
-      // Another account than the one signed in here: start from this browser's library again.
+      // Another account than the one signed in here: this browser's library belongs to that one,
+      // which keeps it, so it starts empty and the new account's library comes down.
       const before = this.accountKey();
-      if (before && before.split(".")[0] !== result.key.split(".")[0]) await this.forgetSync();
+      if (switchesAccount(before, result.key)) {
+        await this.forgetSync();
+        this.updateLibrary(() => L.emptyLibrary(), false);
+      }
       await this.setAccount({ key: result.key, email: result.email });
       this.set({ accountNotice: "signedIn" });
       this.updateLive();
