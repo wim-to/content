@@ -106,7 +106,19 @@ class ContentAccount(
     }
 
 
-    /** Forgets this device's key here (SyncManager forgets what was synced). */
+    /** The account this device last synced with, kept through signing out ([AccountSwitch]); null when it never had one. */
+    suspend fun lastAccount(): AccountRef? = dataStore.data.first().let { prefs -> prefs[LAST_ID]?.takeIf { it.isNotEmpty() }?.let { AccountRef(it, prefs[LAST_EMAIL]) } }
+
+    /** Remembers [ref] as the account whose library is on this device. */
+    suspend fun rememberLast(ref: AccountRef) {
+        if (lastAccount() == ref) return
+        dataStore.edit {
+            it[LAST_ID] = ref.id
+            if (ref.email != null) it[LAST_EMAIL] = ref.email else it.remove(LAST_EMAIL)
+        }
+    }
+
+    /** Forgets this device's key here (SyncManager forgets what was synced). Whose library is here is remembered. */
     suspend fun forget() {
         dataStore.edit {
             it.remove(KEY)
@@ -117,5 +129,7 @@ class ContentAccount(
     private companion object {
         val KEY = stringPreferencesKey("key")
         val EMAIL = stringPreferencesKey("email")
+        val LAST_ID = stringPreferencesKey("last_id")
+        val LAST_EMAIL = stringPreferencesKey("last_email")
     }
 }

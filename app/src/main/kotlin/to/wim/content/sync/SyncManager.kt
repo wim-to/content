@@ -78,6 +78,11 @@ class SyncManager(
     private val instapaper: InstapaperAccount,
     private val http: OkHttpClient,
     private val clock: () -> Long = System::currentTimeMillis,
+    /**
+     * Another account than the one this device had is signed in ([AccountSwitch.Step.Replace]): what
+     * else belongs to the old one goes (the connected services, notifications), before the library does.
+     */
+    private val onReplace: suspend () -> Unit = {},
 ) {
     /** The document as this device last saved or read it, and its version: the base for [SyncMerge]. */
     private val baseStore: DataStore<String> =
@@ -112,6 +117,11 @@ class SyncManager(
     @Volatile
     private var live: LiveUpdates? = null
 
+    /** The device key [settle] last saw, once it ran ([settled]). */
+    private var settled = false
+
+    private var settledKey: String? = null
+
     /** Starts syncing for this app session (once; later calls do nothing). */
     @OptIn(FlowPreview::class)
     fun start() {
@@ -123,26 +133,16 @@ class SyncManager(
             syncedItemsVersion = library.itemSyncState().version
         }
         scope.launch {
-            // Signing in starts with a fresh base (the new account's document is combined with this
-            // library); signing out, here or because the key no longer works, forgets it. Signing in
-            // to another account while signed in starts from an empty library instead: what is here
-            // belongs to the old account, which keeps it, and the new one's library comes down.
-            var previous: String? = null
+            // Signing in or out: [settle] puts the device in step with the account, and a sign-in syncs.
             var first = true
             account.state
                 .filter { it != AccountState.Loading }
                 .map { accountKeyOf(it) }
                 .distinctUntilChanged()
                 .collect { key ->
-                    val before = previous
-                    previous = key
-                    if (first) {
-                        first = false
-                        return@collect
-                    }
-                    if (AccountSwitch.switches(before, key)) library.edit { Library() }
-                    forget()
-                    if (key != null) sync()
+                    lock.withLock { settle(account.session()) }
+                    if (!first && key != null) sync()
+                    first = false
                 }
         }
         scope.launch {
@@ -235,11 +235,47 @@ class SyncManager(
 
     private fun accountKeyOf(state: AccountState): String? = (state as? AccountState.SignedIn)?.session?.key
 
+    /**
+     * Puts this device in step with the account signed in, before anything is synced with it and
+     * with [lock] held, so a sync that is running finishes with its own account first. Signing in
+     * starts with a fresh base (the account's document is combined with this library); signing
+     * out, here or because the key no longer works, forgets it. Signing in to another account than
+     * the one this device had ([AccountSwitch]) starts from an empty library instead: what is here
+     * belongs to the old account, which keeps it, and the new one's library comes down. The account
+     * is remembered last, so a step that was cut off is done again the next time.
+     */
+    private suspend fun settle(session: AccountSession?) {
+        val key = session?.key
+        val changed = settled && key != settledKey
+        if (session == null) {
+            if (changed || (!settled && baseStore.data.first().isNotEmpty())) forgetLocked()
+        } else {
+            val now = AccountRef(AccountSwitch.idOf(session.key), session.email)
+            when (AccountSwitch.step(account.lastAccount(), now, changed)) {
+                AccountSwitch.Step.Keep -> Unit
+                AccountSwitch.Step.Combine -> forgetLocked()
+                AccountSwitch.Step.Replace -> {
+                    onReplace()
+                    library.edit { Library() }
+                    settings.forgetPersonal()
+                    forgetLocked()
+                    // The old account forgets this device (and where its notifications went), as on signing out.
+                    settledKey?.takeIf { AccountSwitch.switches(it, key) }?.let { old -> scope.launch { runCatching { AccountClient(http, old).signOut() } } }
+                }
+            }
+            account.rememberLast(now)
+        }
+        settled = true
+        settledKey = key
+    }
+
     private suspend fun syncLocked() {
-        val key = accountKey() ?: return
-        _status.value = SyncStatus.Syncing
         _status.value =
             try {
+                val session = account.session()
+                settle(session)
+                val key = session?.key ?: return
+                _status.value = SyncStatus.Syncing
                 syncWith(AccountClient(http, key))
                 settings.setLastSyncedAt(clock())
                 SyncStatus.Idle
@@ -252,17 +288,15 @@ class SyncManager(
     }
 
     /** Forgets the base and the last sync, so the next account starts by combining this library with its document. */
-    private suspend fun forget() {
-        lock.withLock {
-            baseStore.updateData { "" }
-            library.forgetItemSync()
-            syncedVersion = null
-            syncedItemsVersion = null
-            newsletterTags = null
-            newsletterFailed = null
-            settings.clearLastSyncedAt()
-            _status.value = SyncStatus.Idle
-        }
+    private suspend fun forgetLocked() {
+        baseStore.updateData { "" }
+        library.forgetItemSync()
+        syncedVersion = null
+        syncedItemsVersion = null
+        newsletterTags = null
+        newsletterFailed = null
+        settings.clearLastSyncedAt()
+        _status.value = SyncStatus.Idle
     }
 
     private suspend fun base(): SyncBase? = baseFrom(baseStore.data.first())

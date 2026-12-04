@@ -85,6 +85,12 @@ class PushNotifications(
         forgetToken()
     }
 
+    /** Another account takes this device: as signed out, and what the old one's notification shows goes too. */
+    suspend fun leftAccount() {
+        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+        signedOut()
+    }
+
     /**
      * While notifications are on, gives the feed loader this phone's token again (it keeps one per
      * device, so this changes nothing when it has it). Run when the app starts: a phone the feed loader
