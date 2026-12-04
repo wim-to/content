@@ -15,7 +15,10 @@ Android feed list to be looked into.
   while you were in another tab still send it back to the top (#394).
 - **Stutter.** With Mark as read on scroll on, every article that went past the top was stored read
   at once, and each store made Home work out the library's lists, counts and chips again on the main
-  thread, several times a second while scrolling. Now the articles scrolled past wait in a
+  thread, several times a second while scrolling. Because the list still showed them unread until
+  the library caught up, the same articles were stored again and again, each time copying the whole
+  library: during a long fling this used so much memory that Android stopped other apps (the owner's
+  music) and the phone slowed down. Now the articles scrolled past wait in a
   `ScrollReadBatch` and are stored together when the list stops (or leaves the screen, or reaches
   All caught up). All caught up's height also no longer redraws on every scroll frame. Rejected:
   moving all of Home's list building off the main thread, a much larger change for the same effect
