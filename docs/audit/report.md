@@ -16,7 +16,7 @@ Details of each finding (what happens, how it is reached, evidence) are in `docs
 | Id | Title | Severity | Evidence | Status | Note |
 | --- | --- | --- | --- | --- | --- |
 | C-1 | Extension fetches any https URL (incl. IPs/intranet) with all of the browser's cookies, for links taken from feed items | Medium | CONFIRMED (code path) | **FIXED** | test added (web/test/extensionBackground.test.ts) |
-| C-2 | Unsolicited shares: sender-controlled title/image/from-name go straight into the recipient's Saved; Android push fetches sender's image URL with no tap | Medium | CONFIRMED (code path) | **PROPOSAL** | Sharing stays as it is on your word; the new part is the picture fetched without a tap, see proposals |
+| C-2 | Unsolicited shares: sender-controlled title/image/from-name go straight into the recipient's Saved; Android push fetches sender's image URL with no tap | Medium | CONFIRMED (code path) | **FIXED** (picture) | The notification no longer downloads the sender's picture: it is text only, and the server no longer sends the address. Sharing itself stays as it is on your word |
 | C-3 | Inbox flood evicts real shares; no per-account storage cap (rows, texts) | Low | SUSPECTED | **OPEN** | Low: not fixed in this audit |
 | C-4 | Device key in WebSocket URL query | Low | CONFIRMED | **OPEN** | Low: not fixed in this audit |
 | C-5 | Web Push endpoint is any public https host; worker POSTs a VAPID JWT to it | Low | CONFIRMED | **OPEN** | Low: not fixed in this audit |
@@ -28,8 +28,7 @@ Details of each finding (what happens, how it is reached, evidence) are in `docs
 
 # Proposals
 
-- **C-2, a share's picture is downloaded before you tap anything (Android notification).** Anyone with an account who knows your address can send you an item; the notification then loads the sender's picture address, which tells that server your IP address. Proposed: show the notification without the picture, or load pictures only for senders you have shared with. You decided earlier to leave sharing as it is, so this is yours to weigh.
-- **C-7, the Android app's own fetcher has no check on private addresses** (the server and now the extension have it). Proposed: the same host rules in `FeedDiscovery`/`FeedFetcher`. Low, and it would stop feeds on a home network from loading, so it is your call.
+- **C-7, the Android app's own fetcher has no check on private addresses**, not approved, left as it is (the server and now the extension have it). Proposed: the same host rules in `FeedDiscovery`/`FeedFetcher`. Low, and it would stop feeds on a home network from loading, so it is your call.
 
 # Visual pass
 

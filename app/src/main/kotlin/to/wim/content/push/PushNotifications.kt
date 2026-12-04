@@ -5,7 +5,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import to.wim.content.BuildConfig
@@ -13,26 +12,20 @@ import to.wim.content.R
 import to.wim.content.data.SettingsStore
 import to.wim.content.sync.SyncManager
 import to.wim.content.ui.MainActivity
-import coil3.SingletonImageLoader
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.request.allowHardware
-import coil3.toBitmap
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /**
  * Notifications when something is shared with you (#235): Firebase Cloud Messaging. Off until the user
  * turns it on (Settings › Account); then this phone's Firebase token goes to the feed loader, which
  * pokes it when someone shares with the account (worker/src/push.ts). The poke carries a preview
- * ([SharedPreview]: the first article's title, intro and picture address, and who shared it), which
- * the notification shows with the picture as its thumbnail, downloaded from the article's site; an
- * older feed loader sends none, and it says "Something was shared with you". Tapping it opens the
+ * ([SharedPreview]: the first article's title and intro, and who shared it), which the notification
+ * shows as text only: it downloads nothing, so no picture (the sender chooses its address, and loading
+ * it would tell that server this phone's IP address before a tap); an older feed loader sends no
+ * preview, and it says "Something was shared with you". Tapping it opens the
  * inbox. It arrives silently (its channel is quiet; Android's settings can make it louder). Without Firebase settings in the build
  * (app/google-services.json) there are no notifications and the setting isn't shown.
  */
@@ -108,9 +101,8 @@ class PushNotifications(
     }
 
     /**
-     * Shows what was shared ([preview]: its title, intro, thumbnail and who shared it), or "Something
-     * was shared with you" without one; tapping it opens the inbox. Runs on Firebase's background
-     * thread, which may wait for the thumbnail a few seconds.
+     * Shows what was shared ([preview]: its title, intro and who shared it), or "Something
+     * was shared with you" without one; tapping it opens the inbox. Downloads nothing.
      */
     fun showShared(preview: SharedPreview?) {
         val manager = NotificationManagerCompat.from(context)
@@ -147,7 +139,6 @@ class PushNotifications(
                 .setContentText(text.ifEmpty { null })
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             if (preview.from.isNotEmpty()) builder.setSubText(context.getString(R.string.notify_shared_by, preview.from))
-            preview.imageUrl?.let(::thumbnail)?.let(builder::setLargeIcon)
         }
         val notification = builder.build()
         try {
@@ -156,21 +147,6 @@ class PushNotifications(
             // The permission was taken away in the meantime.
         }
     }
-
-    /** The article's picture, small, for the notification; null when it doesn't load in time. */
-    private fun thumbnail(url: String): Bitmap? =
-        runBlocking {
-            withTimeoutOrNull(THUMBNAIL_TIMEOUT_MS) {
-                val request =
-                    ImageRequest
-                        .Builder(context)
-                        .data(url)
-                        .size(THUMBNAIL_PX)
-                        .allowHardware(false)
-                        .build()
-                (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
-            }
-        }
 
     private suspend fun token(messaging: FirebaseMessaging): String? =
         suspendCancellableCoroutine { done ->
@@ -189,8 +165,6 @@ class PushNotifications(
 
         /** The first channel, which made a sound. */
         const val OLD_CHANNEL = "shared"
-        const val THUMBNAIL_PX = 256
-        const val THUMBNAIL_TIMEOUT_MS = 5_000L
         const val NOTIFICATION_ID = 235
     }
 }
