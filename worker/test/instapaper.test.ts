@@ -290,13 +290,30 @@ describe("/instapaper/api", () => {
 });
 
 describe("POST /instapaper/text", () => {
-  const withKey: Env = { ...env, INSTAPARSER_API_KEY: "parser-key" };
-  function textRequest(body: unknown, init: { origin?: string | null; method?: string; auth?: string | null } = {}) {
+  // One Content account with one device; the account's Durable Object answers /knows.
+  const ACCOUNT = "0123456789abcdef0123456789abcdef";
+  const SECRET = "s".repeat(43);
+  const DEVICE = `${ACCOUNT}.${SECRET}`;
+  const asked: string[] = [];
+  const accounts = {
+    idFromName: (name: string) => name,
+    get: (id: string) => ({
+      fetch: async (url: string, init?: RequestInit) => {
+        asked.push(url);
+        const headers = new Headers(init?.headers);
+        const known = id === ACCOUNT && headers.get("X-Account") === ACCOUNT && headers.get("X-Secret") === SECRET;
+        return new Response(null, { status: known ? 204 : 401 });
+      },
+    }),
+  } as unknown as Env["ACCOUNTS"];
+  const withKey: Env = { ...env, INSTAPARSER_API_KEY: "parser-key", ACCOUNTS: accounts };
+  function textRequest(body: unknown, init: { origin?: string | null; method?: string; auth?: string | null; device?: string | null } = {}) {
     const origin = init.origin === undefined ? APP : init.origin;
     const auth = init.auth === undefined ? BEARER.Authorization : init.auth;
+    const device = init.device === undefined ? DEVICE : init.device;
     return new Request("https://worker.example/instapaper/text", {
       method: init.method ?? "POST",
-      headers: { ...(origin ? { Origin: origin } : {}), ...(auth ? { Authorization: auth } : {}), "Content-Type": "application/json" },
+      headers: { ...(origin ? { Origin: origin } : {}), ...(auth ? { Authorization: auth } : {}), ...(device ? { "X-Content-Key": device } : {}), "Content-Type": "application/json" },
       body: init.method === "GET" ? undefined : JSON.stringify(body),
     });
   }
@@ -319,6 +336,25 @@ describe("POST /instapaper/text", () => {
     const { fetcher } = upstream(() => jsonResponse(parsed));
     expect((await handle(textRequest({ id: 42 }, { origin: null }), withKey, fetcher)).status).toBe(200);
     expect((await handle(textRequest({ id: 42 }, { origin: "https://evil.example" }), withKey, fetcher)).status).toBe(403);
+  });
+
+  it("only answers someone signed in to Content, and never asks Instapaper for anyone else", async () => {
+    const { fetcher, calls } = upstream(() => jsonResponse(parsed));
+    const other = `${"f".repeat(32)}.${SECRET}`;
+    const wrongSecret = `${ACCOUNT}.${"x".repeat(43)}`;
+    for (const device of [null, "not-a-key", other, wrongSecret]) {
+      const response = await handle(textRequest({ id: 42 }, { device }), withKey, fetcher);
+      expect(response.status).toBe(401);
+      expect(await response.text()).toBe("Sign in to Content first");
+    }
+    // A server without accounts has nobody signed in.
+    expect((await handle(textRequest({ id: 42 }), { ...withKey, ACCOUNTS: undefined }, fetcher)).status).toBe(401);
+    expect(calls).toHaveLength(0);
+    asked.length = 0;
+    expect((await handle(textRequest({ id: 42 }), withKey, fetcher)).status).toBe(200);
+    expect(asked).toEqual(["https://account/knows"]);
+    const preflight = await handle(new Request("https://worker.example/instapaper/text", { method: "OPTIONS", headers: { Origin: APP } }), withKey, fetcher);
+    expect(preflight.headers.get("Access-Control-Allow-Headers")).toContain("X-Content-Key");
   });
 
   it("needs the key, a token and a bookmark id, and only POST", async () => {

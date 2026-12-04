@@ -66,7 +66,10 @@ Sync now. Never in the background.
   second, no overage) is enough because only these articles use it, only when opened, and the text
   is then stored in the account like any other (`SharedText`), so each costs one credit. When the
   credits are used up (402) or the parser is busy (429), the reader shows the opening lines and Open
-  in browser. Such an article is never saved to Instapaper again as a link (`ServiceSync`, when it
+  in browser. The feed loader only does this for someone signed in to Content: the app sends its
+  account key along (`X-Content-Key`) and the feed loader checks it is one of that account's
+  devices before it asks Instapaper (401 otherwise). Without a Content account, or in an app
+  version from before 2026-12-04, these articles show their opening lines and Open in browser. Such an article is never saved to Instapaper again as a link (`ServiceSync`, when it
   has no row), and Content doesn't fetch Instapaper's page for its picture. Before this, they were
   left out: a cursor without the `p:` prefix (from before) reads the whole account once, so the ones
   skipped come in.

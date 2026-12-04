@@ -857,7 +857,7 @@ export function corsHeaders(origin: string): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "GET, PUT, POST, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type, If-None-Match",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, If-None-Match, X-Content-Key",
     "Access-Control-Expose-Headers": "ETag",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",

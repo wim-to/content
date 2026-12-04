@@ -121,12 +121,14 @@ const browserFetch: Fetch = (input, init) => fetch(input, init);
  * from Instapaper's parser through the feed loader, which adds Content's Instaparser key. Null when
  * there is none: offline, the month's free credits used up (402) or no text to give; the reader then
  * offers to open it in Instapaper. Asked once per article: the text is then stored in the account.
+ * The feed loader only answers someone signed in to Content ([accountKey], sent as X-Content-Key),
+ * so its Instaparser credits can't be spent by outsiders.
  */
-export async function instapaperText(token: string, bookmarkId: number, doFetch: Fetch = browserFetch, proxy = PROXY_URL): Promise<string | null> {
+export async function instapaperText(token: string, bookmarkId: number, accountKey: string, doFetch: Fetch = browserFetch, proxy = PROXY_URL): Promise<string | null> {
   try {
     const response = await doFetch(`${proxy}/instapaper/text`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${token}`, "X-Content-Key": accountKey, "Content-Type": "application/json" },
       body: JSON.stringify({ id: bookmarkId }),
     });
     if (!response.ok) return null;

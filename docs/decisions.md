@@ -2,6 +2,21 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-04: Instapaper's text of an email only for someone signed in to Content
+
+From the security check; the owner approved it. `POST /instapaper/text` spends one of Content's
+Instaparser credits (1,000 a month) per call, and all it asked for was an Instapaper token. Anyone
+with an Instapaper account of their own could call it from a script and use up the month's credits,
+after which forwarded emails and PDFs show only their opening lines for everyone. Now the apps send
+their Content account key with the call (`X-Content-Key`) and the feed loader checks, with the
+account's own Durable Object, that it is one of that account's devices before it asks Instapaper.
+
+- Both apps changed together (parity). The call is skipped when not signed in to Content.
+- An Android app from before this change gets 401 for these articles and shows the opening lines
+  with Open in browser, as it already does when the credits are used up, until it is updated.
+- Rejected: a limit per Instapaper user instead (needs an extra Instapaper call per request to learn
+  who the token belongs to, and still lets every outsider spend a share).
+
 ## 2026-12-04: The web app is served with a Content-Security-Policy
 
 From the security check; the owner approved it on the condition that embeds keep working. The web
