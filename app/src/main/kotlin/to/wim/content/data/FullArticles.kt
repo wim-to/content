@@ -104,6 +104,11 @@ class FullArticles(
         withContext(Dispatchers.IO) { listOf(false, true).forEach { File(cacheDir, name(link, it)).delete() } }
     }
 
+    /** Forgets every stored text: another account takes this device (sync/AccountSwitch.kt). */
+    suspend fun forgetAll() {
+        withContext(Dispatchers.IO) { cacheDir.listFiles()?.forEach { it.delete() } }
+    }
+
     private suspend fun readCached(file: File): String? =
         withContext(Dispatchers.IO) {
             try {

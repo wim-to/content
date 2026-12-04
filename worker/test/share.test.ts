@@ -179,6 +179,38 @@ describe("sharing with other Content users (#167)", () => {
     expect(poked).toEqual([]);
   });
 
+  it("a browser's push address belongs to the account that registered it last", async () => {
+    const { call, signIn, poked } = setup(await vapidKeys());
+    const ann = await signIn("ann@example.com");
+    const bob = await signIn("bob@example.com");
+    const cat = await signIn("cat@example.com");
+    // Bob used this browser, then Cat signed in on it (Bob's sign-out never reached the server).
+    const browser = { kind: "web", endpoint: "https://push.example/shared-browser" };
+    expect((await call("PUT", "/account/push", bob, browser)).status).toBe(204);
+    expect((await call("PUT", "/account/push", cat, browser)).status).toBe(204);
+    await call("POST", "/account/share", ann, { to: "bob@example.com", from: { email: "ann@example.com", name: "Ann" }, items: [article] });
+    expect(poked).toEqual([]);
+    await call("POST", "/account/share", ann, { to: "cat@example.com", from: { email: "ann@example.com", name: "Ann" }, items: [article] });
+    expect(poked.map((p) => p.url)).toEqual(["https://push.example/shared-browser"]);
+    // Bob's device registered another address since: Cat's claim of the old one leaves that alone.
+    expect((await call("PUT", "/account/push", bob, { kind: "web", endpoint: "https://push.example/bob-new" })).status).toBe(204);
+    expect((await call("PUT", "/account/push", cat, browser)).status).toBe(204);
+    poked.length = 0;
+    await call("POST", "/account/share", ann, { to: "bob@example.com", from: { email: "ann@example.com", name: "Ann" }, items: [article] });
+    expect(poked.map((p) => p.url)).toEqual(["https://push.example/bob-new"]);
+  });
+
+  it("an address whose account was deleted has no account: nothing is left there for the next one", async () => {
+    const { call, signIn } = setup();
+    const ann = await signIn("ann@example.com");
+    const bob = await signIn("bob@example.com");
+    expect((await call("DELETE", "/account", bob)).status).toBe(204);
+    expect(await (await call("POST", "/account/share/check", ann, { email: "bob@example.com" })).json()).toEqual({ exists: false });
+    expect((await call("POST", "/account/share", ann, { to: "bob@example.com", from: { email: "ann@example.com", name: "Ann" }, items: [article] })).status).toBe(404);
+    const again = await signIn("bob@example.com");
+    expect(((await (await call("GET", "/account/inbox", again)).json()) as { messages: unknown[] }).messages).toEqual([]);
+  });
+
   it("sharing with yourself lands in your own inbox and pokes all your devices, the sending one too (#251)", async () => {
     const { call, signIn, poked } = setup(await vapidKeys());
     const phone = await signIn("ann@example.com");

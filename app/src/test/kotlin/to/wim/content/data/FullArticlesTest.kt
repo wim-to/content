@@ -98,6 +98,16 @@ class FullArticlesTest {
     }
 
     @Test
+    fun `forgetting everything leaves nothing kept`() {
+        val dir = folder.newFolder("articles")
+        runBlocking { articles(dir).load(link) }
+        runBlocking { articles(dir).forgetAll() }
+        assertEquals(0, dir.listFiles().orEmpty().size)
+        runBlocking { articles(dir).load(link) }
+        assertEquals(2, downloads)
+    }
+
+    @Test
     fun `a page without an article fails and is not kept`() {
         val dir = folder.newFolder("articles")
         val articles = FullArticles(dir, fetch = { url -> Fetched(url, "<p>Menu</p>".toByteArray()) }, extract = { _, _ -> null })

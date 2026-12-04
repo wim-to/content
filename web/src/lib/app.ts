@@ -4,7 +4,7 @@ import { codeOfFeed, missingTags, orphans, reconcile, tagHashes, type Newsletter
 import { instapaperBookmarkId } from "./instapaperLinks";
 import { forgetRecipient, rememberRecipient } from "./recipients";
 import { notificationsOn, refreshServiceWorker, turnOff as turnOffNotifications, turnOn as turnOnNotifications, type TurnOnResult } from "./notifications";
-import { AccountClient, emailLinkToken, finishEmailLink, LiveUpdates, sendEmailLink, SIGNIN_PATH, switchesAccount, SyncError, type AccountSession, type EmailLinkProblem, type SyncProblem } from "./account";
+import { AccountClient, emailLinkToken, finishEmailLink, belongsToAnother, lastAccountOf, LiveUpdates, sendEmailLink, SIGNIN_PATH, SyncError, type AccountSession, type LastAccount, type EmailLinkProblem, type SyncProblem } from "./account";
 import { findFeed } from "./discovery";
 import { parseFeed } from "./feedParser";
 import {
@@ -36,7 +36,7 @@ import * as L from "./library";
 import { importOpml, parseOpml, writeOpml } from "./opml";
 import { fetchViaProxy, FetchError } from "./proxy";
 import { resolveText } from "./sharedText";
-import { cached } from "./fullArticleStore";
+import { cached, forgetAll as forgetFullArticles } from "./fullArticleStore";
 import { extractArticle } from "./fullArticle";
 import { defaultReaderStyle, readerStyleOf, type ReaderStyle } from "./readerStyle";
 import { load, remove, save } from "./storage";
@@ -120,6 +120,8 @@ export type Sheet = { kind: "new" } | { kind: "justSaved" | "topics" | "note"; k
 const INSTAPAPER_STATE_KEY = "instapaper-sign-in-state";
 /** This browser's copy of what Instapaper had (serviceSync.ts), in IndexedDB. */
 const INSTAPAPER_SYNC_KEY = "instapaperSync";
+/** The account last signed in to in this browser (account.ts LastAccount); stays after signing out. */
+const LAST_ACCOUNT_KEY = "lastAccount";
 /** What became of the highlights copied to Instapaper (highlightCopy.ts), by item key and highlight id, in IndexedDB. */
 const INSTAPAPER_HIGHLIGHTS_KEY = "instapaperHighlights";
 
@@ -204,6 +206,9 @@ class AppStore {
       load<AccountSession>("account").catch(() => undefined),
     ]);
     const account = stored?.key ? { key: stored.key, email: stored.email ?? null } : null;
+    // Signed in before this browser remembered whose library it holds: remembered now.
+    if (account) void save(LAST_ACCOUNT_KEY, lastAccountOf(account)).catch(() => undefined);
+    this.followOtherTabs();
     const merged = { ...defaultSettings, ...settings, readerStyle: readerStyleOf(settings?.readerStyle), imports: settings?.imports ?? {}, recipients: Array.isArray(settings?.recipients) ? settings.recipients : [],
       // Named for its dot in 6.12.0: read once from there.
       newsletterUnread: settings?.newsletterUnread ?? (settings as { newsletterDot?: boolean } | undefined)?.newsletterDot === true };
@@ -741,14 +746,14 @@ class AppStore {
       return;
     }
     if (result.key) {
-      // Another account than the one signed in here: this browser's library belongs to that one,
-      // which keeps it, so it starts empty and the new account's library comes down.
+      // Another account than the one this browser holds things of (signed in here now, or before a
+      // sign-out): those stay with that account, so this browser starts empty and the new account's
+      // library comes down.
       const before = this.accountKey();
-      if (switchesAccount(before, result.key)) {
-        await this.forgetSync();
-        this.updateLibrary(() => L.emptyLibrary(), false);
-      }
+      const last = await load<LastAccount>(LAST_ACCOUNT_KEY).catch(() => undefined);
+      if (belongsToAnother(before, last, { key: result.key, email: result.email })) await this.startEmpty(before);
       await this.setAccount({ key: result.key, email: result.email });
+      this.tellOtherTabs();
       this.set({ accountNotice: "signedIn" });
       this.updateLive();
       void this.sync();
@@ -849,9 +854,50 @@ class AppStore {
   }
 
   private async setAccount(account: AccountSession | null) {
-    if (account) await save("account", account).catch(() => undefined);
-    else await remove("account").catch(() => undefined);
+    if (account) {
+      await save("account", account).catch(() => undefined);
+      // Stays after signing out: whose library this browser holds (belongsToAnother).
+      await save(LAST_ACCOUNT_KEY, lastAccountOf(account)).catch(() => undefined);
+    } else await remove("account").catch(() => undefined);
     this.set({ account });
+  }
+
+  /**
+   * Another account signs in here: nothing of the one before goes along. Its library, what was
+   * synced, its Instapaper connection (which stays connected in that account), the people it shared
+   * with, its hidden words, newsletter names and imports, the articles kept for reading again and
+   * this browser's notifications. How the app looks (theme, reader, list) stays.
+   */
+  private async startEmpty(before: string | null) {
+    if (before) void new AccountClient(before).signOut().catch(() => undefined);
+    void turnOffNotifications(null);
+    await this.forgetSync();
+    await remove(INSTAPAPER_SYNC_KEY).catch(() => undefined);
+    await remove(INSTAPAPER_HIGHLIGHTS_KEY).catch(() => undefined);
+    await this.setInstapaper(null);
+    this.updateLibrary(() => L.emptyLibrary(), false);
+    this.updateSettings({ imports: {}, recipients: [], hiddenWords: "", newsletterSenders: "" }, false);
+    this.names.clear();
+    this.lookAt.clear();
+    this.editedAt = {};
+    this.importChoice = null;
+    this.newsletterTags = null;
+    this.newsletterFailed = null;
+    this.set({ instapaperNotCopied: {}, readThisVisit: new Set(), received: null, inboxOpen: false, problems: new Map() });
+    await forgetFullArticles();
+  }
+
+  /** Other tabs of this browser still show the account as it was: they load again (the account changed here). */
+  private tellOtherTabs() {
+    this.tabs?.postMessage("changed");
+  }
+
+  private tabs: BroadcastChannel | null = null;
+
+  private followOtherTabs() {
+    if (typeof BroadcastChannel === "undefined") return;
+    this.tabs = new BroadcastChannel("content-account");
+    this.tabs.onmessage = () => location.reload();
   }
 
   /** Signs out of the Content account in this browser; the library stays here, and Instapaper stays connected. */
@@ -866,6 +912,7 @@ class AppStore {
   private async forgetAccount() {
     await this.forgetSync();
     await this.setAccount(null);
+    this.tellOtherTabs();
     this.updateLive();
     this.set({ syncStatus: { kind: "idle" } });
   }

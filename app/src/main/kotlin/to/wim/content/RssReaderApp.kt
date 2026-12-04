@@ -85,6 +85,7 @@ class RssReaderApp :
         SyncManager(this, appScope, library, settings, account, instapaper, http, onReplace = {
             services.leave()
             push.leftAccount()
+            fullArticles.forgetAll()
         })
     }
 

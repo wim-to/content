@@ -85,9 +85,10 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   decrypt them to send them to your devices; the owner could too, but doesn't look at them. Your account is found by a code derived from your email address or your Instapaper user number; each device gets
   its own key, of which only a scrambled form (hash) is stored. Nothing is logged. Cloudflare sees
   your IP address, under Cloudflare's privacy policy. **Sign out** (Settings › Account) forgets this
-  device's key; the Android app keeps which account the device had (its code and email address, on the device only, never in a backup), so that
-  signing in to another account afterwards starts empty instead of copying what is on the device into it; **Delete synced data** deletes the document, the records, the stored article texts and every device's key from the server
-  at once (your devices keep their own copy of the library).
+  device's key; **Delete synced data** deletes the document, the records, the stored article texts and every device's key from the server
+  at once (your devices keep their own copy of the library). After signing out, the web app and the Android app keep
+  on the device (in the browser; on the phone in a file that is never backed up) which account was signed in last (its code and your address), only to tell whether the
+  next sign-in is the same account: another account starts empty, so nothing of yours goes along.
 - **Instapaper (off unless you sign in).** Settings › Saved › Instapaper › Sign in opens Instapaper's own
   page in your browser, where you approve Reader; Reader never sees your Instapaper password.
   Instapaper then sends back a one-time code, which the app gives to the owner's feed loader (a
@@ -171,7 +172,8 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   me when something is shared with me asks your browser's permission and gives the owner's feed
   loader this browser's push address (made by your browser's push service: Google's for Chrome and
   Edge, Mozilla's for Firefox, Apple's for Safari). It is kept encrypted in your account and forgotten
-  when you turn notifications off or sign out. When someone shares with you, the feed loader sends an
+  when you turn notifications off or sign out, or when the same browser registers with another account
+  (the feed loader keeps, under a scrambled form of the address, which account and device has it). When someone shares with you, the feed loader sends an
   empty message to that address; the push service sees that a message went to your browser, not what
   was shared or by whom, and your browser shows "Something was shared with you".
   On Android, Settings › Account › Notify me when something is shared with me asks Android's

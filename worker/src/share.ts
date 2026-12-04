@@ -26,10 +26,10 @@
  * encrypted in the recipient's account, like its items, and deleted once a device takes them in.
  */
 
-import { allowedOrigins, corsHeaders, plain } from "./account";
+import { allowedOrigins, corsHeaders, derive, hex, plain, sha256 } from "./account";
 import { emailIdOf, normalEmail } from "./email";
 import { checkTarget, type Env } from "./index";
-import { anyPushReady, poke, pushReady, pushTargetOf, type PushTarget, type SharePreview } from "./push";
+import { anyPushReady, poke, pushAddressOf, pushReady, pushTargetOf, type PushTarget, type SharePreview } from "./push";
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -40,6 +40,22 @@ const MAX_BODY = 512 * 1024;
 const MAX_TEXT = 2048;
 /** The longest message for the receiver. */
 export const MAX_MESSAGE = 1000;
+
+/**
+ * A browser or phone has one push address, and it belongs to the account signed in there now. When
+ * it is registered with another account or device than before (signed out while offline, or another
+ * account signed in on it), the one before forgets it, so a share for that account no longer shows
+ * up on this browser or phone. The directory keeps only who has it, under a hash of the address.
+ */
+async function claimPushAddress(ns: DurableObjectNamespace, masterKey: string, account: string, device: string, address: string): Promise<void> {
+  const key = await crypto.subtle.importKey("raw", await derive(masterKey, "reader-push-id", 32), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const id = hex(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(address)))).slice(0, 32);
+  const answer = await ns.get(ns.idFromName(`push:${id}`)).fetch("https://account/pushOwner", { method: "POST", headers: { "X-Account": id }, body: JSON.stringify({ account, device }) });
+  if (!answer.ok) return;
+  const { previous } = (await answer.json()) as { previous: { account: string; device: string } | null };
+  if (!previous || (previous.account === account && previous.device === device)) return;
+  await ns.get(ns.idFromName(previous.account)).fetch("https://account/pushDropIf", { method: "POST", headers: { "X-Account": previous.account }, body: JSON.stringify({ device: previous.device, address }) });
+}
 
 export async function handleShare(request: Request, env: Env, url: URL, fetcher: Fetcher): Promise<Response> {
   const origin = request.headers.get("Origin");
@@ -71,6 +87,7 @@ export async function handleShare(request: Request, env: Env, url: URL, fetcher:
       if (!target) return plain(400, "Not a push address", cors);
     }
     const answer = await own.fetch("https://account/pushSet", { method: "POST", headers: auth, body: JSON.stringify({ target }) });
+    if (answer.ok && target) await claimPushAddress(ns, env.ACCOUNT_KEY, accountId, await sha256(secret), pushAddressOf(target)).catch(() => undefined);
     return withCors(answer, cors);
   }
 
@@ -95,7 +112,11 @@ export async function handleShare(request: Request, env: Env, url: URL, fetcher:
     const emailId = await emailIdOf(masterKey, email);
     const answer = await ns.get(ns.idFromName(`email:${emailId}`)).fetch("https://account/emailAccount", { headers: { "X-Account": emailId } });
     if (!answer.ok) return null;
-    return ((await answer.json()) as { account?: string }).account ?? null;
+    const account = ((await answer.json()) as { account?: string }).account ?? null;
+    if (!account || account === accountId) return account;
+    // A deleted account holds nothing: its address has no account, so nothing is left there for whoever uses the address next.
+    const held = await ns.get(ns.idFromName(account)).fetch("https://account/holds", { method: "POST", headers: { "X-Account": account } });
+    return held.status === 404 ? null : account;
   };
 
   if (route === "profile") {

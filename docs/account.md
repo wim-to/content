@@ -100,23 +100,33 @@ End-to-end encryption (a passphrase on every device) was considered and not chos
   account, or one with no account yet) empties the library on this device first and then syncs: it
   shows that account's library (nothing, for a new one), and the account it left keeps its own.
   Until December 2026 the library here was combined with the new account's, which copied one
-  account's feeds and saved items into the other. Signing in while signed out combines, unless the
-  device last had another account (below).
-- **What belongs to an account stays with it** (Android: `sync/AccountSwitch.kt`, `SyncManager.settle`).
-  The device remembers the account it last synced with (its id and address, in the `account`
-  DataStore file, never backed up, kept through signing out). When the account signed in is another
-  one (another id and another address), whether by a link while signed in or after signing out or
-  Delete synced data, the device first, in this order: disconnects Instapaper here only and forgets
-  what was synced with it (the old account's other devices stay connected, and nothing is removed
-  at Instapaper), turns notifications off and forgets the Firebase token, empties the library,
-  forgets the people shared with, the hidden words, the newsletter senders' names and what was
-  imported (how the app looks stays), and forgets the last synced copy. A switch while signed in
-  also signs the old device key out at the feed loader, which forgets where its notifications went.
-  The same account again, the same address with a new account (signed in again after Delete synced
-  data) and a device that never had an account still combine. All of it happens under the sync
-  lock, so a sync that was running finishes with its own account first, and the account is
-  remembered only afterwards, so a switch that was cut off (the app closed) is done again at the
-  next start.
+  account's feeds and saved items into the other. Signing in while signed out still combines,
+  unless the device was last signed in to another account (see below).
+- **Nothing of one account goes along to another** (both apps, 2026-12-04). The device remembers
+  which account it was last signed in to (web: IndexedDB `lastAccount`; Android: `last_id` and
+  `last_email` in the `account` DataStore file, never backed up: the account id and address, kept
+  after signing out, never synced). Signing in to
+  another one, while signed in or after signing out, starts empty: the library, what was synced,
+  the Instapaper connection (it stays connected in the account it belongs to), the people shared
+  with, hidden words, newsletter names and import records, the articles kept for reading again, and
+  this device's notifications. The old device key is signed out. Theme, reader style and list view
+  stay. The same account again, a new account with the same address (after Delete synced data), and
+  a device that never had an account still combine. Other open tabs load again when the account
+  changes in one.
+- **On Android** (`sync/AccountSwitch.kt`, `SyncManager.settle`) the switch is one step before the
+  first sync with the new account, in this order: Instapaper is disconnected here only and what was
+  synced with it forgotten (so emptying the library removes nothing at Instapaper), notifications
+  are turned off and the Firebase token forgotten, the kept articles are deleted, the library is
+  emptied, the personal settings and the last synced copy are forgotten. It runs under the sync
+  lock, so a sync that was running finishes with its own account first (before, it could read the
+  emptied library and remove the old account's feeds and saved items). The account is remembered
+  only afterwards, so a switch that was cut off (the app closed) is done again at the next start.
+- **A push address has one owner.** When a browser or phone registers its address with another
+  account or device than before, the one before forgets it (`worker/src/share.ts`,
+  `claimPushAddress`; the directory keeps only the account id and device hash under a hash of the
+  address). A device that drops off the list of 50 loses its address too.
+- **An address whose account was deleted has no account**: sharing with it answers 404 until it
+  signs in again, and a link to add it to an account that was deleted since no longer works.
 - **Delete synced data** (Settings › Account) deletes the document, the item rows and every device key. Every
   device is signed out of sync; the library stays on each device. Signing in again starts a new
   document from that device's library.
