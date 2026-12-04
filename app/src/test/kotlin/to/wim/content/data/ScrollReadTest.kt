@@ -56,4 +56,16 @@ class ScrollReadTest {
         assertEquals(false, ScrollRead.arrivedAbove(emptyList(), listOf("new", "a"), visible = listOf("a")))
         assertEquals(false, ScrollRead.arrivedAbove(before, listOf("new", "a"), visible = listOf("day:today")))
     }
+
+    @Test
+    fun `a batch gives the articles scrolled past once, in order, then nothing`() {
+        val batch = ScrollReadBatch()
+        assertEquals(emptySet<String>(), batch.take())
+        batch.add(setOf("1", "2"))
+        batch.add(setOf("2", "3"))
+        assertEquals(listOf("1", "2", "3"), batch.take().toList())
+        assertEquals(emptySet<String>(), batch.take())
+        batch.add(setOf("4"))
+        assertEquals(setOf("4"), batch.take())
+    }
 }

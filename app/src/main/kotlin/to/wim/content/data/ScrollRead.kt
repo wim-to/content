@@ -37,3 +37,25 @@ object ScrollRead {
         return at > 0 && after.subList(0, at).any { it !in known }
     }
 }
+
+/**
+ * The articles scrolled past while the list moves, stored read together once it stops. Every
+ * article stored read changes the library, and working the lists and counts out again several
+ * times a second while scrolling made the feed list stutter.
+ */
+class ScrollReadBatch {
+    private val pending = LinkedHashSet<String>()
+
+    /** Articles that went past the top; one already waiting counts once. */
+    fun add(keys: Set<String>) {
+        pending += keys
+    }
+
+    /** Everything waiting, in the order it went past, and nothing after that. */
+    fun take(): Set<String> {
+        if (pending.isEmpty()) return emptySet()
+        val keys = LinkedHashSet(pending)
+        pending.clear()
+        return keys
+    }
+}

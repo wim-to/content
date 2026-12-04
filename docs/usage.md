@@ -251,6 +251,8 @@ See [account.md](account.md) and [sync.md](sync.md) for how it works.
   The web app has the same chips.
 - Articles are grouped under **Today**, **Yesterday** and then the date; the date stays at the
   top while you scroll through that day.
+- **Each place keeps its spot.** Going from Feeds to Saved or the Inbox and back (or to Search and
+  back) shows the list where you left it. Another feed, tag or Saved view starts at the top.
 - **New articles always show up.** When new articles come in above the ones you are looking at
   (when you come back to the app after a while, or from your other devices), the list goes back
   to the top, so you see them before you tap Mark all as read (#394).
@@ -288,7 +290,8 @@ See [account.md](account.md) and [sync.md](sync.md) for how it works.
   wide picture).
 - **Mark as read on scroll** (in **Settings › Feed**, off by default): articles are
   marked as read once you scroll them off the top of the list, only ones that were on screen: new
-  articles arriving above are never marked unseen. They stay in the unread list (see above), so
+  articles arriving above are never marked unseen. On the phone they are stored as read when the
+  list stops moving, so scrolling stays smooth. They stay in the unread list (see above), so
   you can scroll back to them. On the phone the Unread list then ends in **All caught up**, with room
   under it, so you can just keep scrolling: the last articles go past the top too and are marked
   read. Over the last bit of scrolling, a line runs round All caught up's cookie as far as you've

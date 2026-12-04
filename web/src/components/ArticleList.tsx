@@ -1,5 +1,6 @@
 import { Plus, Archive, ArchiveRestore, Bell, BookOpen, CheckCheck, Circle, CircleCheck, ExternalLink, Folder as FolderGlyph, Heart, Highlighter, Link2, Mail, Newspaper, Quote, RefreshCw, Rss, Search, Settings as SettingsIcon, Share2, StickyNote, Tag as TagIcon, Trash2, type LucideIcon } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useListPlace } from "./useListPlace";
 import { headerHidden } from "@/lib/header";
 import { app, useApp } from "@/lib/app";
 import { useListedLibrary, useSenderRules } from "./useListed";
@@ -77,6 +78,10 @@ function senderMenu(rules: SenderRule[], feed: Feed | undefined, article: Articl
   return [{ icon: <Mail />, label: t("newsletterSenderAbout").replace("{name}", name), onClick: () => app.openSenderPage(senderNow()) }];
 }
 
+/** What the feed list showed and what was on screen, for new articles arriving above (#394). */
+const feedListShown: { current: { selection: Selection; keys: string[] } | null } = { current: null };
+const feedListOnScreen: { current: string[] } = { current: [] };
+
 function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport, onUndo, onSearch, onMessage, onSaved, onShowNewsletterAddress }: ListProps) {
   const { selection, settings, readThisVisit, refreshing, loaded, problems, account } = useApp();
   // The list, its counts and chips without the articles the hidden words leave out (#277).
@@ -126,12 +131,12 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
   }, [articles, settings.markReadOnScroll]);
   // New articles arriving above the ones on screen (a refresh on coming back, another device)
   // bring the list back to the top, so they aren't hidden above it and marked read unseen (#394).
-  // `onScreen` is what was on screen before they came in (the browser keeps the list in place).
-  const shownKeys = useRef<{ selection: typeof selection; keys: string[] } | null>(null);
-  const onScreen = useRef<string[]>([]);
+  // `feedListOnScreen` is what was on screen before they came in (the browser keeps the list in place).
+  // Back from Saved, the Inbox or Search: the list where it was, as on Android.
+  useListPlace(listRef, "feeds", JSON.stringify(selection));
   const noteOnScreen = (list: HTMLElement) => {
     const box = list.getBoundingClientRect();
-    onScreen.current = rowsOf(list)
+    feedListOnScreen.current = rowsOf(list)
       .filter((row) => {
         const r = row.getBoundingClientRect();
         return r.bottom > box.top && r.top < box.bottom;
@@ -141,9 +146,9 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
   useEffect(() => {
     const list = listRef.current;
     const keys = articles.map(articleKey);
-    const before = shownKeys.current && sameSelection(shownKeys.current.selection, selection) ? shownKeys.current.keys : null;
-    shownKeys.current = { selection, keys };
-    if (list && before && arrivedAbove(before, keys, onScreen.current)) list.scrollTo({ top: 0 });
+    const before = feedListShown.current && sameSelection(feedListShown.current.selection, selection) ? feedListShown.current.keys : null;
+    feedListShown.current = { selection, keys };
+    if (list && before && arrivedAbove(before, keys, feedListOnScreen.current)) list.scrollTo({ top: 0 });
     if (list) noteOnScreen(list);
   }, [articles, selection]);
   const header = useCollapsingHeader();
@@ -415,6 +420,8 @@ function SavedArticles({
   const plain = isPlainFilter(filter);
   const newsletterUnread = hasUnreadNewsletter(library);
   const header = useCollapsingHeader();
+  const listRef = useRef<HTMLDivElement>(null);
+  useListPlace(listRef, "saved", JSON.stringify(filter));
   return (
     <section className="flex h-full min-w-0 flex-col" aria-label={t("saved")}>
       <CollapsingHeader hidden={header.hidden} onShow={header.show}>
@@ -464,7 +471,7 @@ function SavedArticles({
         onSelect={(tag) => app.showSaved({ ...withoutChips(filter), tags: tag === null ? [] : [tag] })}
       />
       </CollapsingHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6" role="feed" onScroll={header.onScroll}>
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6" role="feed" onScroll={header.onScroll} ref={listRef}>
         {!loaded ? (
           <Skeletons />
         ) : items.length === 0 ? (
@@ -569,6 +576,8 @@ function InboxArticles({
   const { library, settings, loaded } = useApp();
   const items = useMemo(() => inboxItems(library), [library]);
   const [share, shareDialog] = useShare((text) => onMessage(text));
+  const listRef = useRef<HTMLDivElement>(null);
+  useListPlace(listRef, "inbox", "inbox");
   return (
     <section className="flex h-full min-w-0 flex-col" aria-label={t("inboxTitle")}>
       {/* A place of its own (#246), as on Android: the search bar, then its title. */}
@@ -576,7 +585,7 @@ function InboxArticles({
       <div className="flex h-11 shrink-0 items-center border-b pr-2 pl-5">
         <h1 className="min-w-0 flex-1 text-sm font-medium">{t("inboxTitle")}</h1>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6" role="feed">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6" role="feed" ref={listRef}>
         {!loaded ? (
           <Skeletons />
         ) : items.length === 0 ? (

@@ -79,6 +79,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
@@ -87,6 +89,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -120,6 +123,7 @@ import to.wim.content.data.FeedSelection
 import to.wim.content.data.NewsletterSender
 import to.wim.content.data.NewsletterSenders
 import to.wim.content.data.ScrollRead
+import to.wim.content.data.ScrollReadBatch
 import to.wim.content.data.feedTagsInOrder
 import kotlinx.coroutines.flow.distinctUntilChanged
 import to.wim.content.feed.Html
@@ -258,6 +262,10 @@ fun HomeScreen(
         }
     val feedTags = state.topicChips ?: remember(state.feeds, state.folders) { feedTagsInOrder(state.feeds, state.folders) }
     val wide = isWideWindow()
+    // Feeds, Saved and the Inbox each keep where their list was while another one shows.
+    val sections = rememberSaveableStateHolder()
+    // What the feed list showed, kept here so it is still known after Saved or the Inbox (#394).
+    val shownList = remember(state.selection) { ShownList() }
     // Feed, Saved and the Inbox in the navigation bar (#189, #246); Search opens from the search bar.
     val tab =
         when {
@@ -447,6 +455,8 @@ fun HomeScreen(
                         .fillMaxSize()
                         .padding(innerPadding),
                 ) {
+                // Each place keeps its own list and where it was scrolled to while another one shows.
+                sections.SaveableStateProvider(tab.name) {
                 if (inbox != null) {
                     CookieRefreshBox(
                         isRefreshing = state.refreshing,
@@ -520,9 +530,10 @@ fun HomeScreen(
                                     NothingToShow(unread = state.unreadOnly.takeIf { it }, state.refreshing, actions.onRefresh)
                                 }
                             }
-                            HomeContent.Articles -> ArticleList(state, actions)
+                            HomeContent.Articles -> ArticleList(state, actions, shownList)
                         }
                     }
+                }
                 }
                 }
                 }
@@ -555,6 +566,7 @@ private fun senderMenu(
 private fun ArticleList(
     state: HomeState,
     actions: HomeActions,
+    shown: ShownList,
 ) {
     // A different feed starts at the top.
     val listState = rememberSaveable(state.selection, saver = LazyListState.Saver) { LazyListState() }
@@ -580,13 +592,16 @@ private fun ArticleList(
         }
     // New articles arriving above the ones on screen (a refresh on coming back, another device)
     // bring the list back to the top, so they aren't hidden above it and marked read unseen (#394).
+    // Back from Saved or the Inbox, the list isn't laid out yet: what was on screen when it left counts.
     val articleKeys = remember(state.articles) { state.articles.map { it.key } }
-    val shownKeys = remember(listState) { arrayOfNulls<List<String>>(1) }
     LaunchedEffect(articleKeys) {
-        val before = shownKeys[0]
-        shownKeys[0] = articleKeys
-        val visible = listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
+        val before = shown.keys
+        shown.keys = articleKeys
+        val visible = listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }.ifEmpty { shown.visible }
         if (before != null && ScrollRead.arrivedAbove(before, articleKeys, visible)) listState.scrollToItem(0)
+    }
+    DisposableEffect(listState) {
+        onDispose { shown.visible = listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } }
     }
     // Scrolled all the way into All caught up at the end: its cookie fills and pops.
     var caughtUp by remember(listState) { mutableStateOf(false) }
@@ -596,6 +611,14 @@ private fun ArticleList(
         val onScrolledPast by rememberUpdatedState(actions.onScrolledPast)
         val onScrolledToCaughtUp by rememberUpdatedState(actions.onScrolledToCaughtUp)
         val caughtUpEnd by rememberUpdatedState(ListEnd.showsCaughtUpEnd(state.markReadOnScroll, state.unreadOnly, state.articles.size))
+        // Stored read together when the list stops, not one by one while it moves: each change of
+        // the library works the lists out again, which made scrolling stutter.
+        val batch = remember(listState) { ScrollReadBatch() }
+        val store = { batch.take().takeIf { it.isNotEmpty() }?.let { onScrolledPast(it) } }
+        LaunchedEffect(listState) {
+            snapshotFlow { listState.isScrollInProgress }.collect { moving -> if (!moving) store() }
+        }
+        DisposableEffect(listState) { onDispose { store() } }
         LaunchedEffect(listState) {
             // Only articles that were on screen count (#157): new ones arriving above aren't marked unseen.
             val seen = HashSet<String>()
@@ -603,10 +626,10 @@ private fun ArticleList(
                 .distinctUntilChanged()
                 .collect { (first, total, visible) ->
                     seen += visible
-                    val keys = ScrollRead.scrolledPast(articles, positions.getOrElse(first) { articles.size }, seen)
-                    if (keys.isNotEmpty()) onScrolledPast(keys)
+                    batch.add(ScrollRead.scrolledPast(articles, positions.getOrElse(first) { articles.size }, seen))
                     // Everything has gone past the top: the list becomes the All caught up page.
                     if (!caughtUp && ListEnd.reachedCaughtUp(caughtUpEnd, first, total)) {
+                        store()
                         // The cookie fills and pops first, then the page takes over.
                         caughtUp = true
                         delay(ListEnd.CAUGHT_UP_POP_MS.toLong())
@@ -657,9 +680,14 @@ private fun ArticleList(
         // scrolled all the way, the list turns into the All caught up page.
         if (ListEnd.showsCaughtUpEnd(state.markReadOnScroll, state.unreadOnly, state.articles.size)) {
             item(key = CAUGHT_UP_END) {
-                val info = listState.layoutInfo
                 val minimum = with(LocalDensity.current) { CAUGHT_UP_MIN_HEIGHT.roundToPx() }
-                val height = ListEnd.caughtUpHeight(info.viewportSize.height, info.beforeContentPadding, info.afterContentPadding, minimum)
+                // Only a new window size changes it: reading the layout here directly redrew it every frame.
+                val height by remember(listState, minimum) {
+                    derivedStateOf {
+                        val info = listState.layoutInfo
+                        ListEnd.caughtUpHeight(info.viewportSize.height, info.beforeContentPadding, info.afterContentPadding, minimum)
+                    }
+                }
                 val fadeDistance = with(LocalDensity.current) { CAUGHT_UP_FADE_DISTANCE.toPx() }
                 // Where it is before scrolling, for a short list (read and kept while drawing, no recomposition).
                 val restTop = remember(listState) { IntArray(1) { -1 } }
@@ -685,6 +713,12 @@ private fun ArticleList(
 }
 
 private const val CAUGHT_UP_END = "end:caught-up"
+
+/** The feed list's article keys and those on screen, as last seen, for new ones arriving above (#394). */
+class ShownList {
+    var keys: List<String>? = null
+    var visible: List<String> = emptyList()
+}
 
 private val CAUGHT_UP_MIN_HEIGHT = 240.dp
 

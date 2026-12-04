@@ -96,7 +96,9 @@ RssReaderApp ── SettingsStore ── DataStore "settings" (Preferences)
   class (`HomeState`/`HomeActions`, `SettingsState`/`SettingsActions`, `ReaderActions`).
 - **One source of truth** per kind of data: the library in Room, settings and the sign-in in DataStore, exposed as `StateFlow`.
 - **No navigation library:** a `Screen` back stack with a shared-axis transition, and a
-  `SaveableStateHolder` so the list keeps its scroll position while an article is open.
+  `SaveableStateHolder` so the list keeps its scroll position while an article is open. Home has
+  one more inside it, per place (Feeds, Saved, the Inbox), so each keeps its scroll position while
+  another one shows (web: `lib/listPlaces.ts`).
 
 ## Why this design
 
