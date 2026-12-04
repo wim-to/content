@@ -18,7 +18,9 @@ Android feed list to be looked into.
   could sit unseen above the list. The web app does the same when its list was hidden behind an
   open article on a phone. Rejected: holding new articles behind an "N new" button, or only
   showing them after a pull to refresh; the owner asked for the list to go to the top, which
-  #394 already does while the list is on screen.
+  #394 already does while the list is on screen. Going to the top this way also starts the list
+  afresh, as a refresh does: the articles read this visit (opened, or marked by Mark as read on
+  scroll) leave the Unread list, so they don't wait under the new ones to be scrolled past again.
 - **Stutter.** With Mark as read on scroll on, every article that went past the top was stored read
   at once, and each store made Home work out the library's lists, counts and chips again on the main
   thread, several times a second while scrolling. Because the list still showed them unread until

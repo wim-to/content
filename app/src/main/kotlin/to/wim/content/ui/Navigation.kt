@@ -1049,6 +1049,17 @@ fun RssReaderNavigation(
                                             readThisVisit = emptySet()
                                         }
                                     },
+                                    onNewArticlesOnTop = {
+                                        // Gone to the top for new articles (#394): a fresh list, as after a
+                                        // refresh, once what was scrolled past is stored read.
+                                        if (readThisVisit.isNotEmpty()) {
+                                            val pending = scrollReadJob.get()
+                                            uiScope.launch {
+                                                pending?.join()
+                                                readThisVisit = emptySet()
+                                            }
+                                        }
+                                    },
                                     onAddFeed = { addDialogOpen = true },
                                     onImportOpml = importOpml,
                                     onOpenSettings = { push(Screen.Settings) },

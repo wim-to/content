@@ -209,6 +209,12 @@ class HomeActions(
      * with the section, so the articles read this visit leave the list and the All caught up page shows.
      */
     val onScrolledToCaughtUp: () -> Unit = {},
+    /**
+     * New articles came in above the ones on screen and the list went to the top (#394): the
+     * articles read this visit leave the Unread list, as after a refresh, instead of waiting under
+     * the new ones to be scrolled past again.
+     */
+    val onNewArticlesOnTop: () -> Unit = {},
     val onAddFeed: () -> Unit,
     val onImportOpml: () -> Unit,
     /** Emails a sign-in link from the welcome screen; gives back whether it was sent (#166). */
@@ -598,7 +604,11 @@ private fun ArticleList(
     val list = state.selection
     LaunchedEffect(articleKeys) {
         val visible = listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
-        if (shown.arrived(list, articleKeys, visible)) listState.scrollToItem(0)
+        if (shown.arrived(list, articleKeys, visible)) {
+            listState.scrollToItem(0)
+            // A fresh list: what was read this visit leaves it, as after a refresh.
+            actions.onNewArticlesOnTop()
+        }
     }
     DisposableEffect(listState) {
         onDispose { shown.left(list, listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }) }

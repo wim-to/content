@@ -256,7 +256,9 @@ See [account.md](account.md) and [sync.md](sync.md) for how it works.
   does reopening the app. When new articles came in meanwhile, Feeds goes to the top (see below).
 - **New articles always show up.** When new articles come in above the ones you are looking at
   (when you come back to the app after a while, or from your other devices), the list goes back
-  to the top, so you see them before you tap Mark all as read (#394).
+  to the top, so you see them before you tap Mark all as read (#394). In Unread, the articles you
+  already read (opened, or scrolled past with Mark as read on scroll) leave the list then, as after
+  a refresh.
 - **Mark all as read** is the round button at the bottom right of Feeds (in the web app: a button under the
   last article), in Unread and All, and marks what the section shows: ✓✓ with its words; while you
   scroll down it shrinks to just ✓✓, and scrolling up brings the words back. With nothing unread it goes.

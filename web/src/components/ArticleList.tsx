@@ -156,6 +156,8 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
     if (list && before && arrivedAbove(before, keys, feedListOnScreen.current)) {
       if (shown) list.scrollTo({ top: 0 });
       else feedListToTop.current = true;
+      // A fresh list: what was read this visit leaves it, as after a refresh.
+      app.newArticlesOnTop();
     }
     if (list && shown) noteOnScreen(list);
   }, [articles, selection]);
