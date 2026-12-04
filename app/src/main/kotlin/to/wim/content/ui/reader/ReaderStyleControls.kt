@@ -2,7 +2,6 @@ package to.wim.content.ui.reader
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,7 +26,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import to.wim.content.R
 import to.wim.content.data.ReaderBackground
+import to.wim.content.ui.theme.SettingSwitch
 import to.wim.content.ui.theme.SwitchSetting
+import to.wim.content.ui.theme.TileRow
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import to.wim.content.data.ReaderFont
 import to.wim.content.data.ReaderSpacing
 import to.wim.content.data.ReaderStyle
@@ -44,7 +47,28 @@ fun ReaderStyleControls(
     horizontalPadding: Dp = 16.dp,
 ) {
     Column(modifier) {
-    Column(Modifier.padding(horizontal = horizontalPadding, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        ReaderStyleChoices(style, onChange, Modifier.padding(horizontal = horizontalPadding, vertical = 8.dp))
+        // A list row brings its own 16dp side padding.
+        TileRow(
+            title = stringResource(R.string.reader_auto_dark_title),
+            summary = stringResource(R.string.reader_auto_dark_summary),
+            trailing = { SettingSwitch(checked = style.autoDark) },
+            modifier =
+                Modifier
+                    .padding(horizontal = horizontalPadding - 16.dp)
+                    .toggleable(value = style.autoDark, role = Role.Switch, onValueChange = { onChange(style.copy(autoDark = it)) }),
+        )
+    }
+}
+
+/** The reader's font, text size, spacing and page colour, without padding: Settings › Article view puts them on a tile. */
+@Composable
+fun ReaderStyleChoices(
+    style: ReaderStyle,
+    onChange: (ReaderStyle) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Choice(
             label = stringResource(R.string.reader_font),
             options = ReaderFont.entries,
@@ -69,16 +93,20 @@ fun ReaderStyleControls(
             onSelect = { onChange(style.copy(background = it)) },
         )
     }
-        // A list row brings its own 16dp side padding.
-        Box(Modifier.padding(horizontal = horizontalPadding - 16.dp)) {
-            SwitchSetting(
-                title = stringResource(R.string.reader_auto_dark_title),
-                summary = stringResource(R.string.reader_auto_dark_summary),
-                checked = style.autoDark,
-                onCheckedChange = { onChange(style.copy(autoDark = it)) },
-            )
-        }
-    }
+}
+
+/** Auto dark as a settings tile, for Settings › Article view. */
+@Composable
+fun ReaderAutoDarkSetting(
+    style: ReaderStyle,
+    onChange: (ReaderStyle) -> Unit,
+) {
+    SwitchSetting(
+        title = stringResource(R.string.reader_auto_dark_title),
+        summary = stringResource(R.string.reader_auto_dark_summary),
+        checked = style.autoDark,
+        onCheckedChange = { onChange(style.copy(autoDark = it)) },
+    )
 }
 
 @Composable
@@ -90,7 +118,7 @@ private fun TextSizeSlider(
     val value = stringResource(R.string.reader_text_size_value, style.textSize)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -124,7 +152,7 @@ private fun <T> Choice(
     optionStyle: @Composable (T) -> TextStyle = { MaterialTheme.typography.labelLarge },
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(label, style = MaterialTheme.typography.titleMedium)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             options.forEachIndexed { index, option ->
                 SegmentedButton(

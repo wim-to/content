@@ -266,6 +266,9 @@ class ArticleBlocksTest {
         val map = Embeds.of("https://www.google.com/maps/embed?pb=!1m18!1m12")
         assertEquals(EmbedKind.GoogleMaps, map.kind)
         assertEquals("https://www.google.com/maps/embed?pb=!1m18!1m12", map.player)
+        assertEquals(EmbedKind.GoogleMaps, Embeds.of("https://www.google.co.uk/maps/embed?pb=1").kind)
+        // Only Google's own addresses: another site whose name starts with "google." is not a map.
+        assertEquals(EmbedKind.Other, Embeds.of("https://google.evil.example/maps/embed?pb=1").kind)
         val pen = Embeds.of("https://codepen.io/someone/embed/preview/abcDEF?default-tab=result")
         assertEquals(EmbedKind.CodePen, pen.kind)
         assertEquals("https://codepen.io/someone/pen/abcDEF", pen.url)

@@ -10,12 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,8 +41,9 @@ import to.wim.content.ui.reader.SheetActions
 import to.wim.content.ui.reader.SheetHeader
 import to.wim.content.ui.reader.SheetSection
 import to.wim.content.ui.reader.rememberSheetClose
-import to.wim.content.ui.theme.AppShapes
-import to.wim.content.ui.theme.SwitchSetting
+import androidx.compose.ui.draw.clip
+import to.wim.content.ui.theme.TileDefaults
+import to.wim.content.ui.theme.TileItem
 
 /** The newsletter senders' names, merges and mutes, for every list and the reader. */
 val LocalNewsletterSenders = staticCompositionLocalOf { NewsletterSenders() }
@@ -69,18 +67,17 @@ internal fun SenderList(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SheetSection(stringResource(R.string.newsletter_senders))
         Text(stringResource(R.string.newsletter_senders_explained), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Surface(shape = AppShapes.Item, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-            Column {
-                senders.forEach { sender ->
-                    val count = pluralStringResource(R.plurals.newsletter_count, sender.count, sender.count)
-                    ListItem(
-                        headlineContent = { Text(sender.name, maxLines = 1) },
-                        supportingContent = { Text(count) },
-                        leadingContent = { FeedIcon(sender.shownAs(feed), FeedIconSize.Medium, envelopeBadge = NewsletterSenders.siteOf(sender.key) != null) },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                        modifier = Modifier.clickable(role = Role.Button) { onOpen(sender) },
-                    )
-                }
+        // One group of tiles, a sender each. On a sheet the tiles are a step darker than on a page.
+        Column(Modifier.fillMaxWidth().clip(TileDefaults.GroupShape), verticalArrangement = Arrangement.spacedBy(TileDefaults.Gap)) {
+            senders.forEach { sender ->
+                val count = pluralStringResource(R.plurals.newsletter_count, sender.count, sender.count)
+                TileItem(
+                    title = sender.name,
+                    summary = count,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    leading = { FeedIcon(sender.shownAs(feed), FeedIconSize.Medium, envelopeBadge = NewsletterSenders.siteOf(sender.key) != null) },
+                    modifier = Modifier.clickable(role = Role.Button) { onOpen(sender) },
+                )
             }
         }
     }

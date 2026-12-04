@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -70,11 +69,18 @@ import to.wim.content.data.Settings
 import to.wim.content.data.ThemeMode
 import to.wim.content.sync.AccountState
 import to.wim.content.sync.SyncStatus
-import to.wim.content.ui.reader.ReaderStyleControls
+import to.wim.content.instapaper.InstapaperState
+import to.wim.content.ui.reader.ReaderAutoDarkSetting
+import to.wim.content.ui.reader.ReaderStyleChoices
 import to.wim.content.ui.reader.ReaderTheme
 import to.wim.content.ui.reader.labelRes
 import to.wim.content.ui.reader.readerBodyStyle
-import to.wim.content.ui.theme.AppShapes
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import to.wim.content.ui.theme.TileDefaults
+import to.wim.content.ui.theme.TileItem
 import to.wim.content.ui.theme.AppearanceSettings
 import to.wim.content.ui.theme.SettingsBlock
 import to.wim.content.ui.theme.SettingsSection
@@ -147,11 +153,11 @@ class SettingsActions(
 )
 
 /**
- * Settings (2026-11-11): what is managed most at the top, two large buttons side by side for the
- * two kinds of feed, RSS feeds and Newsletter feeds (Manage feeds with that kind), and a wide one
- * under them for Manage tags (sheets, so they open from other places too); then one row per page,
- * each with its icon, what it holds and a chevron (Account, Feed, Saved, Article view, Appearance),
- * then the app's version. Every page is a [SettingsPageScreen] with the same large top app bar.
+ * Settings (2026-11-11; grouped look 2026-12-04): what is managed most at the top, one group of
+ * three tiles: side by side the two kinds of feed, RSS feeds and Newsletter feeds (Manage feeds with
+ * that kind), and a wide one under them for Manage tags (sheets, so they open from other places
+ * too); then one row per page, each with its icon, what it holds and a chevron (Account in a group
+ * of its own, then Feed, Saved, Article view, Appearance), then the app's version. Every page is a [SettingsPageScreen] with the same large top app bar.
  */
 @Composable
 fun SettingsScreen(
@@ -168,21 +174,30 @@ fun SettingsScreen(
         item(key = "manage") {
             val rss = remember(state.feeds) { FeedKinds.only(state.feeds, FeedKind.Rss).size }
             val newsletters = state.feeds.size - rss
+            // One group of three tiles: the two kinds of feed side by side, the tags under them.
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = TileDefaults.Margin, end = TileDefaults.Margin, top = 12.dp)
+                    .clip(TileDefaults.GroupShape),
+                verticalArrangement = Arrangement.spacedBy(TileDefaults.Gap),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ManageButton(R.string.settings_rss_feeds, pluralStringResource(R.plurals.feeds_count, rss, rss), "rss-feed", { actions.onManageFeeds(FeedKind.Rss) }, Modifier.weight(1f))
-                    ManageButton(R.string.settings_newsletter_feeds, pluralStringResource(R.plurals.feeds_count, newsletters, newsletters), "mail", { actions.onManageFeeds(FeedKind.Newsletter) }, Modifier.weight(1f))
+                // Both tiles as tall as the taller one, also when one count takes two lines.
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(TileDefaults.Gap)) {
+                    ManageButton(R.string.settings_rss_feeds, pluralStringResource(R.plurals.feeds_count, rss, rss), "rss-feed", { actions.onManageFeeds(FeedKind.Rss) }, Modifier.weight(1f).fillMaxHeight())
+                    ManageButton(R.string.settings_newsletter_feeds, pluralStringResource(R.plurals.feeds_count, newsletters, newsletters), "mail", { actions.onManageFeeds(FeedKind.Newsletter) }, Modifier.weight(1f).fillMaxHeight())
                 }
                 ManageButton(R.string.manage_title, pluralStringResource(R.plurals.topics_count, state.topics.size, state.topics.size), "label", actions.onManageTopics, wide = true)
             }
         }
-        item(key = "pages") {
-            Column {
+        item(key = "account") {
+            SettingsSection(title = null) {
                 val email = (state.account as? AccountState.SignedIn)?.session?.email
                 PageRow(SettingsPage.Account, email ?: stringResource(R.string.settings_account_signed_out), "account-circle", actions)
+            }
+        }
+        item(key = "pages") {
+            SettingsSection(title = null) {
                 PageRow(SettingsPage.Feed, stringResource(R.string.settings_feed_summary), "rss-feed", actions)
                 PageRow(SettingsPage.Saved, stringResource(R.string.settings_saved_summary), "list", actions)
                 PageRow(SettingsPage.Reader, stringResource(R.string.settings_article_view_summary), "chrome-reader-mode", actions)
@@ -212,8 +227,8 @@ fun SettingsPage.titleRes(): Int =
     }
 
 /**
- * One of the large buttons at the top of Settings: its icon on a circle, its name and how many it
- * holds, on `surfaceContainerHigh`, like the Add sheet's choices. Side by side (RSS feeds, Newsletter
+ * One of the large tiles at the top of Settings: its icon on a circle, its name and how many it
+ * holds. The group around them rounds the outer corners. Side by side (RSS feeds, Newsletter
  * feeds) the title always takes two lines' room, so the two have the same height; [wide] (Manage
  * tags, the whole width under them) puts the icon before the text, as the Add sheet's choices.
  */
@@ -226,7 +241,7 @@ private fun ManageButton(
     modifier: Modifier = Modifier,
     wide: Boolean = false,
 ) {
-    Surface(onClick = onClick, shape = AppShapes.Item, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = if (wide) modifier.fillMaxWidth() else modifier) {
+    Surface(onClick = onClick, shape = TileDefaults.TileShape, color = TileDefaults.color, modifier = if (wide) modifier.fillMaxWidth() else modifier) {
         val badge = @Composable {
             Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(rememberFolderIconPainter(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
@@ -313,10 +328,10 @@ fun SettingsPageScreen(
                                     OutlinedButton(onClick = actions.onImportOpml, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.feeds_import)) }
                                     OutlinedButton(onClick = actions.onExportOpml, enabled = state.hasFeeds, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.feeds_export)) }
                                 }
-                                Text(stringResource(R.string.feeds_opml_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                ImportGuides()
+                                Text(stringResource(R.string.feeds_opml_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
+                        ImportGuides()
                     }
                 }
             }
@@ -324,7 +339,9 @@ fun SettingsPageScreen(
                 // The service Saved is also kept in.
                 state.instapaper?.let { instapaper ->
                     item(key = "instapaper") {
-                        SettingsSection(title = stringResource(R.string.section_instapaper)) {
+                        // Not connected, the first row already says "Instapaper".
+                        val connected = instapaper.instapaper is InstapaperState.SignedIn
+                        SettingsSection(title = if (connected) stringResource(R.string.section_instapaper) else null) {
                             InstapaperSettings(
                                 instapaper,
                                 actions.onInstapaperSignIn,
@@ -340,7 +357,7 @@ fun SettingsPageScreen(
             }
             SettingsPage.Appearance -> item(key = "appearance") { AppearanceRows(state.settings, actions) }
             SettingsPage.Reader -> {
-                item(key = "reader") { ReaderRows(state.settings, actions) }
+                item(key = "reader") { Column { ReaderRows(state.settings, actions) } }
                 // Sites you pay for belong to reading: they decide which articles load in full (#180).
                 item(key = "sites") { SiteSignInsSection(state.siteSignIns, actions) }
             }
@@ -356,15 +373,15 @@ private fun SiteSignInsSection(
 ) {
     SettingsSection(title = stringResource(R.string.site_sign_ins_title)) {
         for (site in sites) {
-            ListItem(
-                headlineContent = { Text(site) },
-                trailingContent = { TextButton(onClick = { actions.onRemoveSiteSignIn(site) }) { Text(stringResource(R.string.site_sign_in_remove)) } },
+            TileItem(
+                title = site,
+                trailing = { TextButton(onClick = { actions.onRemoveSiteSignIn(site) }) { Text(stringResource(R.string.site_sign_in_remove)) } },
             )
         }
         SettingsBlock {
             Text(
                 stringResource(if (sites.isEmpty()) R.string.site_sign_ins_none else R.string.site_sign_ins_hint),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -378,7 +395,7 @@ private fun FeedRows(
     actions: SettingsActions,
 ) {
     val settings = state.settings
-    Column {
+    SettingsSection(title = null) {
         SwitchSetting(
             title = stringResource(R.string.setting_mark_read_on_scroll_title),
             summary = null,
@@ -526,7 +543,7 @@ private fun ReaderRows(
     actions: SettingsActions,
 ) {
     val style = settings.reader
-    Column {
+    SettingsSection(title = null) {
         SwitchSetting(
             title = stringResource(R.string.reader_always_website_title),
             summary = stringResource(R.string.reader_always_website_summary),
@@ -547,24 +564,25 @@ private fun ReaderRows(
         )
     }
     SettingsSection(title = stringResource(R.string.reader_text_settings)) {
-        ReaderStyleControls(style = style, onChange = actions.onReaderStyleChange)
+        SettingsBlock { ReaderStyleChoices(style = style, onChange = actions.onReaderStyleChange) }
+        ReaderAutoDarkSetting(style = style, onChange = actions.onReaderStyleChange)
         val appDark = settings.appearance.isDark(isSystemInDarkTheme())
         SettingsBlock {
-        // The preview is a small piece of the reader page: same page colour (and Auto dark) as the
-        // reader itself, with a thin outline so the default colour still stands out from Settings.
-        val outline = MaterialTheme.colorScheme.outlineVariant
-        ReaderTheme(style = style, appearance = settings.appearance, appDark = appDark) {
-            Text(
-                text = stringResource(R.string.reader_preview),
-                style = readerBodyStyle(style),
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface, AppShapes.Item)
-                        .border(1.dp, outline, AppShapes.Item)
-                        .padding(16.dp),
-            )
-        }
+            // The preview is a small piece of the reader page: same page colour (and Auto dark) as the
+            // reader itself, with a thin outline so the default colour still stands out from its tile.
+            val outline = MaterialTheme.colorScheme.outlineVariant
+            ReaderTheme(style = style, appearance = settings.appearance, appDark = appDark) {
+                Text(
+                    text = stringResource(R.string.reader_preview),
+                    style = readerBodyStyle(style),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
+                            .border(1.dp, outline, MaterialTheme.shapes.medium)
+                            .padding(16.dp),
+                )
+            }
         }
     }
 }
@@ -578,7 +596,7 @@ private fun AppearanceRows(
     settings: Settings,
     actions: SettingsActions,
 ) {
-    Column {
+    SettingsSection(title = null) {
         AppearanceSettings(
             themeLabel = stringResource(R.string.setting_theme_title),
             themeOptions = ThemeMode.entries.map { stringResource(it.labelRes()) },
@@ -592,7 +610,7 @@ private fun AppearanceRows(
             dynamicColorSupported = true,
         )
         SettingsBlock {
-            Text(stringResource(R.string.setting_list_view), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.setting_list_view), style = MaterialTheme.typography.titleMedium)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 ListView.entries.forEachIndexed { index, view ->
                     SegmentedButton(

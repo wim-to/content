@@ -46,13 +46,28 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
 - Terms (owner's choice, 2026-11-11): **Feed** (the destination) holds two kinds of feed, an **RSS
   feed** (a website's) and a **Newsletter feed** (an email address of your own, docs/newsletters.md);
   **Saved** holds saved articles. The + sheet, Settings and Manage feeds use these words.
+- **Grouped look** (the owner's choice, 2026-12-04; Android only). Settings and other lists of rows
+  sit on tiles in `surfaceContainer` on the lighter page (`surface`). Tiles that belong together
+  form a group: 20dp corners on the outside, 4dp corners between two tiles, a 2dp gap that shows the
+  page, 16dp from the sides of the screen, and never a divider line (`ui/theme/Tiles.kt`). Row
+  titles are Title Medium; a section label is Label Large in `primary`, lined up with the text
+  inside the tiles. Screen titles are bold: `titleLarge` is SemiBold in the theme (top bars, sheet
+  headings, empty pages), and a settings page has a large bold title that shrinks into the bar on
+  scroll. The Back button of a settings page is an arrow in a round `surfaceContainerHigh`
+  container; every other top bar icon is a plain icon button. A switch shows a check mark in its
+  thumb while it is on. A choice between two or three options is a row of connected buttons
+  (Theme, View, the reader's Font, Spacing and Background). A page whose first row already names
+  its subject has no label above it (Account while signed out, Saved before Instapaper is
+  connected). On a bottom sheet a group of tiles is `surfaceContainerHigh`, one step darker than
+  on a page, as the sheet itself is darker (a newsletter feed's senders). The article lists keep
+  their own rows: unread on `surfaceContainer`, read on `surfaceContainerLow`.
 - Settings (the owner's choice, 2026-11-01, instead of one scrolling list; restructured
-  2026-11-11): large buttons at the top on `surfaceContainerHigh`, the icon on a `secondaryContainer`
+  2026-11-11; grouped look 2026-12-04): one group of three large tiles at the top, each with its icon on a `secondaryContainer`
   circle, the name and how many: **RSS feeds** and **Newsletter feeds** side by side (Manage feeds
   for RSS feeds; Newsletter feeds the same page as + › Newsletter feed: the tag chips, then the chosen tag's address large on `surfaceContainerHigh` with a filled Copy address and an outlined Share, and what its feed has received), then **Manage
-  tags** across the whole width under them (the icon before the text). Then a list of pages, one per
+  tags** across the whole width under them (the icon before the text). Then the pages, one per
   part of the app, each a `SettingItem` with a Material Symbol, its title, what it holds and a
-  chevron: Account (sign in with an emailed link; signed in, who, the last sync or what went wrong,
+  chevron, in two groups (Account on its own, then the other four): Account (sign in with an emailed link; signed in, who, the last sync or what went wrong,
   Sync now, Sign out and Delete synced data in the error colour, which asks first), Feed (what only
   Feed's articles do: Mark as read on scroll, Hide articles with words, then Move to or from another
   reader), Saved (Instapaper), Article view (with Text and Sites you're signed in to), Appearance

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What Android may back up to the user's Google account / copy to a new phone: the library
      (feeds, read state, Saved) and settings. The Content account key (datastore/account), the
-     Instapaper sign-in (datastore/instapaper) and the sites' sign-ins are secrets and stay out of
+     Instapaper sign-in (datastore/instapaper), the last synced copy (datastore/sync-base.json, which
+     holds the Instapaper sign-in too) and the sites' sign-ins are secrets and stay out of
      backups. Full articles live in the cache folder, which Android never backs up. -->
 <data-extraction-rules>
     <cloud-backup>
@@ -9,11 +10,13 @@
         <exclude domain="root" path="app_webview" />
         <exclude domain="file" path="datastore/account.preferences_pb" />
         <exclude domain="file" path="datastore/instapaper.preferences_pb" />
+        <exclude domain="file" path="datastore/sync-base.json" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="datastore/site_signins.preferences_pb" />
         <exclude domain="root" path="app_webview" />
         <exclude domain="file" path="datastore/account.preferences_pb" />
         <exclude domain="file" path="datastore/instapaper.preferences_pb" />
+        <exclude domain="file" path="datastore/sync-base.json" />
     </device-transfer>
 </data-extraction-rules>

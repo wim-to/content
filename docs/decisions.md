@@ -2,6 +2,28 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-04: Grouped look for Settings (Android)
+
+The owner liked the look of his Assistant app (rounded tiles in groups, bold titles) and asked for
+it in Content's Android app, with Content's own blue and icon. Settings' rows now sit on tiles in
+`surfaceContainer` on the lighter page: 20dp corners on the outside of a group, 4dp between two
+tiles, a 2dp gap and no divider lines. Screen titles are bold (`titleLarge` SemiBold in the theme).
+The Back button of a settings page is an arrow in a round container, and a switch shows a check
+mark while it is on. The three large buttons at the top of Settings (RSS feeds, Newsletter feeds,
+Manage tags) became one group of three tiles. Account is a group of its own; Feed, Saved, Article
+view and Appearance form the next. The list of a newsletter feed's senders is a group of tiles too.
+
+Settings was already a short list that opens a page per subject (2026-11-01), so nothing was split
+and no setting was added, removed, renamed or moved. No new library: only stable Material 3
+components (`ui/theme/Tiles.kt`, `TopBars.kt`, `SettingsKit.kt`). Details are in `docs/design.md`,
+"Grouped look".
+
+Android only: this is about looks, and the web app keeps shadcn/ui (CLAUDE.md, "Two design
+languages, never mixed"). The article lists, the reader and the sheets keep their design.
+Rejected: the experimental Material 3 Expressive list components, because stable ones give the
+same look; moving the article rows to the tile colours, because read and unread rows use two
+tones on purpose.
+
 ## 2026-12-04: An address of a deleted account can be added to another account
 
 The address directory keeps the account an address opens, even after Delete synced data, so the

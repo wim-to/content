@@ -76,7 +76,7 @@ object Embeds {
     private val reddit = Regex("""^https://(?:embed\.reddit\.com|(?:www\.)?redditmedia\.com)/(r/[A-Za-z0-9_]+/comments/[A-Za-z0-9]+(?:/[^?#]*)?)""")
     private val twitchVideo = Regex("""^https://player\.twitch\.tv/\?""")
     private val twitchClip = Regex("""^https://clips\.twitch\.tv/embed\?""")
-    private val googleMaps = Regex("""^https://(?:www\.|maps\.)?google\.[a-z.]+/maps/embed""")
+    private val googleMaps = Regex("""^https://(?:www\.|maps\.)?google\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})/maps/embed""")
     private val codePen = Regex("""^https://codepen\.io/([A-Za-z0-9_-]+)/embed/(?:preview/)?([A-Za-z0-9]+)""")
     private val giphy = Regex("""^https://giphy\.com/embed/([A-Za-z0-9]+)""")
 

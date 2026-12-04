@@ -377,7 +377,7 @@ fun ReaderScreen(
         ) {
             Text(
                 text = stringResource(R.string.reader_text_settings),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
             )
             ReaderStyleControls(
