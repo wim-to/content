@@ -149,6 +149,20 @@ describe("signing in with an email link (#166)", () => {
     expect((await post("/account/email/finish", { token: lastToken() })).status).toBe(409);
   });
 
+  it("moves an address off an account that was deleted", async () => {
+    const { env, post, lastToken } = setup();
+    await post("/account/email/start", { email: "me@example.com" });
+    const { key: emailKey } = (await (await post("/account/email/finish", { token: lastToken() })).json()) as { key: string };
+    const deleted = await handle(new Request("https://worker.example/account", { method: "DELETE", headers: { Origin: APP, Authorization: `Bearer ${emailKey}` } }), env, async () => new Response());
+    expect(deleted.status).toBe(204);
+    const instapaperKey = (await addDeviceKey(env, await accountIdOf(MASTER, "instapaper", 42)))!;
+    await post("/account/email/add", { email: "me@example.com" }, instapaperKey);
+    expect((await post("/account/email/finish", { token: lastToken() })).status).toBe(200);
+    await post("/account/email/start", { email: "me@example.com" });
+    const { key } = (await (await post("/account/email/finish", { token: lastToken() })).json()) as { key: string };
+    expect(key.split(".")[0]).toBe(instapaperKey.split(".")[0]);
+  });
+
   it("refuses old links, bad addresses, other websites and other methods", async () => {
     const { env, post, sent } = setup();
     const old = await makeToken(MASTER, { email: "me@example.com", expires: Date.now() - 1, id: "old" });

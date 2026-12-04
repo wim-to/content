@@ -2,6 +2,15 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-04: An address of a deleted account can be added to another account
+
+The address directory keeps the account an address opens, even after Delete synced data, so the
+address could never be added to another account (`409`). Now, when adding meets an address that
+opens another account, the feed loader asks that account whether it holds anything; a deleted
+account holds nothing, and the address moves. This also frees addresses of accounts deleted before
+the change. Rejected: keeping a list of addresses in each account and clearing them on delete (it
+misses accounts deleted earlier and stores more about each address).
+
 ## 2026-12-04: Signing in to another account replaces the library on the device
 
 Opening a sign-in link for another address while signed in used to keep the library on the device

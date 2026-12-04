@@ -742,6 +742,8 @@ export class Account {
     }
     // An address's directory (email.ts): which account it opens and which links were used.
     if (route === "emailClaim") return emailClaim(this.state.storage, await request.text(), Date.now());
+    // Whether this account holds anything: a deleted account holds nothing, so its address can move (email.ts).
+    if (route === "holds") return (await this.state.storage.list({ prefix: "", limit: 1 })).size > 0 ? new Response(null, { status: 204 }) : plain(404, "Nothing");
     if (route === "emailAccount") {
       const account = await this.state.storage.get<string>("account");
       return account ? new Response(JSON.stringify({ account }), { headers: { "Content-Type": "application/json" } }) : plain(404, "No account");
