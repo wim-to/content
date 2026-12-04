@@ -111,7 +111,7 @@ and `[[migrations]]`); there is no database to create. Only the encryption secre
 For email sign-in (#166), the Resend API key goes in the same place, as a **Secret** named
 `RESEND_API_KEY` (a plain text variable would be removed by the next deploy, which writes the
 `[vars]` of `wrangler.toml`). The sender (`EMAIL_FROM`) and where links point (`WEB_APP_ORIGIN`)
-are in `wrangler.toml`; the domain resend.wimvandonck.be must be verified in Resend. Without the
+are in `wrangler.toml`; the domain wim.to must be verified in Resend. Without the
 key, Email me a sign-in link says the email couldn't be sent (`503`).
 
 For Android notifications, the Firebase service account's JSON key goes in the same place as the

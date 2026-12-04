@@ -24,7 +24,7 @@ INSTAPAPER_CLIENT_ID = "94f820c94dc04d0386c71d7b0c26bd80"
 INSTAPAPER_REDIRECT_URI = "https://content.wim.to/instapaper/callback"
 # Sign-in links (#166): sent from this address through Resend (RESEND_API_KEY is a secret), and
 # opening the web app (the Android app opens the same address as an App Link).
-EMAIL_FROM = "Content <signin@resend.wimvandonck.be>"
+EMAIL_FROM = "Content <hey@wim.to>"
 WEB_APP_ORIGIN = "https://content.wim.to"
 # Notifications when something is shared with you (#235, src/push.ts): the public half of the VAPID
 # key pair. The private half is NOT here: set it as a Worker secret named VAPID_PRIVATE_KEY.
