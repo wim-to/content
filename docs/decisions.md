@@ -2,6 +2,14 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-04: Sign-in emails come from hey@wim.to
+
+At the owner's request the sign-in emails are sent from `Content <hey@wim.to>` instead of
+`signin@resend.wimvandonck.be`, so they come from the same domain as the app (content.wim.to).
+They still go through Resend; wim.to is verified there as a sending domain. Resend's records
+(DKIM at `resend._domainkey`, the bounce address at `send.wim.to`) don't touch wim.to's own mail
+or the newsletter addresses at in.wim.to.
+
 ## 2026-12-04: No shared DESIGN.md; this app's decisions stay in this app
 
 `DESIGN.md` was a copy of design rules shared with the sibling apps, and choices made while
@@ -2130,6 +2138,7 @@ All asked for by the owner in one review, released as a major version.
   Instapaper becomes a connected service only. Accounts opened with Instapaper keep working and can
   add an address once, after which either way opens the same library.
 - The emails go through Resend (the owner's choice), from resend.wimvandonck.be.
+  (Since 2026-12-04 from hey@wim.to.)
 - The link's token is signed, not stored: nothing is kept for links never opened. Used link ids and
   which account an address opens are kept under an HMAC of the address, never the address itself.
 - A link, not a code to type: the issue asked for one, and it opens the app through the existing App
