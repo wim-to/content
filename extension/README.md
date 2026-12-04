@@ -36,6 +36,10 @@ that access only when the web app asks for one page.
 
 After changing a file here, click the reload arrow on the extension's card.
 
+To try it with a web app running on your own computer, add `"http://localhost:5173/*"` to `matches`
+in `manifest.json` for the time being. Don't commit that: any program on a computer can serve that
+address.
+
 ## Files
 
 | File | What it does |

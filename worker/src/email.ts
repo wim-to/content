@@ -4,6 +4,9 @@
  *
  *  - POST /account/email/start  {"email"}: emails a sign-in link. Always
  *                               answers 204, so it says nothing about which addresses have accounts.
+ *                               429 when too many were asked for: a few a minute from one IP address
+ *                               (MAIL_LIMITER), and one a minute and five an hour for one address,
+ *                               whoever asks. The same goes for /add.
  *  - POST /account/email/add    {"email"} with a device key: emails a link that adds the address to
  *                               this account, so either way in opens the same library.
  *  - POST /account/email/finish {"token"} (from the link): for a sign-in, a new device key and the
@@ -14,7 +17,8 @@
  * The link carries a token signed with a key derived from ACCOUNT_KEY: the address, what it is for,
  * when it ends and a random id, so nothing has to be stored before it is opened. Each link works
  * once. Which account an address opens is kept in its own Durable Object, named after an HMAC of the
- * address: it stores the account id and the used link ids, never the address. The emails go out
+ * address: it stores the account id, the used link ids and when the last few emails went out, never
+ * the address. The emails go out
  * through Resend (RESEND_API_KEY); Resend sees the address and the email. Nothing is logged.
  */
 
@@ -25,6 +29,10 @@ type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
 /** How long a sign-in link works. */
 export const LINK_MS = 30 * 60 * 1000;
+/** One email a minute to an address, and five an hour, whoever asks for them. */
+export const MAIL_GAP_MS = 60 * 1000;
+export const MAIL_HOUR_MS = 60 * 60 * 1000;
+export const MAILS_PER_HOUR = 5;
 /** The longest address accepted (RFC 5321). */
 const MAX_EMAIL = 254;
 const EMAIL_PATTERN = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+$/;
@@ -92,10 +100,28 @@ export async function handleEmail(request: Request, env: Env, url: URL, fetcher:
     if (!known.ok) return plain(401, "Sign in again", cors);
     account = key[1];
   }
+  // Emails cost the sender's quota and its good name, and anyone can type anyone's address: a few a
+  // minute from one IP address, and a pause per address that holds whoever asks.
+  if (env.MAIL_LIMITER) {
+    const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+    const { success } = await env.MAIL_LIMITER.limit({ key: ip });
+    if (!success) return plain(429, "Too many requests", cors);
+  }
+  const emailId = await emailIdOf(env.ACCOUNT_KEY, email);
+  const directory = env.ACCOUNTS.get(env.ACCOUNTS.idFromName(`email:${emailId}`));
+  const mail = (release?: number) => directory.fetch("https://account/emailMail", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ release }) });
+  const turn = await mail();
+  if (turn.status === 429) return plain(429, "Too many requests", cors);
+  if (!turn.ok) return plain(503, "Try again", cors);
+  const { at } = (await turn.json()) as { at: number };
   const claims: LinkClaims = { email, ...(account ? { account } : {}), expires: clock() + LINK_MS, id: base64url(crypto.getRandomValues(new Uint8Array(16))) };
   const link = `${webAppOrigin(env)}${LINK_PATH}#token=${await makeToken(env.ACCOUNT_KEY, claims)}`;
   const sent = await sendEmail(env, fetcher, email, link, account ? "add" : "signin");
-  if (!sent) return plain(502, "The email couldn't be sent", cors);
+  if (!sent) {
+    // Nothing went out, so it doesn't count: trying again at once is fine.
+    await mail(at);
+    return plain(502, "The email couldn't be sent", cors);
+  }
   return new Response(null, { status: 204, headers: cors });
 }
 
@@ -145,6 +171,26 @@ export async function emailClaim(storage: { get<T>(key: string): Promise<T | und
   const result = current ?? account;
   if (!current) await storage.put("account", result);
   return json({ account: result });
+}
+
+/**
+ * Whether another email may go to this address now, in the address's own Durable Object: at most one
+ * a minute and five an hour. Answers {"at"} and counts it, or 429. With `release` (an earlier
+ * "at"), takes that one back: the email was never sent.
+ */
+export async function emailMail(storage: { get<T>(key: string): Promise<T | undefined>; put<T>(key: string, value: T): Promise<void> }, body: string, now: number): Promise<Response> {
+  const { release } = JSON.parse(body || "{}") as { release?: unknown };
+  const mailed = ((await storage.get<number[]>("mailed")) ?? []).filter((at) => at > now - MAIL_HOUR_MS && at <= now);
+  if (typeof release === "number") {
+    const index = mailed.lastIndexOf(release);
+    if (index >= 0) mailed.splice(index, 1);
+    await storage.put("mailed", mailed);
+    return new Response(null, { status: 204 });
+  }
+  if (mailed.length >= MAILS_PER_HOUR || mailed.some((at) => at > now - MAIL_GAP_MS)) return plain(429, "Too many requests");
+  mailed.push(now);
+  await storage.put("mailed", mailed);
+  return json({ at: now });
 }
 
 /** The address's directory name: the same every time, and meaningless without ACCOUNT_KEY. */

@@ -9,7 +9,7 @@ What it does, and doesn't:
   redirects, at most 10 MB) and passes the answer back, with the final address in `X-Final-Url`.
 - Passes only feeds and web pages (XML, HTML, JSON, text). Pictures load directly in the browser.
 - Answers only the web app's own address(es) in `ALLOWED_ORIGINS`.
-- At most 120 requests per minute per IP address (`LIMITER`).
+- At most 120 requests per minute per IP address (`LIMITER`), and 5 sign-in emails (`MAIL_LIMITER`).
 - Stores nothing of what it loads and logs nothing (`observability` off). Cloudflare's cache keeps a
   feed for 5 minutes so many readers of one feed cost one download.
 - The Android app uses it only to finish signing in to Instapaper (`POST /instapaper/token`), for the
