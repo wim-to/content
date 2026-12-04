@@ -2,6 +2,32 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-04: Sign-in emails are limited; sound players follow the pictures' rules
+
+Three points from the security check that the owner approved.
+
+- **Sign-in emails.** Anyone can type anyone's address, and `/account/email/start` sent an email
+  every time: about 7,000 an hour to one address from one sender, at the cost of Resend's quota and
+  the sending domain's name. Now one IP address may ask for 5 emails a minute (`MAIL_LIMITER` in
+  `worker/wrangler.toml`), and one address gets at most one email a minute and five an hour,
+  whoever asks (`emailMail` in `worker/src/email.ts`; the times are kept in the address's own
+  Durable Object, an hour at most). Too many answers `429`, which both apps show as "couldn't be
+  sent". An email Resend refused doesn't count. Rejected: answering `204` without sending, which
+  would leave someone waiting for an email that never comes. No app change, so no parity work.
+- **The browser extension** no longer runs on `http://localhost:5173` (any program on the computer
+  could serve that address and ask the extension for pages with the browser's logins). To develop
+  against a local web app, add the address to `matches` in `extension/manifest.json` for the time
+  being and don't commit it.
+- **Sound players (`<audio>`) and a picture's other versions (`<picture><source>`)** in the web
+  app's articles skipped the pictures' rules. They now follow them: https only, no tracking
+  addresses, and a sound loads only after Play (`preload="none"`, no autoplay). The players stay:
+  the owner wants them. Web only: the Android app shows neither (`feed/Html.kt` drops both).
+
+Looked at and left as they are: `?save=` saves without asking (the extension's Save to Content
+relies on it), the embedded players' frame lets a link open a normal tab (without it, "Watch on
+YouTube" opens a page where nothing can be typed), and a sign-in link works in the browser or app
+that opens it (that is how the Android app signs in from the email).
+
 ## 2026-12-04: Grouped look for Settings (Android)
 
 The owner liked the look of his Assistant app (rounded tiles in groups, bold titles) and asked for

@@ -11,7 +11,8 @@ no account.
 1. Settings › Account: type the address, tap **Email me a sign-in link**. The app calls
    `POST /account/email/start` (`worker/src/email.ts`), which emails a link through Resend:
    `https://content.wim.to/signin#token=…`. Always `204`, whether or not the
-   address has an account.
+   address has an account. `429` when too many were asked for: 5 a minute from one IP address, and
+   one a minute and five an hour for one address, whoever asks.
 2. The token is signed with a key derived from `ACCOUNT_KEY` and holds the address, when it ends (30
    minutes) and a random id. Nothing is stored until it is used.
 3. Opening the link: on Android the App Link opens the app (`/signin` next to the Instapaper

@@ -430,6 +430,36 @@ describe("full articles from the web", () => {
     expect(doc.body.textContent).toBe("OneTwo Threestill three");
   });
 
+  it("keeps sound players, under the pictures' rules", () => {
+    const html = sanitizeArticle(
+      '<audio autoplay src="/episode.mp3"><track src="https://a.example/t.vtt"></audio>' +
+        '<audio controls><source src="http://cdn.example/a.ogg"><source src="https://stats.wordpress.com/b.mp3"></audio>' +
+        '<audio src="javascript:alert(1)"></audio><audio src="https://pixel.wp.com/c.mp3"></audio><source src="https://a.example/stray.mp3">',
+      "https://blog.example/post",
+    );
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const players = Array.from(doc.querySelectorAll("audio"));
+    expect(players).toHaveLength(2);
+    expect(players[0].getAttribute("src")).toBe("https://blog.example/episode.mp3");
+    expect(players[0].getAttribute("preload")).toBe("none");
+    expect(players[0].hasAttribute("controls")).toBe(true);
+    expect(players[0].hasAttribute("autoplay")).toBe(false);
+    expect(players[0].querySelector("track")).toBeNull();
+    // http becomes https; the tracking address goes.
+    expect(Array.from(players[1].querySelectorAll("source")).map((x) => x.getAttribute("src"))).toEqual(["https://cdn.example/a.ogg"]);
+    expect(doc.querySelectorAll("source")).toHaveLength(1);
+  });
+
+  it("holds a picture's other versions to the pictures' rules", () => {
+    const html = sanitizeArticle(
+      '<picture><source srcset="/a.webp 400w, /b.webp 800w" type="image/webp"><source srcset="https://doubleclick.net/x.png"><img src="/a.jpg"></picture>',
+      "https://blog.example/post",
+    );
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    expect(Array.from(doc.querySelectorAll("source")).map((x) => x.getAttribute("srcset"))).toEqual(["https://blog.example/a.webp 400w, https://blog.example/b.webp 800w"]);
+    expect(sanitizeArticle('<picture><source srcset="https://a.example/a.webp"><img src="https://a.example/a.jpg"></picture>', "https://blog.example/", false)).not.toContain("a.webp");
+  });
+
   it("drops sizes from everything but pictures", () => {
     expect(sanitizeArticle('<table width="900"><tr><td height="40">x</td></tr></table>', "https://a.example/")).not.toMatch(/width|height/);
   });

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "__MSG_extDescription__",
   "default_locale": "en",
   "icons": {
@@ -35,8 +35,7 @@
   "content_scripts": [
     {
       "matches": [
-        "https://content.wim.to/*",
-        "http://localhost:5173/*"
+        "https://content.wim.to/*"
       ],
       "js": [
         "bridge.js"

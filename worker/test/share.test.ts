@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { Account, type Storage } from "../src/account";
 import { handle, type Env } from "../src/index";
 import { fromBase64Url, toBase64Url, vapidJwt } from "../src/push";
@@ -60,8 +60,10 @@ function setup(vapid?: { publicKey: string; privateKey: string }) {
     lastText = JSON.parse(String(init?.body)).text;
     return new Response("{}");
   };
-  const call = (method: string, path: string, key: string | null, body?: unknown) =>
-    handle(
+  const call = (method: string, path: string, key: string | null, body?: unknown) => {
+    // An address gets one sign-in email a minute and five an hour: each one here is asked an hour later.
+    if (path === "/account/email/start") vi.setSystemTime(Date.now() + 61 * 60 * 1000);
+    return handle(
       new Request("https://worker.example" + path, {
         method,
         headers: { Origin: APP, ...(key ? { Authorization: `Bearer ${key}` } : {}) },
@@ -70,6 +72,7 @@ function setup(vapid?: { publicKey: string; privateKey: string }) {
       env,
       fetcher,
     );
+  };
   const signIn = async (email: string) => {
     await call("POST", "/account/email/start", null, { email });
     const token = /#token=(\S+)/.exec(lastText)![1];
@@ -85,6 +88,9 @@ async function sha256(text: string): Promise<string> {
 }
 
 const article = { url: "https://example.com/a", title: "An article" };
+
+vi.useFakeTimers({ toFake: ["Date"] });
+afterAll(() => void vi.useRealTimers());
 
 describe("sharing with other Content users (#167)", () => {
   it("says whether an address has an account", async () => {

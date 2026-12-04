@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { Account, accountIdOf, addDeviceKey, type Storage } from "../src/account";
-import { emailContent, LINK_MS, makeToken, normalEmail, readToken } from "../src/email";
+import { emailContent, emailMail, LINK_MS, MAIL_GAP_MS, MAIL_HOUR_MS, MAILS_PER_HOUR, makeToken, normalEmail, readToken } from "../src/email";
 import { handle, type Env } from "../src/index";
 
 const APP = "https://app.example";
@@ -59,7 +59,8 @@ function setup() {
     // An Instapaper sign-in, for linking an existing account.
     return new Response(JSON.stringify({ access_token: "tok", user: { id: 42, username: "me" } }));
   };
-  const post = (path: string, body: unknown, key?: string) =>
+  /** Asks without waiting first: the next email to the same address comes too soon. */
+  const postNow = (path: string, body: unknown, key?: string) =>
     handle(
       new Request("https://worker.example" + path, {
         method: "POST",
@@ -69,16 +70,85 @@ function setup() {
       env,
       fetcher,
     );
+  /** Asks an hour after the last time, so the pause between emails to one address is over. */
+  const post = (path: string, body: unknown, key?: string) => {
+    if (path === "/account/email/start" || path === "/account/email/add") vi.setSystemTime(Date.now() + 61 * 60 * 1000);
+    return postNow(path, body, key);
+  };
   /** The token of the last link sent. */
   const lastToken = () => /#token=([^\s]+)/.exec(sent[sent.length - 1].body.text)![1];
-  return { env, sent, post, lastToken, fetcher };
+  return { env, sent, post, postNow, lastToken, fetcher };
 }
 
 async function readDoc(env: Env, key: string) {
   return handle(new Request("https://worker.example/account/sync", { headers: { Origin: APP, Authorization: `Bearer ${key}` } }), env, async () => new Response());
 }
 
+vi.useFakeTimers({ toFake: ["Date"] });
+afterAll(() => void vi.useRealTimers());
+
 describe("signing in with an email link (#166)", () => {
+  it("sends one email a minute to an address, whoever asks", async () => {
+    const { sent, post, postNow } = setup();
+    expect((await post("/account/email/start", { email: "me@example.com" })).status).toBe(204);
+    expect((await postNow("/account/email/start", { email: "ME@example.com" })).status).toBe(429);
+    expect(sent).toHaveLength(1);
+    // Another address isn't held up, and a minute later the first one isn't either.
+    expect((await postNow("/account/email/start", { email: "you@example.com" })).status).toBe(204);
+    vi.setSystemTime(Date.now() + MAIL_GAP_MS + 1);
+    expect((await postNow("/account/email/start", { email: "me@example.com" })).status).toBe(204);
+    expect(sent).toHaveLength(3);
+  });
+
+  it("sends five emails an hour to an address", async () => {
+    const { sent, post, postNow } = setup();
+    await post("/account/email/start", { email: "me@example.com" });
+    for (let i = 1; i < MAILS_PER_HOUR; i++) {
+      vi.setSystemTime(Date.now() + MAIL_GAP_MS + 1);
+      expect((await postNow("/account/email/start", { email: "me@example.com" })).status).toBe(204);
+    }
+    vi.setSystemTime(Date.now() + MAIL_GAP_MS + 1);
+    expect((await postNow("/account/email/start", { email: "me@example.com" })).status).toBe(429);
+    expect(sent).toHaveLength(MAILS_PER_HOUR);
+    vi.setSystemTime(Date.now() + MAIL_HOUR_MS);
+    expect((await postNow("/account/email/start", { email: "me@example.com" })).status).toBe(204);
+  });
+
+  it("doesn't count an email that couldn't be sent", async () => {
+    const { env, sent, postNow } = setup();
+    vi.setSystemTime(Date.now() + 61 * 60 * 1000);
+    const failing = await handle(
+      new Request("https://worker.example/account/email/start", { method: "POST", headers: { Origin: APP }, body: JSON.stringify({ email: "me@example.com" }) }),
+      env,
+      async () => new Response("no", { status: 500 }),
+    );
+    expect(failing.status).toBe(502);
+    expect((await postNow("/account/email/start", { email: "me@example.com" })).status).toBe(204);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("lets one IP address ask for only a few emails", async () => {
+    const { env, sent } = setup();
+    const limited: Env = { ...env, MAIL_LIMITER: { limit: async () => ({ success: false }) } };
+    const ask = (path: string, body: unknown) => handle(new Request("https://worker.example" + path, { method: "POST", headers: { Origin: APP }, body: JSON.stringify(body) }), limited, async () => new Response("{}"));
+    expect((await ask("/account/email/start", { email: "me@example.com" })).status).toBe(429);
+    expect(sent).toHaveLength(0);
+    // Opening a link isn't an email: it isn't held up.
+    expect((await ask("/account/email/finish", { token: "x.y" })).status).toBe(410);
+  });
+
+  it("keeps the times of the last hour only, and takes one back", async () => {
+    const map = new Map<string, unknown>();
+    const storage = { get: async <T,>(k: string) => map.get(k) as T | undefined, put: async <T,>(k: string, v: T) => void map.set(k, v) };
+    expect((await emailMail(storage, "{}", 1000)).status).toBe(200);
+    expect((await emailMail(storage, "{}", 1000 + MAIL_GAP_MS - 1)).status).toBe(429);
+    expect((await emailMail(storage, JSON.stringify({ release: 1000 }), 2000)).status).toBe(204);
+    expect(map.get("mailed")).toEqual([]);
+    expect((await emailMail(storage, "{}", 2000)).status).toBe(200);
+    expect((await emailMail(storage, "{}", 2000 + MAIL_HOUR_MS + 1)).status).toBe(200);
+    expect(map.get("mailed")).toEqual([2000 + MAIL_HOUR_MS + 1]);
+  });
+
   it("accepts addresses and keeps them in one form", () => {
     expect(normalEmail("  Me@Example.COM ")).toBe("me@example.com");
     expect(normalEmail("not an address")).toBeNull();
