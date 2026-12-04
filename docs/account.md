@@ -24,7 +24,8 @@ no account.
 5. **Adding an address:** Settings › Account › Add an email address calls `POST
    /account/email/add` with the device key; the emailed link adds the address to that account
    (`{"email"}`), so either address opens the same library. An address that already opens another
-   account is refused (`409`).
+   account is refused (`409`), unless that account was deleted (it holds nothing): then the address
+   moves to this account.
 
 The account key lives in its own file (`sync/ContentAccount.kt`, DataStore `account`; web:
 IndexedDB `account`), apart from the Instapaper sign-in: disconnecting Instapaper doesn't sign out,
