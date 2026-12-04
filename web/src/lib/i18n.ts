@@ -1,4 +1,4 @@
-/** The web app's text in the Android app's languages, with its shared wording (DESIGN.md). */
+/** The web app's text in the Android app's languages, with the same wording. */
 
 const en = {
   addTitle: "Add",

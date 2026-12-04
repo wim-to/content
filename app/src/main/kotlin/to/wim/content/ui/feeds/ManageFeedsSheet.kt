@@ -120,8 +120,8 @@ fun ManageFeedsSheet(
             }
             val folderNone = stringResource(R.string.folder_none)
             val dropHere = stringResource(R.string.manage_feeds_drop_here)
-            // Rows under each tag's heading, as the design kit's reordering lists (DESIGN.md,
-            // Reordering): drag a row by the grip at its end, within a tag or under another heading.
+            // Rows under each tag's heading, as the design kit's reordering lists:
+            // drag a row by the grip at its end, within a tag or under another heading.
             ReorderableSections(
                 sections = groups.map { (topic, inGroup) -> (topic?.id ?: NO_TOPIC) to inGroup },
                 key = { it.url },

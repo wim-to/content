@@ -106,7 +106,6 @@ way. Details:
 content/
 ├── .github/            CI and release workflows, PR template, Dependabot
 ├── CLAUDE.md           Rules for Claude Code sessions
-├── DESIGN.md           Design language shared with the sibling apps
 ├── PRIVACY.md          Privacy policy
 ├── docs/               Documentation
 ├── scripts/            Release helpers (versioning, keystore secret) and the emulator tests, with tests

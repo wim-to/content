@@ -34,9 +34,8 @@ import to.wim.content.data.SectionOrder
 import to.wim.content.ui.theme.ReorderableItemScope
 
 /**
- * A list in sections whose rows are dragged by their handle (DESIGN.md, Reordering: "a list with
- * sections may build its own drag on the same look and handle"), as the design kit's
- * `ReorderableColumn` does it: the dragged row lifts with a shadow on `surfaceContainerHigh` and
+ * A list in sections whose rows are dragged by their handle (a list with sections builds its own drag
+ * on the same look and handle), as the design kit's `ReorderableColumn` does it: the dragged row lifts with a shadow on `surfaceContainerHigh` and
  * swaps with its neighbour once it is past half of it, so the list never reflows under the finger.
  * It passes headings as it passes rows: dropped under another heading, it moves into that section
  * ([onMove]); in its own, [onReorder] gets the new order ([SectionOrder]). Screen readers get Move up

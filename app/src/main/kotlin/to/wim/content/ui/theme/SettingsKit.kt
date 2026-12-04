@@ -58,16 +58,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import to.wim.content.R
 
-// Shared design kit: this file is identical in every app apart from the package and R imports
-// (see DESIGN.md). It needs R.drawable.ic_arrow_back, R.drawable.ic_expand_more and the strings
-// section_expanded and section_collapsed.
+// Design kit for this app. It needs R.drawable.ic_arrow_back, R.drawable.ic_expand_more and the
+// strings section_expanded and section_collapsed.
 
 /** Readable width of the settings list on wide windows (tablets, landscape, desktop). */
 private val SettingsMaxWidth = 640.dp
 
 /**
  * The settings screen: a large top app bar that collapses on scroll, over one list of
- * [SettingsSection]s in the order DESIGN.md gives, ending with a [SettingsFooter].
+ * [SettingsSection]s, ending with a [SettingsFooter].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -264,7 +263,7 @@ fun ExpandableSetting(
 }
 
 /**
- * The rows of every app's Appearance section: the theme as segmented buttons
+ * The rows of the Appearance section: the theme as segmented buttons
  * (System / Light / Dark) and, on Android 12+, the Dynamic color switch.
  */
 @Composable

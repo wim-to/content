@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* The web's own design language: shadcn/ui's neutral theme with the brand's blue (seed #0091EA) as
-   primary. Not Material: accent and secondary are neutral, as in shadcn (DESIGN.md, "Other platforms"). */
+   primary. Not Material: accent and secondary are neutral, as in shadcn (docs/design.md, "Other platforms"). */
 :root {
   --background: oklch(0.99 0.002 240);
   --foreground: oklch(0.2 0.02 250);

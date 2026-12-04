@@ -80,7 +80,7 @@ fun TopicChipRow(
     val editable = actions != null && alwaysEditing
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (editable) {
-            // Rows, as every reorderable list (DESIGN.md, Reordering): the tag's icon and name, the
+            // Rows, as every reorderable list: the tag's icon and name, the
             // grip at the end; tap a row to rename it, change its icon or remove it.
             val editLabel = stringResource(R.string.folder_edit)
             ReorderableColumn(
