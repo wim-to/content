@@ -44,10 +44,18 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
     a.setAttribute("target", "_blank");
     a.setAttribute("rel", "noopener noreferrer");
   }
+  // A <picture>'s other versions follow the pictures' rules too, or the browser would load those instead.
+  for (const source of Array.from(clean.querySelectorAll("picture source"))) {
+    if (showImages) fixPictureSource(source, baseUrl);
+    else source.remove();
+  }
   for (const img of Array.from(clean.querySelectorAll("img"))) {
     if (showImages) fixImage(img, baseUrl);
     else img.remove();
   }
+  for (const audio of Array.from(clean.querySelectorAll("audio"))) fixAudio(audio, baseUrl);
+  // What is left of these belonged to something that is gone.
+  for (const stray of Array.from(clean.querySelectorAll("source, track"))) if (!stray.closest("audio, picture")) stray.remove();
   for (const element of Array.from(clean.querySelectorAll("[width], [height]"))) {
     if (element.tagName !== "IMG") {
       element.removeAttribute("width");
@@ -122,6 +130,51 @@ function fixImage(img: Element, baseUrl: string) {
   }
   img.setAttribute("loading", "lazy");
   img.setAttribute("referrerpolicy", "no-referrer");
+}
+
+/** An address a picture or a sound may load from: https, and not one that only counts who opened it. Else null. */
+function loadable(address: string | null, baseUrl: string): string | null {
+  const url = address ? absolute(address, baseUrl) : null;
+  return url && url.startsWith("https:") && !TRACKERS.some((t) => url.toLowerCase().includes(t)) ? url : null;
+}
+
+/** Another version of a picture (`<picture><source srcset>`): kept when every address in it may load. */
+function fixPictureSource(source: Element, baseUrl: string) {
+  const candidates = parseSrcset(source.getAttribute("srcset"));
+  const urls = candidates.map((c) => loadable(c.url, baseUrl));
+  if (candidates.length === 0 || urls.some((url) => url === null)) {
+    source.remove();
+    return;
+  }
+  source.setAttribute("srcset", candidates.map((c, i) => (c.descriptor ? `${urls[i]} ${c.descriptor}` : urls[i])).join(", "));
+  for (const name of ["src", "data-srcset", "data-src"]) source.removeAttribute(name);
+}
+
+/**
+ * A sound player (a podcast episode in its post) under the pictures' rules: https only, no
+ * tracking addresses, and nothing loads before Play. Without a sound left to play it goes.
+ */
+function fixAudio(audio: Element, baseUrl: string) {
+  const own = audio.getAttribute("src");
+  if (own !== null) {
+    const url = loadable(own, baseUrl);
+    if (url) audio.setAttribute("src", url);
+    else audio.removeAttribute("src");
+  }
+  for (const source of Array.from(audio.querySelectorAll("source"))) {
+    const url = loadable(source.getAttribute("src"), baseUrl);
+    if (url) source.setAttribute("src", url);
+    else source.remove();
+    source.removeAttribute("srcset");
+  }
+  for (const track of Array.from(audio.querySelectorAll("track"))) track.remove();
+  if (!audio.hasAttribute("src") && !audio.querySelector("source")) {
+    audio.remove();
+    return;
+  }
+  audio.setAttribute("controls", "");
+  audio.setAttribute("preload", "none");
+  audio.removeAttribute("autoplay");
 }
 
 /** A size attribute in pixels ("40", "40px"), or null when absent or relative ("100%"). */
