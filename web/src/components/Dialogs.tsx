@@ -1,4 +1,4 @@
-import { Smartphone, ArrowLeft, BookmarkPlus, BookOpenText, Check, ChevronDown, ChevronRight, Copy, Share2, BookOpen, Mail, Palette, Plus, RefreshCw, Rss, Tag as TagIcon, Trash2, UserRound } from "lucide-react";
+import { Smartphone, ArrowLeft, Bell, BookmarkPlus, BookOpenText, Check, CheckCheck, ChevronDown, ChevronRight, Copy, Download, FileText, Globe, Image as ImageIcon, ListChecks, Share2, BookOpen, Mail, Palette, Plus, RefreshCw, Rows3, Rss, SunMoon, Tag as TagIcon, Trash2, Upload, UserRound } from "lucide-react";
 import { ConfirmRemove, RemoveButton } from "./ConfirmRemove";
 import { HiddenWordsRow } from "./HiddenWords";
 import { insertedBefore, topicNameTaken } from "@/lib/topics";
@@ -23,6 +23,8 @@ import { chosenTag, forTag, isNewsletterFeed, newsletterActivity, NO_TAG, oldAdd
 import { decodeSenders, renamedSender, ruleOf, senderCadence, senderFeed, senderList, type NewsletterSender } from "@/lib/newsletterSenders";
 import { feedsOfKind, withKindOrder, type FeedKind } from "@/lib/feedKinds";
 import { SwitchRow } from "./ui/switch";
+import { Alert } from "./ui/alert";
+import { Group, GroupBody, GroupLink, GroupRow } from "./ui/group";
 import { pushSupported } from "@/lib/notifications";
 
 import type { ReactNode } from "react";
@@ -733,8 +735,8 @@ type SettingsPage = "account" | "feed" | "saved" | "reader" | "appearance";
  * Settings, as on Android (2026-11-11): two large buttons side by side for the two kinds of feed,
  * RSS feeds and Newsletter feeds (Manage feeds with that kind), and a wide one under them for
  * Manage tags (dialogs of their own, so they open from other places too); then one row per page
- * (Account, Feed, Saved, Article view, Appearance), each with its icon, what it holds and a chevron.
- * A page opens in the same dialog, with ← Settings to go back.
+ * (Account, Feed, Saved, Article view, Appearance) in one group (ui/group.tsx), each with its icon,
+ * what it holds and a chevron. A page opens in the same dialog, with ← Settings to go back.
  */
 export function SettingsDialog({
   open,
@@ -764,25 +766,16 @@ export function SettingsDialog({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex cursor-pointer gap-3 rounded-lg border bg-card p-4 text-left shadow-xs transition-colors hover:bg-accent",
+        "flex cursor-pointer gap-3 rounded-lg border bg-card p-4 text-left transition-colors hover:bg-accent",
         wide ? "col-span-2 items-center gap-4" : "flex-col items-start",
       )}
     >
       <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span>
-        <span className="block font-medium">{title}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">{title}</span>
         <span className="block text-sm text-muted-foreground">{detail}</span>
       </span>
-    </button>
-  );
-  const row = (to: SettingsPage, Icon: typeof Rss, summary: string) => (
-    <button type="button" onClick={() => setPage(to)} className="flex w-full cursor-pointer items-center gap-4 rounded-lg px-2 py-3 text-left hover:bg-muted">
-      <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{titles[to]}</span>
-        <span className="block truncate text-sm text-muted-foreground">{summary}</span>
-      </span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      {wide ? <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : null}
     </button>
   );
   return (
@@ -795,13 +788,20 @@ export function SettingsDialog({
             {big(TagIcon, t("manageTitle"), plural("topicsCount", library.folders.length), onManageTopics, true)}
           </div>
           <nav aria-label={t("settings")}>
-            {row("account", UserRound, account?.email ?? t("accountSignedOut"))}
-            {row("feed", Rss, t("feedSettingsSummary"))}
-            {row("saved", BookOpen, t("savedSettingsSummary"))}
-            {row("reader", BookOpenText, t("articleViewSummary"))}
-            {row("appearance", Palette, t("appearanceSummary").replace("{theme}", themeNames[settings.theme]).replace("{view}", viewNames[settings.listView]))}
+            <Group>
+              <GroupLink icon={UserRound} title={titles.account} summary={account?.email ?? t("accountSignedOut")} onClick={() => setPage("account")} />
+              <GroupLink icon={ListChecks} title={titles.feed} summary={t("feedSettingsSummary")} onClick={() => setPage("feed")} />
+              <GroupLink icon={BookOpen} title={titles.saved} summary={t("savedSettingsSummary")} onClick={() => setPage("saved")} />
+              <GroupLink icon={BookOpenText} title={titles.reader} summary={t("articleViewSummary")} onClick={() => setPage("reader")} />
+              <GroupLink
+                icon={Palette}
+                title={titles.appearance}
+                summary={t("appearanceSummary").replace("{theme}", themeNames[settings.theme]).replace("{view}", viewNames[settings.listView])}
+                onClick={() => setPage("appearance")}
+              />
+            </Group>
           </nav>
-          <p className="text-xs text-muted-foreground">
+          <p className="px-1 text-xs text-muted-foreground">
             Content ·{" "}
             <a className="underline" href="https://github.com/wimvdon/content/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">
               {t("privacy")}
@@ -809,7 +809,7 @@ export function SettingsDialog({
           </p>
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-5">
           <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setPage(null)}>
             <ArrowLeft />
             {t("settings")}
@@ -818,46 +818,50 @@ export function SettingsDialog({
           {page === "feed" ? (
             <>
               {/* What only Feed's articles do (the list view is Appearance's: every list has it). */}
-              <section className="space-y-2">
-                <SwitchRow title={t("markReadOnScroll")} checked={settings.markReadOnScroll} onChange={(v) => app.updateSettings({ markReadOnScroll: v })} />
+              <Group>
+                <SwitchRow icon={CheckCheck} title={t("markReadOnScroll")} checked={settings.markReadOnScroll} onChange={(v) => app.updateSettings({ markReadOnScroll: v })} />
                 <HiddenWordsRow />
-              </section>
+              </Group>
               {/* Moving to or from another reader: the feeds in and out. */}
-              <section className="space-y-2">
-                <h3 className="text-sm font-semibold">{t("opmlTitle")}</h3>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" onClick={onImport}>
-                    {t("importOpml")}
-                  </Button>
-                  <Button variant="outline" onClick={exportOpml} disabled={library.feeds.length === 0}>
-                    {t("exportOpml")}
-                  </Button>
-                </div>
-                <p className="text-xs text-muted-foreground">{t("opmlHint")}</p>
+              <Group label={t("opmlTitle")}>
+                <GroupBody>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" onClick={onImport}>
+                      <Upload />
+                      {t("importOpml")}
+                    </Button>
+                    <Button variant="outline" onClick={exportOpml} disabled={library.feeds.length === 0}>
+                      <Download />
+                      {t("exportOpml")}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{t("opmlHint")}</p>
+                </GroupBody>
                 {/* How to get the file out of the readers people come from, and Substack, which has no file. */}
                 <ImportGuide title={t("importFeedlyTitle")} steps={[t("importFeedlyStep1"), t("importWebStep")]} note={t("importFeedlyNote")} />
                 <ImportGuide title={t("importInoreaderTitle")} steps={[t("importInoreaderStep1"), t("importInoreaderStep2"), t("importWebStep")]} />
                 <ImportGuide title={t("importSubstackTitle")} steps={[t("substackWebStep1"), t("substackWebStep2")]} />
-              </section>
+              </Group>
             </>
           ) : null}
           {/* The service Saved is also kept in. */}
           {page === "saved" ? <InstapaperSettings /> : null}
           {page === "appearance" ? (
-            <section className="space-y-4">
-              <Segmented<Theme>
-                label={t("theme")}
-                value={settings.theme}
-                onChange={(theme) => app.updateSettings({ theme })}
-                options={[
-                  { value: "system", label: t("themeSystem") },
-                  { value: "light", label: t("themeLight") },
-                  { value: "dark", label: t("themeDark") },
-                ]}
-              />
+            <Group>
+              <GroupRow icon={SunMoon} title={t("theme")}>
+                <Segmented<Theme>
+                  label={t("theme")}
+                  value={settings.theme}
+                  onChange={(theme) => app.updateSettings({ theme })}
+                  options={[
+                    { value: "system", label: t("themeSystem") },
+                    { value: "light", label: t("themeLight") },
+                    { value: "dark", label: t("themeDark") },
+                  ]}
+                />
+              </GroupRow>
               {/* The articles' rows, which Feed, Saved, the Inbox and Search all use. */}
-              <div className="flex flex-wrap items-center justify-between gap-2 py-1">
-                <span className="text-sm">{t("listView")}</span>
+              <GroupRow icon={Rows3} title={t("listView")}>
                 <Segmented<ListView>
                   label={t("listView")}
                   value={settings.listView}
@@ -868,20 +872,19 @@ export function SettingsDialog({
                     { value: "large", label: t("listLarge") },
                   ]}
                 />
-              </div>
-            </section>
+              </GroupRow>
+            </Group>
           ) : null}
           {page === "reader" ? (
             <>
-              <section className="space-y-2">
-                <SwitchRow title={t("alwaysWebsite")} summary={t("alwaysWebsiteSummary")} checked={settings.alwaysOpenWebsite} onChange={(v) => app.updateSettings({ alwaysOpenWebsite: v })} />
-                <SwitchRow title={t("fullArticles")} summary={t("fullArticlesSummary")} checked={settings.fullArticles} onChange={(v) => app.updateSettings({ fullArticles: v })} />
-                <SwitchRow title={t("showImages")} summary={t("showImagesSummary")} checked={settings.showImages} onChange={(v) => app.updateSettings({ showImages: v })} />
-              </section>
-              <section className="space-y-2">
-                <h3 className="text-sm font-semibold">{t("textSettings")}</h3>
+              <Group>
+                <SwitchRow icon={Globe} title={t("alwaysWebsite")} summary={t("alwaysWebsiteSummary")} checked={settings.alwaysOpenWebsite} onChange={(v) => app.updateSettings({ alwaysOpenWebsite: v })} />
+                <SwitchRow icon={FileText} title={t("fullArticles")} summary={t("fullArticlesSummary")} checked={settings.fullArticles} onChange={(v) => app.updateSettings({ fullArticles: v })} />
+                <SwitchRow icon={ImageIcon} title={t("showImages")} summary={t("showImagesSummary")} checked={settings.showImages} onChange={(v) => app.updateSettings({ showImages: v })} />
+              </Group>
+              <Group label={t("textSettings")}>
                 <ReaderStyleControls preview />
-              </section>
+              </Group>
             </>
           ) : null}
         </div>
@@ -923,57 +926,56 @@ function AccountSection() {
           : t("notSyncedYet");
   const failed = syncStatus.kind === "failed";
   return (
-    <section className="space-y-2">
-      <h3 className="text-sm font-semibold">{t("accountTitle")}</h3>
-      {account ? (
-        <>
-          <div className="flex items-center gap-3">
-            {account.email && settings.showImages ? <Gravatar key={account.email} email={account.email} /> : null}
-            <div className="min-w-0">
-              {shownName ? <p className="truncate text-sm font-medium">{shownName}</p> : null}
-              <p className={cn("truncate text-sm", shownName ? "text-muted-foreground" : "font-medium")}>{account.email ?? t("accountTitle")}</p>
-              <p className={cn("text-sm", failed ? "text-destructive" : "text-muted-foreground")} role={failed ? "alert" : undefined}>
-                {statusText}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2 pt-1">
-            {!(syncStatus.kind === "failed" && syncStatus.problem === "signedOut") ? (
-              <Button variant="secondary" onClick={() => void app.sync()} disabled={syncStatus.kind === "syncing"}>
-                {t("syncNow")}
-              </Button>
-            ) : null}
-            <Button variant="ghost" onClick={() => void app.signOutAccount()}>
-              {t("accountSignOut")}
-            </Button>
-            <Button variant="ghost" className="text-destructive" onClick={() => setConfirmDelete(true)}>
-              {t("deleteAccountData")}
-            </Button>
-          </div>
-          {deleteFailed ? <p className="text-sm text-destructive" role="alert">{t("syncOffline")}</p> : null}
-          <NotificationsSwitch />
-          {account.email ? null : (
-            <div className="space-y-2 pt-2">
-              <p className="text-sm font-medium">{t("accountAddEmail")}</p>
-              <p className="text-sm text-muted-foreground">{t("accountAddEmailSummary")}</p>
-              <EmailLinkForm />
-            </div>
-          )}
-        </>
-      ) : (
-        <>
-          <p className="text-sm text-muted-foreground">{t("accountSummary")}</p>
-          <EmailLinkForm />
-        </>
-      )}
+    <section className="space-y-5">
+      <Group label={t("accountTitle")}>
+        {account ? (
+          <>
+            <GroupBody>
+              <div className="flex items-center gap-3">
+                {account.email && settings.showImages ? <Gravatar key={account.email} email={account.email} /> : null}
+                <div className="min-w-0">
+                  {shownName ? <p className="truncate text-sm font-medium">{shownName}</p> : null}
+                  <p className={cn("truncate text-sm", shownName ? "text-muted-foreground" : "font-medium")}>{account.email ?? t("accountTitle")}</p>
+                  {failed ? null : <p className="text-sm text-muted-foreground">{statusText}</p>}
+                </div>
+              </div>
+              {failed ? <Alert tone="error">{statusText}</Alert> : null}
+              <div className="flex flex-wrap gap-2">
+                {!(syncStatus.kind === "failed" && syncStatus.problem === "signedOut") ? (
+                  <Button variant="secondary" onClick={() => void app.sync()} disabled={syncStatus.kind === "syncing"}>
+                    <RefreshCw />
+                    {t("syncNow")}
+                  </Button>
+                ) : null}
+                <Button variant="ghost" onClick={() => void app.signOutAccount()}>
+                  {t("accountSignOut")}
+                </Button>
+                <Button variant="ghost" className="text-destructive" onClick={() => setConfirmDelete(true)}>
+                  {t("deleteAccountData")}
+                </Button>
+              </div>
+              {deleteFailed ? <Alert tone="error">{t("syncOffline")}</Alert> : null}
+            </GroupBody>
+            <NotificationsSwitch />
+            {account.email ? null : (
+              <GroupBody>
+                <p className="text-sm font-medium">{t("accountAddEmail")}</p>
+                <p className="text-sm text-muted-foreground">{t("accountAddEmailSummary")}</p>
+                <EmailLinkForm />
+              </GroupBody>
+            )}
+          </>
+        ) : (
+          <GroupBody>
+            <p className="text-sm text-muted-foreground">{t("accountSummary")}</p>
+            <EmailLinkForm />
+          </GroupBody>
+        )}
+      </Group>
       {/* The Android app, with the same account (its Account section points here, to content.wim.to). No link until it is in the Play Store. */}
-      <div className="flex items-start gap-3 pt-3">
-        <Smartphone className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <div className="min-w-0">
-          <p className="text-sm font-medium">{t("androidAppTitle")}</p>
-          <p className="text-sm text-muted-foreground">{t("androidAppSummary")}</p>
-        </div>
-      </div>
+      <Group>
+        <GroupRow icon={Smartphone} title={t("androidAppTitle")} summary={t("androidAppSummary")} />
+      </Group>
       <Dialog
         popup
         open={confirmDelete}
@@ -1111,10 +1113,10 @@ function NotificationsSwitch() {
     setBusy(false);
   };
   return (
-    <div className="pt-1">
-      <SwitchRow title={t("pushSetting")} summary={t("pushSettingSummary")} checked={on} disabled={busy} onChange={(v) => void change(v)} />
+    <div>
+      <SwitchRow icon={Bell} title={t("pushSetting")} summary={t("pushSettingSummary")} checked={on} disabled={busy} onChange={(v) => void change(v)} />
       {problem ? (
-        <p className="text-sm text-destructive" role="alert">
+        <p className="px-4 pb-3 text-sm text-destructive" role="alert">
           {t(problem === "denied" ? "pushDenied" : "syncServer")}
         </p>
       ) : null}
@@ -1125,12 +1127,12 @@ function NotificationsSwitch() {
 /** One reader's way over (Feedly, Inoreader, Substack): a row that opens its numbered steps, as on Android. */
 function ImportGuide({ title, steps, note }: { title: string; steps: string[]; note?: string }) {
   return (
-    <details className="group rounded-md border">
-      <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-medium">
+    <details className="group">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium transition-colors hover:bg-accent">
         {title}
         <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
-      <div className="space-y-3 px-3 pb-3">
+      <div className="space-y-3 px-4 pt-1 pb-4">
         <ol className="space-y-3">
           {steps.map((step, i) => (
             <li key={i} className="flex items-center gap-3 text-sm">

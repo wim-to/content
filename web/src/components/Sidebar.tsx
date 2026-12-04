@@ -50,7 +50,7 @@ export function Sidebar({ onSettings }: { onSettings: () => void }) {
       <div className="flex items-center gap-3 px-4 py-4">
         {/* The app's logo, the same as the Android launcher icon and the favicon. */}
         <img src="/icon.svg" alt="" className="size-8" />
-        <span className="text-lg font-semibold">Content</span>
+        <span className="text-lg font-bold tracking-tight">Content</span>
       </div>
 
       <div className="space-y-0.5 px-2">

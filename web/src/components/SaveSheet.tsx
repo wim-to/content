@@ -116,7 +116,7 @@ function Sheet({
                 role="radio"
                 aria-checked={on}
                 onClick={() => setChoice((c) => withArchived(c, archive))}
-                className={cn("inline-flex h-full cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors", on ? "bg-background text-foreground shadow-sm" : "hover:text-foreground")}
+                className={cn("inline-flex h-full cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors", on ? "bg-card text-foreground shadow-sm" : "hover:text-foreground")}
               >
                 {archive ? <Archive className="size-4" aria-hidden="true" /> : <BookOpen className="size-4" aria-hidden="true" />}
                 {archive ? t("archiveTab") : t("toRead")}

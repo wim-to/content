@@ -23,7 +23,7 @@ export function ViewSwitch({ labels, selected, onSelect, className }: { labels: 
             onClick={() => !on && onSelect(i)}
             className={cn(
               "flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center rounded-md px-3 text-sm font-medium transition-colors",
-              on ? "bg-background text-foreground shadow-sm" : "hover:text-foreground",
+              on ? "bg-card text-foreground shadow-sm" : "hover:text-foreground",
             )}
           >
             <span className="truncate">{label}</span>

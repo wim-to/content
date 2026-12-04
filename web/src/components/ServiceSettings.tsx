@@ -3,6 +3,8 @@ import { app, useApp } from "@/lib/app";
 import { t } from "@/lib/i18n";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
+import { BookmarkCheck, MailOpen } from "lucide-react";
+import { Group, GroupBody, GroupRow } from "./ui/group";
 import { SwitchRow } from "./ui/switch";
 
 const NAME = "Instapaper";
@@ -16,22 +18,22 @@ export function InstapaperSettings() {
   // Instapaper is a connected service, separate from the Content account (#166).
   if (!instapaper) {
     return (
-      <section className="space-y-2">
-        <h3 className="text-sm font-semibold">{NAME}</h3>
-        <p className="text-sm text-muted-foreground">{t("instapaperBody")}</p>
-        <Button variant="outline" onClick={() => app.connectInstapaper()}>
-          {t("instapaperSignIn")}
-        </Button>
-      </section>
+      <Group>
+        <GroupRow icon={BookmarkCheck} title={NAME} summary={t("instapaperBody")}>
+          <Button variant="outline" onClick={() => app.connectInstapaper()}>
+            {t("instapaperSignIn")}
+          </Button>
+        </GroupRow>
+      </Group>
     );
   }
   // Just connected, and the question closed without an answer (#251): answer it here.
   if (instapaperImportChoice) {
     return (
-      <section className="space-y-2">
-        <h3 className="text-sm font-semibold">{NAME}</h3>
-        <p className="text-sm text-muted-foreground">{t("instapaperImportBody")}</p>
-        <div className="flex flex-wrap gap-2">
+      <Group label={NAME}>
+        <GroupBody>
+          <p className="text-sm text-muted-foreground">{t("instapaperImportBody")}</p>
+          <div className="flex flex-wrap gap-2">
           <Button onClick={() => app.chooseInstapaperImport(true)}>{t("serviceImportTitle")}</Button>
           <Button variant="outline" onClick={() => app.chooseInstapaperImport(false)}>
             {t("instapaperImportSkip")}
@@ -39,19 +41,20 @@ export function InstapaperSettings() {
           <Button variant="ghost" onClick={() => void app.disconnectInstapaper()}>
             {t("instapaperSignOut")}
           </Button>
-        </div>
-      </section>
+          </div>
+        </GroupBody>
+      </Group>
     );
   }
   return (
-    <section className="space-y-2">
-      <h3 className="text-sm font-semibold">{NAME}</h3>
-      <p className="text-sm text-muted-foreground">{instapaperBusy ? t("syncing") : t("instapaperSyncsEverything")}</p>
-      <Button variant="ghost" onClick={() => void app.disconnectInstapaper()}>
-        {t("instapaperSignOut")}
-      </Button>
+    <Group>
+      <GroupRow icon={BookmarkCheck} title={NAME} summary={instapaperBusy ? t("syncing") : t("instapaperSyncsEverything")}>
+        <Button variant="outline" onClick={() => void app.disconnectInstapaper()}>
+          {t("instapaperSignOut")}
+        </Button>
+      </GroupRow>
       <NewsletterUnreadSwitch checked={settings.newsletterUnread} />
-    </section>
+    </Group>
   );
 }
 
@@ -61,7 +64,7 @@ export function InstapaperSettings() {
  * and the Newsletters chip says one waits; off, they come in read (turning it off reads them).
  */
 export function NewsletterUnreadSwitch({ checked }: { checked: boolean }) {
-  return <SwitchRow title={t("newsletterUnread")} summary={t("newsletterUnreadSummary")} checked={checked} onChange={(v) => app.setNewsletterUnread(v)} />;
+  return <SwitchRow icon={MailOpen} title={t("newsletterUnread")} summary={t("newsletterUnreadSummary")} checked={checked} onChange={(v) => app.setNewsletterUnread(v)} />;
 }
 
 /** Asked once, right after connecting Instapaper (#251): bring in everything it has now, or not. */

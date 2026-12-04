@@ -180,7 +180,8 @@ export function checkTarget(raw: string | null): string | null {
   }
   if (url.protocol !== "https:" || url.username || url.password) return null;
   if (url.port && url.port !== "443") return null;
-  const host = url.hostname.toLowerCase();
+  // A name may end in a dot ("localhost."), which means the same host: judge it without the dot.
+  const host = url.hostname.toLowerCase().replace(/\.$/, "");
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return null;
   // Addresses by number (IPv4 or IPv6) are refused: feeds have names, and this keeps out
   // private networks.

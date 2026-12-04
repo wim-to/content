@@ -146,6 +146,8 @@ describe("checkTarget", () => {
       "http://a.example/feed",
       "ftp://a.example/feed",
       "https://localhost/feed",
+      "https://localhost./feed",
+      "https://printer.local./",
       "https://127.0.0.1/feed",
       "https://10.0.0.1/feed",
       "https://[::1]/feed",

@@ -65,7 +65,7 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
         <D.Content
           ref={content}
           className={cn(
-            "fixed top-1/2 left-1/2 z-50 flex max-h-[90dvh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-lg border bg-card shadow-xl focus:outline-none",
+            "fixed top-1/2 left-1/2 z-50 flex max-h-[90dvh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-lg border bg-background shadow-xl focus:outline-none",
             wide ? "max-w-2xl" : "max-w-md",
           )}
           // While typing in it, a click beside the dialog only ends the typing, as on Android (where it
@@ -88,7 +88,7 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
             <div className={cn("flex min-h-0 flex-1 flex-col", top && "hidden")}>
               <div className="flex items-start gap-2 px-6 pt-5 pb-3">
                 <div className="min-w-0 flex-1">
-                  <D.Title className="text-lg font-semibold">{title}</D.Title>
+                  <D.Title className="text-xl font-bold tracking-tight">{title}</D.Title>
                   {description ? <D.Description className="mt-1 text-sm text-muted-foreground">{description}</D.Description> : <D.Description className="sr-only">{title}</D.Description>}
                 </div>
                 {headerAction ? <div className="-mt-1 -mr-2 shrink-0">{headerAction}</div> : null}
@@ -152,8 +152,8 @@ function DialogPage({ host, open, onOpenChange, title, description, children, fo
         <button type="button" onClick={() => back.current()} className="mt-0.5 shrink-0 cursor-pointer rounded-md p-2 hover:bg-accent" aria-label={backLabel ?? t("back")}>
           <ArrowLeft className="size-4" />
         </button>
-        <div className="min-w-0 flex-1 pt-1">
-          <h2 className="text-lg font-semibold">{title}</h2>
+        <div className="min-w-0 flex-1 pt-0.5">
+          <h2 className="text-xl font-bold tracking-tight">{title}</h2>
           {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
         </div>
         {headerAction ? <div className="-mr-2 shrink-0">{headerAction}</div> : null}

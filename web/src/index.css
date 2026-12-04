@@ -5,22 +5,25 @@
 /* The web's own design language: shadcn/ui's neutral theme with the brand's blue (seed #0091EA) as
    primary. Not Material: accent and secondary are neutral, as in shadcn (docs/design.md, "Other platforms"). */
 :root {
-  --background: oklch(0.99 0.002 240);
+  /* Two tones: the page is a light grey-blue, what you read or change sits on white cards. */
+  --background: oklch(0.972 0.005 240);
   --foreground: oklch(0.2 0.02 250);
   --card: oklch(1 0 0);
-  --muted: oklch(0.96 0.006 240);
-  --muted-foreground: oklch(0.5 0.02 250);
-  --border: oklch(0.91 0.008 240);
+  --muted: oklch(0.945 0.007 240);
+  --muted-foreground: oklch(0.48 0.02 250);
+  --border: oklch(0.9 0.008 240);
   /* Form field edges: at least 3:1 against card and background (WCAG 1.4.11). */
   --input: oklch(0.64 0.015 250);
   /* L 0.52: 5.3:1 on white, so small primary text passes WCAG AA. */
   --primary: oklch(0.52 0.17 245);
   --primary-foreground: oklch(0.99 0 0);
-  --accent: oklch(0.955 0.006 250);
+  --accent: oklch(0.94 0.007 250);
   --accent-foreground: oklch(0.2 0.02 250);
-  --secondary: oklch(0.955 0.006 250);
+  --secondary: oklch(0.94 0.007 250);
   --secondary-foreground: oklch(0.2 0.02 250);
   --destructive: oklch(0.58 0.2 27);
+  /* Alert bars that warn (ui/alert.tsx): the icon and the edge, never the text. */
+  --warning: oklch(0.55 0.13 70);
   --ring: oklch(0.52 0.17 245);
   --unread: oklch(0.52 0.17 245);
 }
@@ -40,6 +43,7 @@
   --secondary: oklch(0.27 0.012 250);
   --secondary-foreground: oklch(0.94 0.005 240);
   --destructive: oklch(0.68 0.19 25);
+  --warning: oklch(0.82 0.13 85);
   --ring: oklch(0.72 0.14 240);
   --unread: oklch(0.72 0.14 240);
 }
@@ -57,6 +61,7 @@
   --border: #e0d2b4;
   --input: #9a8565;
   --destructive: #b42318;
+  --warning: #8a5a00;
   --primary: #8a4b12;
   --accent: #ede2c9;
   --accent-foreground: #3d2f1e;
@@ -80,6 +85,7 @@
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
   --color-ring: var(--ring);
   --color-unread: var(--unread);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

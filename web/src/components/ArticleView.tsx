@@ -23,7 +23,9 @@ import { pageClass, textStyle, useAppDark } from "./readerPage";
 import { ReaderStyleControls } from "./ReaderStyleControls";
 import { Button } from "./ui/button";
 import { cn } from "./ui/cn";
+import { Alert } from "./ui/alert";
 import { Dialog } from "./ui/dialog";
+import { Group } from "./ui/group";
 import { useEscape } from "./ui/useEscape";
 import { kindOf } from "@/lib/feedKinds";
 import { hasEnvelopeBadge, isNewsletterEmail } from "@/lib/newsletterAddresses";
@@ -243,9 +245,11 @@ export function ArticleView({
         </div>
       </div>
       <Dialog open={textOpen} onOpenChange={setTextOpen} title={t("textSettings")} closeLabel={t("close")}>
-        <ReaderStyleControls />
+        <Group>
+          <ReaderStyleControls />
+        </Group>
       </Dialog>
-      <div ref={page} className={cn("min-h-0 flex-1 overflow-y-auto bg-background text-foreground", pageClass(style, appDark))}>
+      <div ref={page} className={cn("min-h-0 flex-1 overflow-y-auto bg-card text-foreground", pageClass(style, appDark))}>
         <div className="mx-auto max-w-2xl px-5 pt-8 pb-16">
           <div className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
             {/* A newsletter shows who sent it, with their website's icon. */}
@@ -312,17 +316,22 @@ export function ArticleView({
           {useFull && !loaded ? <p className="mt-6 text-sm text-muted-foreground">{t("loadingFull")}</p> : null}
           {useFull && loaded && !loaded.html ? (
             // Why the full article isn't here, with the way to read it all the same.
-            <div className="mt-6 flex flex-wrap items-center gap-3 rounded-lg bg-muted px-4 py-3">
-              <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t(loaded.blocked ? "fullBlocked" : "fullFailed")}</p>
-              {article.link ? (
-                <Button variant="secondary" size="sm" asChild>
-                  <a href={article.link} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink />
-                    {t("readOnWebsite")}
-                  </a>
-                </Button>
-              ) : null}
-            </div>
+            <Alert
+              tone="warning"
+              className="mt-6"
+              action={
+                article.link ? (
+                  <Button variant="outline" size="sm" asChild>
+                    <a href={article.link} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink />
+                      {t("readOnWebsite")}
+                    </a>
+                  </Button>
+                ) : null
+              }
+            >
+              {t(loaded.blocked ? "fullBlocked" : "fullFailed")}
+            </Alert>
           ) : null}
           <HighlightedText
             html={html}
