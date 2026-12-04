@@ -189,6 +189,9 @@ second after you read an article or change a feed, when you refresh, and when yo
 The line under your name in Settings › Account says when it last did, or what went wrong.
 
 - **Sign out** stops syncing on this device. Your feeds stay, and Instapaper stays connected.
+  Signing in again with the same address picks up where you were. In the web app, signing in with
+  another account's address after signing out starts with that account's library, as a switch does:
+  what was here stays with the account it belongs to, including its Instapaper connection.
 - **Delete synced data** removes everything Reader keeps for your account from its server and
   signs out every device. Each device keeps its own feeds and read articles.
 

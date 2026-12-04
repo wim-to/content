@@ -233,6 +233,19 @@ describe("signing in with an email link (#166)", () => {
     expect(key.split(".")[0]).toBe(instapaperKey.split(".")[0]);
   });
 
+  it("doesn't add an address to an account that was deleted after the link was sent", async () => {
+    const { env, post, lastToken } = setup();
+    const instapaperKey = (await addDeviceKey(env, await accountIdOf(MASTER, "instapaper", 42)))!;
+    await post("/account/email/add", { email: "me@example.com" }, instapaperKey);
+    const token = lastToken();
+    await handle(new Request("https://worker.example/account", { method: "DELETE", headers: { Origin: APP, Authorization: `Bearer ${instapaperKey}` } }), env, async () => new Response());
+    expect((await post("/account/email/finish", { token })).status).toBe(410);
+    // The address still opens an account of its own.
+    await post("/account/email/start", { email: "me@example.com" });
+    const { key } = (await (await post("/account/email/finish", { token: lastToken() })).json()) as { key: string };
+    expect(key.split(".")[0]).not.toBe(instapaperKey.split(".")[0]);
+  });
+
   it("refuses old links, bad addresses, other websites and other methods", async () => {
     const { env, post, sent } = setup();
     const old = await makeToken(MASTER, { email: "me@example.com", expires: Date.now() - 1, id: "old" });

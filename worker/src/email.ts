@@ -131,6 +131,11 @@ async function finish(env: Env, claims: LinkClaims, cors: Record<string, string>
   const ns = env.ACCOUNTS!;
   const emailId = await emailIdOf(masterKey, claims.email);
   const directory = ns.get(ns.idFromName(`email:${emailId}`));
+  if (claims.account) {
+    // The account that asked to add the address was deleted since: the link no longer adds it anywhere.
+    const held = await ns.get(ns.idFromName(claims.account)).fetch("https://account/holds", { method: "POST", headers: { "X-Account": claims.account } });
+    if (held.status === 404) return plain(410, "This link is used or too old", cors);
+  }
   const body = { id: claims.id, expires: claims.expires, account: claims.account ?? (await accountIdOf(masterKey, "email", emailId)), add: Boolean(claims.account) };
   const ask = (replace?: string) => directory.fetch("https://account/emailClaim", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ ...body, replace }) });
   let claim = await ask();

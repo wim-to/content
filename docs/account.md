@@ -100,7 +100,24 @@ End-to-end encryption (a passphrase on every device) was considered and not chos
   account, or one with no account yet) empties the library on this device first and then syncs: it
   shows that account's library (nothing, for a new one), and the account it left keeps its own.
   Until December 2026 the library here was combined with the new account's, which copied one
-  account's feeds and saved items into the other. Signing in while signed out still combines.
+  account's feeds and saved items into the other. Signing in while signed out still combines,
+  unless the device was last signed in to another account (see below).
+- **Nothing of one account goes along to another** (web app, 2026-12-04; the Android app follows in
+  its own change). The browser remembers which account it was last signed in to (IndexedDB
+  `lastAccount`: the account id and address, kept after signing out, never synced). Signing in to
+  another one, while signed in or after signing out, starts empty: the library, what was synced,
+  the Instapaper connection (it stays connected in the account it belongs to), the people shared
+  with, hidden words, newsletter names and import records, the articles kept for reading again, and
+  this browser's notifications. The old device key is signed out. Theme, reader style and list view
+  stay. The same account again, a new account with the same address (after Delete synced data), and
+  a browser that never had an account still combine. Other open tabs load again when the account
+  changes in one.
+- **A push address has one owner.** When a browser or phone registers its address with another
+  account or device than before, the one before forgets it (`worker/src/share.ts`,
+  `claimPushAddress`; the directory keeps only the account id and device hash under a hash of the
+  address). A device that drops off the list of 50 loses its address too.
+- **An address whose account was deleted has no account**: sharing with it answers 404 until it
+  signs in again, and a link to add it to an account that was deleted since no longer works.
 - **Delete synced data** (Settings › Account) deletes the document, the item rows and every device key. Every
   device is signed out of sync; the library stays on each device. Signing in again starts a new
   document from that device's library.

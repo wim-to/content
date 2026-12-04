@@ -34,7 +34,7 @@
  * version of the save that last changed them: "changes since a version" is one list in version order.
  */
 
-import type { PushTarget } from "./push";
+import { pushAddressOf, type PushTarget } from "./push";
 import { emailClaim, emailMail } from "./email";
 import type { Env } from "./index";
 import { addressesAnswer, deleteAddresses, inboxAnswer, isInboxRoute } from "./newsletters";
@@ -243,6 +243,9 @@ export class AccountData {
         .sort((a, b) => b[1].used - a[1].used)
         .slice(0, MAX_DEVICES);
       await this.storage.put("devices", Object.fromEntries(kept));
+      // A device that drops off the list takes its push address along, as when it signs out.
+      const keptHashes = new Set(kept.map(([hash]) => hash));
+      for (const hash of Object.keys(devices)) if (!keptHashes.has(hash)) await this.storage.delete(`p:${hash}`);
       return secret;
     });
   }
@@ -311,6 +314,23 @@ export class AccountData {
   dropPushTargets(devices: string[]): Promise<void> {
     return this.serial(async () => {
       for (const device of devices) await this.storage.delete(`p:${device}`);
+    });
+  }
+
+  /**
+   * Forgets the device's push address when it is `address` (an endpoint or a token): that browser or
+   * phone registered it with another account or device since, so this one must no longer poke it.
+   */
+  dropPushTargetIf(device: string, address: string): Promise<void> {
+    return this.serial(async () => {
+      const sealed = await this.storage.get<SealedRow>(`p:${device}`);
+      if (!sealed) return;
+      try {
+        const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: sealed.iv, additionalData: this.pushLabel(device) }, await this.cipher(), sealed.data);
+        if (pushAddressOf(JSON.parse(new TextDecoder().decode(plain)) as PushTarget) === address) await this.storage.delete(`p:${device}`);
+      } catch {
+        // Not readable: it pokes nobody.
+      }
     });
   }
 
@@ -740,6 +760,18 @@ export class Account {
       await this.data.dropPushTargets(Array.isArray(body.devices) ? body.devices.filter((x): x is string => typeof x === "string") : []);
       return new Response(null, { status: 204 });
     }
+    if (route === "pushDropIf") {
+      const body = JSON.parse(await request.text()) as { device?: unknown; address?: unknown };
+      if (typeof body.device === "string" && typeof body.address === "string") await this.data.dropPushTargetIf(body.device, body.address);
+      return new Response(null, { status: 204 });
+    }
+    // A push address's directory (share.ts): the one account and device it is registered with; answers who had it.
+    if (route === "pushOwner") {
+      const owner = JSON.parse(await request.text()) as { account: string; device: string };
+      const previous = (await this.state.storage.get<{ account: string; device: string }>("owner")) ?? null;
+      await this.state.storage.put("owner", { account: owner.account, device: owner.device });
+      return new Response(JSON.stringify({ previous }), { headers: { "Content-Type": "application/json" } });
+    }
     // An address's directory (email.ts): which account it opens and which links were used.
     if (route === "emailClaim") return emailClaim(this.state.storage, await request.text(), Date.now());
     // And when emails last went to it, so nobody can have a stream of them sent (email.ts).
@@ -810,7 +842,7 @@ export async function derive(masterKey: string, purpose: string, bytes: number):
   return crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: new TextEncoder().encode(purpose) }, base, bytes * 8);
 }
 
-async function sha256(text: string): Promise<string> {
+export async function sha256(text: string): Promise<string> {
   return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
 }
 

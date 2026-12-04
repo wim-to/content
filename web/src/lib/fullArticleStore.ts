@@ -45,3 +45,12 @@ async function used(link: string) {
     await remove(PREFIX + old).catch(() => undefined);
   }
 }
+
+/** Forgets every kept article (another account signs in here: what was read stays with the old one). */
+export async function forgetAll(): Promise<void> {
+  const links = Object.keys(await loadIndex());
+  memory.clear();
+  index = Promise.resolve({});
+  await save(INDEX, {}).catch(() => undefined);
+  for (const link of links) await remove(PREFIX + link).catch(() => undefined);
+}

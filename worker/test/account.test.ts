@@ -269,6 +269,19 @@ describe("AccountData", () => {
     }
     expect(await data.knows(first)).toBe(false);
   });
+
+  it("a device that drops off the list takes its push address along", async () => {
+    let now = 0;
+    const data = new AccountData(new MemoryStorage(), MASTER, "0".repeat(32), () => now);
+    const first = await data.addDevice();
+    await data.setPushTarget(first, { kind: "web", endpoint: "https://push.example/first" });
+    expect(await data.pushTargets()).toHaveLength(1);
+    for (let i = 0; i < MAX_DEVICES; i++) {
+      now += 1;
+      await data.addDevice();
+    }
+    expect(await data.pushTargets()).toEqual([]);
+  });
 });
 
 describe("helpers", () => {
