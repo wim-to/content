@@ -124,6 +124,7 @@ import to.wim.content.data.NewsletterSender
 import to.wim.content.data.NewsletterSenders
 import to.wim.content.data.ScrollRead
 import to.wim.content.data.ScrollReadBatch
+import to.wim.content.data.ShownList
 import to.wim.content.data.feedTagsInOrder
 import kotlinx.coroutines.flow.distinctUntilChanged
 import to.wim.content.feed.Html
@@ -238,6 +239,8 @@ fun HomeScreen(
     state: HomeState,
     snackbarHostState: SnackbarHostState,
     actions: HomeActions,
+    /** What the feed list showed, kept while it is off screen (an article, Saved, the Inbox; #394). */
+    shownList: ShownList = remember { ShownList() },
 ) {
     // Saved replaces the feed sections: its own title, tabs and chips, no Mark all read.
     val reading = state.saved?.takeIf { state.section == HomeSection.Saved }
@@ -264,8 +267,6 @@ fun HomeScreen(
     val wide = isWideWindow()
     // Feeds, Saved and the Inbox each keep where their list was while another one shows.
     val sections = rememberSaveableStateHolder()
-    // What the feed list showed, kept here so it is still known after Saved or the Inbox (#394).
-    val shownList = remember(state.selection) { ShownList() }
     // Feed, Saved and the Inbox in the navigation bar (#189, #246); Search opens from the search bar.
     val tab =
         when {
@@ -592,16 +593,15 @@ private fun ArticleList(
         }
     // New articles arriving above the ones on screen (a refresh on coming back, another device)
     // bring the list back to the top, so they aren't hidden above it and marked read unseen (#394).
-    // Back from Saved or the Inbox, the list isn't laid out yet: what was on screen when it left counts.
+    // Also while it was off screen: back from an article, Saved or the Inbox, it goes to the top then.
     val articleKeys = remember(state.articles) { state.articles.map { it.key } }
+    val list = state.selection
     LaunchedEffect(articleKeys) {
-        val before = shown.keys
-        shown.keys = articleKeys
-        val visible = listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }.ifEmpty { shown.visible }
-        if (before != null && ScrollRead.arrivedAbove(before, articleKeys, visible)) listState.scrollToItem(0)
+        val visible = listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
+        if (shown.arrived(list, articleKeys, visible)) listState.scrollToItem(0)
     }
     DisposableEffect(listState) {
-        onDispose { shown.visible = listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } }
+        onDispose { shown.left(list, listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }) }
     }
     // Scrolled all the way into All caught up at the end: its cookie fills and pops.
     var caughtUp by remember(listState) { mutableStateOf(false) }
@@ -713,12 +713,6 @@ private fun ArticleList(
 }
 
 private const val CAUGHT_UP_END = "end:caught-up"
-
-/** The feed list's article keys and those on screen, as last seen, for new ones arriving above (#394). */
-class ShownList {
-    var keys: List<String>? = null
-    var visible: List<String> = emptyList()
-}
 
 private val CAUGHT_UP_MIN_HEIGHT = 240.dp
 

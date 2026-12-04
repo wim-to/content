@@ -81,6 +81,8 @@ function senderMenu(rules: SenderRule[], feed: Feed | undefined, article: Articl
 /** What the feed list showed and what was on screen, for new articles arriving above (#394). */
 const feedListShown: { current: { selection: Selection; keys: string[] } | null } = { current: null };
 const feedListOnScreen: { current: string[] } = { current: [] };
+/** New articles came in above while the list was hidden: it goes to the top when it shows. */
+const feedListToTop = { current: false };
 
 function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport, onUndo, onSearch, onMessage, onSaved, onShowNewsletterAddress }: ListProps) {
   const { selection, settings, readThisVisit, refreshing, loaded, problems, account } = useApp();
@@ -148,9 +150,26 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
     const keys = articles.map(articleKey);
     const before = feedListShown.current && sameSelection(feedListShown.current.selection, selection) ? feedListShown.current.keys : null;
     feedListShown.current = { selection, keys };
-    if (list && before && arrivedAbove(before, keys, feedListOnScreen.current)) list.scrollTo({ top: 0 });
-    if (list) noteOnScreen(list);
+    // On a phone the list is hidden while an article is open: it can't scroll then, so it goes to
+    // the top as soon as it shows again, and what was on screen stays as it was.
+    const shown = list !== null && list.clientHeight > 0;
+    if (list && before && arrivedAbove(before, keys, feedListOnScreen.current)) {
+      if (shown) list.scrollTo({ top: 0 });
+      else feedListToTop.current = true;
+    }
+    if (list && shown) noteOnScreen(list);
   }, [articles, selection]);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const observer = new ResizeObserver(() => {
+      if (!feedListToTop.current || list.clientHeight === 0) return;
+      feedListToTop.current = false;
+      list.scrollTo({ top: 0 });
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
   const header = useCollapsingHeader();
   // Mark as read on scroll, in Unread: All caught up after the last article, as tall as the list's
   // window, so you can just keep scrolling and the last articles go past the top too, as on

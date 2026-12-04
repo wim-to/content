@@ -252,7 +252,8 @@ See [account.md](account.md) and [sync.md](sync.md) for how it works.
 - Articles are grouped under **Today**, **Yesterday** and then the date; the date stays at the
   top while you scroll through that day.
 - **Each place keeps its spot.** Going from Feeds to Saved or the Inbox and back (or to Search and
-  back) shows the list where you left it. Another feed, tag or Saved view starts at the top.
+  back) shows the list where you left it. Another feed, tag or Saved view starts at the top, and so
+  does reopening the app. When new articles came in meanwhile, Feeds goes to the top (see below).
 - **New articles always show up.** When new articles come in above the ones you are looking at
   (when you come back to the app after a while, or from your other devices), the list goes back
   to the top, so you see them before you tap Mark all as read (#394).

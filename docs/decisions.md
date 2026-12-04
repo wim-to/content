@@ -11,8 +11,14 @@ Android feed list to be looked into.
   `SaveableStateHolder` inside Home, so their lists (and anything else they remember) survive
   switching tabs; before, switching dropped the list and it started at the top. The web app keeps
   each place's scroll position in `lib/listPlaces.ts`. As before, another feed, tag or Saved view
-  starts at the top. What the feed list showed is kept outside it, so new articles that arrived
-  while you were in another tab still send it back to the top (#394).
+  starts at the top, and so does a fresh start of the app. What the feed list showed is kept
+  outside it (Android: `ShownList`, for as long as the app runs), so new articles that arrived
+  while you were in another tab or reading an article still send it back to the top (#394); before,
+  coming back from an article forgot what had been on screen, so articles synced in meanwhile
+  could sit unseen above the list. The web app does the same when its list was hidden behind an
+  open article on a phone. Rejected: holding new articles behind an "N new" button, or only
+  showing them after a pull to refresh; the owner asked for the list to go to the top, which
+  #394 already does while the list is on screen.
 - **Stutter.** With Mark as read on scroll on, every article that went past the top was stored read
   at once, and each store made Home work out the library's lists, counts and chips again on the main
   thread, several times a second while scrolling. Because the list still showed them unread until

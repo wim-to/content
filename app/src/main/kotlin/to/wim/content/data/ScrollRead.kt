@@ -59,3 +59,42 @@ class ScrollReadBatch {
         return keys
     }
 }
+
+/**
+ * What the feed list last showed and what was on screen, kept while the list is off screen (an
+ * article open, Saved, the Inbox), so new articles that arrived meanwhile above the ones you were
+ * at still send it back to the top (#394). One list at a time: another feed or tag starts afresh.
+ */
+class ShownList {
+    private var list: Any? = null
+    private var keys: List<String>? = null
+    private var visible: List<String> = emptyList()
+
+    /**
+     * [list] now shows [keys], with [onScreen] on screen (empty while it isn't laid out yet, as
+     * when it comes back): whether new articles arrived above what was on screen.
+     */
+    fun arrived(
+        list: Any,
+        keys: List<String>,
+        onScreen: List<String>,
+    ): Boolean {
+        if (list != this.list) {
+            this.list = list
+            this.keys = keys
+            visible = onScreen
+            return false
+        }
+        val before = this.keys
+        this.keys = keys
+        return before != null && ScrollRead.arrivedAbove(before, keys, onScreen.ifEmpty { visible })
+    }
+
+    /** [list] leaves the screen with [onScreen] on it. */
+    fun left(
+        list: Any,
+        onScreen: List<String>,
+    ) {
+        if (list == this.list) visible = onScreen
+    }
+}
