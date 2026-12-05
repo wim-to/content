@@ -18,13 +18,17 @@ export function InstapaperSettings() {
   // Instapaper is a connected service, separate from the Content account (#166).
   if (!instapaper) {
     return (
-      <Group>
-        <GroupRow icon={BookmarkCheck} title={NAME} summary={t("instapaperBody")}>
-          <Button variant="outline" onClick={() => app.connectInstapaper()}>
-            {t("instapaperSignIn")}
-          </Button>
-        </GroupRow>
-      </Group>
+      <div className="space-y-2">
+        <Group>
+          <GroupRow icon={BookmarkCheck} title={NAME}>
+            <Button variant="outline" onClick={() => app.connectInstapaper()}>
+              {t("instapaperSignIn")}
+            </Button>
+          </GroupRow>
+        </Group>
+        {/* What connecting does, as footer text under the group. */}
+        <p className="px-1 text-xs text-muted-foreground">{t("instapaperBody")}</p>
+      </div>
     );
   }
   // Just connected, and the question closed without an answer (#251): answer it here.

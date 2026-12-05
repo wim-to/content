@@ -2,6 +2,26 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-05: Subtext under settings rows shows a state, not a description
+
+The owner approved one rule for the text under a settings row (Android's settings pattern: "if the
+label is sufficient on its own, don't add secondary text; show the setting status instead of
+describing the setting; longer explanations on a second screen", and the settings guidelines: menu
+links show status, footer text explains). It is written in `CLAUDE.md` ("Subtext under settings
+rows") and applied to the Android app and the web app together.
+
+- **Main page:** Feed and Article view lose their lists of what is inside ("Mark as read on scroll,
+  hidden words, OPML", "Text, full articles, sites you pay for"); Saved says "Connected to
+  Instapaper" when it is, and nothing otherwise (was "Instapaper"). Account and Appearance already
+  showed a state.
+- **Account:** the sentence about what the account does, and the one about adding an address, moved
+  from under a row to footer text below the group. "Content on the web" shows its address,
+  content.wim.to, instead of a sentence. On the web, "Content for Android" says "Coming soon to the
+  Google Play Store".
+- **Instapaper:** what connecting does is footer text below the row while not connected.
+- **Kept:** consequence lines such as "Saved articles still open in the reader.", the value rows
+  (Hide articles with words), and the Dynamic color line.
+
 ## 2026-12-04: Each place keeps its scroll position; scroll-read marks wait for the list to stop
 
 The owner asked for each tab to keep its scroll position, and for the stutter while scrolling the

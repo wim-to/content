@@ -66,8 +66,9 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   circle, the name and how many: **RSS feeds** and **Newsletter feeds** side by side (Manage feeds
   for RSS feeds; Newsletter feeds the same page as + › Newsletter feed: the tag chips, then the chosen tag's address large on `surfaceContainerHigh` with a filled Copy address and an outlined Share, and what its feed has received), then **Manage
   tags** across the whole width under them (the icon before the text). Then the pages, one per
-  part of the app, each a `SettingItem` with a Material Symbol, its title, what it holds and a
-  chevron, in two groups (Account on its own, then the other four): Account (sign in with an emailed link; signed in, who, the last sync or what went wrong,
+  part of the app, each a `SettingItem` with a Material Symbol, its title, its state when it has one (Account: the
+  address; Saved: Connected to Instapaper; Appearance: theme · list view; Feed and Article view
+  none) and a chevron, in two groups (Account on its own, then the other four): Account (sign in with an emailed link; signed in, who, the last sync or what went wrong,
   Sync now, Sign out and Delete synced data in the error colour, which asks first), Feed (what only
   Feed's articles do: Mark as read on scroll, Hide articles with words, then Move to or from another
   reader), Saved (Instapaper), Article view (with Text and Sites you're signed in to), Appearance

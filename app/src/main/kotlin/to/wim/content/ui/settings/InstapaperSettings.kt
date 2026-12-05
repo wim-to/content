@@ -54,15 +54,14 @@ fun InstapaperSettings(
     Tile {
     ListItem(
         headlineContent = { Text(signedIn?.session?.username?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.section_instapaper), style = MaterialTheme.typography.titleMedium) },
-        supportingContent = {
+        supportingContent = if (signedIn == null) null else ({
             when {
-                signedIn == null -> Text(stringResource(R.string.services_reading_body))
                 status is ServiceStatus.ImportChoice -> Text(stringResource(R.string.instapaper_import_body))
                 status is ServiceStatus.Syncing -> Text(stringResource(R.string.sync_syncing))
                 status is ServiceStatus.Failed -> Text(stringResource(status.problem.messageRes()), color = MaterialTheme.colorScheme.error)
                 else -> Text(stringResource(R.string.services_syncs_everything))
             }
-        },
+        }),
         leadingContent = { Icon(painterResource(R.drawable.ic_reading_list), contentDescription = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )

@@ -83,12 +83,12 @@ fun AccountSection(
 ) {
     if (state is AccountState.Loading) return
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    Column {
     // Signed out, the first row already says "Content account".
     SettingsSection(title = if (state is AccountState.SignedIn) stringResource(R.string.account_title) else null) {
         if (state !is AccountState.SignedIn) {
             TileItem(
                 title = stringResource(R.string.account_title),
-                summary = stringResource(R.string.account_summary),
                 leading = { Icon(painterResource(R.drawable.ic_cloud_sync), contentDescription = null) },
             )
             EmailLinkForm(R.string.account_email_send, onSendLink)
@@ -151,11 +151,17 @@ fun AccountSection(
             // Opened with Instapaper: an address added once opens the same account.
             TileItem(
                 title = stringResource(R.string.account_add_email),
-                summary = stringResource(R.string.account_add_email_summary),
             )
             EmailLinkForm(R.string.account_email_send, onSendLink)
         }
         WebAppRow()
+    }
+    // What the account does, or what adding an address does, as footer text under the group.
+    if (state !is AccountState.SignedIn) {
+        SettingsExplanation(R.string.account_summary)
+    } else if (state.session.email == null) {
+        SettingsExplanation(R.string.account_add_email_summary)
+    }
     }
     if (confirmDelete) {
         AlertDialog(
