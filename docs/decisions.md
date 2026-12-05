@@ -2,6 +2,18 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-05: The Workers only answer on wim.to
+
+- At the owner's request, after a review of the Cloudflare account: `content-web` and
+  `content-worker` no longer answer on their `workers.dev` addresses or on per-version preview links
+  (`workers_dev = false`, `preview_urls = false` in `worker/wrangler.toml` and `web/wrangler.jsonc`).
+  Those addresses went around the wim.to zone's settings (HTTPS only, TLS 1.2 at least, its security
+  rules). The settings are in the config files because a dashboard switch is undone by the next deploy.
+- The feed loader no longer lets `content-web.wim-d57.workers.dev` in (`ALLOWED_ORIGINS`).
+- Pull requests still get a build in Workers Builds, without a preview link. Rejected: keeping
+  preview links for the web app (a preview could not reach the feed loader anyway, as its address
+  was never in `ALLOWED_ORIGINS`).
+
 ## 2026-12-05: A site's sign-in renews itself through its sign-in service
 
 - **The cause** (owner's report: De Standaard regularly showed **Sign in again**, while on its page

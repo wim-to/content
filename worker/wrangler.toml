@@ -3,7 +3,10 @@
 name = "content-worker"
 main = "src/index.ts"
 compatibility_date = "2026-10-01"
-workers_dev = true
+# Only reachable at content-worker.wim.to: the workers.dev address and per-version preview links
+# stay off, so nothing gets around the wim.to zone's settings (docs/decisions.md, 2026-12-05).
+workers_dev = false
+preview_urls = false
 send_metrics = false
 # Variables added in the dashboard survive a deploy (secrets always do).
 keep_vars = true
@@ -14,7 +17,7 @@ enabled = false
 
 [vars]
 # The web app's address(es): only pages there may use this Worker. Local development too.
-ALLOWED_ORIGINS = "https://content.wim.to,https://content-web.wim-d57.workers.dev,https://content-worker.wim.to,http://localhost:5173"
+ALLOWED_ORIGINS = "https://content.wim.to,https://content-worker.wim.to,http://localhost:5173"
 
 # Instapaper sign-in (docs/instapaper.md). The client ID is public. The client secret is NOT here:
 # set it as a Worker secret named INSTAPAPER_CLIENT_SECRET. The Instaparser key (the text of forwarded
