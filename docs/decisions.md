@@ -15,6 +15,7 @@ Newest first. Add an entry for every notable choice: what was decided, why, and 
   button: the owner's example. Pull to refresh shows the Expressive loading indicator while it
   works. Small spinners inside buttons and the article's progress bar stay as they are.
 - The web app keeps shadcn/ui (behaviour is unchanged, so there is nothing to bring over).
+- compileSdk 37 → 37.2: the new Compose needs at least 37.1. targetSdk and minSdk stay as they are.
 - Risk accepted: experimental APIs may change name in a later Compose update; CI catches that at the
   update.
 
