@@ -319,3 +319,4 @@ each platform's own, so no app feels like a port.
 - iOS: Apple's Human Interface Guidelines with standard SwiftUI parts (navigation bar, tab bar or
   sidebar, swipe actions, sheets).
 - Shared code is the logic (feeds, library, read state, sync), not the screens.
+- Where connected buttons get less than 112dp each (scaled with the text size: a three-way choice with large text), they use 8dp side padding and the chosen one shows only its fill, without the check, so a word never breaks in the middle ("Syst-em" before 2026-12-05).
