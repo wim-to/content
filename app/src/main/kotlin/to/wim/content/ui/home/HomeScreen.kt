@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -104,6 +105,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import to.wim.content.R
 import androidx.compose.material3.FilledTonalButton
@@ -271,6 +273,7 @@ fun HomeScreen(
         }
     val feedTags = state.topicChips ?: remember(state.feeds, state.folders) { feedTagsInOrder(state.feeds, state.folders) }
     val wide = isWideWindow()
+    val fabRoom = remember { FabRoom() }
     // Feeds, Saved and the Inbox each keep where their list was while another one shows.
     val sections = rememberSaveableStateHolder()
     // Feed, Saved and the Inbox in the navigation bar (#189, #246); Search opens from the search bar.
@@ -316,7 +319,9 @@ fun HomeScreen(
             if (wide) MainNavigationRail(tab, onTab, state.inbox != null, state.inboxUnread, state.savedDot)
             Scaffold(
                 modifier = Modifier.weight(1f).nestedScroll(scrollBehavior.nestedScrollConnection),
-                snackbarHost = { MessageHost(snackbarHostState) },
+                // While the FAB fades out (all marked read), the message shows in its own place
+                // straight away, not above the vanishing FAB first (2026-12-05).
+                snackbarHost = { MessageHost(snackbarHostState, Modifier.offset { IntOffset(0, fabRoom.messageDrop(this)) }) },
                 topBar = {
                     CollapsingHeader(scrollBehavior) {
                         HomeSearchBar(
@@ -454,6 +459,7 @@ fun HomeScreen(
                         shown = markAllRead,
                         expanded = ListEnd.fabExpanded(scrollBehavior.state.collapsedFraction),
                         onMarkAllRead = markAll,
+                        room = fabRoom,
                     )
                 },
             ) { innerPadding ->
