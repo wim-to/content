@@ -138,6 +138,16 @@ English, Dutch, German, French, Spanish and Italian).
   specials" needs no "Leave out special episodes"), describes a standard control (drag handles,
   switches, tapping a row) or explains why the app was built this way. One sentence where
   possible; longer setup steps go in an `ExpandableSetting` or the user guide.
+- Subtext under settings rows (this app's rule, 2026-12-05; on Android and on the web):
+  1. A row that holds a value (choice, text, time) shows the current value.
+  2. A row that opens another settings page shows that page's current state when it has one
+     ("Connected to Instapaper", "System · Cards"). With no single state it has no subtext, and it
+     never lists what is inside the page or describes it.
+  3. A switch or action row gets subtext only for a consequence, where data goes, or a term people
+     may not know: one short sentence, never restating the label or saying what tapping does.
+  4. A longer explanation goes in footer text below the group (`SettingsExplanation` on Android, a
+     small muted line under the group on the web) or on the page the row opens, never under the row.
+  Warning and error lines, disabled-state status and the shared Dynamic color line stay as they are.
 - Buttons name the action as briefly as the language allows; drop "mark as", "markeren als",
   "als … markieren" and the like when the screen already makes it clear ("Gezien", not
   "Markeren als gezien").

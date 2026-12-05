@@ -746,7 +746,7 @@ export function SettingsDialog({
   onManageTopics,
   children,
 }: Props & { onImport: () => void; onManageFeeds: (kind: FeedKind) => void; onManageTopics: () => void; children?: ReactNode }) {
-  const { settings, library, account } = useApp();
+  const { settings, library, account, instapaper } = useApp();
   // App opens it with a new key each time, so it starts on the main page.
   const [page, setPage] = useState<SettingsPage | null>(null);
   const titles: Record<SettingsPage, string> = {
@@ -790,9 +790,9 @@ export function SettingsDialog({
           <nav aria-label={t("settings")}>
             <Group>
               <GroupLink icon={UserRound} title={titles.account} summary={account?.email ?? t("accountSignedOut")} onClick={() => setPage("account")} />
-              <GroupLink icon={ListChecks} title={titles.feed} summary={t("feedSettingsSummary")} onClick={() => setPage("feed")} />
-              <GroupLink icon={BookOpen} title={titles.saved} summary={t("savedSettingsSummary")} onClick={() => setPage("saved")} />
-              <GroupLink icon={BookOpenText} title={titles.reader} summary={t("articleViewSummary")} onClick={() => setPage("reader")} />
+              <GroupLink icon={ListChecks} title={titles.feed} onClick={() => setPage("feed")} />
+              <GroupLink icon={BookOpen} title={titles.saved} summary={instapaper ? t("savedSettingsConnected") : undefined} onClick={() => setPage("saved")} />
+              <GroupLink icon={BookOpenText} title={titles.reader} onClick={() => setPage("reader")} />
               <GroupLink
                 icon={Palette}
                 title={titles.appearance}
@@ -960,18 +960,18 @@ function AccountSection() {
             {account.email ? null : (
               <GroupBody>
                 <p className="text-sm font-medium">{t("accountAddEmail")}</p>
-                <p className="text-sm text-muted-foreground">{t("accountAddEmailSummary")}</p>
                 <EmailLinkForm />
               </GroupBody>
             )}
           </>
         ) : (
           <GroupBody>
-            <p className="text-sm text-muted-foreground">{t("accountSummary")}</p>
             <EmailLinkForm />
           </GroupBody>
         )}
       </Group>
+      {/* What the account does, or what adding an address does, as footer text under the group. */}
+      {account && account.email ? null : <p className="px-1 text-xs text-muted-foreground">{t(account ? "accountAddEmailSummary" : "accountSummary")}</p>}
       {/* The Android app, with the same account (its Account section points here, to content.wim.to). No link until it is in the Play Store. */}
       <Group>
         <GroupRow icon={Smartphone} title={t("androidAppTitle")} summary={t("androidAppSummary")} />

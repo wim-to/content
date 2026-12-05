@@ -346,7 +346,6 @@
     <string name="add_choice_article_body">Gardez un article pour plus tard</string>
     <string name="settings_account_signed_out">Non connecté</string>
     <string name="section_article_view">Affichage des articles</string>
-    <string name="settings_article_view_summary">Texte, articles complets, sites payants</string>
     <string name="manage_feeds_drop_here">Faites glisser un flux ici</string>
     <string name="manage_feeds_none">Aucun flux RSS pour l’instant.</string>
     <string name="manage_topics_hint">Les tags regroupent vos flux et vos articles enregistrés.</string>
@@ -358,7 +357,7 @@
         <item quantity="other">%d tags</item>
     </plurals>
     <string name="account_web_title">Content sur le web</string>
-    <string name="account_web_summary">Lisez aussi sur votre ordinateur, sur content.wim.to, connecté avec le même compte</string>
+    <string name="account_web_summary">content.wim.to</string>
     <string name="newsletters_title">Newsletters</string>
     <string name="newsletters_unread">Nouveaux e-mails d\'Instapaper</string>
     <string name="saved_chip_instapaper">Depuis Instapaper</string>
@@ -419,7 +418,6 @@
     </plurals>
     <string name="settings_rss_feeds">Flux RSS</string>
     <string name="settings_newsletter_feeds">Flux de newsletters</string>
-    <string name="settings_feed_summary">Marquer comme lu en défilant, mots masqués, OPML</string>
-    <string name="settings_saved_summary">Instapaper</string>
+    <string name="settings_saved_connected">Connecté à Instapaper</string>
     <string name="settings_appearance_summary">%1$s · %2$s</string>
 </resources>

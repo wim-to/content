@@ -156,7 +156,7 @@ class SettingsActions(
  * Settings (2026-11-11; grouped look 2026-12-04): what is managed most at the top, one group of
  * three tiles: side by side the two kinds of feed, RSS feeds and Newsletter feeds (Manage feeds with
  * that kind), and a wide one under them for Manage tags (sheets, so they open from other places
- * too); then one row per page, each with its icon, what it holds and a chevron (Account in a group
+ * too); then one row per page, each with its icon, its state (only when it has one) and a chevron (Account in a group
  * of its own, then Feed, Saved, Article view, Appearance), then the app's version. Every page is a [SettingsPageScreen] with the same large top app bar.
  */
 @Composable
@@ -198,9 +198,10 @@ fun SettingsScreen(
         }
         item(key = "pages") {
             SettingsSection(title = null) {
-                PageRow(SettingsPage.Feed, stringResource(R.string.settings_feed_summary), "rss-feed", actions)
-                PageRow(SettingsPage.Saved, stringResource(R.string.settings_saved_summary), "list", actions)
-                PageRow(SettingsPage.Reader, stringResource(R.string.settings_article_view_summary), "chrome-reader-mode", actions)
+                // A page's row shows its state, or nothing when the page has none (Feed, Article view).
+                PageRow(SettingsPage.Feed, null, "rss-feed", actions)
+                PageRow(SettingsPage.Saved, if (SettingsSummary.instapaperConnected(state.instapaper)) stringResource(R.string.settings_saved_connected) else null, "list", actions)
+                PageRow(SettingsPage.Reader, null, "chrome-reader-mode", actions)
                 PageRow(
                     SettingsPage.Appearance,
                     stringResource(R.string.settings_appearance_summary, stringResource(state.settings.appearance.themeMode.labelRes()), stringResource(state.settings.listView.labelRes())),
@@ -269,11 +270,11 @@ private fun ManageButton(
     }
 }
 
-/** One row of the main page: the page's icon (a Material Symbol), title, what it holds, and a chevron. */
+/** One row of the main page: the page's icon (a Material Symbol), title, its state if it has one, and a chevron. */
 @Composable
 private fun PageRow(
     page: SettingsPage,
-    summary: String,
+    summary: String?,
     icon: String,
     actions: SettingsActions,
 ) {
@@ -352,6 +353,8 @@ fun SettingsPageScreen(
                                 onNewsletterUnreadChange = actions.onNewsletterUnreadChange,
                             )
                         }
+                        // Not connected: what connecting does, as footer text under the group.
+                        if (!connected && instapaper.instapaper !is InstapaperState.Loading) SettingsExplanation(R.string.services_reading_body)
                     }
                 }
             }
@@ -363,6 +366,19 @@ fun SettingsPageScreen(
             }
         }
     }
+}
+
+/** Footer text under a group: an explanation longer than a row's subtext. */
+@Composable
+fun SettingsExplanation(
+    @StringRes text: Int,
+) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp),
+    )
 }
 
 /** The sites signed in to (#180), each with Remove. */
