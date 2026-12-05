@@ -36,10 +36,11 @@ It is published as a Worker with static assets (`wrangler.jsonc`), next to the f
 1. Workers & Pages › Create › Import a repository › this repository, name `content-web`.
 2. Root directory `web`, build command `npm run build`, deploy command `npx wrangler deploy`.
 3. The feed loader's address is in `src/lib/config.ts`.
-4. The site's address (`https://content.wim.to`, and `https://content-web.<account>.workers.dev`) must be in
-   `ALLOWED_ORIGINS` in `../worker/wrangler.toml`.
+4. The site's address (`https://content.wim.to`) must be in `ALLOWED_ORIGINS` in
+   `../worker/wrangler.toml`. The `workers.dev` address and preview links are off (`wrangler.jsonc`).
 
-Every push to `main` then publishes the new version; pull requests get a preview build. Any
+Every push to `main` then publishes the new version; pull requests get a build check, without a
+preview link. Any
 static host with https works too: upload the contents of `dist/` after `npm run build`.
 
 `public/_headers` holds the response headers Cloudflare adds to every file, among them the

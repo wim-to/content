@@ -22,8 +22,9 @@ Once, in the Cloudflare dashboard (free plan):
 
 1. Workers & Pages › Create › Import a repository › this repository.
 2. Name `content-worker` (it must match `name` in `wrangler.toml`). Root directory: `worker`. Build command: none. Deploy command: `npx wrangler deploy`.
-3. After the first deploy, note its address (`https://content-worker.<you>.workers.dev`) and
-   put it in the web app's settings (see `web/README.md`).
+3. Give it a custom domain (Settings › Domains & Routes; here `content-worker.wim.to`) and put that
+   address in the web app's settings (see `web/README.md`). `wrangler.toml` turns the `workers.dev`
+   address and preview links off.
 4. Put the web app's address in
    `ALLOWED_ORIGINS` in `wrangler.toml` (or under the Worker's Settings › Variables).
 
