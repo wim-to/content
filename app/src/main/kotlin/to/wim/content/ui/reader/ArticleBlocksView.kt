@@ -40,6 +40,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import to.wim.content.data.Mark
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -386,8 +387,12 @@ fun EmbedBlock(
         EmbedPlayer(embed, onOpenLink = onOpen)
         val service = embed.kind.label
         if (service != null) {
-            TextButton(onClick = { onOpen(embed.url) }, modifier = Modifier.align(Alignment.End)) {
-                Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, modifier = Modifier.size(18.dp))
+            TextButton(
+                onClick = { onOpen(embed.url) },
+                modifier = Modifier.align(Alignment.End),
+                contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
+            ) {
+                Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Text(stringResource(R.string.embed_open_in, service), modifier = Modifier.padding(start = 8.dp))
             }
         }

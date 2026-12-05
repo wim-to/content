@@ -189,7 +189,12 @@ fun ManagePeopleSheet(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 // The page's action, tonal as New tag in Manage tags.
-                FilledTonalButton(onClick = { add() }, enabled = canAdd, modifier = Modifier.align(Alignment.End)) {
+                FilledTonalButton(
+                    onClick = { add() },
+                    enabled = canAdd,
+                    modifier = Modifier.align(Alignment.End),
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                ) {
                     if (checking) {
                         CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
                     } else {

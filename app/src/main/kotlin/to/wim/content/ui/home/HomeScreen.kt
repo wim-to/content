@@ -63,6 +63,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -1204,8 +1205,8 @@ private fun NoFeeds(
         stringResource(R.string.home_no_feeds_title),
         body = stringResource(R.string.home_no_feeds_body),
     ) {
-        Button(onClick = onAddFeed) {
-            Icon(painterResource(R.drawable.ic_add), contentDescription = null)
+        Button(onClick = onAddFeed, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+            Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Text(stringResource(R.string.feeds_add), modifier = Modifier.padding(start = 8.dp))
         }
         OutlinedButton(onClick = onImportOpml) { Text(stringResource(R.string.feeds_import)) }
@@ -1235,8 +1236,8 @@ private fun Welcome(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 16.dp),
         )
-        OutlinedButton(onClick = onAddFeed) {
-            Icon(painterResource(R.drawable.ic_add), contentDescription = null)
+        OutlinedButton(onClick = onAddFeed, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+            Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Text(stringResource(R.string.feeds_add), modifier = Modifier.padding(start = 8.dp))
         }
         TextButton(onClick = onImportOpml) { Text(stringResource(R.string.welcome_import)) }
