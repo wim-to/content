@@ -129,7 +129,7 @@
     <string name="reader_full_failed">Impossible de charger l\'article complet. Le texte du flux est affiché.</string>
     <string name="reader_full_failed_signed_in">Impossible de charger l\'article complet. Le texte du flux est affiché. Si la connexion au site a expiré, reconnectez-vous.</string>
     <string name="reader_always_website_title">Toujours ouvrir le site</string>
-    <string name="reader_always_website_summary">Les articles enregistrés s’ouvrent toujours dans le lecteur.</string>
+    <string name="reader_always_website_summary">Les articles enregistrés s’ouvrent toujours dans le lecteur</string>
     <string name="reader_full_articles_title">Charger les articles complets</string>
     <string name="reader_full_articles_summary">Quand un flux ne contient qu\'un résumé, récupérer l\'article entier sur le site</string>
     <string name="reader_show_images_title">Afficher les images</string>

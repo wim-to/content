@@ -129,7 +129,7 @@
     <string name="reader_full_failed">Couldn’t load the full article. Showing the feed’s text.</string>
     <string name="reader_full_failed_signed_in">Couldn’t load the full article. Showing the feed’s text. If the site’s sign-in ran out, sign in again.</string>
     <string name="reader_always_website_title">Always open the website</string>
-    <string name="reader_always_website_summary">Saved articles still open in the reader.</string>
+    <string name="reader_always_website_summary">Saved articles still open in the reader</string>
     <string name="reader_full_articles_title">Load full articles</string>
     <string name="reader_full_articles_summary">When a feed only has a summary, get the whole article from the website</string>
     <string name="reader_show_images_title">Show images</string>

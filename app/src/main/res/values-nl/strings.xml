@@ -127,7 +127,7 @@
     <string name="reader_full_failed">Het volledige artikel kon niet geladen worden. Je ziet de tekst uit de feed.</string>
     <string name="reader_full_failed_signed_in">Het volledige artikel kon niet geladen worden. Je ziet de tekst uit de feed. Is de aanmelding bij de site verlopen, meld je dan opnieuw aan.</string>
     <string name="reader_always_website_title">Altijd de website openen</string>
-    <string name="reader_always_website_summary">Bewaarde artikels openen nog in de lezer.</string>
+    <string name="reader_always_website_summary">Bewaarde artikels openen nog in de lezer</string>
     <string name="reader_full_articles_title">Volledige artikels laden</string>
     <string name="reader_full_articles_summary">Als een feed alleen een samenvatting heeft, het hele artikel van de website halen</string>
     <string name="reader_show_images_title">Afbeeldingen tonen</string>

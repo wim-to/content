@@ -366,17 +366,25 @@ fun SettingsPageScreen(
     }
 }
 
-/** Footer text under a group: an explanation longer than a row's subtext. */
+/**
+ * Footer text under a group: an explanation longer than a row's subtext. The info icon above it
+ * marks it as a note, not a setting.
+ */
 @Composable
 fun SettingsExplanation(
     @StringRes text: Int,
 ) {
-    Text(
-        stringResource(text),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp),
-    )
+    Column(
+        modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            stringResource(text),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 /** The sites signed in to (#180), each with Remove. */

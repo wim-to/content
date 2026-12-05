@@ -81,6 +81,10 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   (Theme, Dynamic color, then the list view, which every list uses: Feed, Saved, the Inbox, Search);
   then the footer. The web: the same in one dialog, a page replacing the list with ← Settings above it. Every page is a `SettingsScaffold` with the
   page's name in the large top app bar and its sections inside.
+- A longer explanation under a group (what the account does, what connecting Instapaper does) is
+  footer text with the info icon above it (`SettingsExplanation`, Android; the owner's choice
+  2026-12-05, after Assistant). The app has no illustrations: its settings set up nothing outside
+  the app that a picture would make clearer, and its empty states keep their icon.
 - Folder icons come from the whole Material Symbols set (outlined, rounded), picked with a search
   field and a grid in the folder sheet. The app's other icons (the reading list's To read (an open
   book), Liked, Archive (a box) and tags included) use the same outlined, rounded style; only an icon that
@@ -315,3 +319,4 @@ each platform's own, so no app feels like a port.
 - iOS: Apple's Human Interface Guidelines with standard SwiftUI parts (navigation bar, tab bar or
   sidebar, swipe actions, sheets).
 - Shared code is the logic (feeds, library, read state, sync), not the screens.
+- Where connected buttons get less than 112dp each (scaled with the text size: a three-way choice with large text), they use 8dp side padding and the chosen one shows only its fill, without the check, so a word never breaks in the middle ("Syst-em" before 2026-12-05).

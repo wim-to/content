@@ -129,7 +129,7 @@
     <string name="reader_full_failed">Impossibile caricare l\'articolo completo. Viene mostrato il testo del feed.</string>
     <string name="reader_full_failed_signed_in">Impossibile caricare l\'articolo completo. Viene mostrato il testo del feed. Se l\'accesso al sito è scaduto, accedi di nuovo.</string>
     <string name="reader_always_website_title">Apri sempre il sito</string>
-    <string name="reader_always_website_summary">Gli articoli salvati si aprono ancora nel lettore.</string>
+    <string name="reader_always_website_summary">Gli articoli salvati si aprono ancora nel lettore</string>
     <string name="reader_full_articles_title">Carica articoli completi</string>
     <string name="reader_full_articles_summary">Se un feed ha solo un riassunto, scarica l\'articolo intero dal sito</string>
     <string name="reader_show_images_title">Mostra immagini</string>

@@ -24,6 +24,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -562,8 +563,8 @@ private fun ArticleBody(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                     if (onSignInAgain != null) {
-                        OutlinedButton(onClick = onSignInAgain) {
-                            Icon(painterResource(R.drawable.ic_login), contentDescription = null)
+                        OutlinedButton(onClick = onSignInAgain, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                            Icon(painterResource(R.drawable.ic_login), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                             Text(stringResource(R.string.site_sign_in_again), modifier = Modifier.padding(start = 8.dp))
                         }
                     }
