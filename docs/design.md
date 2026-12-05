@@ -15,8 +15,14 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   (the empty state's `LocalEmptyStateBadge`, set in `Theme.kt`), and bigger: 112 dp with a 56 dp
   icon (owner's wish, 2026-11-08; the badge's `size`). As a page appears its cookie springs in and turns a few degrees into place, then stays
   still; the icon on it doesn't move.
+- **Material 3 Expressive** (owner's choice for all Android apps, 2026-12-05, experimental APIs
+  included): the theme is `MaterialExpressiveTheme` with `MotionScheme.expressive()` (springier
+  buttons, switches, menus and sheets; page transitions keep their shared axis). Every one-of-a-few
+  choice is the **connected button group** (`ConnectedChoice` in `ui/theme/ConnectedChoice.kt`:
+  `ToggleButton`s with `ButtonGroupDefaults` connected shapes, the chosen one a full pill with a
+  check, or with the option's own icon), not the older segmented button.
 - **Pull to refresh** is Material's standard indicator (there is no pull past the end of a list any
-  more, 2026-11-07); only when new items came in does its circle, once done, smoothly become the cookie
+  more, 2026-11-07), with Expressive's morphing loading indicator while it refreshes; only when new items came in does its circle, once done, smoothly become the cookie
   in its light tone (`primaryContainer`, never the `primary` fill of actions) with "+3" for a
   moment. Loading the full article keeps Material's thin progress bar.
   Going somewhere (a next item) would never use the cookie.
@@ -97,7 +103,7 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   always on screen, so there both sections stay open until you fold one, and stay as you left them.
   Back from Saved, the Inbox or a feed section goes to All articles.
 - Three levels, the same in Feeds and Saved: the navigation bar says where (Feeds or Saved); a
-  **segmented switch** under the search bar (the same as To read / Archive in the save sheet, full
+  **connected button group** under the search bar (the same as To read / Archive in the save sheet, full
   width with 16dp sides; on the web's wide window in the sidebar) says which view (Feeds: **Unread**
   and **All**; Saved: **To read** and **All**); one row of chips under it says which group: the tags in Feeds (in All, with the small badge in primary at the end of a chip with something unread), Liked (heart),
   Newsletters (an envelope, with the same small badge in primary while one is unread) and the tags in Saved, in the tags' order, each only when it has something in the tab shown (the
@@ -202,7 +208,7 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   **Cancel** sits at the bottom left (`SheetActions`), in this sheet and every other one (Add feed,
   the tag sheet, a highlight, Report a problem; Remove, in the error colour, next to it), and the
   main button at the bottom right; the heading is only the title (`SheetHeader`). Above the tags a
-  segmented **To read** / **Archive** choice (To read to start with when saving); **Save** (filled,
+  connected-button **To read** / **Archive** choice (To read to start with when saving); **Save** (filled,
   only the word since 2026-11-02: the choice above has the icons) says **Save and send** or **Send** when
   sending: closing the sheet is Cancel, so only the button changes or sends
   anything; the heading is **Save** while saving. For an article saved before the same sheet opens
@@ -273,7 +279,7 @@ each platform's own, so no app feels like a port.
   |---|---|
   | Filled tonal button | `secondary` button (neutral) |
   | Pill buttons (full round) | `rounded-md` buttons, `h-9` |
-  | Segmented button with a check (Unread / All, To read / Archive) | Tabs list: muted track, the chosen one raised on `background`, no check |
+  | Connected button group with a check (Unread / All, To read / Archive) | Tabs list: muted track, the chosen one raised on `background`, no check |
   | Filter chip with a check | Toggle (outline): bordered, `accent` when on, no check |
   | Navigation bar with a pill behind the selected icon | Plain tab bar: selected in the text colour, the others muted |
   | Navigation drawer items (pills) | Sidebar menu buttons (`rounded-md`, `accent` when chosen) |

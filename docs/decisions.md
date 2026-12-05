@@ -2,6 +2,22 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-05: Material 3 Expressive, experimental APIs included
+
+- The owner's choice, for all of his Android apps: use the newest Material 3 Expressive components,
+  experimental ones included. This replaces the kit's earlier rule of stable Compose Material 3 APIs
+  only.
+- Compose BOM 2026.09.00 → 2026.12.00 (Material3 1.4.0 → 1.5.0, the first stable release with the
+  Expressive components, behind `@ExperimentalMaterial3ExpressiveApi`).
+- The theme is `MaterialExpressiveTheme` with `MotionScheme.expressive()`. Every one-of-a-few choice
+  (Unread / All, To read / All, To read / Archive, list view, the reader's text settings, the theme)
+  is the connected button group (`ToggleButton` with the connected shapes) instead of the segmented
+  button: the owner's example. Pull to refresh shows the Expressive loading indicator while it
+  works. Small spinners inside buttons and the article's progress bar stay as they are.
+- The web app keeps shadcn/ui (behaviour is unchanged, so there is nothing to bring over).
+- Risk accepted: experimental APIs may change name in a later Compose update; CI catches that at the
+  update.
+
 ## 2026-12-05: The Workers only answer on wim.to
 
 - At the owner's request, after a review of the Cloudflare account: `content-web` and

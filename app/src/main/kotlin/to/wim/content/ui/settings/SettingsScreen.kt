@@ -23,9 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import to.wim.content.ui.theme.ConnectedChoice
 import to.wim.content.ui.MessageHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -627,16 +625,13 @@ private fun AppearanceRows(
         )
         SettingsBlock {
             Text(stringResource(R.string.setting_list_view), style = MaterialTheme.typography.titleMedium)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                ListView.entries.forEachIndexed { index, view ->
-                    SegmentedButton(
-                        selected = settings.listView == view,
-                        onClick = { actions.onListViewChange(view) },
-                        shape = SegmentedButtonDefaults.itemShape(index, ListView.entries.size),
-                        icon = { Icon(painterResource(view.iconRes()), contentDescription = null, modifier = Modifier.size(SegmentedButtonDefaults.IconSize)) },
-                    ) { Text(stringResource(view.labelRes())) }
-                }
-            }
+            ConnectedChoice(
+                options = ListView.entries,
+                selected = settings.listView,
+                onSelect = actions.onListViewChange,
+                label = { stringResource(it.labelRes()) },
+                icon = { painterResource(it.iconRes()) },
+            )
         }
     }
 }

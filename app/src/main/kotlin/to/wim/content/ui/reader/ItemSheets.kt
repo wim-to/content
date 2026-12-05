@@ -37,9 +37,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import to.wim.content.ui.theme.ConnectedChoice
 import to.wim.content.R
 import to.wim.content.data.Folder
 import to.wim.content.data.Item
@@ -205,22 +203,13 @@ fun SaveSheet(
             } else if (choice.keep) {
                 // Only sent: nothing of it is kept, so there is nothing to tag or note.
                 // To read or Archive (To read to start with, saving): where it goes, above the topics.
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf(false, true).forEachIndexed { i, archive ->
-                        SegmentedButton(
-                            selected = SaveChoices.archived(choice) == archive,
-                            onClick = { choice = SaveChoices.withArchived(choice, archive) },
-                            shape = SegmentedButtonDefaults.itemShape(index = i, count = 2),
-                            icon = {
-                                Icon(
-                                    painterResource(if (archive) R.drawable.ic_inventory else R.drawable.ic_reading_list),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SegmentedButtonDefaults.IconSize),
-                                )
-                            },
-                        ) { Text(stringResource(if (archive) R.string.reading_list_archive else R.string.reading_list_to_read)) }
-                    }
-                }
+                ConnectedChoice(
+                    options = listOf(false, true),
+                    selected = SaveChoices.archived(choice),
+                    onSelect = { archive -> choice = SaveChoices.withArchived(choice, archive) },
+                    label = { archive -> stringResource(if (archive) R.string.reading_list_archive else R.string.reading_list_to_read) },
+                    icon = { archive -> painterResource(if (archive) R.drawable.ic_inventory else R.drawable.ic_reading_list) },
+                )
                 SavedParts(
                     choice,
                     allTags,

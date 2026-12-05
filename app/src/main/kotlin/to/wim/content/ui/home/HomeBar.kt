@@ -30,9 +30,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.getValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
+import to.wim.content.ui.theme.ConnectedChoice
 import to.wim.content.R
 import to.wim.content.data.Feed
 import to.wim.content.data.NewsletterAddresses
@@ -118,7 +116,7 @@ fun HomeSearchBar(
 }
 
 /**
- * Which view of the place: Unread / All in Feeds, To read / All in Saved. A segmented switch, like
+ * Which view of the place: Unread / All in Feeds, To read / All in Saved. A connected button group, like
  * To read / Archive in the save sheet: the same articles narrowed, not separate pages, so no tabs and
  * no swiping sideways between them.
  */
@@ -128,21 +126,17 @@ fun ViewSwitch(
     selected: Int,
     onSelect: (Int) -> Unit,
 ) {
-    SingleChoiceSegmentedButtonRow(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            // No room under it: the chips' own touch area keeps them apart (#338: a tighter header).
-            .padding(top = 4.dp),
-    ) {
-        labels.forEachIndexed { index, label ->
-            SegmentedButton(
-                selected = index == selected,
-                onClick = { if (index != selected) onSelect(index) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = labels.size),
-            ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        }
-    }
+    ConnectedChoice(
+        options = labels.indices.toList(),
+        selected = selected,
+        onSelect = onSelect,
+        label = { labels[it] },
+        modifier =
+            Modifier
+                .padding(horizontal = 16.dp)
+                // No room under it: the chips' own touch area keeps them apart (#338: a tighter header).
+                .padding(top = 4.dp),
+    )
 }
 
 /**
