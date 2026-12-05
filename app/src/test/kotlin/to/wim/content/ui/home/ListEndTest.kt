@@ -44,6 +44,16 @@ class ListEndTest {
     }
 
     @Test
+    fun aMessageShowsInItsOwnPlaceWhileTheFabLeaves() {
+        // Leaving: the room kept for the FAB (its height and the space above the bar) is skipped.
+        assertEquals(200, ListEnd.messageDrop(fabLeaving = true, fabHeight = 160, fabSpacing = 40))
+        // Shown: the message stays above the FAB, as Material 3 places it.
+        assertEquals(0, ListEnd.messageDrop(fabLeaving = false, fabHeight = 160, fabSpacing = 40))
+        // Gone: no room is kept, so nothing to skip.
+        assertEquals(0, ListEnd.messageDrop(fabLeaving = true, fabHeight = 0, fabSpacing = 40))
+    }
+
+    @Test
     fun allCaughtUpEndsTheUnreadListOnlyWithMarkAsReadOnScroll() {
         assertTrue(ListEnd.showsCaughtUpEnd(markReadOnScroll = true, unreadOnly = true, articles = 3))
         assertFalse(ListEnd.showsCaughtUpEnd(markReadOnScroll = false, unreadOnly = true, articles = 3))

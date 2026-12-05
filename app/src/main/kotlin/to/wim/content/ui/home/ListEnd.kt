@@ -61,6 +61,18 @@ object ListEnd {
     fun fabExpanded(headerCollapsedFraction: Float): Boolean = headerCollapsedFraction < 0.5f
 
     /**
+     * How far (px) a message drops from where the screen puts it, so it shows in its own place
+     * straight away: while the FAB is fading out ([fabLeaving]) the screen still keeps room for it
+     * ([fabHeight] px tall, [fabSpacing] px above the bar), and the message would otherwise show above
+     * the vanishing FAB and then jump down once it is gone (2026-12-05).
+     */
+    fun messageDrop(
+        fabLeaving: Boolean,
+        fabHeight: Int,
+        fabSpacing: Int,
+    ): Int = if (fabLeaving && fabHeight > 0) fabHeight + fabSpacing else 0
+
+    /**
      * All caught up after the last article: only with Mark as read on scroll, in Unread (All keeps
      * read articles, so it never empties), and only under articles.
      */
