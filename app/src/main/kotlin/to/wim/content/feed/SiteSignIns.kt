@@ -10,6 +10,20 @@ data class SiteSignIn(
     /** The Cookie header the site set while signing in ("a=1; b=2"). */
     val cookie: String,
     val savedAt: Long,
+    /**
+     * Where the site's sign-in starts, remembered from signing in ("https://www.standaard.be/auth/login?…"):
+     * opening it again lets the site's sign-in service, which still knows you, give the site a new
+     * sign-in without asking (2026-12-05). Null when signing in never left the site.
+     */
+    val renewUrl: String? = null,
+    /** The sign-in service's hosts that signing in went through ("login.mediahuis.be"), only used to renew. */
+    val hosts: List<String> = emptyList(),
+)
+
+/** How a site's sign-in is renewed: open [url] and follow it through [hosts] back to the site. */
+data class SignInRenewal(
+    val url: String,
+    val hosts: List<String>,
 )
 
 /**
@@ -33,6 +47,57 @@ object SiteSignIns {
         return signIns.filter { host == it.site || host.endsWith("." + it.site) }.maxByOrNull { it.site.length }
     }
 
+    /** Whether [url] is on [site] or one of its subdomains, over https. */
+    fun isOn(
+        url: String,
+        site: String,
+    ): Boolean {
+        val host = siteOf(url) ?: return false
+        return host == site || host.endsWith(".$site")
+    }
+
+    /**
+     * The sign-in for [url] including its sign-in service ([SiteSignIn.hosts]), whose cookies only
+     * matter while a sign-in is renewed: requests there only happen then.
+     */
+    private fun withServiceFor(
+        url: String,
+        signIns: Collection<SiteSignIn>,
+    ): SiteSignIn? {
+        forUrl(url, signIns)?.let { return it }
+        val host = runCatching { URI(url.trim()) }.getOrNull()?.takeIf { it.scheme.equals("https", ignoreCase = true) }?.host?.lowercase() ?: return null
+        return signIns.firstOrNull { host in it.hosts }
+    }
+
+    /**
+     * How to renew the sign-in to [site], from the pages the sign-in browser opened while signing
+     * in ([visited], in order): the last time it left the site for other hosts (the sign-in
+     * service) and came back, the site's page it left from, and those hosts. Null when it never did.
+     */
+    fun renewalOf(
+        site: String,
+        visited: List<String>,
+    ): SignInRenewal? {
+        val pages = visited.filter { siteOf(it) != null }
+        var result: SignInRenewal? = null
+        var i = 0
+        while (i < pages.size) {
+            if (isOn(pages[i], site) && i + 1 < pages.size && !isOn(pages[i + 1], site)) {
+                var j = i + 1
+                val hosts = mutableListOf<String>()
+                while (j < pages.size && !isOn(pages[j], site)) {
+                    URI(pages[j].trim()).host?.lowercase()?.let { if (it !in hosts) hosts += it }
+                    j++
+                }
+                if (j < pages.size) result = SignInRenewal(pages[i], hosts)
+                i = j
+            } else {
+                i++
+            }
+        }
+        return result
+    }
+
     /**
      * The cookies to send to [url], or null: only for a site signed in to. They come from the
      * sign-in browser's own cookies ([live], what it has for [url] now), the one place a site's
@@ -44,20 +109,36 @@ object SiteSignIns {
         signIns: Collection<SiteSignIn>,
         live: (String) -> String? = { null },
     ): String? {
-        val signIn = forUrl(url, signIns) ?: return null
-        return live(url)?.takeIf { it.isNotBlank() } ?: signIn.cookie.takeIf { it.isNotBlank() }
+        val signIn = withServiceFor(url, signIns) ?: return null
+        val own = live(url)?.takeIf { it.isNotBlank() }
+        // The sign-in service only gets its own cookies, never the site's copy.
+        return if (forUrl(url, signIns) == null) own else own ?: signIn.cookie.takeIf { it.isNotBlank() }
     }
 
     /** The names of the cookies in a Cookie header, to remove them from the sign-in browser. */
     fun cookieNames(cookie: String): List<String> = cookie.split(';').mapNotNull { part -> part.substringBefore('=').trim().takeIf { it.isNotEmpty() } }
 
-    fun encode(signIns: Collection<SiteSignIn>): String = Json.write(signIns.map { linkedMapOf("site" to it.site, "cookie" to it.cookie, "savedAt" to it.savedAt) })
+    fun encode(signIns: Collection<SiteSignIn>): String =
+        Json.write(
+            signIns.map {
+                linkedMapOf<String, Any?>("site" to it.site, "cookie" to it.cookie, "savedAt" to it.savedAt).apply {
+                    it.renewUrl?.let { url -> put("renewUrl", url) }
+                    if (it.hosts.isNotEmpty()) put("hosts", it.hosts)
+                }
+            },
+        )
 
     fun decode(text: String?): List<SiteSignIn> {
         val list = text?.let { runCatching { Json.parse(it) }.getOrNull() } as? List<*> ?: return emptyList()
         return list.mapNotNull { v ->
             val m = v as? Map<*, *> ?: return@mapNotNull null
-            SiteSignIn(m["site"] as? String ?: return@mapNotNull null, m["cookie"] as? String ?: return@mapNotNull null, (m["savedAt"] as? Number)?.toLong() ?: 0L)
+            SiteSignIn(
+                m["site"] as? String ?: return@mapNotNull null,
+                m["cookie"] as? String ?: return@mapNotNull null,
+                (m["savedAt"] as? Number)?.toLong() ?: 0L,
+                m["renewUrl"] as? String,
+                (m["hosts"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
+            )
         }
     }
 }

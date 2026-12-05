@@ -2,6 +2,26 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-05: A site's sign-in renews itself through its sign-in service
+
+- **The cause** (owner's report: De Standaard regularly showed **Sign in again**, while on its page
+  tapping the profile icon was enough to be signed in again). The site's own sign-in runs out after
+  a while; its sign-in service (the Mediahuis account, on another host) still knows you. In a
+  browser, going to the site's sign-in sends you through that service and back with a new sign-in,
+  without asking. Content's requests never went there, so the site's sign-in just ran out.
+- **The fix** (Android): while you sign in, the sign-in browser notes where signing in left the site
+  and came back (`SiteSignIns.renewalOf`): the site's page where the sign-in starts and the hosts of
+  its sign-in service. When a full article doesn't load while signed in, Content opens that page
+  itself and follows its redirects through the service back to the site, with the sign-in browser's
+  cookies for each and keeping what they send back (`FeedFetcher.renew`, `SignInRenewals`), then
+  loads the article again. At most once per site in 10 minutes. When the service wants you to sign
+  in again (it doesn't come back to the site), **Sign in again** shows as before.
+- The sign-in service only gets its own cookies, only during a renewal, over https, and only the
+  hosts signing in went through. No page runs scripts; nothing is sent anywhere new.
+- A sign-in made before this has no place to renew from: **Sign in again** once (tap the profile
+  icon, then **Done**), and from then on it renews itself.
+- Android only, the existing platform exception: the web app has no sign-in of its own.
+
 ## 2026-12-05: Subtext under settings rows shows a state, not a description
 
 The owner approved one rule for the text under a settings row (Android's settings pattern: "if the

@@ -130,7 +130,12 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   articles you pay for load in full. Those cookies are the sign-in browser's own (Android's
   WebView cookie store, which only that small browser and these requests use), so a sign-in the
   site renews stays valid, as in a browser; what the site sends back with its pages is kept
-  there too. A copy taken at Done, in the file above, is used only when that store has none. Settings › Article view › Sites you're signed in to › Remove forgets them.
+  there too. A copy taken at Done, in the file above, is used only when that store has none. When
+  signing in goes through the site's sign-in service on another host (such as the Mediahuis
+  account for De Standaard), the app notes where the sign-in starts and that service's hosts; when
+  an article stops loading because the site's sign-in ran out, it opens that start page again and
+  follows it through the service back to the site, sending each only its own cookies from that
+  store, so the site gets a new sign-in without you signing in again. Settings › Article view › Sites you're signed in to › Remove forgets them.
 - **Sharing with another Content user (#167).** Only when you send something: Share › Send
   with Content or a person shown with it (one article, #246) or Manage tags › the people icon (a
   tag's articles). The app first asks

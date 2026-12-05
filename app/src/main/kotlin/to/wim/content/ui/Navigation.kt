@@ -1249,13 +1249,24 @@ fun RssReaderNavigation(
                         SiteSignInScreen(
                             url = screen.url,
                             onBack = ::pop,
-                            onDone = { site, cookie ->
+                            onDone = { site, cookie, visited ->
                                 pop()
                                 if (cookie == null) {
                                     showMessage(resources.getString(R.string.site_sign_in_nothing, site))
                                 } else {
+                                    // Where the sign-in starts, to renew it later; kept from before when this time didn't show it.
+                                    val renewal = SiteSignIns.renewalOf(site, visited)
+                                    val before = siteSignIns.firstOrNull { it.site == site }
                                     app.appScope.launch {
-                                        app.siteSignIns.save(SiteSignIn(site, cookie, System.currentTimeMillis()))
+                                        app.siteSignIns.save(
+                                            SiteSignIn(
+                                                site,
+                                                cookie,
+                                                System.currentTimeMillis(),
+                                                renewUrl = renewal?.url ?: before?.renewUrl,
+                                                hosts = renewal?.hosts ?: before?.hosts.orEmpty(),
+                                            ),
+                                        )
                                         app.fullArticles.forget(screen.url)
                                     }
                                     showMessage(resources.getString(R.string.site_sign_in_saved, site))

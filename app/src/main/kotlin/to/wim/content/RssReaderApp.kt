@@ -19,6 +19,7 @@ import to.wim.content.feed.FeedFetcher
 import to.wim.content.instapaper.InstapaperAccount
 import to.wim.content.push.PushNotifications
 import to.wim.content.data.SiteSignInStore
+import to.wim.content.feed.SignInRenewals
 import to.wim.content.feed.SiteCookieJar
 import to.wim.content.feed.SiteSignIns
 import to.wim.content.feed.WebArticleExtractor
@@ -137,8 +138,12 @@ class RssReaderApp :
             fetch = fetcher::fetch,
             extract = WebArticleExtractor(this)::extract,
             signedIn = { url -> SiteSignIns.forUrl(url, siteSignIns.loaded()) != null },
+            renew = { url -> SiteSignIns.forUrl(url, siteSignIns.loaded())?.let { signInRenewals.renew(it) } ?: false },
         )
     }
+
+    /** Renews a site's sign-in through its sign-in service when its articles stop loading (2026-12-05). */
+    private val signInRenewals: SignInRenewals by lazy { SignInRenewals(open = fetcher::renew) }
 
     /** Folder icons (Material Symbols), read from the assets the first time they are needed. */
     val iconCatalog: IconCatalog by lazy {

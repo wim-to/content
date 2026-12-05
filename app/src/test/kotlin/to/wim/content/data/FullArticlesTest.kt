@@ -136,4 +136,45 @@ class FullArticlesTest {
         assertTrue(wantsFullText(choice = false, setting = false, hasFeedText = true, isSummary = true, saved = true))
         assertFalse(wantsFullText(choice = true, setting = true, hasFeedText = true, isSummary = false, saved = true))
     }
+
+    @Test
+    fun `an article that doesn't load with a sign-in that ran out loads once the sign-in is renewed`() {
+        val dir = folder.newFolder("articles")
+        var fresh = false
+        var renewals = 0
+        val articles =
+            FullArticles(
+                dir,
+                fetch = { url -> Fetched(url, (if (fresh) "<article>Whole article</article>" else "<p>Log in</p>").toByteArray(), signedIn = true) },
+                extract = { html, _ -> html.substringAfter("<article>", "").substringBefore("</article>").ifEmpty { null } },
+                signedIn = { true },
+                renew = {
+                    renewals++
+                    fresh = true
+                    true
+                },
+            )
+        assertEquals(FullArticle.Loaded("Whole article"), runBlocking { articles.load(link) })
+        assertEquals(1, renewals)
+    }
+
+    @Test
+    fun `without a sign-in nothing is renewed, and a renewal that fails leaves the article failed`() {
+        var renewals = 0
+        val page: (Boolean) -> FullArticles = { withSignIn ->
+            FullArticles(
+                folder.newFolder(),
+                fetch = { url -> Fetched(url, "<p>Log in</p>".toByteArray(), signedIn = withSignIn) },
+                extract = { _, _ -> null },
+                renew = {
+                    renewals++
+                    false
+                },
+            )
+        }
+        assertEquals(FullArticle.Failed, runBlocking { page(false).load(link) })
+        assertEquals(0, renewals)
+        assertEquals(FullArticle.Failed, runBlocking { page(true).load(link) })
+        assertEquals(1, renewals)
+    }
 }
