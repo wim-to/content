@@ -14,6 +14,9 @@ Newest first. Add an entry for every notable choice: what was decided, why, and 
   is the connected button group (`ToggleButton` with the connected shapes) instead of the segmented
   button: the owner's example. Pull to refresh shows the Expressive loading indicator while it
   works. Small spinners inside buttons and the article's progress bar stay as they are.
+- The connected buttons that aren't chosen sit on `secondaryContainer` (owner's request, same day):
+  Material's default for them, `surfaceContainer`, is the settings tiles' own tone, so on a tile they
+  read as plain text.
 - The web app keeps shadcn/ui (behaviour is unchanged, so there is nothing to bring over).
 - compileSdk 37 → 37.2: the new Compose needs at least 37.1. targetSdk and minSdk stay as they are.
 - Risk accepted: experimental APIs may change name in a later Compose update; CI catches that at the
