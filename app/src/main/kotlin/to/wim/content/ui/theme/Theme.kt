@@ -3,7 +3,8 @@ package to.wim.content.ui.theme
 import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -123,7 +124,13 @@ fun RssReaderTheme(
 ) {
     val dark = appearance.isDark(isSystemInDarkTheme())
     SystemBarsFollowTheme(dark)
-    MaterialTheme(colorScheme = appColorScheme(LocalContext.current, dark, appearance.dynamicColor), typography = AppTypography) {
+    // Material 3 Expressive (2026-12-05, owner's choice): its springier motion for buttons, switches,
+    // menus and sheets. The page transitions keep their own shared axis (Motion.kt).
+    MaterialExpressiveTheme(
+        colorScheme = appColorScheme(LocalContext.current, dark, appearance.dynamicColor),
+        motionScheme = MotionScheme.expressive(),
+        typography = AppTypography,
+    ) {
         // Content's own shape behind the icon of an empty page (2026-11-03): its cookie, springing in.
         CompositionLocalProvider(LocalEmptyStateBadge provides CookieBadge, content = content)
     }

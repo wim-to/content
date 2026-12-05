@@ -3,7 +3,8 @@ package to.wim.content.ui.home
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -130,7 +131,7 @@ fun CookieRefreshBox(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RefreshIndicator(
     state: PullToRefreshState,
@@ -167,8 +168,9 @@ private fun RefreshIndicator(
         when {
             // Pulling: Material's arrow, a ring that grows with the pull.
             !shown -> PullArrow({ state.distanceFraction }, ink)
-            // Refreshing: Material's spinner, inside the shape as it becomes the cookie.
-            result == null -> CircularProgressIndicator(Modifier.size(20.dp), color = ink, strokeWidth = 2.5.dp)
+            // Refreshing: Material 3 Expressive's loading indicator (2026-12-05), shapes morphing
+            // inside the circle as it becomes the cookie.
+            result == null -> LoadingIndicator(Modifier.size(32.dp), color = ink)
             else ->
                 Canvas(Modifier.size(40.dp).graphicsLayer { scaleX = 0.6f + 0.4f * done; scaleY = 0.6f + 0.4f * done; alpha = done.coerceIn(0f, 1f) }) {
                     val text = measurer.measure(label ?: return@Canvas, labelStyle)
