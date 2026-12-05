@@ -242,17 +242,17 @@ check_text account-row "Not signed in"
 check_tap account "Not signed in" --contains
 check_text account-page "Email me a sign-in link" 10
 check_tap back-account "Back"
-check_tap saved "Instapaper" --contains
+check_tap saved "Saved"
 check_text saved-page "Instapaper" 10
 check_tap back-saved "Back"
-check_tap article-view "Text, full articles, sites you pay for" --contains
+check_tap article-view "Article view"
 check_text article-view-page "Show images" 10
 check_text always-website "Always open the website"
 check_tap back-article-view "Back"
 
 # ------------------------------------------------------------------ hide articles with words
 FLOW=hidden-words
-check_tap feed-page "hidden words, OPML" --contains
+check_tap feed-page "Feed"
 check_text feed-page-open "Mark as read on scroll" 10
 check_tap open "Hide articles with words" --contains
 check_text dialog "An article is hidden when every word" 10
