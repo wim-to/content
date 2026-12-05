@@ -74,18 +74,26 @@ class FullArticles(
     private val extract: suspend (html: String, pageUrl: String) -> String?,
     /** Whether this device is signed in to the site of an address (feed/SiteSignIns.kt). */
     private val signedIn: suspend (String) -> Boolean = { false },
+    /**
+     * Renews the sign-in to the site of an address whose article didn't load with it; true when
+     * there is a new one to try again with (feed/SignInRenewals.kt, 2026-12-05).
+     */
+    private val renew: suspend (String) -> Boolean = { false },
 ) {
     suspend fun load(link: String): FullArticle {
         readCached(File(cacheDir, name(link, signedIn(link))))?.let { return FullArticle.Loaded(it) }
         var withSignIn = false
-        val html =
+
+        suspend fun attempt(): String? =
             try {
                 val page = fetch(link)
                 withSignIn = page.signedIn
                 extract(withContext(Dispatchers.Default) { ArticleExtractor.decode(page.bytes) }, page.url)
             } catch (_: FetchException) {
                 null
-            } ?: return FullArticle.Failed
+            }
+        // A site's sign-in runs out while its sign-in service still knows you: renewed, the article loads.
+        val html = attempt() ?: (if (withSignIn && renew(link)) attempt() else null) ?: return FullArticle.Failed
         val file = File(cacheDir, name(link, withSignIn))
         withContext(Dispatchers.IO) {
             try {

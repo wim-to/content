@@ -14,7 +14,8 @@ import java.net.URL
  * exactly the addresses the user subscribed to (or typed), sends no identifiers, and follows at
  * most [MAX_REDIRECTS] redirects. The only cookies it sends are a site's own sign-in, to that site
  * ([cookieFor], #180), so the articles you pay for load in full; what that site sends back
- * ([onCookies]) keeps the sign-in fresh, as in a browser.
+ * ([onCookies]) keeps the sign-in fresh, as in a browser. Only while renewing a sign-in ([renew])
+ * does the site's sign-in service get its own cookies.
  */
 class FeedFetcher(
     private val userAgent: String,
@@ -27,10 +28,28 @@ class FeedFetcher(
     /** A signed-in site's Set-Cookie headers, for an address its sign-in was sent to. */
     private val onCookies: (String, List<String>) -> Unit = { _, _ -> },
 ) {
-    suspend fun fetch(url: String): Fetched =
+    suspend fun fetch(url: String): Fetched = fetch(url, MAX_REDIRECTS)
+
+    /**
+     * Renews a site's sign-in (2026-12-05): opens where its sign-in starts ([SiteSignIn.renewUrl]) and
+     * follows the redirects through its sign-in service back to the site, as the sign-in browser
+     * would, with the sign-in browser's cookies for each ([cookieFor]) and keeping what each sends
+     * back ([onCookies]). The address it ends on, or null when it couldn't be opened.
+     */
+    suspend fun renew(url: String): String? =
+        try {
+            fetch(url, MAX_RENEW_REDIRECTS).url
+        } catch (_: FetchException) {
+            null
+        }
+
+    private suspend fun fetch(
+        url: String,
+        maxRedirects: Int,
+    ): Fetched =
         withContext(Dispatchers.IO) {
             var current = FeedDiscovery.normalizeUrl(url) ?: throw FetchException(FetchError.NotFound)
-            repeat(MAX_REDIRECTS + 1) {
+            repeat(maxRedirects + 1) {
                 val connection =
                     try {
                         URL(current).openConnection() as HttpURLConnection
@@ -93,6 +112,9 @@ class FeedFetcher(
 
     private companion object {
         const val MAX_REDIRECTS = 5
+
+        /** A sign-in goes to its service and back, often through a few more steps. */
+        const val MAX_RENEW_REDIRECTS = 10
         const val TIMEOUT_MS = 20_000
         const val MAX_BYTES = 10 * 1024 * 1024
         const val ACCEPT =

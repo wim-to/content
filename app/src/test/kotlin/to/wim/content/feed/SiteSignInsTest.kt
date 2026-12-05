@@ -53,4 +53,40 @@ class SiteSignInsTest {
         // Never for a site not signed in to, whatever the browser has.
         assertNull(SiteSignIns.cookieFor("https://example.com/1", all) { "a=1" })
     }
+
+    @Test
+    fun `remembers where signing in left the site and came back`() {
+        val visited =
+            listOf(
+                "https://www.standaard.be/cnt/dmf1",
+                "https://www.standaard.be/auth/login?return=%2Fcnt%2Fdmf1",
+                "https://login.mediahuis.be/authorize?client_id=ds",
+                "https://login.mediahuis.be/login",
+                "https://www.standaard.be/auth/callback?code=1",
+                "https://www.standaard.be/cnt/dmf1",
+            )
+        assertEquals(
+            SignInRenewal("https://www.standaard.be/auth/login?return=%2Fcnt%2Fdmf1", listOf("login.mediahuis.be")),
+            SiteSignIns.renewalOf("standaard.be", visited),
+        )
+        // Never left, or left and never came back: nothing to renew with.
+        assertNull(SiteSignIns.renewalOf("standaard.be", visited.take(2)))
+        assertNull(SiteSignIns.renewalOf("standaard.be", visited.take(4)))
+        // The last round trip counts.
+        val again = visited + listOf("https://www.standaard.be/auth/login?x=2", "https://id.example.net/a", "https://standaard.be/back")
+        assertEquals(SignInRenewal("https://www.standaard.be/auth/login?x=2", listOf("id.example.net")), SiteSignIns.renewalOf("standaard.be", again))
+    }
+
+    @Test
+    fun `the sign-in service gets only its own cookies from the sign-in browser, never the site's`() {
+        val signIn = standaard.copy(renewUrl = "https://www.standaard.be/auth/login", hosts = listOf("login.mediahuis.be"))
+        val browser = mapOf("https://login.mediahuis.be/authorize" to "idp=1")
+        assertEquals("idp=1", SiteSignIns.cookieFor("https://login.mediahuis.be/authorize", listOf(signIn)) { browser[it] })
+        assertNull(SiteSignIns.cookieFor("https://login.mediahuis.be/other", listOf(signIn)) { browser[it] })
+        assertNull(SiteSignIns.cookieFor("http://login.mediahuis.be/authorize", listOf(signIn)) { browser[it] })
+        assertNull(SiteSignIns.cookieFor("https://mediahuis.be/authorize", listOf(signIn)) { "x=1" })
+        // Only sign-ins on the site itself count as signed in.
+        assertNull(SiteSignIns.forUrl("https://login.mediahuis.be/authorize", listOf(signIn)))
+        assertEquals(listOf(signIn), SiteSignIns.decode(SiteSignIns.encode(listOf(signIn))))
+    }
 }
