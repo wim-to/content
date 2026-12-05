@@ -129,7 +129,7 @@
     <string name="reader_full_failed">No se pudo cargar el artículo completo. Se muestra el texto del feed.</string>
     <string name="reader_full_failed_signed_in">No se pudo cargar el artículo completo. Se muestra el texto del feed. Si la sesión del sitio ha caducado, vuelve a iniciarla.</string>
     <string name="reader_always_website_title">Abrir siempre el sitio web</string>
-    <string name="reader_always_website_summary">Los artículos guardados siguen abriéndose en el lector.</string>
+    <string name="reader_always_website_summary">Los artículos guardados siguen abriéndose en el lector</string>
     <string name="reader_full_articles_title">Cargar artículos completos</string>
     <string name="reader_full_articles_summary">Si un feed solo tiene un resumen, traer el artículo entero del sitio web</string>
     <string name="reader_show_images_title">Mostrar imágenes</string>
