@@ -4,7 +4,7 @@ import { InstapaperSync } from "../src/lib/instapaperSync";
 import { addToReadingList, changeItem, itemOf, joinDuplicateItems, looseKeyOfLink, setLiked, setReadingState, setTags, type Item } from "../src/lib/items";
 import { emptyLibrary, type Library } from "../src/lib/library";
 import { markNewsletterRead } from "../src/lib/newsletters";
-import { emptyServiceSyncState, importService, rekeyed, ServiceSyncError, syncService, type RemoteChanges, type RemoteEntry, type SavedSyncService, type ServiceSyncState } from "../src/lib/serviceSync";
+import { emptyServiceSyncState, importService, rekeyed, resendText, ServiceSyncError, syncService, type RemoteChanges, type RemoteEntry, type SavedSyncService, type ServiceSyncState } from "../src/lib/serviceSync";
 
 /** A service in memory: what it has, a cursor per change, and calls that can fail. */
 class FakeService implements SavedSyncService {
@@ -65,6 +65,12 @@ class FakeService implements SavedSyncService {
     const entry = { ...want, remoteId: have.remoteId };
     this.put(entry);
     return entry;
+  }
+
+  async replaceContent(have: RemoteEntry, content: string): Promise<RemoteEntry> {
+    this.call(`replace ${have.url}`);
+    this.contents.set(have.url, content);
+    return this.entries.get(have.remoteId)!;
   }
 
   async remove(id: string): Promise<void> {
@@ -149,6 +155,24 @@ describe("Saved and a service (serviceSync.ts)", () => {
     const plain = new FakeService();
     await syncService(plain, emptyServiceSyncState, (change) => (lib = change(lib)), now, {}, new Set(), () => Promise.reject(new Error("not asked")));
     expect(plain.contents.has("https://b.example/new")).toBe(true);
+  });
+
+  it("sends a fuller text again to a service that takes texts and has the article (#468)", async () => {
+    const service = new FakeService();
+    service.content = true;
+    let lib = addToReadingList(emptyLibrary(), "https://b.example/paywalled", "Paywalled", 10)[0];
+    const { state } = await syncService(service, emptyServiceSyncState, (change) => (lib = change(lib)), 20, {}, new Set(), async () => "<p>Preview</p>");
+    const next = await resendText(service, state, "b.example/paywalled", "<p>Whole article</p>");
+    expect(service.contents.get("https://b.example/paywalled")).toBe("<p>Whole article</p>");
+    expect(next?.rows["b.example/paywalled"].remoteId).toBe(state.rows["b.example/paywalled"].remoteId);
+    // Not there yet: it gets the text when it is added. A service without texts gets nothing.
+    expect(await resendText(service, state, "b.example/other", "<p>Text</p>")).toBeNull();
+    const plain = new FakeService();
+    expect(await resendText(plain, state, "b.example/paywalled", "<p>Text</p>")).toBeNull();
+    expect(plain.calls).toEqual([]);
+    // A failed call changes nothing; a later fuller text tries again.
+    service.failAfter = 0;
+    expect(await resendText(service, state, "b.example/paywalled", "<p>Text</p>")).toBeNull();
   });
 
   it("merges three ways: a change on each side to other fields both stay; the same field, the later change", async () => {

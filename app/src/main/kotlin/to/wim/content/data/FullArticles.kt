@@ -92,8 +92,16 @@ class FullArticles(
             } catch (_: FetchException) {
                 null
             }
-        // A site's sign-in runs out while its sign-in service still knows you: renewed, the article loads.
-        val html = attempt() ?: (if (withSignIn && renew(link)) attempt() else null) ?: return FullArticle.Failed
+        // A site's sign-in runs out while its sign-in service still knows you: renewed, the article
+        // loads. Some sites then show their preview instead of nothing (#467): renewed too, and the
+        // fuller of the two kept.
+        val first = attempt()
+        val html =
+            when {
+                first == null -> if (withSignIn && renew(link)) attempt() else null
+                withSignIn && needsFullText(first) && renew(link) -> attempt()?.takeIf { SharedText.isFuller(it, first) } ?: first
+                else -> first
+            } ?: return FullArticle.Failed
         val file = File(cacheDir, name(link, withSignIn))
         withContext(Dispatchers.IO) {
             try {

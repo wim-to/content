@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveText } from "../src/lib/sharedText";
+import { isFuller, resolveText, upgradeText } from "../src/lib/sharedText";
 
 function account() {
   const texts = new Map<string, string>();
@@ -46,5 +46,44 @@ describe("one text per saved article (sharedText.ts)", () => {
     expect(await a.open("z", "<p>Feed only</p>", false)).toBe("<p>Feed only</p>");
     expect(await a.open("w", null)).toBeNull();
     expect(a.texts.size).toBe(0);
+  });
+});
+
+describe("upgradeText", () => {
+  const whole = `<p>${"The whole article, loaded with the sign-in. ".repeat(20)}</p>`;
+  const preview = "<p>The first lines, then a paywall.</p>";
+
+  it("replaces a preview with the whole article loaded with the user's sign-ins, never the other way round (#467, #468)", async () => {
+    const texts = new Map<string, string>([["a", preview]]);
+    let offline = false;
+    const upgrade = (key: string, own: string) =>
+      upgradeText(
+        own,
+        async () => {
+          if (offline) throw new Error("offline");
+          return texts.get(key) ?? null;
+        },
+        async (html) => {
+          texts.set(key, html);
+          return true;
+        },
+      );
+    expect(await upgrade("a", whole)).toBe(true);
+    expect(texts.get("a")).toBe(whole);
+    expect(await upgrade("a", preview)).toBe(false);
+    expect(await upgrade("a", whole.replace(/article/g, "story"))).toBe(false);
+    expect(texts.get("a")).toBe(whole);
+    expect(await upgrade("b", "<p>Short</p>")).toBe(true);
+    offline = true;
+    texts.set("c", preview);
+    expect(await upgrade("c", whole)).toBe(false);
+    expect(texts.get("c")).toBe(preview);
+  });
+
+  it("counts clearly more text as fuller, not more markup", () => {
+    expect(isFuller("<p>x</p>", null)).toBe(true);
+    expect(isFuller(whole, preview)).toBe(true);
+    expect(isFuller(`<div class="${"x".repeat(5000)}">Short</div>`, "<p>Preview text</p>")).toBe(false);
+    expect(isFuller(`<p>${"word ".repeat(110)}</p>`, `<p>${"word ".repeat(100)}</p>`)).toBe(false);
   });
 });

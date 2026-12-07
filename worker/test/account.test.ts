@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Account, AccountData, MAX_DEVICES, MAX_KEY_LENGTH, MAX_ROW_BYTES, MAX_ROWS, MAX_TEXT_BYTES, accountIdOf, addDeviceKey, documentText, itemChanges, knownVersionOf, sinceOf, type ItemsPage, type ItemsWritten, type Storage } from "../src/account";
+import { Account, AccountData, MAX_DEVICES, MAX_KEY_LENGTH, MAX_ROW_BYTES, MAX_ROWS, MAX_TEXT_BYTES, accountIdOf, addDeviceKey, documentText, isFuller, itemChanges, knownVersionOf, sinceOf, type ItemsPage, type ItemsWritten, type Storage } from "../src/account";
 import { handle, type Env } from "../src/index";
 import { TOKEN_URL } from "../src/instapaper";
 
@@ -200,6 +200,37 @@ describe("/account/texts", () => {
     response = await call(env, "GET", `/account/texts?key=${encodeURIComponent(key)}`, laptop);
     expect(response.headers.get("Access-Control-Allow-Origin")).toBe(APP);
     expect(await response.json()).toEqual({ html: "<p>From the phone</p>" });
+  });
+
+  it("lets a device with a site's sign-in replace a preview with the whole article, never with less", async () => {
+    const { env } = accounts();
+    const web = await signIn(env);
+    const phone = await signIn(env);
+    const key = "example.com/paywalled";
+    const preview = "<p>The first lines, then a paywall.</p>";
+    const whole = `<p>${"The whole article, loaded with the sign-in. ".repeat(20)}</p>`;
+    await call(env, "POST", "/account/texts", web, { key, html: preview });
+    // Without replace, the first text still wins.
+    let response = await call(env, "POST", "/account/texts", phone, { key, html: whole });
+    expect(await response.json()).toEqual({ html: preview });
+    response = await call(env, "POST", "/account/texts", phone, { key, html: whole, replace: true });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ html: whole });
+    // A preview again (a sign-in that ran out) doesn't replace the whole article.
+    response = await call(env, "POST", "/account/texts", web, { key, html: preview, replace: true });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ html: whole });
+    expect(await (await call(env, "GET", `/account/texts?key=${encodeURIComponent(key)}`, web)).json()).toEqual({ html: whole });
+  });
+
+  it("counts a text as fuller only with clearly more text in it", () => {
+    const words = (n: number) => `<p>${"word ".repeat(n)}</p>`;
+    expect(isFuller(words(10), null)).toBe(true);
+    expect(isFuller(words(400), words(50))).toBe(true);
+    // A little more (another extraction of the same page) is not fuller.
+    expect(isFuller(words(110), words(100))).toBe(false);
+    // Markup doesn't count, only text.
+    expect(isFuller(`<div class="${"x".repeat(5000)}">short</div>`, words(10))).toBe(false);
   });
 
   it("keeps texts per account, and refuses what isn't a text", async () => {

@@ -2,7 +2,9 @@ package to.wim.content.data
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SharedTextTest {
@@ -66,5 +68,51 @@ class SharedTextTest {
         assertNull(account["d"])
         assertNull(open("e", page = null))
         assertNull(account["e"])
+    }
+
+    private val whole = "<p>" + "The whole article, loaded with the sign-in. ".repeat(20) + "</p>"
+
+    private fun upgrade(
+        key: String,
+        own: String,
+    ): Boolean =
+        runBlocking {
+            SharedText.upgrade(
+                own,
+                stored = {
+                    if (offline) error("offline")
+                    account[key]
+                },
+                replace = { html ->
+                    account[key] = html
+                    true
+                },
+            )
+        }
+
+    @Test
+    fun `the whole article loaded with a sign-in replaces a preview, never the other way round`() {
+        account["a"] = "<p>The first lines, then a paywall.</p>"
+        assertTrue(upgrade("a", whole))
+        assertEquals(whole, account["a"])
+        // A preview again (the sign-in ran out) or the same article extracted again: nothing changes.
+        assertFalse(upgrade("a", "<p>The first lines, then a paywall.</p>"))
+        assertFalse(upgrade("a", whole.replace("article", "story")))
+        assertEquals(whole, account["a"])
+        // Nothing stored yet: stored now.
+        assertTrue(upgrade("b", "<p>Short</p>"))
+        // Offline: nothing is replaced.
+        offline = true
+        account["c"] = "<p>Preview</p>"
+        assertFalse(upgrade("c", whole))
+        assertEquals("<p>Preview</p>", account["c"])
+    }
+
+    @Test
+    fun `fuller means clearly more text, not more markup`() {
+        assertTrue(SharedText.isFuller("<p>x</p>", null))
+        assertTrue(SharedText.isFuller(whole, "<p>Preview</p>"))
+        assertFalse(SharedText.isFuller("<div class=\"${"x".repeat(5000)}\">Short</div>", "<p>Preview text</p>"))
+        assertFalse(SharedText.isFuller("<p>${"word ".repeat(110)}</p>", "<p>${"word ".repeat(100)}</p>"))
     }
 }

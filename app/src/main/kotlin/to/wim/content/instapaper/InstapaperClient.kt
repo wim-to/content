@@ -22,16 +22,22 @@ class InstapaperClient(
         limit: Int,
     ): InstapaperPage = parsePage(call("GET", listPath(view, offset, limit)))
 
-    /** Saves [url]; with [content], Content's HTML for it, which Instapaper shows instead of fetching the page (#247). */
+    /**
+     * Saves [url]; with [content], Content's HTML for it, which Instapaper shows instead of fetching
+     * the page (#247). Saving one Instapaper already has updates it with what is sent (its text,
+     * #468) and brings it to the top of its list; [archived] then keeps it where it is.
+     */
     suspend fun save(
         url: String,
         title: String?,
         content: String? = null,
+        archived: Boolean? = null,
     ): InstapaperBookmark? {
         val body = buildMap<String, Any?> {
             put("url", url)
             if (!title.isNullOrBlank()) put("title", title)
             if (!content.isNullOrBlank()) put("content", content)
+            if (archived != null) put("archived", archived)
         }
         return parseBookmark(runCatching { Json.parse(call("POST", "/bookmarks", Json.write(body))) }.getOrNull())
     }

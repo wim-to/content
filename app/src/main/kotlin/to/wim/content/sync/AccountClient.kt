@@ -115,6 +115,19 @@ class AccountClient(
         return call(request("/account/texts").post(body).build()) { _, answer -> htmlFrom(answer) }
     }
 
+    /**
+     * Replaces item [key]'s stored text with [html], loaded with a site's sign-in (#467, #468), when
+     * it has clearly more text than the stored one (the feed loader decides, as `SharedText.isFuller`
+     * does); true when it did, or when the item had none yet.
+     */
+    suspend fun replaceText(
+        key: String,
+        html: String,
+    ): Boolean {
+        val body = Json.write(linkedMapOf("key" to key, "html" to html, "replace" to true)).toRequestBody(JSON_TYPE)
+        return call(request("/account/texts").post(body).build()) { code, _ -> code == 201 }
+    }
+
     /** The name on [email]'s Gravatar profile (#234), which the feed loader looks up; "" when there is none. */
     suspend fun profileName(email: String): String {
         val body = Json.write(mapOf("email" to email.trim())).toRequestBody(JSON_TYPE)

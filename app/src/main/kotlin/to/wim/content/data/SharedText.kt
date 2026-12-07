@@ -24,4 +24,40 @@ object SharedText {
         if (!saved) return own
         return runCatching { store(own) }.getOrNull() ?: own
     }
+
+    /**
+     * After this device loaded a saved article with a site's sign-in ([own], #467, #468): when it
+     * has clearly more text than the account's ([stored]: a paywall's preview another device or an
+     * expired sign-in stored), it replaces that one ([replace], true when the account took it), so
+     * every device and Instapaper get the whole article. False when nothing changed, also offline.
+     */
+    suspend fun upgrade(
+        own: String,
+        stored: suspend () -> String?,
+        replace: suspend (String) -> Boolean,
+    ): Boolean {
+        val known = runCatching { stored() }.getOrElse { return false }
+        if (!isFuller(own, known)) return false
+        return runCatching { replace(own) }.getOrDefault(false)
+    }
+
+    /**
+     * Whether [html] has clearly more text than [stored]: at least a fifth more, and 200 characters
+     * (another extraction of the same page differs a little). The feed loader keeps to the same
+     * rule (worker/src/account.ts), so no device swaps a text for a shorter one.
+     */
+    fun isFuller(
+        html: String,
+        stored: String?,
+    ): Boolean {
+        if (stored == null) return true
+        fun plain(text: String) = text.replace(TAGS, " ").replace(ENTITIES, " ").replace(SPACES, " ").trim().length
+        return plain(html) >= plain(stored) * FULLER + FULLER_MIN
+    }
+
+    private const val FULLER = 1.2
+    private const val FULLER_MIN = 200
+    private val TAGS = Regex("<[^>]*>")
+    private val ENTITIES = Regex("&[#a-zA-Z0-9]+;")
+    private val SPACES = Regex("\\s+")
 }

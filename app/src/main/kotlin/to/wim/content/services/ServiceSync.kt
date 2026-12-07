@@ -202,6 +202,29 @@ object ServiceSync {
         return state.copy(rows = moved(state.rows), highlights = moved(state.highlights))
     }
 
+    /**
+     * Sends a service that takes texts ([ServiceFeature.Content]) the new text of an article it has
+     * (#468): the whole article, loaded with a site's sign-in after a preview went there. The state
+     * with what the service has now, or null when there was nothing to send it to or it failed (the
+     * next fuller text tries again).
+     */
+    suspend fun resendText(
+        service: ReadingListService,
+        state: ServiceState,
+        key: String,
+        content: String,
+    ): ServiceState? {
+        if (ServiceFeature.Content !in service.features) return null
+        val have = state.rows[key]?.takeIf { it.linked } ?: return null
+        val now =
+            try {
+                service.replaceContent(have, content)
+            } catch (_: ServiceException) {
+                return null
+            }
+        return state.copy(rows = state.rows + (key to now.copy(linked = true)))
+    }
+
     /** A saved item as a service entry (the core only; its note when the service keeps notes). */
     fun entryOf(
         item: Item,

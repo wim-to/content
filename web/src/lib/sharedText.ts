@@ -26,3 +26,32 @@ export async function resolveText(
   if (own === null || !saved) return own;
   return (await store(own).catch(() => null)) ?? own;
 }
+
+/**
+ * After this browser loaded a saved article with the user's own sign-ins (the extension, #467,
+ * #468): when `own` has clearly more text than the account's (a paywall's preview another device
+ * stored), it replaces that one (`replace`, true when the account took it), so every device and
+ * Instapaper get the whole article. False when nothing changed, also offline. As the Android app's
+ * `SharedText.upgrade`.
+ */
+export async function upgradeText(own: string, stored: () => Promise<string | null>, replace: (html: string) => Promise<boolean>): Promise<boolean> {
+  let known: string | null;
+  try {
+    known = await stored();
+  } catch {
+    return false;
+  }
+  if (!isFuller(own, known)) return false;
+  return replace(own).catch(() => false);
+}
+
+/**
+ * Whether `html` has clearly more text than `stored`: at least a fifth more, and 200 characters
+ * (another extraction of the same page differs a little). The feed loader keeps to the same rule
+ * (worker/src/account.ts), so no device swaps a text for a shorter one.
+ */
+export function isFuller(html: string, stored: string | null): boolean {
+  if (stored === null) return true;
+  const plain = (text: string) => text.replace(/<[^>]*>/g, " ").replace(/&[#a-zA-Z0-9]+;/g, " ").replace(/\s+/g, " ").trim().length;
+  return plain(html) >= plain(stored) * 1.2 + 200;
+}

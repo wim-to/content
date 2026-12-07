@@ -215,6 +215,25 @@ class ServiceManager(
     }
 
     /**
+     * Sends the services that have saved item [key] its new text, [content] (#468): the whole
+     * article, which replaced a preview in the account. One that doesn't have it yet gets that text
+     * when it is added.
+     */
+    suspend fun resendText(
+        key: String,
+        content: String,
+    ) {
+        for ((id, service) in services) {
+            lock.withLock {
+                if (services[id] !== service) return@withLock
+                val state = library.serviceState(id)
+                val next = ServiceSync.resendText(service, state, key, content) ?: return@withLock
+                library.saveServiceState(id, state, next)
+            }
+        }
+    }
+
+    /**
      * The answer to the question asked when [id] was connected (#251): bring in everything it has
      * now ([everything]), or nothing. Either way, from then on everything in Saved syncs both ways.
      */

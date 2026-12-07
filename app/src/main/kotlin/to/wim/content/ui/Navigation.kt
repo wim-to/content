@@ -1131,6 +1131,9 @@ fun RssReaderNavigation(
                                     if (html != null) {
                                         // Kept with the item, so its reading time is known.
                                         item?.let { repository.putText(it.key, ReadingLists.EXTRACTED, html) }
+                                        // Loaded with the sign-in: the whole article replaces a preview stored before,
+                                        // in the account and in Instapaper (#467, #468).
+                                        if (item?.readingList != null && signedIn != null) app.appScope.launch { app.upgradeText(item.key, html) }
                                         FullTextState.Shown(html)
                                     } else {
                                         FullTextState.Failed

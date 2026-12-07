@@ -89,6 +89,12 @@ export function ArticleView({
       );
       if (html) void keep(link, html);
       if (!cancelled) setFull({ link, html });
+      // With the extension: the whole article, loaded with the user's sign-ins, replaces a preview (#467, #468).
+      const better = savedKey ? await app.upgradeWithSignIns(savedKey, link) : null;
+      if (better) {
+        void keep(link, better);
+        if (!cancelled) setFull({ link, html: better });
+      }
     })().catch((e) => !cancelled && setFull({ link, html: null, blocked: e instanceof FetchError && e.kind === "blocked" }));
     return () => {
       cancelled = true;

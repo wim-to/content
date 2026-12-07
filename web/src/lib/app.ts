@@ -27,15 +27,16 @@ import { inboxUnreadKeys, markInboxAllRead, markInboxRead, markInboxUnread, remo
 import { markNewsletterRead, markNewslettersRead, undoMarkNewslettersRead, unreadNewsletterKeys } from "./newsletters";
 import { applyChoice, saveNew, undoSave, type SaveChoice } from "./saveChoice";
 import * as Saved from "./saved";
-import { emptyServiceSyncState, importService, rekeyed, syncService, type ServiceSyncState } from "./serviceSync";
+import { emptyServiceSyncState, importService, rekeyed, resendText, syncService, type ServiceSyncState } from "./serviceSync";
 import type { ServiceImport } from "./serviceImport";
 import { changesBetween, loadItemSyncState, loadLibrary, writeItemSyncState, writeLibrary } from "./libraryStore";
 import { emptyItemSyncState, syncItems } from "./syncRows";
 import { takeInShared, type InboxMessage, type Received, type SharedArticle } from "./sharing";
 import * as L from "./library";
 import { importOpml, parseOpml, writeOpml } from "./opml";
-import { fetchViaProxy, FetchError } from "./proxy";
-import { resolveText } from "./sharedText";
+import { decodeText, fetchViaProxy, FetchError } from "./proxy";
+import { extensionPresent, fetchViaExtension } from "./extension";
+import { resolveText, upgradeText } from "./sharedText";
 import { cached, forgetAll as forgetFullArticles } from "./fullArticleStore";
 import { extractArticle } from "./fullArticle";
 import { defaultReaderStyle, readerStyleOf, type ReaderStyle } from "./readerStyle";
@@ -956,6 +957,45 @@ class AppStore {
     return account ? new AccountClient(account).storeText(key, html) : null;
   };
 
+  /** Replaces saved item `key`'s text with a fuller one loaded with the user's sign-ins (#467, #468); true when the account took it. */
+  replaceText = async (key: string, html: string): Promise<boolean> => {
+    const account = this.accountKey();
+    return account ? new AccountClient(account).replaceText(key, html) : false;
+  };
+
+  /** The saved items whose text was loaded with the user's sign-ins on this visit: once each. */
+  private upgraded = new Set<string>();
+
+  /**
+   * A saved article loaded through the extension, with the user's own sign-ins (#467, #468): when its
+   * text has clearly more than the account's (a paywall's preview stored before), it replaces that one
+   * and goes to Instapaper again, as on Android with a site signed in to. The new text, or null when
+   * nothing changed. Once per article and visit; nothing without the extension.
+   */
+  upgradeWithSignIns = async (key: string, url: string): Promise<string | null> => {
+    if (!extensionPresent() || instapaperBookmarkId(url) !== null || this.upgraded.has(key)) return null;
+    this.upgraded.add(key);
+    let own: string | null;
+    try {
+      const page = await fetchViaExtension(url);
+      own = extractArticle(decodeText(page.bytes, page.contentType), page.url);
+    } catch {
+      return null;
+    }
+    if (!own || !(await upgradeText(own, () => this.storedText(key), (html) => this.replaceText(key, html)))) return null;
+    await this.resendInstapaperText(key, own);
+    return own;
+  };
+
+  /** Sends Instapaper the new text of an article it has (#468), after a sync that is running. */
+  private async resendInstapaperText(key: string, content: string): Promise<void> {
+    const session = this.state.instapaper;
+    if (!session) return;
+    await this.instapaperSyncing?.catch(() => undefined);
+    const next = await resendText(new InstapaperSync(new InstapaperApi(session.token)), await this.instapaperState(), key, content);
+    if (next && this.state.instapaper?.token === session.token) await save(INSTAPAPER_SYNC_KEY, next).catch(() => undefined);
+  }
+
   /** Disconnects Instapaper in this browser, and through the account on its other devices; the Content account stays signed in (#166). */
   async disconnectInstapaper() {
     await this.forgetInstapaper();
@@ -1040,6 +1080,8 @@ class AppStore {
       return item ? tagWithFeedTopic(out, item.key) : out;
     });
     if (withSheet) this.set({ sheet: key ? { kind: "justSaved", key } : null });
+    // With the extension (#467): the whole article, loaded with the user's sign-ins, for every device and Instapaper.
+    if (key) void this.upgradeWithSignIns(key, url);
     return key ? { key, before: this.savedBefore } : null;
   };
 

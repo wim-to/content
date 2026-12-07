@@ -213,6 +213,12 @@ class SyncManager(
         html: String,
     ): String? = accountKey()?.let { AccountClient(http, it).storeText(key, html) }
 
+    /** Replaces saved item [key]'s text with a fuller one loaded with a site's sign-in (#467, #468); true when the account took it. */
+    suspend fun replaceText(
+        key: String,
+        html: String,
+    ): Boolean = accountKey()?.let { AccountClient(http, it).replaceText(key, html) } ?: false
+
     /** Signs out of the account on the server (this device only), then here. Instapaper stays connected (#166). */
     suspend fun signOut() {
         accountKey()?.let { key -> runCatching { AccountClient(http, key).signOut() } }

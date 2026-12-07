@@ -114,6 +114,20 @@ export class InstapaperSync implements SavedSyncService, HighlightService {
     });
   }
 
+  /**
+   * Instapaper has no call to change a bookmark's text, but saving its address again with the text
+   * updates the one it has (its highlights, tags and progress stay) and brings it to the top of its
+   * list (#468). Archived stays archived.
+   */
+  replaceContent(have: RemoteEntry, content: string): Promise<RemoteEntry> {
+    return guarded(async () => {
+      const named = have.title && have.title !== have.url ? have.title : undefined;
+      const saved = await this.api.save(have.url, named, content, have.archived);
+      if (!saved?.id) throw new ServiceSyncError("refused");
+      if (have.archived && !saved.archived) await this.api.move(saved.id, "archive");
+      return { ...this.entryOf({ ...saved, archived: have.archived }), folder: have.folder };
+    });
+  }
 
   update(have: RemoteEntry, want: RemoteEntry): Promise<RemoteEntry> {
     return guarded(async () => {

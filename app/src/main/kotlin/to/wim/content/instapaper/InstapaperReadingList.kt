@@ -114,6 +114,22 @@ class InstapaperReadingList(
         }
 
 
+    /**
+     * Instapaper has no call to change a bookmark's text, but saving its address again with the
+     * text updates the one it has (its highlights, tags and progress stay) and brings it to the top
+     * of its list (#468). Archived stays archived.
+     */
+    override suspend fun replaceContent(
+        have: RemoteEntry,
+        content: String,
+    ): RemoteEntry =
+        guarded {
+            val named = have.title.takeIf { it.isNotBlank() && it != have.url }
+            val saved = client.save(have.url, named, content, archived = have.archived) ?: throw ServiceException(ServiceProblem.Refused)
+            if (have.archived && !saved.archived) client.move(saved.id, "archive")
+            entryOf(saved.copy(archived = have.archived)).copy(folder = have.folder, note = have.note, extra = have.extra)
+        }
+
     override suspend fun update(
         have: RemoteEntry,
         want: RemoteEntry,

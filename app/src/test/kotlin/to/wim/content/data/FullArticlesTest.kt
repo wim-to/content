@@ -177,4 +177,43 @@ class FullArticlesTest {
         assertEquals(FullArticle.Failed, runBlocking { page(true).load(link) })
         assertEquals(1, renewals)
     }
+
+    @Test
+    fun `a preview loaded with a sign-in that ran out is renewed, and the whole article kept (#467)`() {
+        var fresh = false
+        var renewals = 0
+        val whole = "<p>" + "The whole article, loaded with the sign-in. ".repeat(60) + "</p>"
+        val articles =
+            FullArticles(
+                folder.newFolder(),
+                fetch = { url -> Fetched(url, "<article>${if (fresh) whole else "<p>Preview</p>"}</article>".toByteArray(), signedIn = true) },
+                extract = { html, _ -> html.substringAfter("<article>", "").substringBefore("</article>").ifEmpty { null } },
+                signedIn = { true },
+                renew = {
+                    renewals++
+                    fresh = true
+                    true
+                },
+            )
+        assertEquals(FullArticle.Loaded(whole), runBlocking { articles.load(link) })
+        assertEquals(1, renewals)
+    }
+
+    @Test
+    fun `a short article stays as it is when renewing brings nothing more`() {
+        var renewals = 0
+        val articles =
+            FullArticles(
+                folder.newFolder(),
+                fetch = { url -> Fetched(url, "<article><p>A short note</p></article>".toByteArray(), signedIn = true) },
+                extract = { html, _ -> html.substringAfter("<article>", "").substringBefore("</article>").ifEmpty { null } },
+                signedIn = { true },
+                renew = {
+                    renewals++
+                    true
+                },
+            )
+        assertEquals(FullArticle.Loaded("<p>A short note</p>"), runBlocking { articles.load(link) })
+        assertEquals(1, renewals)
+    }
 }

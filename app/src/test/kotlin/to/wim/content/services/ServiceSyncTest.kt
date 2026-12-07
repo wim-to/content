@@ -90,6 +90,15 @@ class ServiceSyncTest {
             return entry
         }
 
+        override suspend fun replaceContent(
+            have: RemoteEntry,
+            content: String,
+        ): RemoteEntry {
+            call("replace ${have.url}")
+            contents[have.url] = content
+            return entries.getValue(have.remoteId)
+        }
+
         override suspend fun update(
             have: RemoteEntry,
             want: RemoteEntry,
@@ -259,6 +268,24 @@ class ServiceSyncTest {
         }
         assertNull(plain.contents["https://b.example/new"])
         assertTrue("https://b.example/new" in plain.contents)
+    }
+
+    @Test
+    fun `a fuller text goes again to a service that takes texts and has the article (#468)`() {
+        val texts = FakeService(features = setOf(ServiceFeature.Content))
+        var lib = Library().addToReadingList("https://b.example/paywalled", "Paywalled", 10).first
+        val state = runBlocking { ServiceSync.run(texts, ServiceState(), textOf = { "<p>Preview</p>" }, now = 20) { change -> change(lib).also { lib = it } } }.state
+        val next = runBlocking { ServiceSync.resendText(texts, state, "b.example/paywalled", "<p>Whole article</p>") }
+        assertEquals("<p>Whole article</p>", texts.contents["https://b.example/paywalled"])
+        assertEquals(state.rows["b.example/paywalled"]!!.remoteId, next!!.rows["b.example/paywalled"]!!.remoteId)
+        // Not there yet: it gets the text when it is added. A service without texts gets nothing.
+        assertNull(runBlocking { ServiceSync.resendText(texts, state, "b.example/other", "<p>Text</p>") })
+        val plain = FakeService()
+        assertNull(runBlocking { ServiceSync.resendText(plain, state, "b.example/paywalled", "<p>Text</p>") })
+        assertTrue(plain.calls.isEmpty())
+        // A failed call changes nothing; a later fuller text tries again.
+        texts.failAfter = 0
+        assertNull(runBlocking { ServiceSync.resendText(texts, state, "b.example/paywalled", "<p>Text</p>") })
     }
 
     @Test

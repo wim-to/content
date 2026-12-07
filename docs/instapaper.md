@@ -48,7 +48,11 @@ Sync now. Never in the background.
   highlights find the same passages. Only for articles saved in the last week (`CONTENT_DAYS`), so
   connecting doesn't load the whole backlog; older ones, and any whose page can't be read, go as a
   link and Instapaper fetches the page itself, as before. Should Instapaper refuse the text (too large,
-  say), the link alone is sent. Only on creation: an article already in Instapaper keeps its text there.
+  say), the link alone is sent. An article already in Instapaper keeps its text there, except when a
+  device later loads it with a site's sign-in and gets clearly more text than the preview that was
+  sent (#468): that text replaces the stored one and is sent again by saving the same address with
+  `content` (Instapaper's API has no other way to change a text; the article keeps its highlights,
+  tags, progress and archive, and moves to the top of Instapaper's list).
   Instapaper drops a heading at the top of that text as the title, so an intro a site marks up as a
   heading (De Standaard) becomes a bold paragraph in the extractor, for both apps (#364).
   The web app does the same through the feed loader, which allows up to 1 MiB for saving a bookmark

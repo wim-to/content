@@ -50,7 +50,7 @@ small storage: the device keys, one sync document and the item rows (`docs/sync.
 | `PUT /account/sync` | `{"baseVersion": n, "data": {...}}`: saved as version n + 1, or `409` with the current version and document when another device saved first |
 | `GET /account/items?since=n` | The item rows changed after items version n: `{"version": m, "rows": [{"key", "version", "data"}], "more": bool}`, at most 500 rows per page; ask again with `since=m` while `more` |
 | `GET /account/texts?key=…` | The stored text of a saved item (`{"html"}`), or `404` when none is stored |
-| `POST /account/texts` | `{"key", "html"}` (HTML up to 1 MB): stored when the item has no text yet (`201`); one already stored wins and comes back (`200`) |
+| `POST /account/texts` | `{"key", "html"}` (HTML up to 1 MB): stored when the item has no text yet (`201`); one already stored wins and comes back (`200`). With `"replace": true` (a device that loaded the article with a site's sign-in, #467, #468) it replaces the stored text when it has clearly more text (`isFuller`: a fifth more and 200 characters) (`201`) |
 | `POST /account/items` | `{"rows": [{"key", "baseVersion", "data"}]}` (at most 500): each row is saved when its stored version is still `baseVersion` (0 for new), all with one new items version; the others come back in `conflicts` with what is stored now: `{"version", "saved": [{"key", "version"}], "conflicts": [...], "refused": [key, ...]}`; `refused` names rows that are too large (key over 2,048 characters, data over 64 KB), which are not saved |
 | `GET /account/live?key=…` | A WebSocket that sends `{"version": n, "items": m}` whenever a device saves (and once right after connecting) |
 | `POST /account/share/check` | `{"email"}`: `{"exists"}`, whether that address has a Content account (#167) |
@@ -74,7 +74,9 @@ device shows the same text and highlights find their passage in it (`data/Shared
 extracts it and stores it; every other device takes that text and doesn't fetch the page at all,
 which also helps the web app with sites that block the feed loader. When two devices extract it
 at the same moment, the one stored first wins and both show it. Offline or signed out, a device
-shows its own extraction. Texts are compressed and encrypted like item rows (tied to their account
+shows its own extraction. A device that loads the article with a site's sign-in (a site signed in
+to on Android, the extension on the web) replaces a stored text that has clearly less in it, such as
+a paywall's preview, and Instapaper gets the new text too (#467, #468). Texts are compressed and encrypted like item rows (tied to their account
 and item), and are deleted with the rest of the account. A text that is no longer saved stays until
 the account is deleted (later: removed with its item).
 
