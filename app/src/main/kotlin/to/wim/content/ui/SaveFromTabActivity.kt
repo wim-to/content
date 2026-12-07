@@ -42,6 +42,7 @@ import to.wim.content.ui.reader.messageRes
 import to.wim.content.ui.reader.SheetKind
 import to.wim.content.ui.theme.RssReaderAppTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 /**
@@ -122,6 +123,9 @@ private fun SaveFromTab(
     var confirmation by remember { mutableStateOf<Confirmation?>(null) }
     // Sending is under way: the screen stays for its message.
     var sending by remember { mutableStateOf(false) }
+    // A site signed in to (#467): its whole article loads now, while Content is on screen, so a
+    // save keeps it for every device and Instapaper instead of a preview loaded later without the sign-in.
+    val prepared = remember(link.url) { app.appScope.async { if (app.signedInTo(link.url)) app.articleText(link.url) else null } }
 
     // The one save sheet (#143), for a new save: the link, its folder (or Archive), Like, tags and a note.
     if (sheetOpen) {
@@ -163,6 +167,10 @@ private fun SaveFromTab(
                                 if (new != null) updated.tagWithFeedFolder(new.key) else updated
                             }
                             item?.let { app.library.describe(it.key) }
+                        }
+                        // Saved before too: the whole article still replaces a preview.
+                        if (url == link.url) {
+                            app.appScope.launch { prepared.await()?.let { app.upgradeText(key, it) } }
                         }
                         Confirmation(resources.getString(R.string.saved_to, place), Article.keyOf(ReadingLists.ITEM_FEED, key))
                     } else {

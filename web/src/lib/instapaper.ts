@@ -235,9 +235,13 @@ export class InstapaperApi {
   }
 
   /** Saving an address the account already has doesn't duplicate it; Instapaper moves it back to the top. */
-  /** Saves `url`; with `content`, Content's HTML for it, which Instapaper shows instead of fetching the page (#247). */
-  save(url: string, title?: string, content?: string): Promise<Bookmark> {
-    return this.call("POST", "/bookmarks", { url, ...(title ? { title } : {}), ...(content ? { content } : {}) });
+  /**
+   * Saves `url`; with `content`, Content's HTML for it, which Instapaper shows instead of fetching the
+   * page (#247). Saving one Instapaper already has updates it with what is sent (its text, #468) and
+   * brings it to the top of its list; `archived` then keeps it where it is.
+   */
+  save(url: string, title?: string, content?: string, archived?: boolean): Promise<Bookmark> {
+    return this.call("POST", "/bookmarks", { url, ...(title ? { title } : {}), ...(content ? { content } : {}), ...(archived !== undefined ? { archived } : {}) });
   }
 
   /** To the archive, back to Unread ("home"), or into a folder. */

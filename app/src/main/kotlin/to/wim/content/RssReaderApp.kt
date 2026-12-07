@@ -132,6 +132,23 @@ class RssReaderApp :
         return instapaperText.load(token, bookmark, accountKey)
     }
 
+    /** Whether this device is signed in to the site of [url] (#180). */
+    suspend fun signedInTo(url: String): Boolean = SiteSignIns.forUrl(url, siteSignIns.loaded()) != null
+
+    /**
+     * Saved item [itemKey]'s text as this device loaded it with a site's sign-in ([own]): when it has
+     * clearly more than the account's (a paywall's preview another device or a sign-in that ran out
+     * stored, #467, #468), it replaces that one and goes to Instapaper again.
+     */
+    suspend fun upgradeText(
+        itemKey: String,
+        own: String,
+    ) {
+        if (SharedText.upgrade(own, stored = { sync.storedText(itemKey) }, replace = { sync.replaceText(itemKey, it) })) {
+            services.resendText(itemKey, own)
+        }
+    }
+
     val fullArticles: FullArticles by lazy {
         FullArticles(
             File(cacheDir, "articles"),

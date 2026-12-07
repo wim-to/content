@@ -151,6 +151,16 @@ interface ReadingListService {
         want: RemoteEntry,
     ): RemoteEntry
 
+    /**
+     * Gives an article the service already has ([have]) a new text, [content]: the whole article
+     * loaded with a site's sign-in after a preview was sent (#468). Only with [ServiceFeature.Content];
+     * returns the entry afterwards.
+     */
+    suspend fun replaceContent(
+        have: RemoteEntry,
+        content: String,
+    ): RemoteEntry = have
+
     /** Takes the article off the service's list. */
     suspend fun remove(remoteId: String)
 

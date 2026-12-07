@@ -2,6 +2,32 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-07: The whole article replaces a paywall's preview, everywhere (#467, #468)
+
+- A saved article's one stored text (docs/account.md) used to be whichever device extracted it
+  first. For a site you pay for, that was often the preview: the web app without the extension, a
+  phone whose sign-in had run out, or the page loaded before the share screen had read the sign-ins.
+  From then on every device and Instapaper showed the preview, even after signing in again.
+- Now a device that loads the article with the site's sign-in (Android: a site signed in to; the
+  web app: through the extension) replaces the stored text when its own has clearly more text: at
+  least a fifth more and 200 characters (`isFuller`, the same rule in both apps and in the feed
+  loader, which checks it again, so no device can swap a text for a shorter one). This happens when
+  the article is opened and right after saving it (Android's share menu and the custom tab's Save;
+  the extension's Save to Content).
+- Sharing to Content (Android) loads the article as soon as the save sheet opens, while Content is on
+  screen, so it is ready when Save is tapped.
+- Instapaper then gets the new text too. Its API has no call to change a bookmark's text, but saving
+  the same address again with `content` updates the bookmark it has (highlights, tags and progress
+  stay); `archived` is sent along so an archived one stays archived. It does move the article to the
+  top of Instapaper's list: accepted. Rejected: deleting and adding it again, which would lose its
+  highlights and progress there.
+- A full text that comes back short while signed in (a site that shows its preview instead of
+  nothing once its sign-in ran out) now also triggers the sign-in renewal of 2026-12-05, and the
+  fuller of the two is kept.
+- Not done: nothing happens in the background. A shared article is loaded while the share screen is
+  open; one saved elsewhere gets the whole text the next time it is opened on a device signed in to
+  the site.
+
 ## 2026-12-05: Material 3 Expressive, experimental APIs included
 
 - The owner's choice, for all of his Android apps: use the newest Material 3 Expressive components,

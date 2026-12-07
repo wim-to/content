@@ -164,6 +164,16 @@ export class AccountClient {
     return htmlOf(await response.json().catch(() => null));
   }
 
+  /**
+   * Replaces item `key`'s stored text with `html`, loaded with the user's own sign-ins (#467, #468),
+   * when it has clearly more text than the stored one (the feed loader decides, as `isFuller` does);
+   * true when it did, or when the item had none yet.
+   */
+  async replaceText(key: string, html: string): Promise<boolean> {
+    const response = await this.call("/account/texts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, html, replace: true }) });
+    return response.status === 201;
+  }
+
   /** Forgets this browser's key on the server. */
   async signOut(): Promise<void> {
     await this.call("/account/signout", { method: "POST" });

@@ -58,6 +58,8 @@ export interface SavedSyncService {
   add(url: string, title: string, tags: string[], archived: boolean, folder: string | null, content?: string | null): Promise<RemoteEntry>;
   update(have: RemoteEntry, want: RemoteEntry): Promise<RemoteEntry>;
   remove(remoteId: string): Promise<void>;
+  /** Gives an article it already has a new text (#468), with `content` only; returns the entry afterwards. */
+  replaceContent?(have: RemoteEntry, content: string): Promise<RemoteEntry>;
   /** Its folders by name, for choosing what to import. */
   folderNames(): Promise<string[]>;
 }
@@ -388,4 +390,21 @@ function put(lib: Library, key: string, item: Item | undefined, entry: RemoteEnt
     folder: entry.archived ? null : entry.folder,
     progress: Math.min(1, Math.max(0, entry.progress)),
   });
+}
+
+/**
+ * Sends a service that takes texts the new text of an article it has (#468): the whole article,
+ * loaded with the user's sign-ins after a preview went there. The state with what the service has
+ * now, or null when there was nothing to send it to or it failed (the next fuller text tries again).
+ * As the Android app's `ServiceSync.resendText`.
+ */
+export async function resendText(service: SavedSyncService, state: ServiceSyncState, key: string, content: string): Promise<ServiceSyncState | null> {
+  const have = state.rows[key];
+  if (!service.content || !service.replaceContent || !have || have.linked === false) return null;
+  try {
+    const now = await service.replaceContent(have, content);
+    return { ...state, rows: { ...state.rows, [key]: { ...now, linked: true } } };
+  } catch {
+    return null;
+  }
 }
