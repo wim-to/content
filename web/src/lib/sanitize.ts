@@ -30,7 +30,8 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
     FORBID_ATTR: ["style", "class", "id"],
     ADD_TAGS: ["iframe"],
     RETURN_DOM_FRAGMENT: true,
-  });
+    // DOMPurify 3.5 types the fragment as possibly null (no DOM to build it in): an empty one then.
+  }) ?? document.createDocumentFragment();
   for (const frame of Array.from(clean.querySelectorAll("iframe"))) {
     const height = Number(frame.getAttribute("data-stated-height")) || statedHeight(frame.getAttribute("height"), null);
     replaceWithCard(frame, embedFor(frame.getAttribute("src"), baseUrl, height));
