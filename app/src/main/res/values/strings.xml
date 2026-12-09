@@ -132,6 +132,8 @@
     <string name="reader_always_website_summary">Saved articles still open in the reader</string>
     <string name="reader_full_articles_title">Load full articles</string>
     <string name="reader_full_articles_summary">When a feed only has a summary, get the whole article from the website</string>
+    <string name="reader_image_view">View picture</string>
+    <string name="action_close">Close</string>
     <string name="reader_show_images_title">Show images</string>
     <string name="reader_show_images_summary">In articles and the list</string>
     <string name="embed_open_in">Open in %1$s</string>

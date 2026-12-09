@@ -20,6 +20,7 @@ export function HighlightedText({
   highlights,
   onAdd,
   onOpen,
+  onImage,
 }: {
   html: string;
   className: string;
@@ -28,6 +29,8 @@ export function HighlightedText({
   highlights: Highlight[] | null;
   onAdd: (highlight: Highlight, withNote: boolean) => void;
   onOpen: (id: string) => void;
+  /** A picture in the text was clicked: show it full screen. */
+  onImage?: (src: string, alt: string) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [bar, setBar] = useState<{ x: number; y: number; start: number; end: number } | null>(null);
@@ -92,6 +95,13 @@ export function HighlightedText({
           const card = (e.target as HTMLElement).closest<HTMLAnchorElement>("a.embed[data-player]");
           if (card && playEmbed(card)) {
             e.preventDefault();
+            return;
+          }
+          // A picture (not an icon, not an embed's thumbnail) opens full screen, also inside a link.
+          const img = (e.target as HTMLElement).closest<HTMLImageElement>("img:not(.small)");
+          if (img && onImage && !img.closest("a.embed")) {
+            e.preventDefault();
+            onImage(img.currentSrc || img.src, img.alt);
             return;
           }
           const id = (e.target as HTMLElement).closest<HTMLElement>("mark[data-highlight]")?.dataset.highlight;

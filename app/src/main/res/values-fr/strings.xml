@@ -132,6 +132,8 @@
     <string name="reader_always_website_summary">Les articles enregistrés s’ouvrent toujours dans le lecteur</string>
     <string name="reader_full_articles_title">Charger les articles complets</string>
     <string name="reader_full_articles_summary">Quand un flux ne contient qu\'un résumé, récupérer l\'article entier sur le site</string>
+    <string name="reader_image_view">Voir l’image</string>
+    <string name="action_close">Fermer</string>
     <string name="reader_show_images_title">Afficher les images</string>
     <string name="reader_show_images_summary">Dans les articles et la liste</string>
     <string name="embed_open_in">Ouvrir dans %1$s</string>

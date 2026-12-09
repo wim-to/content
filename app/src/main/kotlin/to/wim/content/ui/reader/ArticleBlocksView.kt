@@ -1,6 +1,8 @@
 package to.wim.content.ui.reader
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -71,11 +73,16 @@ import to.wim.content.R
 import to.wim.content.feed.ArticleBlock
 import to.wim.content.feed.EmbedKind
 
-/** The article's main picture above the title, 16:9. Disappears when it can't be loaded. */
+/**
+ * The article's main picture above the title, 16:9. Disappears when it can't be loaded. Tapping it
+ * shows it whole, full screen, to zoom in ([ImageViewer]).
+ */
 @Composable
 fun HeroImage(url: String) {
     var failed by remember(url) { mutableStateOf(false) }
+    var open by remember(url) { mutableStateOf(false) }
     if (failed) return
+    if (open) ImageViewer(url, null) { open = false }
     AsyncImage(
         model = url,
         contentDescription = null,
@@ -86,7 +93,8 @@ fun HeroImage(url: String) {
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .clickable(onClickLabel = stringResource(R.string.reader_image_view), role = Role.Image) { open = true },
     )
 }
 
@@ -342,14 +350,16 @@ fun ListBlockView(
     }
 }
 
-/** A picture inside the article, full width, with its caption. */
+/** A picture inside the article, full width, with its caption. Tapping it shows it full screen ([ImageViewer]). */
 @Composable
 fun InlineImage(
     url: String,
     caption: String?,
 ) {
     var failed by remember(url) { mutableStateOf(false) }
+    var open by remember(url) { mutableStateOf(false) }
     if (failed) return
+    if (open) ImageViewer(url, caption) { open = false }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         AsyncImage(
             model = url,
@@ -359,7 +369,8 @@ fun InlineImage(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.medium),
+                    .clip(MaterialTheme.shapes.medium)
+                    .clickable(onClickLabel = stringResource(R.string.reader_image_view), role = Role.Image) { open = true },
         )
         if (caption != null) {
             Text(caption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

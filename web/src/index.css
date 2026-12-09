@@ -175,9 +175,12 @@ body {
   height: auto;
   border-radius: 0.5rem;
   margin-inline: auto;
+  /* A click shows it full screen (ImageViewer). */
+  cursor: zoom-in;
 }
 /* Icons and emoji (lib/sanitize.ts): small and in the line of text, not a picture of their own. */
 .article img.small {
+  cursor: inherit;
   display: inline-block;
   margin: 0 0.1em;
   border-radius: 0;

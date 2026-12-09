@@ -130,6 +130,8 @@
     <string name="reader_always_website_summary">Gespeicherte Artikel öffnen sich weiter im Reader</string>
     <string name="reader_full_articles_title">Ganze Artikel laden</string>
     <string name="reader_full_articles_summary">Wenn ein Feed nur eine Zusammenfassung hat, den ganzen Artikel von der Website holen</string>
+    <string name="reader_image_view">Bild ansehen</string>
+    <string name="action_close">Schließen</string>
     <string name="reader_show_images_title">Bilder anzeigen</string>
     <string name="reader_show_images_summary">In Artikeln und der Liste</string>
     <string name="embed_open_in">In %1$s öffnen</string>
