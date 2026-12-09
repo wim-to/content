@@ -409,7 +409,10 @@ automatic loading off. Full articles are kept for a while, so opening one again 
 **Pictures and videos.** The list shows each article's picture as a thumbnail; a link you save or
 share from another app gets the picture (and description) the page itself names, and so does a saved article without a picture when you open it. In the reader the
 picture appears above the title, and the pictures inside the article appear between the
-paragraphs, with their captions. Embedded videos and audio from **YouTube, Vimeo, Spotify, SoundCloud, Dailymotion,
+paragraphs, with their captions. Tap a picture (the one above the title too) to see it on its own,
+full screen on black: pinch to zoom in, drag to move around, double tap to zoom in or back out, and
+**Close** (✕) or Back to return to the article. In the web app click it; scroll to zoom, drag to
+move, double click, and close with ✕, Escape or a click beside the picture. Embedded videos and audio from **YouTube, Vimeo, Spotify, SoundCloud, Dailymotion,
 Apple Music, Apple Podcasts, Bandcamp, TikTok and Twitch**, posts from **Bluesky, Mastodon, Threads
 and Reddit**, and **Google Maps, CodePen and GIPHY** show the service's own player right in the
 article as soon as you open it (a post as high as it is); it plays when you tap play, and **Open in …** under it opens the

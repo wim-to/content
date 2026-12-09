@@ -32,6 +32,7 @@ import { hasEnvelopeBadge, isNewsletterEmail } from "@/lib/newsletterAddresses";
 import { senderOfArticle, shownSender } from "@/lib/newsletterSenders";
 import { canUnsubscribe } from "@/lib/unsubscribe";
 import { useSenderRules } from "./useListed";
+import { ImageViewer } from "./ImageViewer";
 
 /** The full article for one address: loaded, or failed and why (no answer yet means it is loading). */
 type Full = { link: string; html: string | null; blocked?: boolean };
@@ -71,6 +72,7 @@ export function ArticleView({
     return link && known ? { link, html: known } : null;
   });
   const [textOpen, setTextOpen] = useState(false);
+  const [viewing, setViewing] = useState<{ src: string; alt: string } | null>(null);
   const appDark = useAppDark(settings.theme);
   const style = settings.readerStyle;
 
@@ -318,7 +320,16 @@ export function ArticleView({
               ) : null}
             </div>
           ) : null}
-          {showHero ? <img src={article.imageUrl!} alt="" referrerPolicy="no-referrer" className="mt-6 w-full rounded-lg bg-muted object-cover" onError={(e) => (e.currentTarget.style.display = "none")} /> : null}
+          {showHero ? (
+            <img
+              src={article.imageUrl!}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="mt-6 w-full cursor-zoom-in rounded-lg bg-muted object-cover"
+              onClick={() => setViewing({ src: article.imageUrl!, alt: "" })}
+              onError={(e) => (e.currentTarget.style.display = "none")}
+            />
+          ) : null}
           {useFull && !loaded ? <p className="mt-6 text-sm text-muted-foreground">{t("loadingFull")}</p> : null}
           {useFull && loaded && !loaded.html ? (
             // Why the full article isn't here, with the way to read it all the same.
@@ -346,6 +357,7 @@ export function ArticleView({
             highlights={link ? highlights : null}
             onAdd={(h, withNote) => (withNote ? setDraft(h) : link && app.addHighlight(link, article.title, h))}
             onOpen={setOpenHighlight}
+            onImage={(src, alt) => setViewing({ src, alt })}
           />
         </div>
       </div>
@@ -385,6 +397,7 @@ export function ArticleView({
           onClose={() => setListOpen(false)}
         />
       ) : null}
+      {viewing ? <ImageViewer src={viewing.src} alt={viewing.alt} onClose={() => setViewing(null)} /> : null}
       {shareDialog}
       {reportOpen && article.link ? <ReportDialog link={article.link} html={fullHtml ?? feedHtml} onClose={() => setReportOpen(false)} /> : null}
     </article>

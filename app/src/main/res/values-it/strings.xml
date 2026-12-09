@@ -132,6 +132,8 @@
     <string name="reader_always_website_summary">Gli articoli salvati si aprono ancora nel lettore</string>
     <string name="reader_full_articles_title">Carica articoli completi</string>
     <string name="reader_full_articles_summary">Se un feed ha solo un riassunto, scarica l\'articolo intero dal sito</string>
+    <string name="reader_image_view">Vedi immagine</string>
+    <string name="action_close">Chiudi</string>
     <string name="reader_show_images_title">Mostra immagini</string>
     <string name="reader_show_images_summary">Negli articoli e nell’elenco</string>
     <string name="embed_open_in">Apri in %1$s</string>
