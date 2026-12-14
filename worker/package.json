@@ -10,10 +10,10 @@
     "dev": "wrangler dev"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261202.1",
+    "@cloudflare/workers-types": "^5.20261209.1",
     "typescript": "~7.0",
     "vitest": "^5.1.2",
-    "wrangler": "^4.170.0"
+    "wrangler": "^4.173.1"
   },
   "dependencies": {
     "postal-mime": "4.2.1"
