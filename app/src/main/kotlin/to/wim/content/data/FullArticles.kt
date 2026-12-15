@@ -109,9 +109,10 @@ class FullArticles(
                 renewable && needsFullText(first) && renew(link) -> attempt()?.takeIf { SharedText.isFuller(it, first) } ?: first
                 else -> first
             } ?: return FullArticle.Failed
-        // With a sign-in, a preview is not kept: it would be shown instead of the article from now on,
-        // also once the sign-in works again. It is downloaded again the next time.
-        if (signedInToSite && needsFullText(html)) return FullArticle.Loaded(html)
+        // With a sign-in that didn't work for this page, a preview is not kept: it would be shown
+        // instead of the article from now on, also once the sign-in works again. It is downloaded
+        // again the next time. A page loaded with the sign-in is kept, however short.
+        if (signedInToSite && !withSignIn && needsFullText(html)) return FullArticle.Loaded(html)
         val file = File(cacheDir, name(link, withSignIn))
         withContext(Dispatchers.IO) {
             try {
