@@ -3,6 +3,14 @@
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
 
+
+## 2026-12-15: The reader's toolbar is Material's floating toolbar
+
+The reader's floating toolbar was a `Surface` with a `Row`, because Material 3 1.4 had no public
+floating toolbar. It is now Material's `HorizontalFloatingToolbar` (1.5.0), with the same colours,
+height and shadow; Share stays a separate floating action button beside it, and it still slides
+away while reading down. Checked with before/after screenshots: no visible change. Android only.
+
 ## 2026-12-15: Material's own cookie shape
 
 The cookie behind empty pages' icons is now Material's `MaterialShapes.Cookie9Sided` (Material 3
