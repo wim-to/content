@@ -1,7 +1,7 @@
 import * as D from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { clamped, doubleTap, fitted, NO_ZOOM, transform, type Extent, type Zoom } from "@/lib/imageZoom";
+import { clamped, doubleTap, fitted, keyZoom, NO_ZOOM, transform, type Extent, type Zoom } from "@/lib/imageZoom";
 import { t } from "@/lib/i18n";
 import { Button } from "./ui/button";
 
@@ -9,8 +9,9 @@ type Point = { x: number; y: number };
 
 /**
  * A picture from an article on its own, over the whole window on black, as on Android: pinch or
- * scroll to zoom in, drag to move around, double click or tap to zoom in or back out. Close, Escape
- * or a click beside the picture returns to the article.
+ * scroll to zoom in, drag to move around, double click or tap to zoom in or back out; with the
+ * keyboard + and − zoom, 0 shows the whole picture and the arrows move it. Close, Escape or a click
+ * beside the picture returns to the article.
  */
 export function ImageViewer({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -66,7 +67,17 @@ export function ImageViewer({ src, alt, onClose }: { src: string; alt: string; o
     <D.Root open onOpenChange={(open) => !open && onClose()}>
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-50 bg-black" />
-        <D.Content className="fixed inset-0 z-50 focus:outline-none" aria-describedby={undefined}>
+        <D.Content
+          className="fixed inset-0 z-50 focus:outline-none"
+          aria-describedby={undefined}
+          onKeyDown={(e) => {
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            const next = keyZoom(e.key, zoom, shown, screen);
+            if (!next) return;
+            e.preventDefault();
+            setZoom(next);
+          }}
+        >
           <D.Title className="sr-only">{alt || t("viewImage")}</D.Title>
           <div
             ref={box}

@@ -3933,3 +3933,12 @@ _Replaced on 2026-12-04: the shared DESIGN.md was removed; see that entry. Kept 
 - **No lint baseline:** the template has zero lint issues.
 - **Play Store upload** is prepared but commented out in `release.yml` until a Play Console app and
   service account exist.
+
+## 2026-12-15: Pictures in the web app work with the keyboard
+
+The audit found that a picture in an article could only be opened and zoomed with a mouse or a
+finger. In the web app a picture that opens full screen is now a button for the keyboard (Tab, then
+Enter or Space), and in the full-screen view + and − zoom, 0 shows the whole picture and the arrow
+keys move it (`keyZoom` in `web/src/lib/imageZoom.ts`). A picture inside a link stays reachable
+through its link, which keeps going where it points. Web only: these are the browser's keyboard
+keys, the exception named in CLAUDE.md; Android has its own TalkBack actions.

@@ -33,6 +33,7 @@ export function HighlightedText({
   onImage?: (src: string, alt: string) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const opensPictures = onImage != null;
   const [bar, setBar] = useState<{ x: number; y: number; start: number; end: number } | null>(null);
 
   // The page, then the marks over it, again whenever either changes.
@@ -40,13 +41,23 @@ export function HighlightedText({
     const el = root.current;
     if (!el) return;
     el.innerHTML = html;
+    // Pictures that open full screen can be reached and opened with the keyboard too. One inside a
+    // link is reached through its link, which keeps going where it points.
+    if (opensPictures) {
+      for (const img of el.querySelectorAll<HTMLImageElement>("img:not(.small)")) {
+        if (img.closest("a")) continue;
+        img.tabIndex = 0;
+        img.setAttribute("role", "button");
+        if (!img.alt) img.setAttribute("aria-label", t("viewImage"));
+      }
+    }
     if (!highlights) return;
     const text = pageText(el).text;
     for (const h of highlights) {
       const anchor = resolve(h, text);
       if (anchor.kind !== "notFound") mark(el, anchor.start, anchor.end, h.id, anchor.kind === "approximate");
     }
-  }, [html, highlights]);
+  }, [html, highlights, opensPictures]);
 
   // Embeds with a player show it straight away, in their card's place (the owner's choice, 2026-11-02).
   // After the highlights, so their places in the text are those of the cards, as when they were made.
@@ -90,6 +101,14 @@ export function HighlightedText({
         ref={root}
         className={className}
         style={style}
+        onKeyDown={(e) => {
+          // Enter or Space on a picture reached with Tab, as a click on it.
+          const img = e.target as HTMLElement;
+          if ((e.key === "Enter" || e.key === " ") && onImage && img instanceof HTMLImageElement && img.getAttribute("role") === "button") {
+            e.preventDefault();
+            onImage(img.currentSrc || img.src, img.alt);
+          }
+        }}
         onClick={(e) => {
           // An embed's card plays its player in its place; a card without one opens as a link.
           const card = (e.target as HTMLElement).closest<HTMLAnchorElement>("a.embed[data-player]");
