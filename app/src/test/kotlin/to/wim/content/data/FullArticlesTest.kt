@@ -216,4 +216,61 @@ class FullArticlesTest {
         assertEquals(FullArticle.Loaded("<p>A short note</p>"), runBlocking { articles.load(link) })
         assertEquals(1, renewals)
     }
+
+    @Test
+    fun `a site that refuses the page with a sign-in that ran out is renewed too`() {
+        var fresh = false
+        var renewals = 0
+        val articles =
+            FullArticles(
+                folder.newFolder(),
+                // 401/403: the page never says it was loaded with the sign-in.
+                fetch = { url -> if (fresh) Fetched(url, "<article>Whole article</article>".toByteArray(), signedIn = true) else throw FetchException(FetchError.NotFound) },
+                extract = { html, _ -> html.substringAfter("<article>", "").substringBefore("</article>").ifEmpty { null } },
+                signedIn = { true },
+                renew = {
+                    renewals++
+                    fresh = true
+                    true
+                },
+            )
+        assertEquals(FullArticle.Loaded("Whole article"), runBlocking { articles.load(link) })
+        assertEquals(1, renewals)
+    }
+
+    @Test
+    fun `offline, a sign-in is not renewed`() {
+        var renewals = 0
+        val articles =
+            FullArticles(
+                folder.newFolder(),
+                fetch = { throw FetchException(FetchError.Offline) },
+                extract = { _, _ -> null },
+                signedIn = { true },
+                renew = {
+                    renewals++
+                    true
+                },
+            )
+        assertEquals(FullArticle.Failed, runBlocking { articles.load(link) })
+        assertEquals(0, renewals)
+    }
+
+    @Test
+    fun `with a sign-in, a preview is not kept, so the article loads once the sign-in works again`() {
+        var fresh = false
+        val whole = "<p>" + "The whole article, loaded with the sign-in. ".repeat(60) + "</p>"
+        val articles =
+            FullArticles(
+                folder.newFolder(),
+                // Sent to the sign-in page on another address: not loaded with the sign-in.
+                fetch = { url -> Fetched(url, "<article>${if (fresh) whole else "<p>Preview</p>"}</article>".toByteArray(), signedIn = fresh) },
+                extract = { html, _ -> html.substringAfter("<article>", "").substringBefore("</article>").ifEmpty { null } },
+                signedIn = { true },
+                renew = { false },
+            )
+        assertEquals(FullArticle.Loaded("<p>Preview</p>"), runBlocking { articles.load(link) })
+        fresh = true
+        assertEquals(FullArticle.Loaded(whole), runBlocking { articles.load(link) })
+    }
 }

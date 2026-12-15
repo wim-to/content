@@ -4,6 +4,15 @@ Newest first. Add an entry for every notable choice: what was decided, why, and 
 
 
 
+## 2026-12-15: Renewing a site's sign-in also after a refused page; previews with a sign-in aren't kept
+
+Found in a full audit. On Android a site's sign-in was only renewed when the page itself came back
+"loaded with the sign-in". A site whose sign-in ran out usually answers 401/403 or sends you to its
+sign-in page on another address, so the renewal of 2026-12-05 seldom ran. Now the sign-ins
+themselves decide (not offline). A preview loaded while signed in to its site is no longer kept in
+the cache, because it was then shown instead of the article from then on. On the web, the fuller
+text from the extension shows at once and goes to Instapaper in the background, as on Android.
+
 ## 2026-12-15: The reader's toolbar is Material's floating toolbar
 
 The reader's floating toolbar was a `Surface` with a `Row`, because Material 3 1.4 had no public
