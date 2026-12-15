@@ -983,7 +983,8 @@ class AppStore {
       return null;
     }
     if (!own || !(await upgradeText(own, () => this.storedText(key), (html) => this.replaceText(key, html)))) return null;
-    await this.resendInstapaperText(key, own);
+    // The reader shows the text at once; Instapaper gets it in the background (it may wait for a sync), as on Android.
+    void this.resendInstapaperText(key, own).catch(() => undefined);
     return own;
   };
 

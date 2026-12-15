@@ -1,6 +1,7 @@
 package to.wim.content.data
 
 import to.wim.content.feed.ArticleExtractor
+import to.wim.content.feed.FetchError
 import to.wim.content.feed.FetchException
 import to.wim.content.feed.Fetched
 import to.wim.content.feed.Html
@@ -81,27 +82,37 @@ class FullArticles(
     private val renew: suspend (String) -> Boolean = { false },
 ) {
     suspend fun load(link: String): FullArticle {
-        readCached(File(cacheDir, name(link, signedIn(link))))?.let { return FullArticle.Loaded(it) }
+        val signedInToSite = signedIn(link)
+        readCached(File(cacheDir, name(link, signedInToSite)))?.let { return FullArticle.Loaded(it) }
         var withSignIn = false
+        var offline = false
 
         suspend fun attempt(): String? =
             try {
                 val page = fetch(link)
                 withSignIn = page.signedIn
                 extract(withContext(Dispatchers.Default) { ArticleExtractor.decode(page.bytes) }, page.url)
-            } catch (_: FetchException) {
+            } catch (e: FetchException) {
+                offline = e.error == FetchError.Offline
                 null
             }
         // A site's sign-in runs out while its sign-in service still knows you: renewed, the article
         // loads. Some sites then show their preview instead of nothing (#467): renewed too, and the
-        // fuller of the two kept.
+        // fuller of the two kept. Whether there is a sign-in to renew comes from the sign-ins
+        // themselves too: a site whose sign-in ran out often answers 401/403, or sends you to its
+        // sign-in page on another address, and then the page itself wasn't loaded with it.
         val first = attempt()
+        val renewable = withSignIn || signedInToSite
         val html =
             when {
-                first == null -> if (withSignIn && renew(link)) attempt() else null
-                withSignIn && needsFullText(first) && renew(link) -> attempt()?.takeIf { SharedText.isFuller(it, first) } ?: first
+                first == null -> if (renewable && !offline && renew(link)) attempt() else null
+                renewable && needsFullText(first) && renew(link) -> attempt()?.takeIf { SharedText.isFuller(it, first) } ?: first
                 else -> first
             } ?: return FullArticle.Failed
+        // With a sign-in that didn't work for this page, a preview is not kept: it would be shown
+        // instead of the article from now on, also once the sign-in works again. It is downloaded
+        // again the next time. A page loaded with the sign-in is kept, however short.
+        if (signedInToSite && !withSignIn && needsFullText(html)) return FullArticle.Loaded(html)
         val file = File(cacheDir, name(link, withSignIn))
         withContext(Dispatchers.IO) {
             try {
