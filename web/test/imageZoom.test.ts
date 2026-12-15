@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOUBLE_TAP_SCALE, MAX_SCALE, NO_ZOOM, doubleTap, fitted, transform } from "../src/lib/imageZoom";
+import { DOUBLE_TAP_SCALE, KEY_SCALE, KEY_STEP, MAX_SCALE, NO_ZOOM, doubleTap, fitted, keyZoom, transform } from "../src/lib/imageZoom";
 
 const screen = { width: 1000, height: 2000 };
 const none = { x: 0, y: 0 };
@@ -35,5 +35,32 @@ describe("image zoom", () => {
     expect(zoomedIn.scale).toBe(DOUBLE_TAP_SCALE);
     expect(zoomedIn.x).toBe(200 - 200 * DOUBLE_TAP_SCALE);
     expect(doubleTap(zoomedIn, none, shown, screen)).toEqual(NO_ZOOM);
+  });
+});
+
+describe("image zoom with the keyboard", () => {
+  const shown = { width: 1000, height: 500 };
+
+  it("zooms in and out around the centre with + and −, and back to the whole picture with 0", () => {
+    const zoomed = keyZoom("+", NO_ZOOM, shown, screen);
+    expect(zoomed).toEqual({ scale: KEY_SCALE, x: 0, y: 0 });
+    expect(keyZoom("=", NO_ZOOM, shown, screen)).toEqual(zoomed);
+    expect(keyZoom("-", zoomed!, shown, screen)).toEqual(NO_ZOOM);
+    expect(keyZoom("0", { scale: 3, x: 200, y: 0 }, shown, screen)).toEqual(NO_ZOOM);
+    expect(keyZoom("-", NO_ZOOM, shown, screen)).toEqual(NO_ZOOM);
+  });
+
+  it("brings the part beside the screen into view with the arrows, up to the picture's edge", () => {
+    const zoomed = { scale: 2, x: 0, y: 0 };
+    expect(keyZoom("ArrowRight", zoomed, shown, screen)).toEqual({ scale: 2, x: -KEY_STEP, y: 0 });
+    expect(keyZoom("ArrowLeft", { scale: 2, x: 480, y: 0 }, shown, screen)).toEqual({ scale: 2, x: 500, y: 0 });
+    // The picture is no taller than the screen: nothing to move up or down.
+    expect(keyZoom("ArrowDown", zoomed, shown, screen)).toEqual(zoomed);
+    expect(keyZoom("ArrowRight", NO_ZOOM, shown, screen)).toEqual(NO_ZOOM);
+  });
+
+  it("leaves other keys to the browser", () => {
+    expect(keyZoom("Tab", NO_ZOOM, shown, screen)).toBeNull();
+    expect(keyZoom("Escape", NO_ZOOM, shown, screen)).toBeNull();
   });
 });

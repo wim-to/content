@@ -412,7 +412,9 @@ picture appears above the title, and the pictures inside the article appear betw
 paragraphs, with their captions. Tap a picture (the one above the title too) to see it on its own,
 full screen on black: pinch to zoom in, drag to move around, double tap to zoom in or back out, and
 **Close** (✕) or Back to return to the article. In the web app click it; scroll to zoom, drag to
-move, double click, and close with ✕, Escape or a click beside the picture. Embedded videos and audio from **YouTube, Vimeo, Spotify, SoundCloud, Dailymotion,
+move, double click, and close with ✕, Escape or a click beside the picture. With the keyboard,
+Tab reaches a picture and Enter opens it; then + and − zoom, 0 shows the whole picture and the arrow
+keys move it. Embedded videos and audio from **YouTube, Vimeo, Spotify, SoundCloud, Dailymotion,
 Apple Music, Apple Podcasts, Bandcamp, TikTok and Twitch**, posts from **Bluesky, Mastodon, Threads
 and Reddit**, and **Google Maps, CodePen and GIPHY** show the service's own player right in the
 article as soon as you open it (a post as high as it is); it plays when you tap play, and **Open in …** under it opens the
