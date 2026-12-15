@@ -3,28 +3,33 @@ package to.wim.content.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.Morph
 import to.wim.content.ui.theme.EmptyStateBadge
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 
 /**
  * Content's shape (2026-11-03, the owner's choice): Material 3 Expressive's nine-sided cookie,
- * drawn here (Material 3 1.4 has no Expressive shapes). Empty pages show their icon on it, and pull
+ * the badge uses Material's own `MaterialShapes.Cookie9Sided`; the points below stay for pull to
+ * refresh's cookie-to-pill morph. Empty pages show their icon on it, and pull
  * to refresh's indicator becomes it when new articles came in. Android only: the web app keeps
  * its own design language. Plain Kotlin, tested on the JVM.
  */
@@ -118,13 +123,27 @@ fun cookiePath(
         close()
     }
 
-/** The cookie as a Compose shape, filling the smaller side of what it shapes. */
+/** The cookie as a Compose shape: Material's own nine-sided cookie (`MaterialShapes.Cookie9Sided`). */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 object CookieShape : Shape {
+    private val unit: Path by lazy { MaterialShapes.Cookie9Sided.let { Morph(it, it).toPath(0f) } }
+
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density,
-    ): Outline = Outline.Generic(cookiePath(Cookie.points(min(size.width, size.height)), size.width / 2, size.height / 2))
+    ): Outline {
+        // The polygon fills the unit square; fill the smaller side, centred.
+        val side = minOf(size.width, size.height)
+        val path = Path().apply { addPath(unit) }
+        path.transform(
+            Matrix().apply {
+                translate((size.width - side) / 2f, (size.height - side) / 2f)
+                scale(side, side)
+            },
+        )
+        return Outline.Generic(path)
+    }
 }
 
 /**

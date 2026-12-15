@@ -2,6 +2,13 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+
+## 2026-12-15: Material's own cookie shape
+
+The cookie behind empty pages' icons is now Material's `MaterialShapes.Cookie9Sided` (Material 3
+1.5.0 has the Expressive shape set) instead of a hand-drawn outline. The hand-drawn points stay
+for pull to refresh's cookie-to-pill morph. Android only; the web app is unchanged.
+
 ## 2026-12-07: The whole article replaces a paywall's preview, everywhere (#467, #468)
 
 - A saved article's one stored text (docs/account.md) used to be whichever device extracted it
