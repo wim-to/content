@@ -9,13 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,8 +83,8 @@ internal val ReaderToolbarMargin = 16.dp
 
 /**
  * The reader's actions as a floating toolbar (Material 3 Expressive): a pill above the article, at
- * the bottom in the middle, that slides away while reading down. Built from a `Surface` and a `Row`
- * (Material 3 1.4 has no public FloatingToolbar). No button has a fill of its own (2026-11-02): all
+ * the bottom in the middle, that slides away while reading down: Material's own
+ * `HorizontalFloatingToolbar` (since 2026-12-15; before, Material 3 1.4 had none). No button has a fill of its own (2026-11-02): all
  * are in the toolbar's neutral colour (`onSurfaceVariant`, as Material 3's toolbars have it), and the
  * next step stands out by its words: Save, or Archive, is an icon with text; the rest are icons.
  * Share sits apart (2026-11-07, owner's wish): [separate], a floating action button beside the pill,
@@ -105,19 +104,13 @@ internal fun ReaderToolbar(
         exit = slideOutVertically { it * 2 } + fadeOut(),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                tonalElevation = 3.dp,
-                shadowElevation = 3.dp,
-            ) {
-                Row(
-                    modifier = Modifier.height(ReaderToolbarHeight).padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = content,
-                )
-            }
+            HorizontalFloatingToolbar(
+                expanded = true,
+                modifier = Modifier.height(ReaderToolbarHeight),
+                colors = FloatingToolbarDefaults.standardFloatingToolbarColors(toolbarContentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                expandedShadowElevation = 3.dp,
+                content = content,
+            )
             separate?.invoke()
         }
     }
