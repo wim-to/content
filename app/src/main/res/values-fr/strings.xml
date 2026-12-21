@@ -236,6 +236,7 @@
     <string name="sync_failed_server">Le serveur de Content a rencontré un problème. Réessayez plus tard.</string>
     <string name="sync_failed_file">Vos données synchronisées viennent d’une version plus récente de Content. Mettez l’app à jour.</string>
     <string name="sync_failed_setup">La synchronisation n’est pas encore disponible sur le serveur de Content.</string>
+    <string name="sync_failed_storage">Content n’a pas pu enregistrer sur cet appareil. Vérifiez son espace de stockage.</string>
     <string name="section_instapaper">Instapaper</string>
     <string name="instapaper_sign_in">Se connecter avec Instapaper</string>
     <string name="instapaper_sign_out">Se déconnecter</string>
@@ -328,6 +329,11 @@
     <string name="account_link_added">Adresse e-mail ajoutée</string>
     <string name="account_link_expired">Ce lien est déjà utilisé ou trop ancien. Demandez-en un nouveau.</string>
     <string name="account_link_taken">Cette adresse appartient déjà à un autre compte Content.</string>
+    <string name="account_link_other">Ouvrez ce lien là où vous êtes connecté au compte auquel il ajoute l’adresse.</string>
+    <string name="account_question_title">Se connecter en tant que %1$s ?</string>
+    <string name="account_question_adds">Les flux et les articles enregistrés sur cet appareil sont ajoutés à ce compte. Si vous n’avez pas demandé ce lien, annulez.</string>
+    <string name="account_question_replaces">Cet appareil contient la bibliothèque de %1$s. Elle est supprimée ici, avec les modifications non synchronisées.</string>
+    <string name="account_question_replaces_other">Cet appareil contient la bibliothèque d’un autre compte. Elle est supprimée ici, avec les modifications non synchronisées.</string>
     <string name="account_link_failed">La connexion n’a pas fonctionné. Réessayez.</string>
     <string name="action_refresh">Actualiser</string>
     <string name="share_copy_link">Copier le lien</string>

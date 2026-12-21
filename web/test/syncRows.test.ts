@@ -128,6 +128,53 @@ describe("per-item sync (#106)", () => {
     expect([...account.rows.keys()]).not.toContain(refusedKey);
   });
 
+  it("doesn't fight over a read mark whose date two devices know differently", async () => {
+    const account = new FakeItems();
+    // The feed changed the article's date between the two devices' refreshes.
+    const phone = new Device(libraryWith(article("1", true, NOW - DAY)));
+    const web = new Device(libraryWith(article("1", true, NOW - 2 * DAY)));
+    await phone.sync(account);
+    await web.sync(account);
+    const calls = account.sent.length;
+    for (let i = 0; i < 3; i++) {
+      await phone.sync(account);
+      await web.sync(account);
+    }
+    expect(account.sent).toHaveLength(calls);
+    expect(phone.library.articles[0].read && web.library.articles[0].read).toBe(true);
+  });
+
+  it("sends a big library in saves the account takes (4 MB), however long the rows are", async () => {
+    const account = new FakeItems();
+    const note = "x".repeat(60_000);
+    let library = libraryWith();
+    for (let i = 0; i < 120; i++) library = changeItem(addToReadingList(library, `https://news.example/${i}`, null, NOW)[0], `news.example/${i}`, (item) => ({ ...item, note }));
+    await new Device(library).sync(account);
+    expect(account.rows.size).toBe(120);
+    expect(Math.max(...account.sent.map((body) => body.length))).toBeLessThan(4 * 1024 * 1024);
+  });
+
+  it("hands over what it reached when a save fails, so the next sync doesn't undo another device", async () => {
+    const account = new FakeItems();
+    const phone = new Device(saved(libraryWith(article("2"))));
+    await phone.sync(account);
+    const web = new Device(addToReadingList(libraryWith(), "https://news.example/3", null, NOW)[0]);
+    const cut = { readItems: (since: number) => account.readItems(since), writeItems: () => Promise.reject(new Error("offline")) };
+    let kept = emptyItemSyncState();
+    await expect(
+      syncItems(cut, web.state, NOW, (change) => (web.library = change(web.library)), async (state) => {
+        kept = state;
+      }),
+    ).rejects.toThrow("offline");
+    expect(kept.rows["item:" + KEY]).toBeDefined();
+    // Removed on the phone meanwhile: it stays removed.
+    phone.library = { ...phone.library, items: [] };
+    await phone.sync(account);
+    web.state = kept;
+    await web.sync(account);
+    expect(web.library.items.map((i) => i.key)).toEqual(["news.example/3"]);
+  });
+
   it("measures a row the way the account does", () => {
     expect(tooLarge({ key: "k".repeat(MAX_KEY_LENGTH), baseVersion: 0, data: null })).toBe(false);
     expect(tooLarge({ key: "k".repeat(MAX_KEY_LENGTH + 1), baseVersion: 0, data: null })).toBe(true);

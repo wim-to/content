@@ -52,6 +52,7 @@ import to.wim.content.ui.home.rememberFolderIconPainter
 import to.wim.content.ui.ExternalApps
 import to.wim.content.sync.AccountState
 import to.wim.content.sync.Gravatar
+import to.wim.content.sync.SignInQuestion
 import to.wim.content.sync.SyncProblem
 import to.wim.content.sync.SyncStatus
 import to.wim.content.ui.theme.SettingsBlock
@@ -182,6 +183,29 @@ fun AccountSection(
     }
 }
 
+/** Asks before a sign-in link adds this device's library to an account, or replaces it with that account's. */
+@Composable
+fun SignInQuestionDialog(
+    question: SignInQuestion,
+    onAnswer: (Boolean) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { onAnswer(false) },
+        title = { Text(stringResource(R.string.account_question_title, question.email)) },
+        text = {
+            Text(
+                when (question.replaces) {
+                    null -> stringResource(R.string.account_question_adds)
+                    "" -> stringResource(R.string.account_question_replaces_other)
+                    else -> stringResource(R.string.account_question_replaces, question.replaces)
+                },
+            )
+        },
+        confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.newsletter_own_sign_in)) } },
+        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
 @StringRes
 private fun SyncProblem.messageRes(): Int =
     when (this) {
@@ -190,6 +214,7 @@ private fun SyncProblem.messageRes(): Int =
         SyncProblem.ServerError -> R.string.sync_failed_server
         SyncProblem.UnreadableFile -> R.string.sync_failed_file
         SyncProblem.NotSetUp -> R.string.sync_failed_setup
+        SyncProblem.Storage -> R.string.sync_failed_storage
     }
 
 /** An email address and a button that emails a link to it; then says to open the email. */

@@ -97,8 +97,19 @@ object HighlightCopy {
     ): Pair<List<Highlight>, Map<String, HighlightLink>> {
         val byId = remote.associateBy { it.remoteId }
         val out = links.toMutableMap()
+        // Sent again under a new id, by another device whose note changed: the same passage, so the
+        // same highlight, not one that was deleted.
+        val taken = links.values.mapNotNullTo(HashSet()) { it.remoteId }
+        for (h in highlights) {
+            val link = out[h.id] ?: continue
+            if (link.remoteId == null || link.remoteId in byId) continue
+            val again = remote.filter { it.remoteId !in taken && Anchors.fold(it.text) == Anchors.fold(h.quote) }
+            val match = again.firstOrNull { it.position == h.occurrence } ?: again.firstOrNull() ?: continue
+            taken += match.remoteId
+            out[h.id] = link.copy(remoteId = match.remoteId)
+        }
         // Deleted there: deleted here too.
-        val gone = links.filterValues { it.remoteId != null && it.remoteId !in byId }.keys
+        val gone = out.filterValues { it.remoteId != null && it.remoteId !in byId }.keys
         gone.forEach(out::remove)
         val result =
             highlights.filter { it.id !in gone }.mapTo(ArrayList()) { h ->

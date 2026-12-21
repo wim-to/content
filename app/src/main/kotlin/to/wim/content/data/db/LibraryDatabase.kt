@@ -103,7 +103,7 @@ abstract class LibraryDao {
     abstract suspend fun meta(name: String): String?
 
     @Upsert
-    protected abstract suspend fun putMeta(row: MetaRow)
+    abstract suspend fun putMeta(row: MetaRow)
 
     /** Writes what changed between two libraries, all or nothing. */
     @Transaction
@@ -174,6 +174,7 @@ abstract class LibraryDao {
             deleteMeta("$service-cursor")
             deleteMeta("$service-origins")
             deleteMeta("$service-highlights")
+            deleteMeta("$service-user")
             return
         }
         delete.chunked(CHUNK).forEach { deleteServiceRows(service, it) }
@@ -218,6 +219,9 @@ abstract class LibraryDao {
 
         /** The account's items version this device last synced to. */
         const val ITEMS_VERSION = "items-version"
+
+        /** The id of the account this library belongs to; backed up with it. */
+        const val OWNER = "owner"
     }
 }
 

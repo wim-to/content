@@ -1012,6 +1012,7 @@ const syncProblems: Record<string, Key> = {
   server: "syncServer",
   unreadableFile: "syncUnreadable",
   notSetUp: "syncNotSetUp",
+  storage: "storageFailed",
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

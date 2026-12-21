@@ -117,7 +117,14 @@ class FullArticles(
         withContext(Dispatchers.IO) {
             try {
                 cacheDir.mkdirs()
-                file.writeText(html)
+                // Written beside it and then put in its place, so a write that is cut off never leaves half an article.
+                val part = File.createTempFile(PREFIX, ".tmp", cacheDir)
+                try {
+                    part.writeText(html)
+                    part.renameTo(file)
+                } finally {
+                    part.delete()
+                }
                 trim()
             } catch (_: IOException) {
                 // Only a cache: the article shows anyway.

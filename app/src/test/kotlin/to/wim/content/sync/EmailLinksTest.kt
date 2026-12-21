@@ -1,7 +1,14 @@
 package to.wim.content.sync
 
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class EmailLinksTest {
@@ -38,5 +45,36 @@ class EmailLinksTest {
         assertEquals("", Gravatar.nameFrom("""{"name":""}"""))
         assertEquals("", Gravatar.nameFrom("""{}"""))
         assertEquals("", Gravatar.nameFrom("not json"))
+    }
+
+    /** Answers every request with [code] and [body], and remembers the last one. */
+    private class FakeServer(
+        val code: Int,
+        val body: String,
+    ) {
+        var asked: Request? = null
+        val http =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    asked = chain.request()
+                    Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("").body(body.toResponseBody()).build()
+                }.build()
+    }
+
+    @Test
+    fun `a used link says which account is signed in here`() =
+        runBlocking {
+            val server = FakeServer(200, """{"email":"me@example.com"}""")
+            assertEquals(EmailLinkResult(null, "me@example.com"), EmailLinks(server.http).finish("t", "k.s"))
+            assertEquals("Bearer k.s", server.asked?.header("Authorization"))
+            EmailLinks(server.http).finish("t", null)
+            assertNull(server.asked?.header("Authorization"))
+        }
+
+    @Test
+    fun `a link for another account than the one here says so`() {
+        val e = assertThrows(EmailLinkException::class.java) { runBlocking { EmailLinks(FakeServer(403, "").http).finish("t", "k.s") } }
+        assertEquals(AccountNotice.OtherAccount, e.notice)
     }
 }

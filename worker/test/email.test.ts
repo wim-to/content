@@ -202,12 +202,25 @@ describe("signing in with an email link (#166)", () => {
     const instapaperKey = (await addDeviceKey(env, await accountIdOf(MASTER, "instapaper", 42)))!;
     expect((await post("/account/email/add", { email: "me@example.com" })).status).toBe(401);
     expect((await post("/account/email/add", { email: "me@example.com" }, instapaperKey)).status).toBe(204);
-    const added = await post("/account/email/finish", { token: lastToken() });
+    const added = await post("/account/email/finish", { token: lastToken() }, instapaperKey);
     expect(added.status).toBe(200);
     expect(await added.json()).toEqual({ email: "me@example.com" });
     await post("/account/email/start", { email: "me@example.com" });
     const { key } = (await (await post("/account/email/finish", { token: lastToken() })).json()) as { key: string };
     expect(key.split(".")[0]).toBe(instapaperKey.split(".")[0]);
+  });
+
+  it("adds an address only where that account is signed in, so nobody is put in someone else's account", async () => {
+    const { env, post, lastToken } = setup();
+    const asker = (await addDeviceKey(env, await accountIdOf(MASTER, "instapaper", 42)))!;
+    const other = (await addDeviceKey(env, await accountIdOf(MASTER, "instapaper", 43)))!;
+    await post("/account/email/add", { email: "me@example.com" }, asker);
+    const token = lastToken();
+    expect((await post("/account/email/finish", { token })).status).toBe(403);
+    expect((await post("/account/email/finish", { token }, other)).status).toBe(403);
+    expect((await post("/account/email/finish", { token }, `${asker.split(".")[0]}.${"A".repeat(43)}`)).status).toBe(403);
+    // Refused, not used: it still works where it belongs.
+    expect((await post("/account/email/finish", { token }, asker)).status).toBe(200);
   });
 
   it("doesn't move an address that already opens another account", async () => {
@@ -216,7 +229,7 @@ describe("signing in with an email link (#166)", () => {
     await post("/account/email/finish", { token: lastToken() });
     const instapaperKey = (await addDeviceKey(env, await accountIdOf(MASTER, "instapaper", 42)))!;
     await post("/account/email/add", { email: "me@example.com" }, instapaperKey);
-    expect((await post("/account/email/finish", { token: lastToken() })).status).toBe(409);
+    expect((await post("/account/email/finish", { token: lastToken() }, instapaperKey)).status).toBe(409);
   });
 
   it("moves an address off an account that was deleted", async () => {
@@ -227,7 +240,7 @@ describe("signing in with an email link (#166)", () => {
     expect(deleted.status).toBe(204);
     const instapaperKey = (await addDeviceKey(env, await accountIdOf(MASTER, "instapaper", 42)))!;
     await post("/account/email/add", { email: "me@example.com" }, instapaperKey);
-    expect((await post("/account/email/finish", { token: lastToken() })).status).toBe(200);
+    expect((await post("/account/email/finish", { token: lastToken() }, instapaperKey)).status).toBe(200);
     await post("/account/email/start", { email: "me@example.com" });
     const { key } = (await (await post("/account/email/finish", { token: lastToken() })).json()) as { key: string };
     expect(key.split(".")[0]).toBe(instapaperKey.split(".")[0]);

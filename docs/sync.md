@@ -142,7 +142,7 @@ One sync, after the document:
    this device wins, except that an edit beats a removal. Items merge per field, tags as a set (each
    side's additions and removals count) and highlights per highlight.
 2. **Save this device's changes:** every row whose data differs from its base, with that base's
-   version (`POST /account/items`, at most 500 rows per call). A row another device saved first comes
+   version (`POST /account/items`, at most 500 rows and 3 MB per call, as the account takes 4 MB at a time). A row another device saved first comes
    back as a conflict with what is there now; it is merged the same way and saved again (at most
    four rounds per sync).
    A row that is too large for the account (a key over 2,048 characters or data over 64 KB: a very
@@ -150,6 +150,16 @@ One sync, after the document:
    back by its key in `refused`. Such a row stays on its device, the others are saved, and it is
    looked at again at the next sync. Before 2026-12-04 one such row made the account refuse the
    whole save, so nothing synced any more.
+
+The base is stored **before** each save and, when a sync stops halfway, for the part it reached: the
+library then already holds what was merged in, and without its base the next sync would take that for
+this device's own change (and take the absence of a row another device added for a removal). A
+device that can't store the library stops the sync with "couldn't be stored on this device" and
+saves nothing to the account.
+
+A read mark's date is only used to clean up old marks. Two devices that date the same article
+differently (a feed that changes its dates) keep one mark; before 2026-12-21 they rewrote each
+other's row at every sync.
 
 The live connection's message carries both versions (`{"version": n, "items": m}`), so a save by
 another device to either brings a sync.
@@ -172,9 +182,21 @@ and saves again (at most four tries per sync). So two devices never overwrite ea
   read. A read article that leaves a device (a feed's newest 200, or a removed feed) keeps its mark
   there, so it never turns unread on the others, and a feed added again brings it back read
   (#157).
-- Settings: per name, a change on one side wins; both changed, this device wins.
+- Settings: per name, a change on one side wins; both changed, this device wins. One exception:
+  a new Instapaper sign-in made on another device beats this device's "signed out", as that one
+  only says the older sign-in was refused.
 - Without a document (the first device), the device's library becomes the document. Without a
   base (a device signing in), both sides are combined. A device that has no synced
   settings in its base (new, or last synced before settings were in the file) takes the file's
   settings, keeping its own only for names the file doesn't have, so its defaults never overwrite
   the user's choices.
+
+## Several tabs of the web app (2026-12-21)
+
+Tabs of one browser share its storage. A change is made under a browser lock (`web/src/lib/tabs.ts`,
+the Web Locks API) on the library as it is stored, not as the tab last saw it, and the other tabs are
+told to show it; only one tab syncs at a time. Before, the tab that saved last put back the library it
+had in memory, and its next sync removed for every device what the other tab had added.
+
+A library that can't be read from the browser's storage shows a page that says so, with Retry. It is
+never taken for an empty one, which would then sync as "everything removed".

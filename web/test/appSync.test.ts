@@ -1,0 +1,253 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FakeServer, FakeStorage } from "./fakeBrowser";
+
+const KEY = "a.secret";
+const ME = "me@example.com";
+const opml = (...urls: string[]) => `<opml><body>${urls.map((u) => `<outline type="rss" text="${u}" xmlUrl="${u}"/>`).join("")}</body></opml>`;
+const A = "https://a.example/feed";
+const B = "https://b.example/feed";
+const C = "https://c.example/feed";
+
+let storage: FakeStorage;
+let server: FakeServer;
+
+/** One browser's channel between its tabs. */
+class Channel {
+  static open: Channel[] = [];
+  onmessage: ((e: { data: unknown }) => void) | null = null;
+  constructor() {
+    Channel.open.push(this);
+  }
+  postMessage(data: unknown) {
+    for (const other of Channel.open) if (other !== this) setTimeout(() => other.onmessage?.({ data }));
+  }
+}
+
+type App = (typeof import("../src/lib/app"))["app"];
+
+async function openTab(path = "/"): Promise<App> {
+  history.replaceState(null, "", path);
+  vi.resetModules();
+  vi.doMock("../src/lib/storage", () => storage.module());
+  const { app } = await import("../src/lib/app");
+  await app.init();
+  return app;
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+const feeds = (app: App) => app.get().library.feeds.map((f) => f.url).sort();
+
+function signedIn(key = KEY, email = ME) {
+  server.account(key.split(".")[0]);
+  storage.stores.kv.set("account", { key, email });
+  storage.stores.kv.set("lastAccount", { id: key.split(".")[0], email });
+}
+
+beforeEach(() => {
+  storage = new FakeStorage();
+  server = new FakeServer();
+  Channel.open = [];
+  vi.stubGlobal("fetch", server.fetch);
+  const held = new Map<string, Promise<unknown>>();
+  const request = (name: string, run: () => Promise<unknown>) => {
+    const next = (held.get(name) ?? Promise.resolve()).then(run, run);
+    held.set(name, next);
+    return next;
+  };
+  Object.defineProperty(navigator, "locks", { value: { request }, configurable: true });
+  vi.stubGlobal("BroadcastChannel", Channel);
+  vi.stubGlobal("WebSocket", class { static OPEN = 1; readyState = 0; close() {} });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.doUnmock("../src/lib/storage");
+});
+
+describe("one library in several tabs", () => {
+  it("a second tab doesn't undo what the first changed and synced", async () => {
+    signedIn();
+    const one = await openTab();
+    one.importOpml(opml(A, B));
+    await settle();
+    await one.sync();
+    const two = await openTab();
+    // The first tab was asleep while the second one worked: it hears nothing.
+    Channel.open = Channel.open.slice(1);
+    two.removeFeed(A);
+    two.importOpml(opml(C));
+    await settle();
+    await two.sync();
+    expect(server.feeds("a").sort()).toEqual([B, C]);
+
+    await one.sync();
+    expect(server.feeds("a").sort()).toEqual([B, C]);
+    expect(feeds(one)).toEqual([B, C]);
+  });
+
+  it("changes in both tabs both stay, and show in both", async () => {
+    const one = await openTab();
+    const two = await openTab();
+    one.importOpml(opml(A));
+    two.importOpml(opml(B));
+    await settle();
+    await settle();
+    expect(feeds(one)).toEqual([A, B]);
+    expect(feeds(two)).toEqual([A, B]);
+    expect(feeds(await openTab())).toEqual([A, B]);
+  });
+});
+
+describe("storage that fails", () => {
+  it("a library that can't be read is not taken for an empty one", async () => {
+    signedIn();
+    const one = await openTab();
+    one.importOpml(opml(A));
+    await settle();
+    await one.sync();
+    storage.unreadable = true;
+    const two = await openTab();
+    expect(two.get().unreadable).toBe(true);
+    storage.unreadable = false;
+    await two.sync();
+    expect(server.feeds("a")).toEqual([A]);
+  });
+
+  it("what a sync brought in but couldn't be stored isn't removed for everyone next time", async () => {
+    signedIn();
+    const one = await openTab();
+    await one.sync();
+    server.account("a").document = { version: 5, data: JSON.parse(JSON.stringify({ format: "rss-reader-sync", version: 3, folders: [], feeds: [{ url: A, title: "A" }], settings: {} })) };
+    storage.full = true;
+    await one.sync();
+    expect(one.get().syncStatus).toEqual({ kind: "failed", problem: "storage" });
+    storage.full = false;
+    const again = await openTab();
+    await again.sync();
+    expect(server.feeds("a")).toEqual([A]);
+    expect(feeds(again)).toEqual([A]);
+  });
+
+  it("a save that is cut off isn't sent as this browser's own change next time", async () => {
+    signedIn();
+    const one = await openTab();
+    one.importOpml(opml(A));
+    await settle();
+    await one.sync();
+    const account = server.account("a");
+    // Another device adds B, and this one's save fails halfway.
+    account.document = { version: account.document.version + 1, data: { ...(account.document.data as object), feeds: [{ url: A, title: "A" }, { url: B, title: "B" }] } };
+    server.before = (method) => {
+      if (method === "PUT") throw new TypeError("offline");
+    };
+    one.importOpml(opml(C));
+    await settle();
+    await one.sync();
+    expect(feeds(one)).toEqual([A, B, C]);
+    server.before = () => undefined;
+    // That other device takes B away again.
+    account.document = { version: account.document.version + 1, data: { ...(account.document.data as object), feeds: [{ url: A, title: "A" }] } };
+    await one.sync();
+    expect(server.feeds("a").sort()).toEqual([A, C]);
+  });
+
+  it("shared articles stay in the account until they are stored here", async () => {
+    signedIn();
+    const one = await openTab();
+    server.account("a").inbox = [{ id: "1", from: { email: "ann@example.com", name: "" }, items: [{ url: "https://x.example/1", title: "One" }] }];
+    let done = false;
+    server.before = (_, path) => {
+      if (path === "/account/inbox") storage.full = true;
+      if (path === "/account/inbox/done") done = true;
+    };
+    await one.sync();
+    expect(done).toBe(false);
+  });
+});
+
+describe("accounts in one browser", () => {
+  it("signing out during a sync leaves nothing of the account's sync behind", async () => {
+    signedIn();
+    const one = await openTab();
+    one.importOpml(opml(A));
+    await settle();
+    let out: Promise<void> | null = null;
+    server.before = (method, path) => {
+      if (method === "GET" && path === "/account/items") out ??= one.signOutAccount();
+    };
+    await one.sync();
+    await out;
+    expect(storage.stores.kv.get("syncBase")).toBeUndefined();
+    expect(storage.stores.kv.get("itemsVersion")).toBeUndefined();
+    expect(one.get().syncStatus).toEqual({ kind: "idle" });
+  });
+
+  it("another account starts empty, after asking, and nothing of the first goes to it", async () => {
+    signedIn();
+    const one = await openTab();
+    one.importOpml(opml(A));
+    await settle();
+    await one.sync();
+    server.account("b");
+    server.links.set("link", { key: "b.secret", email: "you@example.com" });
+    const opening = openTab("/signin#token=link");
+    await settle();
+    const { app: two } = await import("../src/lib/app");
+    expect(two.get().signInQuestion).toEqual({ email: "you@example.com", replaces: ME });
+    two.confirmSignIn(true);
+    await opening;
+    await two.sync();
+    expect(feeds(two)).toEqual([]);
+    expect(server.feeds("b")).toEqual([]);
+    expect(server.feeds("a")).toEqual([A]);
+    // The first tab, still open, writes nothing of the old account any more.
+    one.importOpml(opml(C));
+    await settle();
+    await one.sync();
+    expect(server.feeds("a")).toEqual([A]);
+    expect([...((storage.stores.kv.get("feeds") as unknown[]) ?? [])]).toEqual([]);
+  });
+
+  it("a link nobody asked for here doesn't take the library along unless you say so", async () => {
+    const one = await openTab();
+    one.importOpml(opml(A));
+    await settle();
+    server.account("b");
+    server.links.set("link", { key: "b.secret", email: "stranger@example.com" });
+    const opening = openTab("/signin#token=link");
+    await settle();
+    const { app: two } = await import("../src/lib/app");
+    expect(two.get().signInQuestion).toEqual({ email: "stranger@example.com", replaces: null });
+    two.confirmSignIn(false);
+    await opening;
+    expect(two.get().account).toBeNull();
+    expect(server.feeds("b")).toEqual([]);
+    expect(feeds(two)).toEqual([A]);
+  });
+
+  it("an account deleted on another device and made again gets this browser's library", async () => {
+    signedIn();
+    const one = await openTab();
+    one.importOpml(opml(A));
+    await settle();
+    await one.sync();
+    // Deleted elsewhere, and the address signed in again: the same account id, with nothing in it.
+    server.accounts.delete("a");
+    server.account("a");
+    server.refused.add(KEY);
+    server.links.set("link", { key: "a.new", email: ME });
+    storage.stores.kv.set("signInLinkAsked", ME);
+    const two = await openTab("/signin#token=link");
+    await two.sync();
+    expect(server.feeds("a")).toEqual([A]);
+  });
+
+  it("opening the Newsletters page removes no address", async () => {
+    signedIn();
+    const one = await openTab();
+    await one.sync();
+    server.calls.length = 0;
+    await one.newsletterAddresses();
+    expect(server.calls.some((c) => c.startsWith("DELETE"))).toBe(false);
+  });
+});

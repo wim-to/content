@@ -91,6 +91,18 @@ describe("syncing highlights with a service (#164)", () => {
     expect(second.links.a).toBeUndefined();
   });
 
+  it("follows a highlight another device sent again under a new id, instead of deleting it", async () => {
+    const service = new Fake();
+    const { links } = await service.sync([h("a", "One")], {});
+    // The other device changed the note: Instapaper's copy is made again.
+    await service.removeHighlight("r1");
+    await service.addHighlight("1", "One", "new", 0);
+    const synced = await service.sync([h("a", "One")], links, 0, true);
+    expect(synced.highlights).toEqual([h("a", "One", "new")]);
+    expect(synced.links).toEqual({ a: { remoteId: "r2", note: "new", refusedAt: null } });
+    expect(service.have.size).toBe(1);
+  });
+
   it("takes in a note changed there, unless it changed here too", async () => {
     const service = new Fake();
     const first = await service.sync([h("a", "One", "old")], {});

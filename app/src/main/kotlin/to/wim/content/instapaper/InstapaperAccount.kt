@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.stateIn
 import okhttp3.OkHttpClient
 import java.io.IOException
@@ -54,6 +55,7 @@ class InstapaperAccount(
 
     val state: StateFlow<InstapaperState> =
         dataStore.data
+            .retry(3) { it is IOException }
             .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
             .map { prefs -> stateOf(prefs) }
             .distinctUntilChanged()
@@ -104,8 +106,14 @@ class InstapaperAccount(
     suspend fun session(): InstapaperSession? = (state.first { it != InstapaperState.Loading } as? InstapaperState.SignedIn)?.session
 
     /** Disconnects Instapaper on this device, and through the next sync on the account's others. The Content account stays signed in (#166). */
-    suspend fun signOut() {
+    suspend fun signOut() = signOut(only = null)
+
+    /** Instapaper refused [token]: signs out, unless there is a newer sign-in (from another device) by now. */
+    suspend fun refused(token: String) = signOut(only = token)
+
+    private suspend fun signOut(only: String?) {
         dataStore.edit { prefs ->
+            if (only != null && prefs[TOKEN] != only) return@edit
             prefs.remove(TOKEN)
             prefs.remove(USER_ID)
             prefs.remove(USERNAME)

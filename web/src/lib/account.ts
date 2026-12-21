@@ -11,7 +11,7 @@ import type { SharedBy } from "./items";
 import { inboxOf, type InboxMessage, type SharedArticle } from "./sharing";
 import type { ItemChange, ItemRow, ItemsPage, ItemsWritten, RowData } from "./syncRows";
 
-export type SyncProblem = "offline" | "signedOut" | "server" | "unreadableFile" | "notSetUp";
+export type SyncProblem = "offline" | "signedOut" | "server" | "unreadableFile" | "notSetUp" | "storage";
 
 export class SyncError extends Error {
   readonly problem: SyncProblem;
@@ -26,7 +26,9 @@ export type ReadAnswer = { kind: "unchanged"; version: number } | { kind: "docum
 export type WriteAnswer = { kind: "saved"; version: number } | { kind: "conflict"; version: number; text: string | null };
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
-const browserFetch: Fetch = (input, init) => fetch(input, init);
+/** A connection that hangs would otherwise hold every later sync back. Long enough for a big library on a slow line. */
+const TIMEOUT_MS = 120_000;
+const browserFetch: Fetch = (input, init) => fetch(input, { signal: AbortSignal.timeout(TIMEOUT_MS), ...init });
 
 export class AccountClient {
   private readonly key: string;
@@ -341,7 +343,7 @@ export interface EmailLinkResult {
 }
 
 /** Why an emailed link couldn't be used. */
-export type EmailLinkProblem = "expired" | "taken" | "failed";
+export type EmailLinkProblem = "expired" | "taken" | "otherAccount" | "failed";
 
 /**
  * Whether signing in with key `after` leaves the account of key `before` for another one (an emailed
@@ -363,14 +365,14 @@ export function lastAccountOf(session: AccountSession): LastAccount {
 
 /**
  * Whether what this browser holds belongs to another account than `after`, the one signing in, so it
- * must not be combined with it. Signed in (`before`): another account id. Signed out: `last`, the
- * account that was signed in here before, is another one (another id and another email address, so
- * someone who deleted their account data and signs in again keeps what is here). A browser that
+ * must not be combined with it: `last`, the account this browser last signed in to, is another one
+ * (another id and another email address, so someone who deleted their account data and signs in
+ * again keeps what is here; Android's AccountSwitch says the same). `before` is the key signed in
+ * now, for a browser that didn't remember yet. A browser that
  * never had an account (`last` empty) holds nobody else's library: that one is combined.
  */
 export function belongsToAnother(before: string | null | undefined, last: LastAccount | null | undefined, after: AccountSession): boolean {
-  if (before) return switchesAccount(before, after.key);
-  if (!last?.id) return false;
+  if (!last?.id) return switchesAccount(before, after.key);
   if (last.id === after.key.split(".")[0]) return false;
   const email = (e: string | null) => e?.trim().toLowerCase() || null;
   return !(email(last.email) && email(last.email) === email(after.email));
@@ -400,10 +402,27 @@ export async function sendEmailLink(email: string, key: string | null, doFetch: 
   if (!response.ok) throw new SyncError(response.status === 401 ? "signedOut" : response.status === 503 ? "notSetUp" : "server");
 }
 
-/** Uses an emailed link's token: a sign-in or an added address, or why it didn't work. */
-export async function finishEmailLink(token: string, doFetch: Fetch = browserFetch, base = PROXY_URL): Promise<EmailLinkResult | EmailLinkProblem> {
+/** Whether the server no longer knows key: signed out, or its account was deleted. False when it couldn't be asked. */
+export async function keyRefused(key: string, doFetch: Fetch = browserFetch, base = PROXY_URL): Promise<boolean> {
+  return new AccountClient(key, doFetch, base).readItems(Number.MAX_SAFE_INTEGER).then(
+    () => false,
+    (e) => e instanceof SyncError && e.problem === "signedOut",
+  );
+}
+
+/**
+ * Uses an emailed link's token: a sign-in or an added address, or why it didn't work. `key` is the
+ * account signed in here: an address is only added to that one, so nobody's address ends up in
+ * someone else's account by opening a link.
+ */
+export async function finishEmailLink(token: string, key: string | null, doFetch: Fetch = browserFetch, base = PROXY_URL): Promise<EmailLinkResult | EmailLinkProblem> {
   try {
-    const response = await doFetch(base + "/account/email/finish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
+    const response = await doFetch(base + "/account/email/finish", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(key ? { Authorization: `Bearer ${key}` } : {}) },
+      body: JSON.stringify({ token }),
+    });
+    if (response.status === 403) return "otherAccount";
     if (response.status === 410) return "expired";
     if (response.status === 409) return "taken";
     if (!response.ok) return "failed";

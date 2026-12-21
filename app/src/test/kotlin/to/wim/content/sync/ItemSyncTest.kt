@@ -397,4 +397,52 @@ class ItemSyncTest {
         // An answer from before rows could be refused.
         assertEquals(emptySet<String>(), AccountClient.itemsWrittenFrom("""{"version":5,"saved":[],"conflicts":[]}""").refused)
     }
+
+    @Test
+    fun `devices that date a read article differently don't rewrite each other's mark`() {
+        val account = FakeItems()
+        val phone = Device(libraryWith(article("1", read = true, date = now - day)))
+        val web = Device(libraryWith(article("1", read = true, date = now - 2 * day)))
+        phone.sync(account)
+        web.sync(account)
+        val calls = account.sent.size
+        repeat(3) {
+            phone.sync(account)
+            web.sync(account)
+        }
+        assertEquals(calls, account.sent.size)
+        assertTrue(phone.library.article("$feed 1")!!.read && web.library.article("$feed 1")!!.read)
+    }
+
+    @Test
+    fun `a big library goes in saves the account takes (4 MB)`() {
+        val account = FakeItems()
+        val note = "x".repeat(60_000)
+        var library = libraryWith()
+        for (i in 0 until 120) library = library.addToReadingList("https://news.example/$i", null, now).first.changeItem("news.example/$i") { it.copy(note = note) }
+        Device(library).sync(account)
+        assertEquals(120, account.rows.size)
+        assertTrue(account.sent.maxOf { it.length } < 4 * 1024 * 1024)
+    }
+
+    @Test
+    fun `a sync that stops halfway hands over what it reached, so the next doesn't undo another device`() {
+        val account = FakeItems()
+        val phone = Device(libraryWith(article("2")).addToReadingList("https://news.example/2", null, now).first)
+        phone.sync(account)
+        val web = Device(libraryWith().addToReadingList("https://news.example/3", null, now).first)
+        val cut =
+            object : ItemsTarget by account {
+                override suspend fun writeItems(rows: List<ItemChange>): ItemsWritten = throw SyncException(SyncProblem.Offline)
+            }
+        runCatching {
+            runBlocking { ItemSync.run(cut, web.state, now, keep = { web.state = it }) { change -> change(web.library).also { web.library = it } } }
+        }
+        assertNotNull(web.state.rows["item:news.example/2"])
+        // Removed on the phone meanwhile: it stays removed.
+        phone.library = phone.library.copy(items = emptyList())
+        phone.sync(account)
+        web.sync(account)
+        assertEquals(listOf("news.example/3"), web.library.items.map { it.key })
+    }
 }

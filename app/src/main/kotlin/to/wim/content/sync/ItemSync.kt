@@ -63,6 +63,9 @@ object ItemSync {
     /** At most this many rows per save (the account's limit). */
     const val BATCH = 500
 
+    /** The account refuses a save over 4 MB (worker/src/account.ts); well under it. */
+    const val BATCH_BYTES = 3 * 1024 * 1024
+
     /** The account keeps no row with a longer key or more data than this (worker/src/account.ts). */
     const val MAX_KEY_LENGTH = 2048
     const val MAX_ROW_BYTES = 64 * 1024
@@ -73,23 +76,47 @@ object ItemSync {
 
     /**
      * [update] changes the library in one step (nothing else changes it meanwhile) and returns it.
-     * Returns the new state, to keep for the next sync.
+     * Returns the new state, to keep for the next sync; a sync that stops halfway gives [keep] how
+     * far it got.
      */
     suspend fun run(
         target: ItemsTarget,
         state: ItemSyncState,
         now: Long,
+        keep: suspend (ItemSyncState) -> Unit = {},
         update: suspend ((Library) -> Library) -> Library,
     ): ItemSyncState {
-        val keepSince = now - SyncRows.KEEP_READ_MS
         val base = HashMap(state.rows)
-        var version = state.version
+        val reached = Reached(state.version)
+        try {
+            sync(target, base, reached, now, update)
+        } catch (e: Exception) {
+            // What was merged in is in the library now, so it must be in the base too: else the next
+            // sync takes it for this device's own change, and undoes what another device did meanwhile.
+            keep(ItemSyncState(reached.version, base))
+            throw e
+        }
+        return ItemSyncState(reached.version, base)
+    }
+
+    private class Reached(
+        var version: Long,
+    )
+
+    private suspend fun sync(
+        target: ItemsTarget,
+        base: HashMap<String, ItemRow>,
+        reached: Reached,
+        now: Long,
+        update: suspend ((Library) -> Library) -> Library,
+    ) {
+        val keepSince = now - SyncRows.KEEP_READ_MS
 
         // The other devices' changes first.
         while (true) {
-            val page = target.readItems(version)
+            val page = target.readItems(reached.version)
             if (page.rows.isNotEmpty()) update { library -> takeIn(library, base, page.rows, keepSince) }
-            version = page.version
+            reached.version = page.version
             if (!page.more) break
         }
 
@@ -105,7 +132,7 @@ object ItemSync {
             }
             if (changes.isEmpty()) break
             if (attempt++ >= MAX_ATTEMPTS) throw SyncException(SyncProblem.ServerError)
-            for (batch in changes.chunked(BATCH)) {
+            for (batch in batches(changes)) {
                 val written = target.writeItems(batch)
                 refused.addAll(written.refused)
                 for (change in batch) {
@@ -115,7 +142,24 @@ object ItemSync {
                 if (written.conflicts.isNotEmpty()) update { library -> takeIn(library, base, written.conflicts, keepSince, keepDeleted = true) }
             }
         }
-        return ItemSyncState(version, base)
+    }
+
+    /** [changes] in saves the account accepts: at most [BATCH] rows and about [BATCH_BYTES] each. */
+    fun batches(changes: List<ItemChange>): List<List<ItemChange>> {
+        val out = ArrayList<MutableList<ItemChange>>()
+        var size = 0
+        for (change in changes) {
+            val bytes = change.key.length * 3 + Json.write(change.data).encodeToByteArray().size
+            val last = out.lastOrNull()
+            if (last == null || last.size >= BATCH || size + bytes > BATCH_BYTES) {
+                out += mutableListOf(change)
+                size = bytes
+            } else {
+                last += change
+                size += bytes
+            }
+        }
+        return out
     }
 
     /**
@@ -164,9 +208,12 @@ object ItemSync {
             if (!SyncRows.same(key, data, known?.data)) out.add(ItemChange(key, known?.version ?: 0, data))
         }
         // Rows this device had that are gone here now (unknown kinds stay as they are).
+        val articles by lazy { library.articles.associateBy { it.key } }
         for ((key, known) in base) {
             if (key in local || !(key.startsWith(SyncRows.ITEM) || key.startsWith(SyncRows.READ))) continue
-            if (known.data != null) out.add(ItemChange(key, known.version, null))
+            if (known.data == null) continue
+            if (key.startsWith(SyncRows.READ) && SyncRows.localRow(library, key, keepSince, known.data, articles) != null) continue
+            out.add(ItemChange(key, known.version, null))
         }
         return out
     }

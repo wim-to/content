@@ -228,6 +228,7 @@
     <string name="sync_failed_server">De server van Content had een probleem. Probeer het later opnieuw.</string>
     <string name="sync_failed_file">Je gesynchroniseerde gegevens komen van een nieuwere versie van Content. Werk de app bij.</string>
     <string name="sync_failed_setup">Synchronisatie is nog niet beschikbaar op de server van Content.</string>
+    <string name="sync_failed_storage">Content kon niet opslaan op dit apparaat. Controleer de vrije opslagruimte.</string>
     <string name="section_instapaper">Instapaper</string>
     <string name="instapaper_sign_in">Inloggen met Instapaper</string>
     <string name="instapaper_sign_out">Uitloggen</string>
@@ -317,6 +318,11 @@
     <string name="account_link_added">E-mailadres toegevoegd</string>
     <string name="account_link_expired">Die link is al gebruikt of te oud. Vraag een nieuwe.</string>
     <string name="account_link_taken">Dat adres hoort al bij een ander Content-account.</string>
+    <string name="account_link_other">Open die link waar je aangemeld bent bij het account waaraan het adres wordt toegevoegd.</string>
+    <string name="account_question_title">Aanmelden als %1$s?</string>
+    <string name="account_question_adds">De feeds en bewaarde artikels op dit apparaat komen bij dat account. Heb je deze link niet gevraagd, annuleer dan.</string>
+    <string name="account_question_replaces">Dit apparaat bevat de bibliotheek van %1$s. Die verdwijnt hier, samen met wijzigingen die nog niet gesynchroniseerd zijn.</string>
+    <string name="account_question_replaces_other">Dit apparaat bevat de bibliotheek van een ander account. Die verdwijnt hier, samen met wijzigingen die nog niet gesynchroniseerd zijn.</string>
     <string name="account_link_failed">Aanmelden is niet gelukt. Probeer opnieuw.</string>
     <string name="action_refresh">Vernieuwen</string>
     <string name="share_copy_link">Link kopiëren</string>

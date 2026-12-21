@@ -203,4 +203,18 @@ class HighlightCopyTest {
         assertTrue(HighlightCopy.decode("not json").isEmpty())
         assertTrue(HighlightCopy.decode(null).isEmpty())
     }
+
+    @Test
+    fun `a highlight another device sent again under a new id is followed, not deleted`() =
+        runBlocking {
+            val service = FakeHighlights()
+            val first = HighlightCopy.sync(service, "instapaper", "1", listOf(h("a", "One")), emptyMap(), 0)
+            // The other device changed the note: the copy there is made again.
+            service.removeHighlight("r1")
+            service.addHighlight("1", "One", "new", 0)
+            val synced = HighlightCopy.sync(service, "instapaper", "1", listOf(h("a", "One")), first.links, 0, look = true)
+            assertEquals(listOf(h("a", "One", "new")), synced.highlights)
+            assertEquals("r2", synced.links["a"]?.remoteId)
+            assertEquals(1, service.have.size)
+        }
 }

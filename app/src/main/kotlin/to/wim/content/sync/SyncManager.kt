@@ -5,6 +5,8 @@ import to.wim.content.data.NewsletterAddresses
 import to.wim.content.data.NewsletterUnsubscribe
 import to.wim.content.R
 import android.content.Context
+import android.database.SQLException
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
@@ -140,7 +142,14 @@ class SyncManager(
                 .map { accountKeyOf(it) }
                 .distinctUntilChanged()
                 .collect { key ->
-                    lock.withLock { settle(account.session()) }
+                    try {
+                        lock.withLock { settle(account.session()) }
+                    } catch (e: SQLException) {
+                        // Storage failed: the next sync settles first.
+                        Log.w("RssReader", "Not settled", e)
+                    } catch (e: IOException) {
+                        Log.w("RssReader", "Not settled", e)
+                    }
                     if (!first && key != null) sync()
                     first = false
                 }
@@ -182,6 +191,7 @@ class SyncManager(
      */
     suspend fun whileVisible() =
         coroutineScope {
+            scope.launch { sendSignOuts() }
             launch {
                 account.state.map { accountKeyOf(it) }.distinctUntilChanged().collect { key ->
                     live?.stop()
@@ -195,7 +205,9 @@ class SyncManager(
             }
             try {
                 while (true) {
-                    if (live?.connected != true) scope.launch { syncIfDue() }.join()
+                    // The live connection only tells of other devices: a sync that failed is tried again also while it is up.
+                    val failed = (_status.value as? SyncStatus.Failed)?.let { it.problem != SyncProblem.SignedOut } == true
+                    if (live?.connected != true || failed) scope.launch { syncIfDue() }.join()
                     delay(SyncTiming.VISIBLE_INTERVAL_MS)
                 }
             } finally {
@@ -221,9 +233,31 @@ class SyncManager(
 
     /** Signs out of the account on the server (this device only), then here. Instapaper stays connected (#166). */
     suspend fun signOut() {
-        accountKey()?.let { key -> runCatching { AccountClient(http, key).signOut() } }
+        accountKey()?.let { account.signOutOnServerLater(it) }
         account.forget()
+        sendSignOuts()
     }
+
+    /**
+     * Tells the server about the sign-outs it doesn't know of: until then it goes on sending this
+     * phone the old account's notifications. One that can't be sent (offline) goes when the app is
+     * on screen again.
+     */
+    private suspend fun sendSignOuts() {
+        for (key in account.signOutsToSend()) {
+            val known =
+                try {
+                    AccountClient(http, key).signOut()
+                    true
+                } catch (e: SyncException) {
+                    e.problem == SyncProblem.SignedOut
+                }
+            if (known) account.signedOutOnServer(key)
+        }
+    }
+
+    /** Whether an account is signed in on this device. */
+    suspend fun signedIn(): Boolean = accountKey() != null
 
     /** Deletes everything the account keeps, then signs out here. False when the server couldn't be reached. */
     suspend fun deleteAccountData(): Boolean {
@@ -266,10 +300,14 @@ class SyncManager(
                     settings.forgetPersonal()
                     forgetLocked()
                     // The old account forgets this device (and where its notifications went), as on signing out.
-                    settledKey?.takeIf { AccountSwitch.switches(it, key) }?.let { old -> scope.launch { runCatching { AccountClient(http, old).signOut() } } }
+                    settledKey?.takeIf { AccountSwitch.switches(it, key) }?.let { old ->
+                        account.signOutOnServerLater(old)
+                        scope.launch { sendSignOuts() }
+                    }
                 }
             }
             account.rememberLast(now)
+            library.setOwner(now.id)
         }
         settled = true
         settledKey = key
@@ -288,8 +326,11 @@ class SyncManager(
             } catch (e: SyncException) {
                 SyncStatus.Failed(e.problem)
             } catch (e: IOException) {
-                // Storage on this device failed.
-                SyncStatus.Failed(SyncProblem.ServerError)
+                Log.w("RssReader", "Sync couldn't store", e)
+                SyncStatus.Failed(SyncProblem.Storage)
+            } catch (e: SQLException) {
+                Log.w("RssReader", "Sync couldn't store", e)
+                SyncStatus.Failed(SyncProblem.Storage)
             }
     }
 
@@ -310,7 +351,7 @@ class SyncManager(
     private suspend fun syncWith(target: AccountClient) {
         var newFeeds = false
         val next =
-            SyncRound.run(target, base()) { base, remote ->
+            SyncRound.run(target, base(), keep = { reached -> baseStore.updateData { baseText(reached) } }) { base, remote ->
                 val session = instapaper.session()
                 val localSettings =
                     SyncSettings.of(
@@ -339,7 +380,7 @@ class SyncManager(
         syncedVersion = next.version
         // Then the reading list, Bookmarks and read marks, one row per item (#106).
         val items = library.itemSyncState()
-        val nextItems = ItemSync.run(target, items, clock()) { change -> library.edit(change) }
+        val nextItems = ItemSync.run(target, items, clock(), keep = { library.saveItemSyncState(items, it) }) { change -> library.edit(change) }
         library.saveItemSyncState(items, nextItems)
         syncedItemsVersion = nextItems.version
         if (newFeeds) scope.launch { library.refreshAll() }
@@ -366,18 +407,20 @@ class SyncManager(
      */
     private suspend fun keepNewsletters(
         target: AccountClient,
-        /** Now, whatever happened before: the Newsletter feeds page is open. */
-        force: Boolean = false,
+        /** False: now, whatever happened before, as the Newsletter feeds page is open. */
+        afterSync: Boolean = true,
     ): List<NewsletterAddress>? {
         val folders = library.library.filterNotNull().first().folders
         val tags = folders.map { it.id }
-        if (!force) {
+        if (afterSync) {
             if (tags == newsletterTags) return null
             newsletterFailed?.let { (failedTags, at) -> if (failedTags == tags && clock() - at < NEWSLETTER_RETRY_MS) return null }
         }
         return try {
             var list = target.newsletters()
-            val orphans = NewsletterAddresses.orphans(folders, list, clock())
+            // Only right after a sync: before it this device may not have the other devices' tags yet,
+            // and an address that goes takes its newsletters along.
+            val orphans = if (afterSync) NewsletterAddresses.orphans(folders, list, clock()) else emptyList()
             orphans.forEach { target.deleteNewsletter(it.code) }
             val missing = NewsletterAddresses.missing(folders, list)
             missing.forEach { target.createNewsletter(it) }
@@ -385,11 +428,14 @@ class SyncManager(
             val title = context.getString(R.string.newsletters_title)
             var added = false
             library.edit { lib -> NewsletterAddresses.reconcile(lib, list, title).also { next -> added = next.feeds.any { lib.feed(it.url) == null } } }
-            newsletterTags = tags
+            if (afterSync) newsletterTags = tags
             newsletterFailed = null
             if (added) scope.launch { library.refreshAll() }
             list
         } catch (e: SyncException) {
+            newsletterFailed = tags to clock()
+            null
+        } catch (e: SQLException) {
             newsletterFailed = tags to clock()
             null
         } catch (e: IOException) {
@@ -420,7 +466,7 @@ class SyncManager(
 
     /** Whether [email] has a Content account, or null when it couldn't be asked. */
     /** This account's newsletter addresses, every tag's made first (and their feeds in step); null when signed out or offline. */
-    suspend fun newsletters(): List<NewsletterAddress>? = accountKey()?.let { key -> keepNewsletters(AccountClient(http, key), force = true) }
+    suspend fun newsletters(): List<NewsletterAddress>? = accountKey()?.let { key -> keepNewsletters(AccountClient(http, key), afterSync = false) }
 
     /** Removes newsletter address [code] (its tag was removed); nothing happens when signed out or offline. */
     /** Asks the feed loader to unsubscribe from newsletter email [emailId] of feed [feedUrl]; null when it couldn't be asked (offline, or a bad answer). */

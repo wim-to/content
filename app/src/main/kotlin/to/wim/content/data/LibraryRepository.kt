@@ -4,6 +4,7 @@ import android.content.Context
 import to.wim.content.data.db.ItemTextRow
 import to.wim.content.data.db.LibraryDao
 import to.wim.content.data.db.LibraryDatabase
+import to.wim.content.data.db.MetaRow
 import to.wim.content.data.db.ServiceRowRow
 import to.wim.content.data.db.SyncRowRow
 import to.wim.content.feed.FeedFinder
@@ -115,8 +116,10 @@ class LibraryRepository(
      * Changes the stored library in one step and returns a value computed with it, for sync:
      * nothing else can change the library in between. Only what changed is written.
      */
-    suspend fun <T> update(change: (Library) -> Pair<Library, T>): T =
-        writeLock.withLock {
+    suspend fun <T> update(change: (Library) -> Pair<Library, T>): T {
+        // Read from storage first: that takes the lock too.
+        current()
+        return writeLock.withLock {
             val old = current()
             val (changed, value) = change(old)
             // A folder (filed here or synced in) becomes a tag (#187); items of the same article become
@@ -129,6 +132,7 @@ class LibraryRepository(
             }
             value
         }
+    }
 
     /** Changes the stored library in one step and returns it. */
     suspend fun edit(change: (Library) -> Library): Library = update { library -> change(library).let { it to it } }
@@ -208,6 +212,21 @@ class LibraryRepository(
             ServiceRows.encodeOrigins(next.origins).takeIf { next.origins != previous.origins },
             HighlightCopy.encode(next.highlights).takeIf { next.highlights != previous.highlights },
         )
+    }
+
+    /** The id of the Instapaper user (or another service's) whose reading list [serviceState] is about; null when not known. */
+    suspend fun serviceUser(service: String): String? = dao.meta("$service-user")
+
+    suspend fun setServiceUser(
+        service: String,
+        user: String,
+    ) = dao.putMeta(MetaRow("$service-user", user))
+
+    /** The id of the account this library belongs to (sync/AccountSwitch.kt), also on a phone it was restored on; null when none. */
+    suspend fun owner(): String? = dao.meta(LibraryDao.OWNER)
+
+    suspend fun setOwner(accountId: String) {
+        if (owner() != accountId) dao.putMeta(MetaRow(LibraryDao.OWNER, accountId))
     }
 
     /** Forgets what was synced of the items (signed out, or another account). */

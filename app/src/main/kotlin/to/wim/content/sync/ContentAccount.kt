@@ -6,7 +6,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -15,7 +17,10 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 import java.io.IOException
 
@@ -43,7 +48,7 @@ sealed interface AccountState {
 }
 
 /** The result of an emailed link opened on this device, shown once. */
-enum class AccountNotice { SignedIn, EmailAdded, LinkExpired, EmailTaken, Failed }
+enum class AccountNotice { SignedIn, EmailAdded, LinkExpired, EmailTaken, OtherAccount, Failed }
 
 /**
  * The Content account on this device (#166): signed in with an emailed link, or opened by signing
@@ -55,11 +60,16 @@ class ContentAccount(
     scope: CoroutineScope,
     private val http: OkHttpClient,
     private val links: EmailLinks = EmailLinks(http),
+    /** The id of the account the library here belongs to, which came along with it when it was restored from a backup. */
+    private val owner: suspend () -> String? = { null },
+    /** Whether this device holds feeds or saved articles. */
+    private val hasLibrary: suspend () -> Boolean = { false },
 ) {
     private val dataStore = context.applicationContext.accountDataStore
 
     val state: StateFlow<AccountState> =
         dataStore.data
+            .retry(READ_RETRIES) { it is IOException }
             .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
             .map { prefs -> prefs[KEY]?.takeIf { it.isNotEmpty() }?.let { AccountState.SignedIn(AccountSession(it, prefs[EMAIL])) } ?: AccountState.SignedOut }
             .distinctUntilChanged()
@@ -78,10 +88,38 @@ class ContentAccount(
     /** Emails a sign-in link to [email] (or, signed in, a link that adds it to this account). */
     suspend fun sendLink(email: String) {
         links.send(email, session()?.key)
+        dataStore.edit { it[LINK_ASKED] = email.trim() }
     }
 
+    private val questionFlow = MutableStateFlow<SignInQuestion?>(null)
+
+    /** A sign-in link was opened that would add this device's library to an account, or replace it: asked first. */
+    val question: StateFlow<SignInQuestion?> = questionFlow
+
+    private var answer: CompletableDeferred<Boolean>? = null
+
+    /** The answer to [question]. */
+    fun answerQuestion(yes: Boolean) {
+        answer?.complete(yes)
+    }
+
+    private suspend fun ask(question: SignInQuestion): Boolean {
+        val asked = CompletableDeferred<Boolean>().also { answer = it }
+        questionFlow.value = question
+        return try {
+            asked.await()
+        } finally {
+            questionFlow.value = null
+        }
+    }
+
+    /** One link at a time: a second one waits for the answer to the first one's question. */
+    private val finishing = Mutex()
+
     /** Finishes an emailed link opened on this device. */
-    suspend fun finish(link: String) {
+    suspend fun finish(link: String) = finishing.withLock { finishLink(link) }
+
+    private suspend fun finishLink(link: String) {
         val token = EmailLinks.tokenOf(link)
         if (token == null) {
             noticeFlow.value = AccountNotice.Failed
@@ -89,15 +127,25 @@ class ContentAccount(
         }
         noticeFlow.value =
             try {
-                val result = links.finish(token)
+                val before = session()
+                val result = links.finish(token, before?.key)
                 if (result.key != null) {
+                    val now = AccountRef(AccountSwitch.idOf(result.key), result.email)
+                    val last = lastAccount() ?: before?.let { AccountRef(AccountSwitch.idOf(it.key), it.email) }
+                    val question = AccountSwitch.question(last, now, before != null, dataStore.data.first()[LINK_ASKED], hasLibrary())
+                    if (question != null && !ask(question)) {
+                        // The key this link gave is of no use to anyone now.
+                        runCatching { AccountClient(http, result.key).signOut() }
+                        return
+                    }
                     dataStore.edit {
                         it[KEY] = result.key
                         it[EMAIL] = result.email
+                        it.remove(LINK_ASKED)
                     }
                     AccountNotice.SignedIn
                 } else {
-                    dataStore.edit { it[EMAIL] = result.email }
+                    dataStore.edit { if (it[KEY] == before?.key) it[EMAIL] = result.email }
                     AccountNotice.EmailAdded
                 }
             } catch (e: EmailLinkException) {
@@ -107,7 +155,20 @@ class ContentAccount(
 
 
     /** The account this device last synced with, kept through signing out ([AccountSwitch]); null when it never had one. */
-    suspend fun lastAccount(): AccountRef? = dataStore.data.first().let { prefs -> prefs[LAST_ID]?.takeIf { it.isNotEmpty() }?.let { AccountRef(it, prefs[LAST_EMAIL]) } }
+    suspend fun lastAccount(): AccountRef? =
+        dataStore.data.first().let { prefs -> prefs[LAST_ID]?.takeIf { it.isNotEmpty() }?.let { AccountRef(it, prefs[LAST_EMAIL]) } }
+            ?: owner()?.let { AccountRef(it, null) }
+
+    /** Keys that were signed out here while the server may not know yet (offline): it is told later ([signedOutOnServer]). */
+    suspend fun signOutsToSend(): Set<String> = dataStore.data.first()[LEFT_KEYS].orEmpty()
+
+    suspend fun signOutOnServerLater(key: String) {
+        dataStore.edit { it[LEFT_KEYS] = it[LEFT_KEYS].orEmpty() + key }
+    }
+
+    suspend fun signedOutOnServer(key: String) {
+        dataStore.edit { it[LEFT_KEYS] = it[LEFT_KEYS].orEmpty() - key }
+    }
 
     /** Remembers [ref] as the account whose library is on this device. */
     suspend fun rememberLast(ref: AccountRef) {
@@ -131,5 +192,8 @@ class ContentAccount(
         val EMAIL = stringPreferencesKey("email")
         val LAST_ID = stringPreferencesKey("last_id")
         val LAST_EMAIL = stringPreferencesKey("last_email")
+        val LINK_ASKED = stringPreferencesKey("link_asked")
+        val LEFT_KEYS = stringSetPreferencesKey("left_keys")
+        const val READ_RETRIES = 3L
     }
 }

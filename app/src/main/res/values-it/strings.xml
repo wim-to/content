@@ -236,6 +236,7 @@
     <string name="sync_failed_server">Il server di Content ha avuto un problema. Riprova più tardi.</string>
     <string name="sync_failed_file">I tuoi dati sincronizzati provengono da una versione più recente di Content. Aggiorna l’app.</string>
     <string name="sync_failed_setup">La sincronizzazione non è ancora disponibile sul server di Content.</string>
+    <string name="sync_failed_storage">Content non è riuscito a salvare su questo dispositivo. Controlla lo spazio libero.</string>
     <string name="section_instapaper">Instapaper</string>
     <string name="instapaper_sign_in">Accedi con Instapaper</string>
     <string name="instapaper_sign_out">Esci</string>
@@ -328,6 +329,11 @@
     <string name="account_link_added">Indirizzo email aggiunto</string>
     <string name="account_link_expired">Quel link è già stato usato o è troppo vecchio. Chiedine uno nuovo.</string>
     <string name="account_link_taken">Quell’indirizzo appartiene già a un altro account Content.</string>
+    <string name="account_link_other">Apri quel link dove hai effettuato l’accesso all’account a cui aggiunge l’indirizzo.</string>
+    <string name="account_question_title">Accedere come %1$s?</string>
+    <string name="account_question_adds">I feed e gli articoli salvati su questo dispositivo vengono aggiunti a quell’account. Se non hai chiesto questo link, annulla.</string>
+    <string name="account_question_replaces">Questo dispositivo contiene la libreria di %1$s. Viene rimossa qui, con le modifiche non ancora sincronizzate.</string>
+    <string name="account_question_replaces_other">Questo dispositivo contiene la libreria di un altro account. Viene rimossa qui, con le modifiche non ancora sincronizzate.</string>
     <string name="account_link_failed">L’accesso non è riuscito. Riprova.</string>
     <string name="action_refresh">Aggiorna</string>
     <string name="share_copy_link">Copia link</string>
