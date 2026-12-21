@@ -104,7 +104,8 @@ any other copies on your computer that aren't backups.
 
 ## Making a release
 
-1. Make sure `main` contains what you want to release and CI is green.
+1. Make sure `main` contains what you want to release and CI is green. The release checks this once and
+   stops within a minute if CI on that commit is still running or failed: run it again once CI is green.
 2. **Actions → Release → Run workflow**, branch `main`, choose:
    - `patch` (1.2.**3**): fixes, small changes
    - `minor` (1.**3**.0): new features
