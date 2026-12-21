@@ -21,6 +21,11 @@ jobs:
   build:
     name: Test, lint and build
     runs-on: ubuntu-latest
+    env:
+      # Tests and lint run here on main, on Dependabot's and on people's pull requests. A pull request
+      # from a Claude session (branch claude/...) only builds: the session already ran them before
+      # opening it, and they run again on main after the merge (docs/decisions.md, 2026-12-21).
+      RUN_CHECKS: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'claude/') }}
     timeout-minutes: 30
 
     steps:
@@ -51,6 +56,7 @@ jobs:
           cache-provider: basic
 
       - name: Test release scripts
+        if: env.RUN_CHECKS == 'true'
         run: python3 -m unittest discover -s scripts/tests -v
 
       - name: Firebase settings for notifications (#235)
@@ -61,9 +67,11 @@ jobs:
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json; fi
 
       - name: Unit tests
+        if: env.RUN_CHECKS == 'true'
         run: ./gradlew testDebugUnitTest
 
       - name: Lint
+        if: env.RUN_CHECKS == 'true'
         run: ./gradlew lintDebug
 
       - name: Build debug and release APKs
@@ -102,6 +110,9 @@ jobs:
 
   web:
     name: Web app and feed loader
+    # Only tests, lint and a check build: a Claude session ran these before opening its pull
+    # request, so they run on main, on Dependabot's and on people's pull requests.
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'claude/')
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
