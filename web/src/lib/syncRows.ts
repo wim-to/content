@@ -6,6 +6,7 @@
  * a read row only the article's date.
  */
 
+import { SyncError } from "./account";
 import { cleanTags, isWebLink, itemOf as itemByKey, putItem, type Highlight, type Item, type SharedBy } from "./items";
 import { articleKey, setRead, sortTime, type Article, type Library } from "./library";
 import { KEEP_READ_MS } from "./sync";
@@ -155,7 +156,9 @@ export function localRow(lib: Library, key: string, keepSince: number, base: Row
   if (key.startsWith(READ)) {
     const k = key.slice(READ.length);
     const article = (articles ?? new Map(lib.articles.map((a) => [articleKey(a), a]))).get(k);
-    const time = article ? (article.read ? sortTime(article) : null) : (lib.readElsewhere[k] ?? null);
+    const own = article ? (article.read ? sortTime(article) : null) : (lib.readElsewhere[k] ?? null);
+    // Another device may date the article later: the mark goes only once it is old by both dates.
+    const time = own === null ? null : Math.max(own, readTimeOf(base) ?? own);
     return time !== null && time >= keepSince ? readData(time) : null;
   }
   return base;
@@ -184,7 +187,9 @@ export function sameRow(key: string, a: RowData | null, b: RowData | null): bool
     const y = itemOfRow(k, b, undefined);
     return JSON.stringify(x && itemData(x)) === JSON.stringify(y && itemData(y));
   }
-  if (key.startsWith(READ)) return readTimeOf(a) === readTimeOf(b);
+  // A mark is a mark whatever its time: an article without a date counts from when each device
+  // downloaded it, so comparing times would make two devices rewrite each other's row for ever.
+  if (key.startsWith(READ)) return (readTimeOf(a) === null) === (readTimeOf(b) === null);
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
@@ -309,6 +314,8 @@ export function applyReads(lib: Library, reads: Map<string, number | null>, keep
 const MAX_ATTEMPTS = 4;
 /** At most this many rows per save (the account's limit). */
 const BATCH = 500;
+/** The account refuses a save over 4 MB (worker/src/account.ts); well under it. */
+const BATCH_BYTES = 3 * 1024 * 1024;
 /** The account keeps no row with a longer key or more data than this (worker/src/account.ts). */
 export const MAX_KEY_LENGTH = 2048;
 export const MAX_ROW_BYTES = 64 * 1024;
@@ -355,9 +362,31 @@ export function itemChanges(lib: Library, base: Record<string, ItemRow>, keepSin
     const known = base[key];
     if (!sameRow(key, data, known?.data ?? null)) out.push({ key, baseVersion: known?.version ?? 0, data });
   }
+  let articles: Map<string, Article> | undefined;
   for (const [key, known] of Object.entries(base)) {
     if (local.has(key) || !(key.startsWith(ITEM) || key.startsWith(READ))) continue;
-    if (known.data !== null) out.push({ key, baseVersion: known.version, data: null });
+    if (known.data === null) continue;
+    articles ??= new Map(lib.articles.map((a) => [articleKey(a), a]));
+    if (key.startsWith(READ) && localRow(lib, key, keepSince, known.data, articles)) continue;
+    out.push({ key, baseVersion: known.version, data: null });
+  }
+  return out;
+}
+
+/** The changes in saves the account accepts: at most BATCH rows and about BATCH_BYTES each. */
+export function batches(changes: ItemChange[]): ItemChange[][] {
+  const out: ItemChange[][] = [];
+  let size = 0;
+  for (const change of changes) {
+    const bytes = new TextEncoder().encode(JSON.stringify(change)).length;
+    const last = out[out.length - 1];
+    if (!last || last.length >= BATCH || size + bytes > BATCH_BYTES) {
+      out.push([change]);
+      size = bytes;
+    } else {
+      last.push(change);
+      size += bytes;
+    }
   }
   return out;
 }
@@ -365,21 +394,26 @@ export function itemChanges(lib: Library, base: Record<string, ItemRow>, keepSin
 /**
  * One per-item sync: reads the rows changed since the last sync and merges them in, then saves the
  * rows this browser changed; a conflict is merged the same way and saved again. `update` changes
- * the library in one step and returns it. Returns the new state, to keep for the next sync.
+ * the library in one step and returns it. Returns the new state, to keep for the next sync. `keep`
+ * stores it after each step: what was merged in is in the library then, so it must be in the base
+ * too. Else a sync that is cut off (offline, the page closed) makes the next one take it for this
+ * browser's own change, and undo what another device did meanwhile.
  */
 export async function syncItems(
   target: ItemsTarget,
   state: ItemSyncState,
   now: number,
   update: (change: (lib: Library) => Library) => Library,
+  keep: (state: ItemSyncState) => Promise<void> = async () => undefined,
 ): Promise<ItemSyncState> {
-  const keepSince = now - KEEP_READ_MS;
   const base: Record<string, ItemRow> = { ...state.rows };
   let version = state.version;
+  const keepSince = now - KEEP_READ_MS;
   for (;;) {
     const page = await target.readItems(version);
     if (page.rows.length > 0) update((lib) => takeIn(lib, base, page.rows, keepSince));
     version = page.version;
+    if (page.rows.length > 0) await keep({ version, rows: { ...base } });
     if (!page.more) break;
   }
   // Rows too large for the account (a very long link, very many highlights) are left out, so the
@@ -392,9 +426,8 @@ export async function syncItems(
       return lib;
     });
     if (changes.length === 0) break;
-    if (attempt >= MAX_ATTEMPTS) throw new Error("Items kept changing on another device");
-    for (let i = 0; i < changes.length; i += BATCH) {
-      const batch = changes.slice(i, i + BATCH);
+    if (attempt >= MAX_ATTEMPTS) throw new SyncError("server");
+    for (const batch of batches(changes)) {
       const written = await target.writeItems(batch);
       for (const key of written.refused ?? []) refused.add(key);
       for (const change of batch) {
@@ -404,6 +437,7 @@ export async function syncItems(
         else base[change.key] = { key: change.key, version: saved, data: change.data };
       }
       if (written.conflicts.length > 0) update((lib) => takeIn(lib, base, written.conflicts, keepSince, true));
+      await keep({ version, rows: { ...base } });
     }
   }
   return { version, rows: base };

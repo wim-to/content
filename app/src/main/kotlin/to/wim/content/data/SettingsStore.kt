@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.stateIn
 import to.wim.content.sync.SyncSettings
 import java.io.IOException
@@ -33,6 +34,8 @@ class SettingsStore(
     /** `null` until read for the first time, so the first frame never shows the wrong theme. */
     val settings: StateFlow<Settings?> =
         dataStore.data
+            // A read that fails once must not pass for settings that are empty: those would sync.
+            .retry(3) { it is IOException }
             .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
             .map(::read)
             .distinctUntilChanged()

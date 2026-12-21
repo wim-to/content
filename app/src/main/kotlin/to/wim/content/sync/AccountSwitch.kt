@@ -7,6 +7,15 @@ data class AccountRef(
 )
 
 /**
+ * Asked before an emailed link signs in as [email]. [replaces]: whose library this device holds and
+ * would lose ("" when that has no address); null when the library here is added to the account.
+ */
+data class SignInQuestion(
+    val email: String,
+    val replaces: String?,
+)
+
+/**
  * Whose library is on this device. What is here (the library, the Instapaper connection, the
  * people shared with) belongs to the account this device last synced with, so it isn't carried
  * into another one: not by an emailed link for another address while signed in, and not by signing
@@ -49,6 +58,24 @@ object AccountSwitch {
             keyChanged -> Step.Combine
             else -> Step.Keep
         }
+
+    /** What to ask before [now] signs in with an emailed link, or null to go on without asking. */
+    fun question(
+        last: AccountRef?,
+        now: AccountRef,
+        /** Whether an account is signed in here now. */
+        signedIn: Boolean,
+        /** The address this device last asked a link for. */
+        asked: String?,
+        hasLibrary: Boolean,
+    ): SignInQuestion? {
+        if (!hasLibrary) return null
+        val email = now.email.orEmpty()
+        if (step(last, now, keyChanged = true) == Step.Replace) return SignInQuestion(email, last?.email.orEmpty())
+        // A link someone else sent would otherwise take this library into their account.
+        val expected = signedIn || (asked != null && asked.trim().equals(email.trim(), ignoreCase = true))
+        return if (expected) null else SignInQuestion(email, null)
+    }
 
     private fun same(
         a: AccountRef,

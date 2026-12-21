@@ -1,5 +1,5 @@
 import { touch, type CacheIndex } from "./fullArticle";
-import { load, remove, save } from "./storage";
+import { load, remove, removeAll, save } from "./storage";
 
 /**
  * Full articles kept in this browser (IndexedDB), so opening one again is instant, also after a
@@ -48,9 +48,9 @@ async function used(link: string) {
 
 /** Forgets every kept article (another account signs in here: what was read stays with the old one). */
 export async function forgetAll(): Promise<void> {
-  const links = Object.keys(await loadIndex());
   memory.clear();
   index = Promise.resolve({});
   await save(INDEX, {}).catch(() => undefined);
-  for (const link of links) await remove(PREFIX + link).catch(() => undefined);
+  // By key, not by the index: another tab may have kept articles this one's index doesn't have.
+  await removeAll(PREFIX).catch(() => undefined);
 }

@@ -10,7 +10,8 @@ data class SyncBase(
  * One sync with the account, the same as the web app's syncRound (web/src/lib/sync.ts): reads the
  * document, lets mergeIn merge it into this device's library (it gets the base and the remote
  * document, applies the result and returns it), and saves the result when it differs. When another
- * device saved in between, it merges again with that device's document.
+ * device saved in between, it merges again with that device's document. `keep` stores the base in
+ * between, before each save.
  */
 object SyncRound {
     /** Saves after another device's save are tried again this often, then given up until next time. */
@@ -19,6 +20,7 @@ object SyncRound {
     suspend fun run(
         target: SyncTarget,
         saved: SyncBase?,
+        keep: suspend (SyncBase) -> Unit = {},
         mergeIn: suspend (base: SyncDocument?, remote: SyncDocument?) -> SyncDocument,
     ): SyncBase {
         var base = saved?.let { SyncDocument.decode(it.text) }
@@ -30,6 +32,9 @@ object SyncRound {
             val out = mergeIn(if (remote == null) null else base, remote)
             val text = SyncDocument.encode(out)
             if (remote != null && SyncDocument.encode(remote) == text) return SyncBase(answer.version, text)
+            // What was merged in is in the library now. Kept as the base before saving, so when the save
+            // fails, the next sync doesn't take it for this device's own change.
+            if (remote != null) keep(SyncBase(answer.version, SyncDocument.encode(remote)))
             when (val result = target.write(answer.version, text)) {
                 is WriteResult.Saved -> return SyncBase(result.version, text)
                 is WriteResult.Conflict -> {

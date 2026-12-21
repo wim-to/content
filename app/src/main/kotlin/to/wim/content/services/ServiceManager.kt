@@ -1,5 +1,7 @@
 package to.wim.content.services
 
+import android.database.SQLException
+import android.util.Log
 import to.wim.content.data.Item
 import to.wim.content.data.LibraryRepository
 import to.wim.content.data.changeItem
@@ -29,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
+import java.io.IOException
 
 /** How a connected service is doing, for Settings › Connected services. */
 sealed interface ServiceStatus {
@@ -102,13 +105,13 @@ class ServiceManager(
                 .map { (it as? InstapaperState.SignedIn)?.session }
                 .distinctUntilChanged { a, b -> a?.token == b?.token }
                 .collect { session ->
-                    val service = session?.let { InstapaperReadingList(InstapaperClient(http, it.token)) }
+                    val service = session?.let { InstapaperReadingList(InstapaperClient(http, it.token), token = it.token) }
                     if (service != null && SharedInstapaper.sameUser(last, session)) {
                         // Another token for the same Instapaper user (from another device, through the
                         // Content account): what was synced still holds.
                         services = services + (InstapaperReadingList.ID to service)
                     } else {
-                        connect(InstapaperReadingList.ID, service)
+                        connect(InstapaperReadingList.ID, service, session?.userId?.toString())
                     }
                     last = session
                     if (services.isNotEmpty()) sync()
@@ -137,13 +140,20 @@ class ServiceManager(
     private suspend fun connect(
         id: String,
         service: ReadingListService?,
+        /** Whose reading list it is there; null when that isn't known. */
+        user: String?,
     ) {
-        val before = services[id]
-        services = (services - id).let { if (service != null) it + (id to service) else it }.toSortedMap(compareBy { ORDER.indexOf(it) }).toMap()
-        // Disconnected (or another account): what was synced, and the import, belong to the old connection.
-        if (before != null) {
-            lock.withLock { library.saveServiceState(id, library.serviceState(id), null) }
-            if (service == null) recordImport(id, null)
+        lock.withLock {
+            // Disconnected (or another account): what was synced, and the import, belong to the old
+            // connection. Also when that was another app session, or the phone this one was restored from.
+            val known = library.serviceUser(id)
+            val another = service != null && known != null && user != null && known != user
+            if (services[id] != null || another) {
+                library.saveServiceState(id, library.serviceState(id), null)
+                if (service == null || another) recordImport(id, null)
+            }
+            if (service != null && user != null) library.setServiceUser(id, user)
+            services = (services - id).let { if (service != null) it + (id to service) else it }.toSortedMap(compareBy { ORDER.indexOf(it) }).toMap()
         }
         _statuses.update { if (service == null) it - id else it + (id to ServiceStatus.Idle) }
         lock.withLock { refreshNotCopied() }
@@ -185,10 +195,29 @@ class ServiceManager(
     val connected: List<String> get() = services.keys.toList()
 
     /**
+     * Syncs every connected service ([syncAll]). Storage that fails (it is full) must not end what
+     * called it: the next sync tries again.
+     */
+    suspend fun sync(full: Boolean = true) {
+        try {
+            syncAll(full)
+        } catch (e: SQLException) {
+            stopped(e)
+        } catch (e: IOException) {
+            stopped(e)
+        }
+    }
+
+    private fun stopped(e: Exception) {
+        Log.w("RssReader", "Service sync stopped", e)
+        _statuses.update { all -> all.mapValues { (_, status) -> if (status == ServiceStatus.Syncing) ServiceStatus.Idle else status } }
+    }
+
+    /**
      * Syncs every connected service; [full] is false for the quick sync after a change. A service
      * just connected waits until [chooseImport] says whether to bring in what it has.
      */
-    suspend fun sync(full: Boolean = true) {
+    private suspend fun syncAll(full: Boolean) {
         for ((id, service) in services) {
             lock.withLock {
                 // Disconnected while this waited: nothing of that connection is synced any more.
@@ -208,7 +237,7 @@ class ServiceManager(
                         library.edit(change)
                     }
                 if (result.problem == null && service is HighlightService) result = copyHighlights(service, result)
-                finish(id, state, result)
+                finish(id, service, state, result)
             }
         }
         lock.withLock { refreshNotCopied() }
@@ -242,26 +271,29 @@ class ServiceManager(
         everything: Boolean,
     ) {
         val service = services[id] ?: return
+        var failed = false
         lock.withLock {
             val state = library.serviceState(id)
             if (importOf(id) != null || state.rows.isNotEmpty()) return@withLock
             _statuses.update { it + (id to ServiceStatus.Syncing) }
             val imported = ServiceSync.import(service, state, everything) { change -> library.edit(change) }
-            finish(id, state, imported)
-            if (imported.problem == null) recordImport(id, ServiceImport(clock(), imported.imported, everything))
+            finish(id, service, state, imported)
+            if (imported.problem == null) recordImport(id, ServiceImport(clock(), imported.imported, everything)) else failed = true
         }
-        sync()
+        // A sync would ask the same question again at once, over what went wrong.
+        if (!failed) sync()
     }
 
     private suspend fun finish(
         id: String,
+        service: ReadingListService,
         state: ServiceState,
         result: ServiceSyncResult,
     ) {
         library.saveServiceState(id, state, result.state)
         _statuses.update { if (id in services) it + (id to (result.problem?.let { p -> ServiceStatus.Failed(p) } ?: ServiceStatus.Idle)) else it - id }
         if (result.problem == ServiceProblem.SignedOut) {
-            if (id == InstapaperReadingList.ID) instapaper.signOut()
+            (service as? InstapaperReadingList)?.let { instapaper.refused(it.token) }
         }
     }
 

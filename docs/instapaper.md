@@ -126,7 +126,8 @@ IndexedDB (`instapaperSync`) and forgotten on sign-out; Saved stays.
   file; another device takes it at its next sync and is connected, without the import question
   (its answer is synced too, `services.instapaper.imported`).
 - **Disconnecting** on any device, or Instapaper refusing the token (401), writes `""`: every
-  device disconnects at its next sync.
+  device disconnects at its next sync. A refusal only counts for the token it was about: one that
+  another device got since stays (2026-12-21).
 - A device that has **never** been connected sends nothing, so it doesn't disconnect the others; a
   device that was connected at its last sync and isn't now sends `""`.
 - A new token for the **same Instapaper user** (same user id; two devices that each signed in

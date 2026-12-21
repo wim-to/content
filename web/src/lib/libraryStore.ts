@@ -8,9 +8,12 @@
 import { articleKey, emptyLibrary, type Article, type Feed, type Folder, type Library } from "./library";
 import { itemsOf, sameItem, type Item } from "./items";
 import { ARTICLES, db, ITEMS, SYNC_ROWS } from "./storage";
+import { apply, documentOf, merge } from "./sync";
 import type { ItemRow, ItemSyncState } from "./syncRows";
 
 const KV = "kv";
+/** Changes with every write of the library, so a tab sees that another one wrote. */
+const REVISION = "libraryRevision";
 
 /** What to write after a change: feeds and folders in full when they changed, else only what changed. */
 export interface LibraryChanges {
@@ -110,7 +113,7 @@ export async function loadLibrary(): Promise<Library> {
 }
 
 /** Writes what changed, all or nothing; [replace] first empties the stores and drops the old values. */
-export async function writeLibrary(changes: LibraryChanges, replace = false): Promise<void> {
+export async function writeLibrary(changes: LibraryChanges, replace = false, revision: string = crypto.randomUUID()): Promise<void> {
   if (!replace && isEmpty(changes)) return;
   const d = await db();
   const tx = d.transaction([KV, ARTICLES, ITEMS], "readwrite");
@@ -130,7 +133,47 @@ export async function writeLibrary(changes: LibraryChanges, replace = false): Pr
   for (const a of changes.articles) articles.put(a, articleKey(a));
   for (const key of changes.deletedItems) items.delete(key);
   for (const i of changes.items) items.put(i);
+  kv.put(revision, REVISION);
   await done(tx);
+}
+
+/** The revision of the stored library: another one than this tab last read or wrote means another tab changed it. */
+export async function libraryRevision(): Promise<string | null> {
+  const d = await db();
+  const value: unknown = await request(d.transaction(KV, "readonly").objectStore(KV).get(REVISION));
+  return typeof value === "string" ? value : null;
+}
+
+/**
+ * What another tab stored (disk), with what changed in this one since it last read or wrote the
+ * library (base to local) on top. A tab that wrote or synced its own older copy would undo the
+ * other tab's changes.
+ */
+export function rebase(base: Library, local: Library, disk: Library): Library {
+  if (local === base) return disk;
+  const mine = changesBetween(base, local);
+  if (isEmpty(mine)) return disk;
+  const lists = mine.feeds || mine.folders ? apply(disk, merge(documentOf(base), documentOf(local), documentOf(disk))) : disk;
+  const urls = new Set(lists.feeds.map((f) => f.url));
+  const readElsewhere = { ...lists.readElsewhere };
+  if (mine.readElsewhere) {
+    for (const [key, time] of Object.entries(local.readElsewhere)) if (base.readElsewhere[key] !== time) readElsewhere[key] = time;
+    for (const key of Object.keys(base.readElsewhere)) if (!(key in local.readElsewhere)) delete readElsewhere[key];
+  }
+  return {
+    ...lists,
+    articles: patch(lists.articles, mine.articles.filter((a) => urls.has(a.feedUrl)), mine.deletedArticles, articleKey),
+    items: patch(lists.items, mine.items, mine.deletedItems, (i) => i.key),
+    readElsewhere,
+  };
+}
+
+function patch<T>(list: T[], changed: T[], deleted: string[], key: (t: T) => string): T[] {
+  if (changed.length === 0 && deleted.length === 0) return list;
+  const next = new Map(list.map((t) => [key(t), t]));
+  for (const k of deleted) next.delete(k);
+  for (const t of changed) next.set(key(t), t);
+  return [...next.values()];
 }
 
 /** What this browser last synced of the account's items (syncRows.ts). */

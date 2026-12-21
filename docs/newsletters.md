@@ -108,7 +108,7 @@ any article: unread, Mark all as read, the chips' dots, the reader and Search al
 - **Removing a tag** removes its Newsletters feed (`Library.removeFolder`, the web's `removeTopic`)
   and its address (`DELETE /account/newsletters`). An address whose tag is gone otherwise (merged
   into another tag, or removed while offline) is removed a day after it was made
-  (`NewsletterAddresses.orphans`): sooner, its tag may still be on its way from another device.
+  (`NewsletterAddresses.orphans`): sooner, its tag may still be on its way from another device. Only right after a sync that worked.
 - **Addresses from before 2026-11-12**, made by name, are no longer listed; the next request for an
   address removes them with their emails.
 

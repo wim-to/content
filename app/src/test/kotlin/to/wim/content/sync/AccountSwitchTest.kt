@@ -73,4 +73,33 @@ class AccountSwitchTest {
     fun theAccountIdIsTheKeyUpToTheDot() {
         assertEquals("aaa", AccountSwitch.idOf("aaa.secret"))
     }
+
+    private fun ask(
+        last: AccountRef?,
+        now: AccountRef,
+        signedIn: Boolean = false,
+        asked: String? = null,
+        hasLibrary: Boolean = true,
+    ) = AccountSwitch.question(last, now, signedIn, asked, hasLibrary)
+
+    @Test
+    fun aLinkAskedForHereSignsInWithoutAQuestion() {
+        assertEquals(null, ask(null, anna, asked = " Anna@example.com"))
+        assertEquals(null, ask(anna, anna, signedIn = true))
+    }
+
+    @Test
+    fun aLinkNobodyAskedForHereIsAskedFirst() {
+        assertEquals(SignInQuestion("anna@example.com", null), ask(null, anna))
+        assertEquals(SignInQuestion("anna@example.com", null), ask(null, anna, asked = "ben@example.com"))
+        // Nothing here that could go along.
+        assertEquals(null, ask(null, anna, hasLibrary = false))
+    }
+
+    @Test
+    fun anotherAccountIsAlwaysAskedFirst() {
+        assertEquals(SignInQuestion("ben@example.com", "anna@example.com"), ask(anna, ben, signedIn = true, asked = "ben@example.com"))
+        // A library restored on a new phone knows its account's id only.
+        assertEquals(SignInQuestion("ben@example.com", ""), ask(AccountRef("aaa", null), ben, asked = "ben@example.com"))
+    }
 }

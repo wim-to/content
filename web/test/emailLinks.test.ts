@@ -32,12 +32,13 @@ describe("signing in with an email link (#166)", () => {
 
   it("uses a link: a sign-in, an added address, or why not", async () => {
     const answer = (status: number, body: unknown = null) => async () => new Response(body === null ? null : JSON.stringify(body), { status });
-    expect(await finishEmailLink("t", answer(200, { key: "k.s", email: "me@example.com" }), BASE)).toEqual({ key: "k.s", email: "me@example.com" });
-    expect(await finishEmailLink("t", answer(200, { email: "me@example.com" }), BASE)).toEqual({ key: null, email: "me@example.com" });
-    expect(await finishEmailLink("t", answer(410), BASE)).toBe("expired");
-    expect(await finishEmailLink("t", answer(409), BASE)).toBe("taken");
-    expect(await finishEmailLink("t", answer(500), BASE)).toBe("failed");
-    expect(await finishEmailLink("t", answer(200, { key: "k.s" }), BASE)).toBe("failed");
+    expect(await finishEmailLink("t", null, answer(200, { key: "k.s", email: "me@example.com" }), BASE)).toEqual({ key: "k.s", email: "me@example.com" });
+    expect(await finishEmailLink("t", null, answer(200, { email: "me@example.com" }), BASE)).toEqual({ key: null, email: "me@example.com" });
+    expect(await finishEmailLink("t", null, answer(410), BASE)).toBe("expired");
+    expect(await finishEmailLink("t", null, answer(409), BASE)).toBe("taken");
+    expect(await finishEmailLink("t", null, answer(500), BASE)).toBe("failed");
+    expect(await finishEmailLink("t", "k.s", answer(403), BASE)).toBe("otherAccount");
+    expect(await finishEmailLink("t", null, answer(200, { key: "k.s" }), BASE)).toBe("failed");
   });
 
   it("reads the Gravatar name the feed loader found (#234)", () => {

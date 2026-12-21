@@ -22,7 +22,16 @@ export function db(): Promise<IDBDatabase> {
       if (!d.objectStoreNames.contains(ITEMS)) d.createObjectStore(ITEMS, { keyPath: "key" });
       if (!d.objectStoreNames.contains(SYNC_ROWS)) d.createObjectStore(SYNC_ROWS, { keyPath: "key" });
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const d = request.result;
+      // The browser closed it (its data was cleared, or a newer version opened in another tab): opened again next time.
+      d.onclose = () => (opening = null);
+      d.onversionchange = () => {
+        d.close();
+        opening = null;
+      };
+      resolve(d);
+    };
     request.onerror = () => {
       opening = null;
       reject(request.error);
@@ -47,6 +56,8 @@ export async function save<T>(key: string, value: T): Promise<void> {
     tx.objectStore(STORE).put(value, key);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+    // Storage full: the transaction ends without an error event of its own.
+    tx.onabort = () => reject(tx.error);
   });
 }
 
@@ -57,5 +68,20 @@ export async function remove(key: string): Promise<void> {
     tx.objectStore(STORE).delete(key);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+    // Storage full: the transaction ends without an error event of its own.
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+/** Removes every value whose key starts with prefix. */
+export async function removeAll(prefix: string): Promise<void> {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const tx = d.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).delete(IDBKeyRange.bound(prefix, prefix + "\uffff"));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    // Storage full: the transaction ends without an error event of its own.
+    tx.onabort = () => reject(tx.error);
   });
 }

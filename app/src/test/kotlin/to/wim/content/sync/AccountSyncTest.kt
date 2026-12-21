@@ -122,4 +122,15 @@ class AccountSyncTest {
         assertNull(SyncManager.baseFrom("""{"format":"rss-reader-sync"}"""))
         assertNull(SyncManager.baseFrom(""))
     }
+
+    @Test
+    fun `what was merged in is the base before saving, so a failed save isn't taken for a change here`() =
+        runBlocking {
+            val account = FakeAccount(3, SyncDocument.encode(doc("f a")))
+            account.beforeWrite = { throw SyncException(SyncProblem.Offline) }
+            var kept: SyncBase? = null
+            runCatching { SyncRound.run(account, null, keep = { kept = it }) { _, remote -> SyncMerge.merge(null, doc("f b"), remote!!) } }
+            assertEquals(3L, kept?.version)
+            assertEquals(setOf("f a"), urls(kept?.text))
+        }
 }

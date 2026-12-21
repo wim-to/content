@@ -141,4 +141,13 @@ class SyncMergeTest {
         )
         assertEquals(mapOf("theme" to "dark", "listView" to "medium", "instapaper.token" to "t"), SyncMerge.merge(null, local, remote).settings)
     }
+
+    @Test
+    fun `connecting Instapaper again elsewhere wins over signing out of the refused sign-in here`() {
+        fun doc(token: String) = SyncDocument(settings = mapOf(SyncSettings.INSTAPAPER_TOKEN to token))
+
+        fun merged(remote: String) = SyncMerge.merge(doc("old"), doc(""), doc(remote)).settings[SyncSettings.INSTAPAPER_TOKEN]
+        assertEquals("new", merged("new"))
+        assertEquals("", merged("old"))
+    }
 }

@@ -33,6 +33,9 @@ enum class SyncProblem {
 
     /** The server has no accounts yet (docs/account.md). */
     NotSetUp,
+
+    /** This device couldn't store it (its storage is full). */
+    Storage,
 }
 
 class SyncException(
@@ -362,9 +365,16 @@ class EmailLinks(
         if (code !in 200..299) throw SyncException(if (code == 400) SyncProblem.ServerError else AccountClient.problemOf(code))
     }
 
-    suspend fun finish(token: String): EmailLinkResult {
+    /**
+     * Uses an emailed link's [token]. [key] is the account signed in here: an address is only added
+     * to that one, so nobody's address ends up in someone else's account by opening a link.
+     */
+    suspend fun finish(
+        token: String,
+        key: String?,
+    ): EmailLinkResult {
         val body = Json.write(mapOf("token" to token)).toRequestBody(JSON_TYPE)
-        val request = Request.Builder().url("$base/account/email/finish").post(body).build()
+        val request = Request.Builder().url("$base/account/email/finish").apply { if (key != null) header("Authorization", "Bearer $key") }.post(body).build()
         val (code, text) =
             try {
                 execute(request) { it.code to it.body.string() }
@@ -372,6 +382,7 @@ class EmailLinks(
                 throw EmailLinkException(AccountNotice.Failed, e)
             }
         when (code) {
+            403 -> throw EmailLinkException(AccountNotice.OtherAccount)
             410 -> throw EmailLinkException(AccountNotice.LinkExpired)
             409 -> throw EmailLinkException(AccountNotice.EmailTaken)
         }

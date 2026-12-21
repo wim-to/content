@@ -229,7 +229,9 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   name (`datastore/instapaper`). Android's backup and phone-to-phone transfer leave both out.
 
 Android's own backup (to your Google account, if you turned that on) and phone-to-phone transfer
-include the feed list, articles, read state, settings and Saved, not the cache, the account key or the Instapaper sign-in. Removing a feed deletes its articles; uninstalling the app deletes everything.
+include the feed list, articles, read state, settings and Saved, not the cache, the account key or the Instapaper sign-in. With them goes a code of the account they
+belong to (it opens nothing), so a restored library is never added to someone else's account. After
+signing out offline, the app keeps the old account key until the server has heard of it. Removing a feed deletes its articles; uninstalling the app deletes everything.
 
 The long-press menu of Content's icon on the home screen offers your first four feed folders
 (#251), and other apps' share menus offer the people you shared with (#235). Android keeps these

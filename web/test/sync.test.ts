@@ -267,3 +267,12 @@ describe("feed tags (#187)", () => {
     expect(renamed.feeds[0].tags).toEqual(["World"]);
   });
 });
+
+describe("Instapaper connected again elsewhere", () => {
+  it("wins over this device signing out of the refused one", () => {
+    const doc = (token: string): S.SyncDocument => ({ folders: [], feeds: [], settings: { [SS.INSTAPAPER_TOKEN]: token } });
+    expect(S.merge(doc("old"), doc(""), doc("new")).settings?.[SS.INSTAPAPER_TOKEN]).toBe("new");
+    // Disconnected here, nothing new there: disconnected.
+    expect(S.merge(doc("old"), doc(""), doc("old")).settings?.[SS.INSTAPAPER_TOKEN]).toBe("");
+  });
+});

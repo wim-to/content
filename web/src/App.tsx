@@ -7,6 +7,7 @@ import { AddChoiceDialog, AddFeedDialog, ManageFeedsDialog, NewsletterDialog, Se
 import type { FeedKind } from "./lib/feedKinds";
 import { ManageTopicsDialog } from "./components/TopicChips";
 import { InstapaperImportDialog } from "./components/ServiceSettings";
+import { SignInQuestionDialog, Unreadable } from "./components/SignInQuestion";
 import { SaveSheet } from "./components/SaveSheet";
 import { SearchPanel } from "./components/SearchPanel";
 import { Sidebar } from "./components/Sidebar";
@@ -87,7 +88,7 @@ export default function App() {
     const timer = setTimeout(() => app.clearAccountNotice(), 6000);
     return () => clearTimeout(timer);
   }, [accountNotice]);
-  const accountMessages = { signedIn: "accountLinkSignedIn", emailAdded: "accountLinkAdded", expired: "accountLinkExpired", taken: "accountLinkTaken", failed: "accountLinkFailed" } as const;
+  const accountMessages = { signedIn: "accountLinkSignedIn", emailAdded: "accountLinkAdded", expired: "accountLinkExpired", taken: "accountLinkTaken", otherAccount: "accountLinkOther", failed: "accountLinkFailed" } as const;
   const shown: Message | null =
     message ??
     (instapaperNotice ? { text: t(instapaperNotice === "signedIn" ? "instapaperSignedIn" : "instapaperSignInFailed") } : null) ??
@@ -248,8 +249,11 @@ export default function App() {
     </>
   );
 
+  if (state.unreadable) return <Unreadable />;
+
   return (
     <div className="flex h-full">
+      <SignInQuestionDialog />
       {/* A wide window: the places and the filters at the side (the navigation bar and the chips on a phone). */}
       <aside className="hidden w-72 shrink-0 border-r lg:block">
         <Sidebar onSettings={() => setDialog("settings")} />

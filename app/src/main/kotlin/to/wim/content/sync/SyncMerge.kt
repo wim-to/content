@@ -38,7 +38,10 @@ object SyncMerge {
         val result = HashMap<String, String>()
         for (k in (base.keys + local.keys + remote.keys)) {
             val value = if (local[k] == base[k]) remote[k] else local[k]
-            if (value != null) result[k] = value
+            // Disconnected here (Instapaper refused the old sign-in) while another device connected again:
+            // the new connection counts, else every device would lose it.
+            val reconnected = k == SyncSettings.INSTAPAPER_TOKEN && local[k] == "" && remote[k] != base[k] && !remote[k].isNullOrEmpty()
+            if (reconnected) result[k] = remote.getValue(k) else if (value != null) result[k] = value
         }
         return result
     }

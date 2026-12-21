@@ -15,6 +15,8 @@ import to.wim.content.ui.MainActivity
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -73,7 +75,7 @@ class PushNotifications(
 
     /** Signed out: the feed loader forgot this phone already (with its key); Firebase forgets the token. */
     suspend fun signedOut() {
-        if (settings.settings.value?.notifyShared != true) return
+        if (!settings.settings.filterNotNull().first().notifyShared) return
         settings.setNotifyShared(false)
         forgetToken()
     }
@@ -101,10 +103,18 @@ class PushNotifications(
     }
 
     /**
+     * Firebase brought what was shared: shown while an account is signed in here with notifications
+     * on. A phone that signed out while offline still gets the old account's until the server knows.
+     */
+    suspend fun received(preview: SharedPreview?) {
+        if (settings.settings.filterNotNull().first().notifyShared && sync.signedIn()) showShared(preview)
+    }
+
+    /**
      * Shows what was shared ([preview]: its title, intro and who shared it), or "Something
      * was shared with you" without one; tapping it opens the inbox. Downloads nothing.
      */
-    fun showShared(preview: SharedPreview?) {
+    private fun showShared(preview: SharedPreview?) {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
         // Silent by default (a channel's sound can't change once made, so the old one goes).

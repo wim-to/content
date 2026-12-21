@@ -1,4 +1,6 @@
 import { escapeHtml } from "./html";
+import { normalizeUrl } from "./discovery";
+import { isNewsletterFeed } from "./newsletterAddresses";
 import { addFeed, addFolder, newFeed, type Library } from "./library";
 
 export interface OpmlEntry {
@@ -16,10 +18,12 @@ export function parseOpml(text: string): OpmlEntry[] {
   const entries: OpmlEntry[] = [];
   const walk = (el: Element, folder: string | null) => {
     for (const outline of Array.from(el.children).filter((c) => c.localName === "outline")) {
-      const url = outline.getAttribute("xmlUrl")?.trim();
+      const written = outline.getAttribute("xmlUrl")?.trim();
+      // As when adding a feed: only https loads (http:// and feed:// addresses become it).
+      const url = written ? normalizeUrl(written) : null;
       const title = outline.getAttribute("title") ?? outline.getAttribute("text") ?? "";
       if (url) entries.push({ url, title: title.trim(), folder });
-      else walk(outline, folder ?? (title.trim() || null));
+      else if (!written) walk(outline, folder ?? (title.trim() || null));
     }
   };
   walk(body, null);
@@ -27,17 +31,22 @@ export function parseOpml(text: string): OpmlEntry[] {
   return entries.filter((e) => !seen.has(e.url) && seen.add(e.url));
 }
 
+/**
+ * The feeds and tags as an OPML file. Without the Newsletters feeds: whoever has such an address
+ * can read the newsletters, and the file is made to be handed on.
+ */
 export function writeOpml(title: string, lib: Library): string {
+  const own = lib.feeds.filter((f) => !isNewsletterFeed(f.url));
   const line = (f: { url: string; title: string }, indent: string) =>
     `${indent}<outline type="rss" text="${escapeHtml(f.title)}" title="${escapeHtml(f.title)}" xmlUrl="${escapeHtml(f.url)}"/>`;
   const parts = [`<?xml version="1.0" encoding="UTF-8"?>`, `<opml version="2.0">`, `  <head><title>${escapeHtml(title)}</title></head>`, `  <body>`];
   for (const folder of lib.folders) {
-    const feeds = lib.feeds.filter((f) => f.folderId === folder.id);
+    const feeds = own.filter((f) => f.folderId === folder.id);
     parts.push(`    <outline text="${escapeHtml(folder.title)}" title="${escapeHtml(folder.title)}">`);
     feeds.forEach((f) => parts.push(line(f, "      ")));
     parts.push(`    </outline>`);
   }
-  lib.feeds.filter((f) => !f.folderId).forEach((f) => parts.push(line(f, "    ")));
+  own.filter((f) => !f.folderId).forEach((f) => parts.push(line(f, "    ")));
   parts.push(`  </body>`, `</opml>`, "");
   return parts.join("\n");
 }

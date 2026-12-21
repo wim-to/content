@@ -1,5 +1,6 @@
 import { SyncError, type ReadAnswer, type WriteAnswer } from "./account";
 import { articleKey, DEFAULT_ICON, READ_MARKS_KEPT_MS, type Feed, type Library } from "./library";
+import { INSTAPAPER_TOKEN } from "./syncSettings";
 
 /**
  * The sync file shared with the Android app (docs/sync.md) and the three-way merge, a port of
@@ -141,7 +142,11 @@ function mergeSettings(base: Record<string, string>, local: Record<string, strin
   const out: Record<string, string> = {};
   for (const k of new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(remote)])) {
     const value = local[k] === base[k] ? remote[k] : local[k];
-    if (value !== undefined) out[k] = value;
+    // Disconnected here (Instapaper refused the old sign-in) while another device connected again:
+    // the new connection counts, else every device would lose it.
+    const reconnected = k === INSTAPAPER_TOKEN && local[k] === "" && remote[k] !== base[k] && remote[k];
+    if (reconnected) out[k] = remote[k];
+    else if (value !== undefined) out[k] = value;
   }
   return out;
 }
@@ -231,12 +236,13 @@ const MAX_ATTEMPTS = 4;
  * One sync: reads the account's document, lets mergeIn merge it into this browser's library (it
  * gets the base and the remote document, applies the result and returns it), and saves the result
  * when it differs. When another device saved in between, merges again with that document. Returns
- * the new base.
+ * the new base; `keep` stores the base in between, before each save.
  */
 export async function syncRound(
   target: SyncTarget,
   saved: SyncBase | null,
   mergeIn: (base: SyncDocument | null, remote: SyncDocument | null) => SyncDocument,
+  keep: (base: SyncBase) => Promise<void> = async () => undefined,
 ): Promise<SyncBase> {
   let base = saved ? decode(saved.text) : null;
   let answer: ReadAnswer | WriteAnswer = await target.read(saved && base ? saved.version : null);
@@ -247,6 +253,9 @@ export async function syncRound(
     const out = mergeIn(remote ? base : null, remote);
     const text = encode(out);
     if (remote && encode(remote) === text) return { version: answer.version, text };
+    // What was merged in is in the library now. Kept as the base before saving, so when the save
+    // fails, the next sync doesn't take it for this browser's own change.
+    if (remote) await keep({ version: answer.version, text: encode(remote) });
     const result = await target.write(answer.version, text);
     if (result.kind === "saved") return { version: result.version, text };
     if (attempt >= MAX_ATTEMPTS) throw new SyncError("server");

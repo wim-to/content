@@ -249,8 +249,11 @@ data class Library(
         return library to added
     }
 
-    /** The feeds as OPML entries, with their folder titles. */
-    fun toOpmlEntries(): List<Opml.Entry> = feeds.map { Opml.Entry(it.url, it.title, it.folderId?.let { id -> folder(id)?.title }) }
+    /**
+     * The feeds as OPML entries, with their folder titles. Without the Newsletters feeds: whoever has
+     * such an address can read the newsletters, and the file is made to be handed on.
+     */
+    fun toOpmlEntries(): List<Opml.Entry> = feeds.filterNot { NewsletterAddresses.isNewsletterFeed(it.url) }.map { Opml.Entry(it.url, it.title, it.folderId?.let { id -> folder(id)?.title }) }
 
     /** The feeds of a folder, or the feeds in no folder for null. */
     fun feedsIn(folderId: String?): List<Feed> = feeds.filter { it.folderId == folderId }

@@ -230,6 +230,7 @@
     <string name="sync_failed_server">Content’s server had a problem. Try again later.</string>
     <string name="sync_failed_file">Your synced data is from a newer version of Content. Update the app.</string>
     <string name="sync_failed_setup">Sync isn’t available on Content’s server yet.</string>
+    <string name="sync_failed_storage">Content couldn’t save on this device. Check its free storage.</string>
     <string name="section_instapaper">Instapaper</string>
     <string name="instapaper_sign_in">Sign in with Instapaper</string>
     <string name="instapaper_sign_out">Sign out</string>
@@ -319,6 +320,11 @@
     <string name="account_link_added">Email address added</string>
     <string name="account_link_expired">That link is used or too old. Ask for a new one.</string>
     <string name="account_link_taken">That address already belongs to another Content account.</string>
+    <string name="account_link_other">Open that link where you’re signed in to the account it adds the address to.</string>
+    <string name="account_question_title">Sign in as %1$s?</string>
+    <string name="account_question_adds">The feeds and saved articles on this device are added to that account. If you didn’t ask for this link, cancel.</string>
+    <string name="account_question_replaces">This device holds the library of %1$s. It’s removed here, with any changes that haven’t synced.</string>
+    <string name="account_question_replaces_other">This device holds another account’s library. It’s removed here, with any changes that haven’t synced.</string>
     <string name="account_link_failed">Signing in didn\'t work. Try again.</string>
     <string name="action_refresh">Refresh</string>
     <string name="share_copy_link">Copy link</string>

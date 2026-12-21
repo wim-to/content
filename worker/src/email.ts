@@ -10,7 +10,8 @@
  *  - POST /account/email/add    {"email"} with a device key: emails a link that adds the address to
  *                               this account, so either way in opens the same library.
  *  - POST /account/email/finish {"token"} (from the link): for a sign-in, a new device key and the
- *                               address ({"key", "email"}); for an added address, {"email"}. 410
+ *                               address ({"key", "email"}); for an added address, {"email"}, and
+ *                               only with a device key of the account it is added to, else 403. 410
  *                               when the link is used or too old; 409 when the address already
  *                               belongs to another account.
  *
@@ -85,7 +86,7 @@ export async function handleEmail(request: Request, env: Env, url: URL, fetcher:
   if (action === "finish") {
     const claims = typeof body.token === "string" ? await readToken(env.ACCOUNT_KEY, body.token, clock()) : null;
     if (!claims) return plain(410, "This link is used or too old", cors);
-    return finish(env, claims, cors);
+    return finish(request, env, claims, cors);
   }
 
   const email = normalEmail(body.email);
@@ -93,12 +94,8 @@ export async function handleEmail(request: Request, env: Env, url: URL, fetcher:
   if (!env.RESEND_API_KEY) return plain(503, "Email isn't set up on this server", cors);
   let account: string | undefined;
   if (action === "add") {
-    const key = /^([0-9a-f]{32})\.([A-Za-z0-9_-]{43})$/.exec((request.headers.get("Authorization") ?? "").replace(/^Bearer /, ""));
-    if (!key) return plain(401, "Sign in again", cors);
-    const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName(key[1]));
-    const known = await stub.fetch("https://account/knows", { method: "POST", headers: { "X-Account": key[1], "X-Secret": key[2] } });
-    if (!known.ok) return plain(401, "Sign in again", cors);
-    account = key[1];
+    account = await signedInAccount(request, env);
+    if (!account) return plain(401, "Sign in again", cors);
   }
   // Emails cost the sender's quota and its good name, and anyone can type anyone's address: a few a
   // minute from one IP address, and a pause per address that holds whoever asks.
@@ -125,8 +122,17 @@ export async function handleEmail(request: Request, env: Env, url: URL, fetcher:
   return new Response(null, { status: 204, headers: cors });
 }
 
+/** The account of the device key sent along, or undefined when there is none or it no longer works. */
+async function signedInAccount(request: Request, env: Env): Promise<string | undefined> {
+  const key = /^([0-9a-f]{32})\.([A-Za-z0-9_-]{43})$/.exec((request.headers.get("Authorization") ?? "").replace(/^Bearer /, ""));
+  if (!key) return undefined;
+  const stub = env.ACCOUNTS!.get(env.ACCOUNTS!.idFromName(key[1]));
+  const known = await stub.fetch("https://account/knows", { method: "POST", headers: { "X-Account": key[1], "X-Secret": key[2] } });
+  return known.ok ? key[1] : undefined;
+}
+
 /** Uses the link once: a sign-in gets a device key of the address's account, an added address joins its account. */
-async function finish(env: Env, claims: LinkClaims, cors: Record<string, string>): Promise<Response> {
+async function finish(request: Request, env: Env, claims: LinkClaims, cors: Record<string, string>): Promise<Response> {
   const masterKey = env.ACCOUNT_KEY!;
   const ns = env.ACCOUNTS!;
   const emailId = await emailIdOf(masterKey, claims.email);
@@ -135,6 +141,9 @@ async function finish(env: Env, claims: LinkClaims, cors: Record<string, string>
     // The account that asked to add the address was deleted since: the link no longer adds it anywhere.
     const held = await ns.get(ns.idFromName(claims.account)).fetch("https://account/holds", { method: "POST", headers: { "X-Account": claims.account } });
     if (held.status === 404) return plain(410, "This link is used or too old", cors);
+    // Only where that account is signed in: anyone can ask for a link to someone else's address, and
+    // whoever opens it would from then on sign in to the asker's account. The link stays unused.
+    if ((await signedInAccount(request, env)) !== claims.account) return plain(403, "Open this link where you're signed in", cors);
   }
   const body = { id: claims.id, expires: claims.expires, account: claims.account ?? (await accountIdOf(masterKey, "email", emailId)), add: Boolean(claims.account) };
   const ask = (replace?: string) => directory.fetch("https://account/emailClaim", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ ...body, replace }) });

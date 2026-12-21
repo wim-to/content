@@ -79,7 +79,9 @@ class RssReaderApp :
 
 
     /** The user's Content account on this device: an emailed sign-in link, or opened by Instapaper (#166). See docs/account.md. */
-    val account: ContentAccount by lazy { ContentAccount(this, appScope, http) }
+    val account: ContentAccount by lazy { 
+        ContentAccount(this, appScope, http, owner = { library.owner() }, hasLibrary = { library.current().let { it.feeds.isNotEmpty() || it.items.isNotEmpty() } })
+    }
 
     /** Sync with the user's Content account. See sync/ and docs/account.md. */
     val sync: SyncManager by lazy {

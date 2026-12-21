@@ -95,7 +95,7 @@ Save to Instapaper address still arrive in Saved, under the **From Instapaper** 
 Export your feeds as an **OPML** file in your old reader, then tap **Import OPML** (on
 the empty start screen or in Settings › Feed › Move to or from another reader) and pick the file. All feeds are added (feeds
 you already follow are skipped), each folder of your old reader as a tag, and the app downloads
-their articles. **Export OPML** does the reverse, with your tags as its folders. Read and starred states don't
+their articles. **Export OPML** does the reverse, with your tags as its folders and without your newsletter addresses, which are only yours. Read and starred states don't
 come along.
 
 Under Import OPML, **From Feedly**, **From Inoreader** and **From Substack** open numbered steps
@@ -171,7 +171,9 @@ Open the link in that email on the same phone (it opens Content) or in the same 
 works once, for 30 minutes. No password. Your Gravatar picture shows next to your address, and your Gravatar name above it (#234; also the name people see on what you share with them), if you
 have one. Opening a sign-in link for another address while you are signed in switches to that
 account: the library on this phone or browser is replaced by that account's (a new account starts
-empty), and the account you were in keeps its own. **Add an email address** adds a second address to the same library. Instapaper is only a
+empty), and the account you were in keeps its own; Content asks first. It also asks when a link you
+didn't ask for on this device would take the feeds and articles here along to its account. **Add an email address** adds a second address to the same library.
+Open that email's link on a phone or browser where you are signed in. Instapaper is only a
 connected service (#215), not a way to sign in (Settings › Saved › Instapaper): connecting or
 disconnecting it doesn't sign you in or out.
 

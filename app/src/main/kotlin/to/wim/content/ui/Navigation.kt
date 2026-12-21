@@ -131,6 +131,7 @@ import to.wim.content.data.needsFullText
 import to.wim.content.data.wantsFullText
 import to.wim.content.instapaper.InstapaperNotice
 import to.wim.content.sync.AccountNotice
+import to.wim.content.ui.settings.SignInQuestionDialog
 import to.wim.content.instapaper.InstapaperState
 import to.wim.content.rssReaderApp
 import to.wim.content.ui.home.AddFeedSheet
@@ -243,6 +244,7 @@ fun RssReaderNavigation(
     // The name on the account address's Gravatar profile (#234), asked once per address.
     val accountEmail = (accountState as? AccountState.SignedIn)?.session?.email
     val accountName by produceState<String?>(null, accountEmail) { value = accountEmail?.let { app.sync.profileName(it) } }
+    val signInQuestion by app.account.question.collectAsStateWithLifecycle()
     val accountNotice by app.account.notice.collectAsStateWithLifecycle()
     val siteSignIns by app.siteSignIns.signIns.collectAsStateWithLifecycle()
     val current = settings ?: Settings()
@@ -570,6 +572,7 @@ fun RssReaderNavigation(
                     AccountNotice.EmailAdded -> R.string.account_link_added
                     AccountNotice.LinkExpired -> R.string.account_link_expired
                     AccountNotice.EmailTaken -> R.string.account_link_taken
+                    AccountNotice.OtherAccount -> R.string.account_link_other
                     AccountNotice.Failed -> R.string.account_link_failed
                 },
             ),
@@ -1393,6 +1396,10 @@ fun RssReaderNavigation(
 
     // Just connected Instapaper (#251): import what it has, once, or not. Asked again next time if dismissed.
     var importAsked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(serviceStatuses[InstapaperReadingList.ID]) {
+        // Disconnected or connected in between: a next connection asks again.
+        if (serviceStatuses[InstapaperReadingList.ID] != ServiceStatus.ImportChoice) importAsked = false
+    }
     if (serviceStatuses[InstapaperReadingList.ID] == ServiceStatus.ImportChoice && !importAsked) {
         InstapaperImportDialog(
             onChoose = { everything ->
@@ -1402,6 +1409,9 @@ fun RssReaderNavigation(
             onDismiss = { importAsked = true },
         )
     }
+
+    // A sign-in link that would add this device's library to an account, or replace it.
+    signInQuestion?.let { SignInQuestionDialog(it, onAnswer = app.account::answerQuestion) }
 
     // Content's own share sheet (#251).
     val sharing = shareUrl

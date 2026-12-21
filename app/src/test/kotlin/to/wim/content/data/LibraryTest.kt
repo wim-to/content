@@ -404,4 +404,11 @@ class LibraryTest {
         // Folders first, as Manage and ☰ order them; tags without a folder after them, alphabetically.
         assertEquals(listOf("Tech", "news", "Art", "Old", "Zoo"), library.feedTags())
     }
+
+    @Test
+    fun `newsletter addresses stay out of the OPML export, as whoever has one can read them`() {
+        val secret = "https://loader.example/newsletters/abcdefghjkmn/" + "0".repeat(32)
+        val library = Library(feeds = listOf(Feed("https://a.example/feed", "A"), Feed(secret, "Newsletters")))
+        assertEquals(listOf("https://a.example/feed"), library.toOpmlEntries().map { it.url })
+    }
 }

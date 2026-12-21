@@ -119,7 +119,9 @@ object SyncRows {
             key.startsWith(READ) -> {
                 val articleKey = key.removePrefix(READ)
                 val article = articles[articleKey]
-                val time = if (article != null) article.sortTime.takeIf { article.read } else library.readElsewhere[articleKey]
+                val own = if (article != null) article.sortTime.takeIf { article.read } else library.readElsewhere[articleKey]
+                // Another device may date the article later: the mark goes only once it is old by both dates.
+                val time = own?.let { maxOf(it, readTimeOf(base) ?: it) }
                 time?.takeIf { it >= keepSince }?.let(::readData)
             }
 
@@ -154,7 +156,9 @@ object SyncRows {
                 val k = key.removePrefix(ITEM)
                 itemOf(k, a, null)?.let(::itemData) == itemOf(k, b, null)?.let(::itemData)
             }
-            key.startsWith(READ) -> readTimeOf(a) == readTimeOf(b)
+            // A mark is a mark whatever its time: an article without a date counts from when each device
+            // downloaded it, so comparing times would make two devices rewrite each other's row for ever.
+            key.startsWith(READ) -> (readTimeOf(a) == null) == (readTimeOf(b) == null)
             else -> a == b
         }
     }

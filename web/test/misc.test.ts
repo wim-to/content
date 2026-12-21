@@ -223,6 +223,20 @@ describe("opml", () => {
   });
 });
 
+describe("opml addresses", () => {
+  it("imports http and feed addresses as https, the only one that loads", () => {
+    const text = `<opml><body><outline xmlUrl="http://a.example/feed" text="A"/><outline xmlUrl="feed://b.example/rss" text="B"/><outline xmlUrl="https://a.example/feed" text="A again"/></body></opml>`;
+    expect(parseOpml(text).map((e) => e.url)).toEqual(["https://a.example/feed", "https://b.example/rss"]);
+  });
+
+  it("leaves newsletter addresses out of the export: whoever has one can read them", () => {
+    const secret = `https://loader.example/newsletters/abcdefghjkmn/${"0".repeat(32)}`;
+    const [lib] = importOpml(emptyLibrary(), [{ url: "https://a.example/feed", title: "A", folder: null }, { url: secret, title: "Newsletters", folder: null }], () => "id");
+    expect(writeOpml("Reader", lib)).not.toContain("newsletters");
+    expect(writeOpml("Reader", lib)).toContain("https://a.example/feed");
+  });
+});
+
 describe("sanitize", () => {
   it("removes scripts and handlers, fixes links and pictures", () => {
     const html = sanitizeArticle(

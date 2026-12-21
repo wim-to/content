@@ -20,6 +20,8 @@ class InstapaperReadingList(
     private val client: InstapaperClient,
     /** The time now, in milliseconds. */
     private val now: () -> Long = System::currentTimeMillis,
+    /** The sign-in it works with, to end that one when Instapaper refuses it. */
+    val token: String = "",
 ) : ReadingListService,
     HighlightService {
     override val id = ID

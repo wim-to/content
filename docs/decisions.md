@@ -3,6 +3,29 @@
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
 
+## 2026-12-21: Sync never takes a failure for a change, and a sign-in link never joins accounts unasked
+
+Found in a full audit of sync and accounts, fixed in both apps and the feed loader:
+- The base of a sync is stored before each save, also for the part a stopped sync reached. Before, a
+  sync that was cut off (offline, storage full, the page closed) could, the next time, remove for
+  every device what another device had just added.
+- The web app's tabs change the stored library under a lock, and one tab syncs at a time. A library
+  the browser can't read shows a page that says so, never an empty library that would sync as such.
+- A link that adds an email address works only where that account is signed in (`docs/account.md`).
+  Versions of the Android app before this one don't send the key, so there adding an address says
+  signing in didn't work until the app is updated. Rejected: accepting links without the key for a
+  while, as that is the hole itself.
+- A sign-in link asks first when it was not asked for on this device and there is a library to take
+  along, and always when it switches accounts. Rejected: asking every time, as asking for the link on
+  this device already says so.
+- Newsletter addresses are left out of the OPML export: whoever has one can read those emails.
+- An unused newsletter address is only removed right after a sync that worked, so a device that is
+  behind can't remove an address another device just made.
+- Disconnecting because Instapaper refused a sign-in only counts for that sign-in, not for a newer one.
+
+**Only on Android:** a sign-out the server didn't hear about is sent again later (the web app keeps no
+key after signing out), and the notification for a shared article checks that the phone is still
+signed in. **Only on the web:** the locks between tabs.
 
 ## 2026-12-21: A release checks CI once, and CI on main tests only the newest commit
 

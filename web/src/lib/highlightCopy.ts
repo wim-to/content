@@ -96,8 +96,21 @@ export function takeInHighlights(
 ): { highlights: Highlight[]; links: Record<string, HighlightLink> } {
   const byId = new Map(remote.map((r) => [r.remoteId, r]));
   const out: Record<string, HighlightLink> = { ...links };
+  // Sent again under a new id, by another device whose note changed (pushHighlights): the same
+  // passage, so the same highlight, not one that was deleted.
+  const taken = new Set(Object.values(links).flatMap((l) => (l.remoteId ? [l.remoteId] : [])));
+  for (const h of highlights) {
+    const link = out[h.id];
+    if (!link?.remoteId || byId.has(link.remoteId)) continue;
+    const again = remote.filter((r) => !taken.has(r.remoteId) && fold(r.text) === fold(h.quote));
+    const match = again.find((r) => (r.position ?? 0) === h.occurrence) ?? again[0];
+    if (!match) continue;
+    taken.add(match.remoteId);
+    // Its note came here through the account already: nothing to send again.
+    out[h.id] = { ...link, remoteId: match.remoteId, note: match.note.trim() === h.note.trim() ? h.note : link.note };
+  }
   // Deleted there: deleted here too.
-  const gone = new Set(Object.entries(links).flatMap(([id, l]) => (l.remoteId !== null && !byId.has(l.remoteId) ? [id] : [])));
+  const gone = new Set(Object.entries(out).flatMap(([id, l]) => (l.remoteId !== null && !byId.has(l.remoteId) ? [id] : [])));
   for (const id of gone) delete out[id];
   const result = highlights
     .filter((h) => !gone.has(h.id))

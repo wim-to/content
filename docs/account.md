@@ -26,7 +26,14 @@ no account.
    /account/email/add` with the device key; the emailed link adds the address to that account
    (`{"email"}`), so either address opens the same library. An address that already opens another
    account is refused (`409`), unless that account was deleted (it holds nothing): then the address
-   moves to this account.
+   moves to this account. Such a link only works where that account is signed in: `finish` needs its
+   device key, else `403`, and the link stays unused (2026-12-21). Otherwise anyone signed in could
+   have the link sent to someone else, who by opening it would from then on sign in to the sender's
+   account.
+6. **A link nobody asked for here** (it was asked for on another device, or by someone else) asks
+   first when this device has a library that would go along: "Sign in as …?". Signing in to another
+   account than the one here always asks, as it replaces the library on this device
+   (`AccountSwitch.question`, web `SignInQuestion.tsx`). Cancel signs in nowhere.
 
 The account key lives in its own file (`sync/ContentAccount.kt`, DataStore `account`; web:
 IndexedDB `account`), apart from the Instapaper sign-in: disconnecting Instapaper doesn't sign out,
@@ -98,6 +105,9 @@ End-to-end encryption (a passphrase on every device) was considered and not chos
 
 - **Sign out** forgets this device's key on the server and on the device. Instapaper stays connected (#166).
   The library stays on the device; other devices keep syncing.
+- **A sign-out the server didn't hear about** (offline) is sent again later on Android, which keeps
+  that key in the `account` file until the server has forgotten it. The web app forgets the key at
+  once and sends the sign-out once: a browser keeps no key after signing out.
 - **Signing in to another account** while signed in (an emailed link for an address of another
   account, or one with no account yet) empties the library on this device first and then syncs: it
   shows that account's library (nothing, for a new one), and the account it left keeps its own.
@@ -107,7 +117,9 @@ End-to-end encryption (a passphrase on every device) was considered and not chos
 - **Nothing of one account goes along to another** (both apps, 2026-12-04). The device remembers
   which account it was last signed in to (web: IndexedDB `lastAccount`; Android: `last_id` and
   `last_email` in the `account` DataStore file, never backed up: the account id and address, kept
-  after signing out, never synced). Signing in to
+  after signing out, never synced). On Android the library's own database also holds the account id
+  (`owner`), so a library that Android's backup restored on a new phone still knows whose it is.
+  Signing in to
   another one, while signed in or after signing out, starts empty: the library, what was synced,
   the Instapaper connection (it stays connected in the account it belongs to), the people shared
   with, hidden words, newsletter names and import records, the articles kept for reading again, and
