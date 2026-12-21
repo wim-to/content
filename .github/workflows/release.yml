@@ -37,10 +37,13 @@ jobs:
   release:
     name: Build and publish
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Includes up to 20 minutes waiting for CI on the commit being released.
+    timeout-minutes: 50
     permissions:
       # Needed only to create the tag and the GitHub Release.
       contents: write
+      # Needed to check that CI passed on the commit being released.
+      actions: read
     outputs:
       publish: ${{ steps.plan.outputs.publish }}
       version: ${{ steps.plan.outputs.version }}
@@ -110,6 +113,31 @@ jobs:
             echo "previous=$previous"
           } >> "$GITHUB_OUTPUT"
           echo "Releasing $tag (versionCode $code); previous release: ${previous:-none}."
+
+      - name: Check that CI passed on this commit
+        # Tests and lint run in CI on every push to main; a release builds what CI already passed
+        # instead of running them again (docs/decisions.md, 2026-12-21). Waits while that run is busy.
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 40); do
+            state="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=20" \
+              --jq 'if any(.workflow_runs[]; .conclusion == "success") then "passed"
+                    elif any(.workflow_runs[]; .status != "completed") then "running"
+                    elif (.workflow_runs | length) == 0 then "missing"
+                    else "failed" end')"
+            case "$state" in
+              passed) echo "CI passed on $GITHUB_SHA."; exit 0 ;;
+              failed) echo "::error title=Release refused::CI failed on this commit of main. Fix main first."; exit 1 ;;
+              missing) [ "$attempt" -le 10 ] || { echo "::error title=Release refused::No CI run on main for this commit."; exit 1; } ;;
+            esac
+            echo "CI on this commit is $state; checking again in 30 seconds."
+            sleep 30
+          done
+          echo "::error title=Release refused::CI on this commit did not finish within 20 minutes."
+          exit 1
 
       - name: Set up JDK
         uses: actions/setup-java@v6
@@ -190,9 +218,6 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json; fi
-
-      - name: Test and lint
-        run: ./gradlew testDebugUnitTest lintDebug
 
       - name: Build APK
         id: build

@@ -14,7 +14,9 @@ are the safety net. Follow them every time.
    ```
    CI builds the debug and release APKs on every push, so don't build them here unless a step below asks for it.
    If you touched `scripts/` or the workflows, also run `python3 -m unittest discover -s scripts/tests`.
-   Then push and make sure CI on the pull request is green.
+   Then push and make sure CI on the pull request is green. On a `claude/` branch CI
+   only builds (no tests or lint), so the run above is the only one before the merge; they run
+   again on `main` afterwards.
    **Emulator tests** (the Android app on an Android emulator, `docs/testing.md`) run only when started.
    Start them on the branch (`gh api -X POST repos/{owner}/{repo}/actions/workflows/emulator.yml/dispatches -f ref=<branch>`)
    only when the owner asks, or when a change can't be trusted without a device: gestures,
