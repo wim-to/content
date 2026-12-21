@@ -31,6 +31,8 @@ data class InboxMessage(
     val id: String,
     val from: SharedBy,
     val items: List<SharedArticle>,
+    /** When it was shared, by the server's clock; null when it doesn't say. The same on every device that takes it in. */
+    val at: Long? = null,
 )
 
 /** What taking in the inbox brought: from whom, and how many articles. */
@@ -84,7 +86,10 @@ object Sharing {
                 val key = ItemKeys.of(shared.url) ?: continue
                 val existing = lib.item(key)
                 val base = existing ?: lib.newItem(shared.url, shared.title, now, shared.description, shared.imageUrl) ?: continue
-                val updated = base.copy(sharedBy = message.from.copy(at = now, inInbox = true, read = false))
+                val at = message.at ?: now
+                // Taken in before (another device was first, or the server didn't hear it was): read stays read.
+                if (existing?.sharedBy?.let { it.at == at && it.email == message.from.email } == true) continue
+                val updated = base.copy(sharedBy = message.from.copy(at = at, inInbox = true, read = false))
                 if (updated != existing) {
                     lib = lib.putItem(updated)
                     count++

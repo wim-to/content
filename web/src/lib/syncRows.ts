@@ -235,10 +235,18 @@ export function mergeItems(b: Item | null, l: Item, r: Item): Item {
     highlights: mergeHighlights(b?.highlights ?? [], l.highlights, r.highlights),
     progress: pick("progress"),
     // Who shared it: once known it stays; the latest share, read and in the inbox follow the side that changed it.
-    sharedBy: l.sharedBy && r.sharedBy ? pick("sharedBy") : (l.sharedBy ?? r.sharedBy ?? null),
+    sharedBy: l.sharedBy && r.sharedBy ? mergeShared(b?.sharedBy ?? null, l.sharedBy, r.sharedBy) : (l.sharedBy ?? r.sharedBy ?? null),
     // Read on either device is read: nothing makes a newsletter unread again.
     unread: l.unread === true && r.unread === true,
   };
+}
+
+/** The latest share. Two devices that took in the same one: read or removed on either is read or removed. */
+function mergeShared(base: SharedBy | null, local: SharedBy, remote: SharedBy): SharedBy {
+  if (eq(local, base)) return remote;
+  if (eq(remote, base)) return local;
+  if (local.at === remote.at && local.email === remote.email) return { ...local, read: local.read || remote.read, waits: local.waits && remote.waits };
+  return local;
 }
 
 /** Tags as a set: each side's additions and removals both count (case ignored). */

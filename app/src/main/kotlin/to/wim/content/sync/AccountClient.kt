@@ -277,7 +277,7 @@ class AccountClient(
                         val url = a["url"] as? String ?: return@mapNotNull null
                         SharedArticle(url, a["title"] as? String ?: url, (a["imageUrl"] as? String)?.takeIf { it.startsWith("https://") }, a["description"] as? String ?: "")
                     }
-                InboxMessage(id, from, items)
+                InboxMessage(id, from, items, (m["at"] as? Number)?.toLong())
             }
         }
 

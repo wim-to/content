@@ -313,7 +313,7 @@
     <string name="account_email_failed">Die E-Mail konnte nicht gesendet werden. Prüfe die Adresse und deine Verbindung.</string>
     <string name="account_sign_out">Abmelden</string>
     <string name="account_sign_out_others">Andere Geräte abmelden</string>
-    <string name="account_sign_out_others_confirm">Was auf diesen Geräten ist, bleibt dort. Zum Synchronisieren brauchen sie einen neuen Anmeldelink.</string>
+    <string name="account_sign_out_others_confirm">Was auf diesen Geräten ist, bleibt dort. Zum Synchronisieren brauchen sie einen neuen Anmeldelink. Newsletter kommen dort weiter an.</string>
     <string name="account_others_signed_out">Andere Geräte abgemeldet</string>
     <string name="account_add_email">E-Mail-Adresse hinzufügen</string>
     <string name="account_add_email_summary">Dann meldet dich auch ein Link an diese Adresse an, mit derselben Bibliothek.</string>

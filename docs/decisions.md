@@ -14,6 +14,11 @@ Second round of the audit, in both apps and the feed loader:
   else's account. Sharing more says it couldn't be sent.
 - A share shows up at once on a device that is on screen; before, it waited for the next sync.
 - Emails past 90 days are deleted by a timer, not only when the feed is read.
+- Two devices that take in the same share at the same moment agree on it: the share has the server's
+  time on both, and read or removed on one is read or removed on the other.
+- **Known limit:** a device signed out this way still has its Newsletters feeds' addresses, so new
+  newsletters keep arriving there; the confirmation says so. Renewing those addresses at the same time
+  would need every other device to swap them without losing articles, which is left for its own change.
 
 
 ## 2026-12-21: Sync never takes a failure for a change, and a sign-in link never joins accounts unasked

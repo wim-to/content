@@ -313,7 +313,7 @@
     <string name="account_email_failed">De e-mail kon niet verstuurd worden. Controleer het adres en je verbinding.</string>
     <string name="account_sign_out">Uitloggen</string>
     <string name="account_sign_out_others">Andere apparaten uitloggen</string>
-    <string name="account_sign_out_others_confirm">Wat op die apparaten staat, blijft daar. Ze hebben een nieuwe inloglink nodig om weer te synchroniseren.</string>
+    <string name="account_sign_out_others_confirm">Wat op die apparaten staat, blijft daar. Ze hebben een nieuwe inloglink nodig om weer te synchroniseren. Nieuwsbrieven blijven daar binnenkomen.</string>
     <string name="account_others_signed_out">Andere apparaten uitgelogd</string>
     <string name="account_add_email">E-mailadres toevoegen</string>
     <string name="account_add_email_summary">Dan meldt een link naar dat adres je ook aan, bij dezelfde bibliotheek.</string>

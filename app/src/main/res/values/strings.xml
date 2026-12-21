@@ -315,7 +315,7 @@
     <string name="account_email_failed">The email couldn\'t be sent. Check the address and your connection.</string>
     <string name="account_sign_out">Sign out</string>
     <string name="account_sign_out_others">Sign out other devices</string>
-    <string name="account_sign_out_others_confirm">What is on those devices stays there. They need a new sign-in link to sync again.</string>
+    <string name="account_sign_out_others_confirm">What is on those devices stays there. They need a new sign-in link to sync again. Newsletters keep arriving there.</string>
     <string name="account_others_signed_out">Other devices signed out</string>
     <string name="account_add_email">Add an email address</string>
     <string name="account_add_email_summary">Then a link sent to it signs you in too, to the same library.</string>

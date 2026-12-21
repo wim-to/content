@@ -324,7 +324,7 @@
     <string name="account_email_failed">No se pudo enviar el correo. Revisa la dirección y tu conexión.</string>
     <string name="account_sign_out">Cerrar sesión</string>
     <string name="account_sign_out_others">Cerrar sesión en otros dispositivos</string>
-    <string name="account_sign_out_others_confirm">Lo que hay en esos dispositivos se queda ahí. Necesitarán un nuevo enlace de inicio de sesión para volver a sincronizarse.</string>
+    <string name="account_sign_out_others_confirm">Lo que hay en esos dispositivos se queda ahí. Necesitarán un nuevo enlace de inicio de sesión para volver a sincronizarse. Los boletines seguirán llegando ahí.</string>
     <string name="account_others_signed_out">Sesión cerrada en los otros dispositivos</string>
     <string name="account_add_email">Añadir un correo electrónico</string>
     <string name="account_add_email_summary">Así un enlace enviado a esa dirección también te da acceso, a la misma biblioteca.</string>

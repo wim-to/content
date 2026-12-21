@@ -197,6 +197,8 @@ The line under your name in Settings › Account says when it last did, or what 
   stays with the account it belongs to, including its Instapaper connection.
 - **Sign out other devices** signs out every device but this one, for a phone you lost or a computer
   you don't use anymore. What is on those devices stays there; to sync again they need a new sign-in link.
+  Newsletters keep arriving there: their feed address is on the device. To stop that, remove the tag's
+  address on the Newsletter feed page and make a new one.
 - **Delete synced data** removes everything Reader keeps for your account from its server and
   signs out every device. Each device keeps its own feeds and read articles.
 
