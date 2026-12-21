@@ -14,10 +14,11 @@
  *  - POST   /account/texts   {"key", "html"}: stores the text when the item has none yet (201); one
  *                            already there wins and comes back (200), so every device shows the same
  *  - GET    /account/live    a WebSocket that says {"version": n, "items": m} whenever the document
- *                            or the items change
+ *                            or the items change, with "inbox": true when something was shared
  *  - GET, POST, DELETE /account/newsletters  newsletter addresses (newsletters.ts)
  *  - POST /account/newsletters/new           a tag's new newsletter address (newsletters.ts)
  *  - POST   /account/signout forgets this device's key
+ *  - POST   /account/signout-others  forgets every other device's key
  *  - DELETE /account         deletes the document and every device key
  *
  * Every call sends the device key as "Authorization: Bearer <key>" (the WebSocket, which a
@@ -37,7 +38,7 @@
 import { pushAddressOf, type PushTarget } from "./push";
 import { emailClaim, emailMail } from "./email";
 import type { Env } from "./index";
-import { addressesAnswer, deleteAddresses, inboxAnswer, isInboxRoute } from "./newsletters";
+import { addressesAnswer, deleteAddresses, inboxAnswer, isInboxRoute, pruneInbox } from "./newsletters";
 
 /** The most item rows one save may send, and one read returns (more come on the next page). */
 export const MAX_ROWS = 500;
@@ -108,9 +109,9 @@ export async function handleAccount(request: Request, env: Env, url: URL): Promi
   return new Response(answer.body, { status: answer.status, headers: out });
 }
 
-const KNOWN_PATHS = ["/account", "/account/sync", "/account/items", "/account/texts", "/account/live", "/account/signout", "/account/newsletters", "/account/newsletters/new"];
+const KNOWN_PATHS = ["/account", "/account/sync", "/account/items", "/account/texts", "/account/live", "/account/signout", "/account/signout-others", "/account/newsletters", "/account/newsletters/new"];
 
-type Route = "read" | "write" | "items" | "writeItems" | "readText" | "writeText" | "live" | "signout" | "delete" | "nlList" | "nlCreate" | "nlRenew" | "nlDelete";
+type Route = "read" | "write" | "items" | "writeItems" | "readText" | "writeText" | "live" | "signout" | "signoutOthers" | "delete" | "nlList" | "nlCreate" | "nlRenew" | "nlDelete";
 
 function routeOf(method: string, path: string): Route | null {
   if (path === "/account/sync") return method === "GET" ? "read" : method === "PUT" ? "write" : null;
@@ -118,6 +119,7 @@ function routeOf(method: string, path: string): Route | null {
   if (path === "/account/texts") return method === "GET" ? "readText" : method === "POST" ? "writeText" : null;
   if (path === "/account/live") return method === "GET" ? "live" : null;
   if (path === "/account/signout") return method === "POST" ? "signout" : null;
+  if (path === "/account/signout-others") return method === "POST" ? "signoutOthers" : null;
   if (path === "/account/newsletters/new") return method === "POST" ? "nlRenew" : null;
   if (path === "/account/newsletters") return method === "GET" ? "nlList" : method === "POST" ? "nlCreate" : method === "DELETE" ? "nlDelete" : null;
   if (path === "/account") return method === "DELETE" ? "delete" : null;
@@ -151,6 +153,9 @@ export interface Storage {
   /** Entries in key order, from start on, only those with the prefix, at most limit. */
   list<T>(options: { prefix: string; start?: string; limit?: number }): Promise<Map<string, T>>;
   deleteAll(): Promise<void>;
+  /** When the object's alarm goes (Account.alarm); missing in tests that don't need it. */
+  getAlarm?(): Promise<number | null>;
+  setAlarm?(at: number): Promise<void>;
 }
 
 interface Device {
@@ -174,8 +179,12 @@ export interface InboxMessage {
   message?: string | null;
 }
 
-/** Messages kept per inbox; older ones go. */
+/** Messages kept per inbox, and their size together; past either, the oldest go. */
 export const MAX_INBOX = 200;
+export const MAX_INBOX_BYTES = 4 * 1024 * 1024;
+/** What one account may have waiting in someone's inbox, so it can't push out what others shared. */
+export const MAX_INBOX_PER_SENDER = 50;
+export const MAX_INBOX_BYTES_PER_SENDER = 1024 * 1024;
 
 /** One item as the apps send and get it: its key, the items version that last changed it, its data (null: deleted). */
 export interface ItemRow {
@@ -212,6 +221,11 @@ interface SealedRow {
   data: Uint8Array;
 }
 
+/** A waiting message; [by] stands for the account that sent it, and says nothing without ACCOUNT_KEY. */
+interface InboxRow extends SealedRow {
+  by?: string;
+}
+
 export type ReadResult = { kind: "unchanged"; version: number } | { kind: "document"; version: number; text: string | null };
 export type WriteResult = { kind: "saved"; version: number } | { kind: "conflict"; version: number; text: string | null };
 
@@ -231,6 +245,22 @@ export class AccountData {
     const next = this.queue.then(run, run);
     this.queue = next.catch(() => undefined);
     return next;
+  }
+
+  /**
+   * As [serial], for a change asked by the device with this secret: refused when the device was signed
+   * out or the account deleted while it waited, or a deleted account would come back to life.
+   */
+  private serialFor<T>(secret: string | undefined, run: () => Promise<T>): Promise<T> {
+    return this.serial(async () => {
+      if (secret !== undefined && !(await this.deviceHashes()).has(await sha256(secret))) throw new SignedOut();
+      return run();
+    });
+  }
+
+  /** The hashes of the devices that are signed in. */
+  async deviceHashes(): Promise<Set<string>> {
+    return new Set(Object.keys((await this.storage.get<Record<string, Device>>("devices")) ?? {}));
   }
 
   addDevice(): Promise<string> {
@@ -278,11 +308,21 @@ export class AccountData {
     });
   }
 
+  /** Signs out every device but the one with this secret, with their push addresses. */
+  removeOtherDevices(secret: string): Promise<void> {
+    return this.serialFor(secret, async () => {
+      const own = await sha256(secret);
+      const devices = (await this.storage.get<Record<string, Device>>("devices")) ?? {};
+      await this.storage.put("devices", { [own]: devices[own] });
+      for (const hash of Object.keys(devices)) if (hash !== own) await this.storage.delete(`p:${hash}`);
+    });
+  }
+
   // Push addresses (#235, push.ts): one per device, under the device's hash, encrypted.
 
   /** Sets (or with null forgets) where the device with this secret gets notifications. */
   setPushTarget(secret: string, target: PushTarget | null): Promise<void> {
-    return this.serial(async () => {
+    return this.serialFor(secret, async () => {
       const hash = await sha256(secret);
       if (!target) {
         await this.storage.delete(`p:${hash}`);
@@ -355,8 +395,8 @@ export class AccountData {
   }
 
   /** Saves the text when nobody saved since baseVersion; otherwise returns what is there now. */
-  write(baseVersion: number, text: string): Promise<WriteResult> {
-    return this.serial(async () => {
+  write(baseVersion: number, text: string, secret?: string): Promise<WriteResult> {
+    return this.serialFor(secret, async () => {
       const stored = await this.storage.get<Stored>("document");
       const version = stored?.version ?? 0;
       if (baseVersion !== version) return { kind: "conflict", version, text: stored ? await this.open(stored) : null };
@@ -400,8 +440,8 @@ export class AccountData {
   }
 
   /** Saves each row whose stored version is still its baseVersion; the others come back as conflicts. */
-  writeItems(changes: ItemChange[]): Promise<ItemsWritten> {
-    return this.serial(async () => {
+  writeItems(changes: ItemChange[], secret?: string): Promise<ItemsWritten> {
+    return this.serialFor(secret, async () => {
       const current = await this.itemsVersion();
       const next = current + 1;
       const saved: { key: string; version: number }[] = [];
@@ -418,13 +458,17 @@ export class AccountData {
         }
       }
       if (accepted.length === 0) return { version: current, saved, conflicts };
-      for (const { change, id, previous } of accepted) {
-        if (previous) await this.storage.delete(versionKey(previous, id));
-        await this.storage.put(versionKey(next, id), await this.sealRow(next, id, change.key, change.data));
-        await this.storage.put("r:" + id, next);
+      const sealed = await Promise.all(accepted.map(({ change, id }) => this.sealRow(next, id, change.key, change.data)));
+      // All asked for at once, with nothing awaited in between: Durable Object storage then writes all or
+      // nothing. A save cut off halfway would leave rows newer than itemsVersion, which no device would get.
+      const writes: Promise<unknown>[] = [];
+      for (const [i, { change, id, previous }] of accepted.entries()) {
+        if (previous) writes.push(this.storage.delete(versionKey(previous, id)));
+        writes.push(this.storage.put(versionKey(next, id), sealed[i]), this.storage.put("r:" + id, next));
         saved.push({ key: change.key, version: next });
       }
-      await this.storage.put("itemsVersion", next);
+      writes.push(this.storage.put("itemsVersion", next));
+      await Promise.all(writes);
       return { version: next, saved, conflicts };
     });
   }
@@ -445,8 +489,8 @@ export class AccountData {
    * a site's sign-in replaces a stored text that has clearly less in it (a paywall's preview, #467,
    * #468; `isFuller`). Throws TooLarge when it doesn't fit.
    */
-  writeText(key: string, html: string, replace = false): Promise<{ stored: boolean; html: string }> {
-    return this.serial(async () => {
+  writeText(key: string, html: string, replace = false, secret?: string): Promise<{ stored: boolean; html: string }> {
+    return this.serialFor(secret, async () => {
       const id = await this.textId(key);
       const existing = await this.storage.get<SealedRow>("t:" + id);
       if (existing) {
@@ -478,15 +522,32 @@ export class AccountData {
 
   // The inbox (#167): what other Content users shared with this account, until a device takes it in.
 
-  /** Adds a message shared with this account; the oldest go past MAX_INBOX. */
-  addToInbox(message: InboxMessage): Promise<void> {
+  /**
+   * Adds a message shared with this account by the account [sender]; the oldest go past MAX_INBOX or
+   * MAX_INBOX_BYTES. "full" when that sender has too much waiting here already, "gone" when this
+   * account was deleted meanwhile.
+   */
+  addToInbox(message: InboxMessage, sender: string): Promise<"added" | "full" | "gone"> {
     return this.serial(async () => {
+      if ((await this.storage.list({ prefix: "", limit: 1 })).size === 0) return "gone";
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const plain = new TextEncoder().encode(JSON.stringify(message));
       const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: this.inboxLabel(message.id) }, await this.cipher(), plain));
-      await this.storage.put(`i:${String(message.at).padStart(15, "0")}:${message.id}`, { iv, data } satisfies SealedRow);
-      const all = [...(await this.storage.list<SealedRow>({ prefix: "i:" })).keys()];
-      for (const key of all.slice(0, Math.max(0, all.length - MAX_INBOX))) await this.storage.delete(key);
+      const by = await this.rowId(`sender:${sender}`);
+      const waiting = [...(await this.storage.list<InboxRow>({ prefix: "i:" })).entries()].map(([key, row]) => ({ key, by: row.by, size: row.data.byteLength }));
+      const theirs = waiting.filter((m) => m.by === by);
+      const sizeOf = (rows: { size: number }[]) => rows.reduce((sum, m) => sum + m.size, 0);
+      if (theirs.length >= MAX_INBOX_PER_SENDER || (theirs.length > 0 && sizeOf(theirs) + data.byteLength > MAX_INBOX_BYTES_PER_SENDER)) return "full";
+      await this.storage.put(`i:${String(message.at).padStart(15, "0")}:${message.id}`, { iv, data, by } satisfies InboxRow);
+      let count = waiting.length + 1;
+      let size = sizeOf(waiting) + data.byteLength;
+      for (const old of waiting) {
+        if (count <= MAX_INBOX && size <= MAX_INBOX_BYTES) break;
+        await this.storage.delete(old.key);
+        count--;
+        size -= old.size;
+      }
+      return "added";
     });
   }
 
@@ -583,6 +644,9 @@ export class AccountData {
 }
 
 export class TooLarge extends Error {}
+
+/** The device was signed out, or the account deleted, while its request was waiting its turn. */
+export class SignedOut extends Error {}
 
 /** The storage key of a row: versions padded so they sort as numbers. */
 function versionKey(version: number, id: string): string {
@@ -681,6 +745,15 @@ export async function answer(data: AccountData, route: string, request: Request)
   if (route === "device") return json({ secret: await data.addDevice() });
   const secret = request.headers.get("X-Secret") ?? "";
   if (!(await data.knows(secret))) return plain(401, "Sign in again");
+  try {
+    return await answerDevice(data, secret, route, request);
+  } catch (e) {
+    if (e instanceof SignedOut) return plain(401, "Sign in again");
+    throw e;
+  }
+}
+
+async function answerDevice(data: AccountData, secret: string, route: string, request: Request): Promise<Response> {
   switch (route) {
     case "read": {
       const result = await data.read(knownVersionOf(request.headers.get("If-None-Match")));
@@ -692,7 +765,7 @@ export async function answer(data: AccountData, route: string, request: Request)
       const doc = documentText(await request.text());
       if (!doc) return plain(400, 'Send {"baseVersion": n, "data": <sync document>}');
       try {
-        const result = await data.write(doc.baseVersion, doc.text);
+        const result = await data.write(doc.baseVersion, doc.text, secret);
         return result.kind === "saved" ? json({ version: result.version }) : documentResponse(409, result.version, result.text);
       } catch (e) {
         if (e instanceof TooLarge) return plain(413, "Too large");
@@ -708,7 +781,7 @@ export async function answer(data: AccountData, route: string, request: Request)
       const asked = itemChanges(await request.text());
       if (!asked) return plain(400, `Send {"rows": [{"key", "baseVersion", "data"}]}, at most ${MAX_ROWS}`);
       // "refused": the keys of rows too large to keep (itemChanges). They aren't saved; the rest is.
-      return json({ ...(await data.writeItems(asked.changes)), refused: asked.refused });
+      return json({ ...(await data.writeItems(asked.changes, secret)), refused: asked.refused });
     }
     case "readText": {
       const key = new URL(request.url).searchParams.get("key") ?? "";
@@ -721,7 +794,7 @@ export async function answer(data: AccountData, route: string, request: Request)
       if (text === "tooLarge") return plain(413, "Too large");
       if (!text) return plain(400, 'Send {"key": <item key>, "html": <the article>}');
       try {
-        const result = await data.writeText(text.key, text.html, text.replace);
+        const result = await data.writeText(text.key, text.html, text.replace, secret);
         return json({ html: result.html }, result.stored ? 201 : 200);
       } catch (e) {
         if (e instanceof TooLarge) return plain(413, "Too large");
@@ -730,6 +803,9 @@ export async function answer(data: AccountData, route: string, request: Request)
     }
     case "signout":
       await data.removeDevice(secret);
+      return new Response(null, { status: 204 });
+    case "signoutOthers":
+      await data.removeOtherDevices(secret);
       return new Response(null, { status: 204 });
     case "delete":
       await data.deleteAll();
@@ -762,13 +838,16 @@ export class Account {
 
     // The inbox (share.ts, #167): added by the feed loader for a sender, read and emptied by this account's devices.
     if (route === "inboxAdd") {
-      await this.data.addToInbox(JSON.parse(await request.text()) as InboxMessage);
+      const added = await this.data.addToInbox(JSON.parse(await request.text()) as InboxMessage, request.headers.get("X-Sender") ?? "");
+      if (added === "gone") return plain(404, "No account");
+      if (added === "full") return plain(429, "Too much waiting");
+      await this.tellDevices(true);
       return new Response(null, { status: 204 });
     }
     if (route === "inbox" || route === "inboxDone") {
       if (!(await this.data.knows(request.headers.get("X-Secret") ?? ""))) return plain(401, "Sign in again");
       if (route === "inbox") return new Response(JSON.stringify({ messages: await this.data.inbox() }), { headers: { "Content-Type": "application/json" } });
-      const body = JSON.parse(await request.text()) as { ids?: unknown };
+      const body = await jsonObject(request);
       await this.data.inboxDone(Array.isArray(body.ids) ? body.ids.filter((x): x is string => typeof x === "string") : []);
       return new Response(null, { status: 204 });
     }
@@ -777,7 +856,12 @@ export class Account {
       const secret = request.headers.get("X-Secret") ?? "";
       if (!(await this.data.knows(secret))) return plain(401, "Sign in again");
       const body = JSON.parse(await request.text()) as { target?: unknown };
-      await this.data.setPushTarget(secret, body.target === null ? null : (body.target as PushTarget));
+      try {
+        await this.data.setPushTarget(secret, body.target === null ? null : (body.target as PushTarget));
+      } catch (e) {
+        if (e instanceof SignedOut) return plain(401, "Sign in again");
+        throw e;
+      }
       return new Response(null, { status: 204 });
     }
     if (route === "pushTargets") return new Response(JSON.stringify({ targets: await this.data.pushTargets() }), { headers: { "Content-Type": "application/json" } });
@@ -821,7 +905,8 @@ export class Account {
       if (!(await this.data.knows(request.headers.get("X-Secret") ?? ""))) return plain(401, "Sign in again");
       const [client, server] = Object.values(new WebSocketPair());
       // Hibernation: an open, quiet connection costs nothing, and "ping" is answered without waking.
-      this.state.acceptWebSocket(server);
+      // Tagged with the device, so signing it out closes it.
+      this.state.acceptWebSocket(server, [await sha256(request.headers.get("X-Secret") ?? "")]);
       this.state.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
       server.send(JSON.stringify({ version: await this.data.version(), items: await this.data.itemsVersion() }));
       return new Response(null, { status: 101, webSocket: client });
@@ -831,20 +916,36 @@ export class Account {
     const changed =
       (route === "write" && response.status === 200) ||
       (route === "writeItems" && response.status === 200 && ((await response.clone().json()) as ItemsWritten).saved.length > 0);
-    if (changed) {
-      const message = JSON.stringify({ version: await this.data.version(), items: await this.data.itemsVersion() });
+    if (changed) await this.tellDevices();
+    // Devices that aren't signed in any more hear nothing more either ("device": the 51st pushed one out).
+    if ((route === "signout" || route === "signoutOthers" || route === "device") && response.ok) {
+      const devices = await this.data.deviceHashes();
       for (const ws of this.state.getWebSockets()) {
-        try {
-          ws.send(message);
-        } catch {
-          // Already closing.
-        }
+        const device = this.state.getTags(ws)[0];
+        if (device && !devices.has(device)) ws.close(4401, "Signed out");
       }
     }
     if (route === "delete" && response.status === 204) {
       for (const ws of this.state.getWebSockets()) ws.close(4401, "Account deleted");
     }
     return response;
+  }
+
+  /** Says the account's versions on every open live connection; [inbox]: something was shared, which the versions don't show. */
+  private async tellDevices(inbox = false): Promise<void> {
+    const message = JSON.stringify({ version: await this.data!.version(), items: await this.data!.itemsVersion(), ...(inbox ? { inbox: true } : {}) });
+    for (const ws of this.state.getWebSockets()) {
+      try {
+        ws.send(message);
+      } catch {
+        // Already closing.
+      }
+    }
+  }
+
+  /** Set by a newsletter address's inbox (pruneInbox): its oldest email has reached KEEP_DAYS. */
+  async alarm(): Promise<void> {
+    await pruneInbox(this.state.storage, Date.now());
   }
 
   webSocketMessage(): void {
@@ -895,6 +996,12 @@ export function base64url(bytes: Uint8Array): string {
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/** A request's JSON object; an empty one when its body is anything else. */
+export async function jsonObject(request: Request): Promise<Record<string, unknown>> {
+  const value: unknown = await request.json().catch(() => null);
+  return isObject(value) ? value : {};
 }
 
 function documentResponse(status: number, version: number, text: string | null): Response {

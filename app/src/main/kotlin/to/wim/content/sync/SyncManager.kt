@@ -198,7 +198,7 @@ class SyncManager(
                     live =
                         key?.let {
                             LiveUpdates(http, it, scope) { versions ->
-                                if (versions.document != syncedVersion || (versions.items != null && versions.items != syncedItemsVersion)) scope.launch { sync() }
+                                if (versions.inbox || versions.document != syncedVersion || (versions.items != null && versions.items != syncedItemsVersion)) scope.launch { sync() }
                             }.also(LiveUpdates::start)
                         }
                 }
@@ -269,6 +269,17 @@ class SyncManager(
         }
         account.forget()
         return true
+    }
+
+    /** Signs out every other device of the account. False when the server couldn't be reached. */
+    suspend fun signOutOtherDevices(): Boolean {
+        val key = accountKey() ?: return false
+        return try {
+            AccountClient(http, key).signOutOthers()
+            true
+        } catch (e: SyncException) {
+            false
+        }
     }
 
     private suspend fun accountKey(): String? = account.session()?.key

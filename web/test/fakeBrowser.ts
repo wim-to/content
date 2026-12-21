@@ -139,6 +139,7 @@ export class FakeServer {
         account.inbox = [];
         return json(204, null);
       case "POST /account/signout":
+      case "POST /account/signout-others":
         return json(204, null);
       default:
         return json(503, null);

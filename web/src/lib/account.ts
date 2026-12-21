@@ -181,6 +181,11 @@ export class AccountClient {
     await this.call("/account/signout", { method: "POST" });
   }
 
+  /** Forgets every other device's key on the server. */
+  async signOutOthers(): Promise<void> {
+    await this.call("/account/signout-others", { method: "POST" });
+  }
+
   /** Deletes everything the account keeps, on every device's behalf. */
   async deleteAll(): Promise<void> {
     await this.call("/account", { method: "DELETE" });
@@ -236,14 +241,16 @@ export function liveUrl(key: string, base = PROXY_URL): string {
 export interface LiveVersions {
   document: number;
   items: number | null;
+  /** Something was shared with this account: it waits in its inbox, which the versions don't show. */
+  inbox?: boolean;
 }
 
 /** The versions in a live message, or null. */
 export function versionOf(message: unknown): LiveVersions | null {
   if (typeof message !== "string") return null;
   try {
-    const value = JSON.parse(message) as { version?: unknown; items?: unknown };
-    return typeof value.version === "number" ? { document: value.version, items: typeof value.items === "number" ? value.items : null } : null;
+    const value = JSON.parse(message) as { version?: unknown; items?: unknown; inbox?: unknown };
+    return typeof value.version === "number" ? { document: value.version, items: typeof value.items === "number" ? value.items : null, ...(value.inbox === true ? { inbox: true } : {}) } : null;
   } catch {
     return null;
   }

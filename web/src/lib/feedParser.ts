@@ -19,6 +19,8 @@ export interface ParsedFeed {
   title: string;
   siteUrl: string | null;
   items: ParsedItem[];
+  /** The page after this one (Atom's rel="next"), when the feed says it has one. */
+  nextUrl?: string | null;
 }
 
 export class NotAFeedError extends Error {}
@@ -128,10 +130,12 @@ function parseAtom(feed: Element, baseUrl: string): ParsedFeed {
   });
   const titleEl = child(feed, "title", ATOM_NSS);
   const siteHref = alternateLink(feed);
+  const nextHref = children(feed, "link", ATOM_NSS).find((l) => l.getAttribute("rel") === "next")?.getAttribute("href");
   return {
     title: titleEl ? toPlainText(atomText(titleEl)) : "",
     siteUrl: siteHref ? webLink(feedBase, siteHref) : null,
     items,
+    nextUrl: nextHref?.trim() ? webLink(feedBase, nextHref) : null,
   };
 }
 

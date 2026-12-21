@@ -123,8 +123,13 @@ any article: unread, Mark all as read, the chips' dots, the reader and Search al
   the newest 100 emails, none older than 90 days, encrypted with a key derived from `ACCOUNT_KEY`:
   the sender's name, their website (`site`, from the address's domain), the subject and the HTML
   (cut at 512 KB; attachments dropped). Emails over 4 MB
-  are refused.
-- **The feed:** `GET /newsletters/<code>/<token>`, an Atom feed of the newest 50, titled Newsletters.
+  are refused. Emails past 90 days are deleted when the inbox is read or gets mail, and by the
+  object's alarm when neither happens.
+- **The feed:** `GET /newsletters/<code>/<token>`, an Atom feed titled Newsletters, a page at a time:
+  at most 50 emails and 8 MB. When there are older ones, the page has a `<link rel="next">`, the same
+  address with `?before=`. The apps read on until a page ends with an email they know
+  (`NewsletterPages.readOn`, the web's `newsletterPages.ts`); a page that can't be read fails the
+  whole feed until the next refresh, so no email is skipped. Other feeds' next pages are not followed.
   The token is derived from the code with `ACCOUNT_KEY`, so the email address alone doesn't open
   the feed. Each entry links to `/newsletters/<code>/e/<id>/<emailToken>`, the email as a page in a
   sandbox (no scripts or forms), for Open in browser, Share and Save. Its token (`emailToken`) is

@@ -210,6 +210,11 @@ class AccountClient(
         call(request("/account/signout").post(ByteArray(0).toRequestBody()).build()) { _, _ -> }
     }
 
+    /** Forgets every other device's key on the server. */
+    suspend fun signOutOthers() {
+        call(request("/account/signout-others").post(ByteArray(0).toRequestBody()).build()) { _, _ -> }
+    }
+
     /** Deletes everything the account keeps, for every device. */
     suspend fun deleteAll() {
         call(request("/account").delete().build()) { _, _ -> }

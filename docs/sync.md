@@ -162,7 +162,8 @@ differently (a feed that changes its dates) keep one mark; before 2026-12-21 the
 other's row at every sync.
 
 The live connection's message carries both versions (`{"version": n, "items": m}`), so a save by
-another device to either brings a sync.
+another device to either brings a sync. When something was shared with the account it also has
+`"inbox": true`: the inbox has no version, so that brings a sync too.
 
 ## Merging
 

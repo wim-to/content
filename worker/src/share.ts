@@ -6,7 +6,8 @@
  *  - POST /account/share/check {"email"}: {"exists": bool}, whether the address has a Content account,
  *                               so the app can say so before sending.
  *  - POST /account/share       {"to", "from": {"email", "name"}, "items": [{"url", "title", ...}], "message"?}:
- *                               204 once in their inbox; 404 when the address has no account; 403 when
+ *                               204 once in their inbox; 404 when the address has no account; 429
+ *                               when too much of yours still waits there; 403 when
  *                               "from" isn't an address of the sender's own account.
  *  - GET  /account/inbox       {"messages": [...]}: what was shared with this account, oldest first.
  *  - POST /account/inbox/done  {"ids": [...]}: taken in, so it leaves the inbox.
@@ -101,12 +102,13 @@ export async function handleShare(request: Request, env: Env, url: URL, fetcher:
   if (!(await own.fetch("https://account/knows", { method: "POST", headers: auth })).ok) return plain(401, "Sign in again", cors);
   const text = await request.text();
   if (text.length > MAX_BODY) return plain(413, "Too large", cors);
-  let body: Record<string, unknown>;
+  let body: Record<string, unknown> | null;
   try {
-    body = JSON.parse(text) as Record<string, unknown>;
+    body = JSON.parse(text) as Record<string, unknown> | null;
   } catch {
     return plain(400, "Not JSON", cors);
   }
+  if (typeof body !== "object" || body === null) return plain(400, "Not JSON", cors);
   const masterKey = env.ACCOUNT_KEY;
   const accountOf = async (email: string): Promise<string | null> => {
     const emailId = await emailIdOf(masterKey, email);
@@ -141,9 +143,11 @@ export async function handleShare(request: Request, env: Env, url: URL, fetcher:
   const id = crypto.randomUUID();
   const added = await inbox.fetch("https://account/inboxAdd", {
     method: "POST",
-    headers: { "X-Account": to },
+    headers: { "X-Account": to, "X-Sender": accountId },
     body: JSON.stringify({ id, at: Date.now(), from: message.from, items: message.items, message: message.message }),
   });
+  if (added.status === 404) return plain(404, "No Content account for this address", cors);
+  if (added.status === 429) return plain(429, "Too much waiting in their inbox", cors);
   if (!added.ok) return plain(503, "Try again", cors);
   if (anyPushReady(env)) await notify(inbox, to, env, fetcher, previewOf(message));
   return new Response(null, { status: 204, headers: cors });

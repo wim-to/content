@@ -195,6 +195,8 @@ The line under your name in Settings › Account says when it last did, or what 
   another account's address after signing out starts with that account's library, as a switch does:
   what was here (the feeds, Saved, the people you shared with, your hidden words, notifications)
   stays with the account it belongs to, including its Instapaper connection.
+- **Sign out other devices** signs out every device but this one, for a phone you lost or a computer
+  you don't use anymore. What is on those devices stays there; to sync again they need a new sign-in link.
 - **Delete synced data** removes everything Reader keeps for your account from its server and
   signs out every device. Each device keeps its own feeds and read articles.
 
@@ -487,7 +489,7 @@ of pages, one per part of the app, each with its icon and, where it has one, its
 the list. The app's version is at the bottom. The web app's Settings is the same, in one dialog.
 
 - **Account:** your Content account: sign in with an emailed link to sync; signed in, your
-  address, **Sync now**, **Sign out**, **Delete synced data**, **Add an email address** and
+  address, **Sync now**, **Sign out**, **Sign out other devices**, **Delete synced data**, **Add an email address** and
   **Notify me when something is shared with me** (see Sync between devices).
 - **Feed:** what only Feed's articles do: **Mark as read on scroll** and **Hide articles with
   words**; then **Move to or from another reader** (**Import OPML** / **Export OPML**, with the steps

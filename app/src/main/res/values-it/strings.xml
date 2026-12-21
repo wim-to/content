@@ -323,6 +323,9 @@
     <string name="account_email_sent">Inviato a %1$s. Apri il link di quell’email su questo dispositivo.</string>
     <string name="account_email_failed">Non è stato possibile inviare l’email. Controlla l’indirizzo e la connessione.</string>
     <string name="account_sign_out">Esci</string>
+    <string name="account_sign_out_others">Esci dagli altri dispositivi</string>
+    <string name="account_sign_out_others_confirm">Ciò che si trova su quei dispositivi resta lì. Per sincronizzarsi di nuovo servirà un nuovo link di accesso.</string>
+    <string name="account_others_signed_out">Altri dispositivi disconnessi</string>
     <string name="account_add_email">Aggiungi un indirizzo email</string>
     <string name="account_add_email_summary">Così anche un link inviato a quell’indirizzo ti fa accedere, alla stessa libreria.</string>
     <string name="account_link_signed_in">Accesso effettuato</string>

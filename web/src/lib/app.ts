@@ -23,6 +23,7 @@ import { localShared, sameUser, sharedAction, type SharedAction } from "./shared
 import { progressChanged } from "./readingProgress";
 import { addTopic, removeTopic, renameTopic, reorderTopics, tagWithFeedTopic, topicNamed, topicsForTags } from "./topics";
 import { addHighlight, changeItem, itemOf, joinDuplicateItems, putItem, removeHighlight, renameTag, setHighlightNote, setLiked, type Highlight, type Item } from "./items";
+import { readOn } from "./newsletterPages";
 import { inboxUnreadKeys, markInboxAllRead, markInboxRead, markInboxUnread, removeFromInbox } from "./inbox";
 import { markNewsletterRead, markNewslettersRead, undoMarkNewslettersRead, unreadNewsletterKeys } from "./newsletters";
 import { applyChoice, saveNew, undoSave, type SaveChoice } from "./saveChoice";
@@ -295,7 +296,7 @@ class AppStore {
     }
     if (this.live) return;
     this.live = new LiveUpdates(key, (versions) => {
-      if (versions.document !== this.syncedVersion || (versions.items !== null && versions.items !== this.syncedItemsVersion)) void this.sync();
+      if (versions.inbox || versions.document !== this.syncedVersion || (versions.items !== null && versions.items !== this.syncedItemsVersion)) void this.sync();
     });
     this.live.start();
   }
@@ -568,8 +569,12 @@ class AppStore {
       while (next < feeds.length) {
         const feed = feeds[next++];
         try {
-          const fetched = await this.fetch(feed.url);
-          results.set(feed.url, parseFeed(fetched.text, fetched.url));
+          const load = async (url: string) => {
+            const fetched = await this.fetch(url);
+            return parseFeed(fetched.text, fetched.url);
+          };
+          const known = new Set(this.state.library.articles.filter((a) => a.feedUrl === feed.url).map((a) => a.id));
+          results.set(feed.url, await readOn(feed.url, await load(feed.url), known, load));
         } catch (e) {
           problems.set(feed.url, e instanceof FetchError ? e.kind : "notAFeed");
         }
@@ -1071,6 +1076,16 @@ class AppStore {
     // The feed loader forgets this browser's push address with its key; the browser drops it too (#235).
     void turnOffNotifications(null);
     await this.forgetAccount();
+  }
+
+  /** Signs out every other device of the account. Returns false when the server couldn't be reached. */
+  async signOutOtherDevices(): Promise<boolean> {
+    const key = this.accountKey();
+    if (!key) return false;
+    return new AccountClient(key).signOutOthers().then(
+      () => true,
+      () => false,
+    );
   }
 
   private async forgetAccount() {

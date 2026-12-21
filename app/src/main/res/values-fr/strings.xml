@@ -323,6 +323,9 @@
     <string name="account_email_sent">Envoyé à %1$s. Ouvrez le lien de cet e-mail sur cet appareil.</string>
     <string name="account_email_failed">L’e-mail n’a pas pu être envoyé. Vérifiez l’adresse et votre connexion.</string>
     <string name="account_sign_out">Se déconnecter</string>
+    <string name="account_sign_out_others">Déconnecter les autres appareils</string>
+    <string name="account_sign_out_others_confirm">Ce qui se trouve sur ces appareils y reste. Il leur faudra un nouveau lien de connexion pour se synchroniser.</string>
+    <string name="account_others_signed_out">Autres appareils déconnectés</string>
     <string name="account_add_email">Ajouter une adresse e-mail</string>
     <string name="account_add_email_summary">Un lien envoyé à cette adresse vous connecte alors aussi, à la même bibliothèque.</string>
     <string name="account_link_signed_in">Connecté</string>

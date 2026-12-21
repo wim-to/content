@@ -33,7 +33,7 @@ function setup() {
     get: (id: string) => {
       if (!objects.has(id)) {
         const storage = new MemoryStorage();
-        const state = { storage, getWebSockets: () => [] } as unknown as DurableObjectState;
+        const state = { storage, getWebSockets: () => [], getTags: () => [] } as unknown as DurableObjectState;
         objects.set(id, { account: new Account(state, env), storage });
       }
       const { account } = objects.get(id)!;

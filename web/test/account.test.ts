@@ -66,6 +66,7 @@ describe("live updates", () => {
     expect(liveUrl("a.b c", BASE)).toBe("wss://worker.example/account/live?key=a.b%20c");
     expect(versionOf('{"version":7}')).toEqual({ document: 7, items: null });
     expect(versionOf('{"version":7,"items":3}')).toEqual({ document: 7, items: 3 });
+    expect(versionOf('{"version":7,"items":3,"inbox":true}')).toEqual({ document: 7, items: 3, inbox: true });
     expect(versionOf("pong")).toBeNull();
     expect(versionOf(5)).toBeNull();
   });

@@ -904,6 +904,8 @@ function AccountSection() {
   const { settings, syncStatus, account } = useApp();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
+  const [confirmOthers, setConfirmOthers] = useState(false);
+  const [othersSignedOut, setOthersSignedOut] = useState<boolean | null>(null);
   // The name on the address's Gravatar profile (#234), asked once per address.
   const [name, setName] = useState<{ email: string; name: string } | null>(null);
   const email = account?.email ?? null;
@@ -950,11 +952,21 @@ function AccountSection() {
                 <Button variant="ghost" onClick={() => void app.signOutAccount()}>
                   {t("accountSignOut")}
                 </Button>
+                {!(syncStatus.kind === "failed" && syncStatus.problem === "signedOut") ? (
+                  <Button variant="ghost" onClick={() => setConfirmOthers(true)}>
+                    {t("accountSignOutOthers")}
+                  </Button>
+                ) : null}
                 <Button variant="ghost" className="text-destructive" onClick={() => setConfirmDelete(true)}>
                   {t("deleteAccountData")}
                 </Button>
               </div>
-              {deleteFailed ? <Alert tone="error">{t("syncOffline")}</Alert> : null}
+              {deleteFailed || othersSignedOut === false ? <Alert tone="error">{t("syncOffline")}</Alert> : null}
+              {othersSignedOut ? (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {t("accountOthersSignedOut")}
+                </p>
+              ) : null}
             </GroupBody>
             <NotificationsSwitch />
             {account.email ? null : (
@@ -976,6 +988,31 @@ function AccountSection() {
       <Group>
         <GroupRow icon={Smartphone} title={t("androidAppTitle")} summary={t("androidAppSummary")} />
       </Group>
+      <Dialog
+        popup
+        open={confirmOthers}
+        onOpenChange={setConfirmOthers}
+        title={t("accountSignOutOthers")}
+        closeLabel={t("close")}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setConfirmOthers(false)}>
+              {t("cancel")}
+            </Button>
+            <Button
+              onClick={() => {
+                setConfirmOthers(false);
+                setOthersSignedOut(null);
+                void app.signOutOtherDevices().then(setOthersSignedOut);
+              }}
+            >
+              {t("accountSignOut")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm">{t("accountSignOutOthersConfirm")}</p>
+      </Dialog>
       <Dialog
         popup
         open={confirmDelete}

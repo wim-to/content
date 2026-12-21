@@ -15,6 +15,8 @@ import java.util.concurrent.TimeUnit
 data class LiveVersions(
     val document: Long,
     val items: Long?,
+    /** Something was shared with this account: it waits in its inbox, which the versions don't show. */
+    val inbox: Boolean = false,
 )
 
 /**
@@ -120,7 +122,7 @@ class LiveUpdates(
         fun versionOf(text: String): LiveVersions? {
             val map = runCatching { Json.parse(text) }.getOrNull() as? Map<*, *> ?: return null
             val document = (map["version"] as? Number)?.toLong() ?: return null
-            return LiveVersions(document, (map["items"] as? Number)?.toLong())
+            return LiveVersions(document, (map["items"] as? Number)?.toLong(), map["inbox"] == true)
         }
     }
 }

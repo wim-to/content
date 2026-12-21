@@ -310,8 +310,8 @@ class LibraryRepository(
 
     private suspend fun download(url: String): Result<ParsedFeed> =
         try {
-            val fetched = fetch(url)
-            Result.success(FeedParser.parse(fetched.bytes, fetched.url))
+            val load: suspend (String) -> ParsedFeed = { page -> fetch(page).let { FeedParser.parse(it.bytes, it.url) } }
+            Result.success(NewsletterPages.readOn(url, load(url), current().articles.filter { it.feedUrl == url }.mapTo(HashSet()) { it.id }, load))
         } catch (e: FetchException) {
             Result.failure(ProblemException(e.error.toProblem()))
         } catch (_: NotAFeedException) {

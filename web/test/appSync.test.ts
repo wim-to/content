@@ -338,3 +338,34 @@ describe("accounts in one browser", () => {
     expect(server.calls.some((c) => c.startsWith("DELETE"))).toBe(false);
   });
 });
+
+describe("other devices", () => {
+  it("shows a share at once: the live message says the inbox has something", async () => {
+    const sockets: { onmessage?: (e: { data: unknown }) => void }[] = [];
+    vi.stubGlobal("WebSocket", class { static OPEN = 1; readyState = 1; onmessage?: (e: { data: unknown }) => void; constructor() { sockets.push(this); } send() {} close() {} });
+    signedIn();
+    await openTab();
+    await settle();
+    const inboxReads = () => server.calls.filter((c) => c === "GET /account/inbox").length;
+    const { document, itemsVersion } = server.account("a");
+    const before = inboxReads();
+    const say = (more: object) => sockets.at(-1)!.onmessage?.({ data: JSON.stringify({ version: document.version, items: itemsVersion, ...more }) });
+    say({});
+    await settle();
+    expect(inboxReads()).toBe(before);
+    say({ inbox: true });
+    await settle();
+    expect(inboxReads()).toBeGreaterThan(before);
+  });
+
+  it("signs them out and stays signed in here; says so when that fails", async () => {
+    signedIn();
+    const app = await openTab();
+    await settle();
+    expect(await app.signOutOtherDevices()).toBe(true);
+    expect(server.calls).toContain("POST /account/signout-others");
+    expect(app.get().account?.key).toBe(KEY);
+    server.before = () => { throw new TypeError("offline"); };
+    expect(await app.signOutOtherDevices()).toBe(false);
+  });
+});

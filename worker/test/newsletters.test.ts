@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { Account, accountIdOf, addDeviceKey, type Storage } from "../src/account";
 import { checkTarget, handle, type Env } from "../src/index";
-import { BACKFILL_PER_LOAD, KEEP, KEEP_DAYS, MAX_HTML_CHARS, MAX_OLD_ADDRESSES, OLD_ADDRESS_DAYS, NewsletterInbox, addressOf, atomFeed, emailToken, emailUrlOf, cleanTagHash, codeOf, emailOf, feedToken, guessSite, newCode, receiveEmail, senderSite, unsubscribeAnswer, unsubscribeLinkOf, unsubscribeOf, type IncomingEmail } from "../src/newsletters";
+import { BACKFILL_PER_LOAD, KEEP, KEEP_DAYS, MAX_FEED_BYTES, MAX_HTML_CHARS, MAX_OLD_ADDRESSES, OLD_ADDRESS_DAYS, NewsletterInbox, addressOf, atomEntry, atomFeed, emailToken, emailUrlOf, cleanTagHash, codeOf, emailOf, feedToken, guessSite, newCode, receiveEmail, senderSite, unsubscribeAnswer, unsubscribeLinkOf, unsubscribeOf, type IncomingEmail, type NewsletterEmail } from "../src/newsletters";
 
 const APP = "https://app.example";
 const MASTER = "a-test-master-key-of-at-least-32-characters";
@@ -38,7 +38,7 @@ function accounts(newsletterAddress: string | undefined = "news@in.example.org")
     get: (id: string) => {
       if (!objects.has(id)) {
         const storage = new MemoryStorage();
-        const state = { storage, getWebSockets: () => [] } as unknown as DurableObjectState;
+        const state = { storage, getWebSockets: () => [], getTags: () => [] } as unknown as DurableObjectState;
         objects.set(id, { account: new Account(state, env), storage });
       }
       const { account } = objects.get(id)!;
@@ -89,6 +89,9 @@ function message(to: string, raw: string) {
   };
   return out;
 }
+
+/** A page of the feed with these emails, each linking to [link] or its page under the feed. */
+const feedOf = (feedUrl: string, emails: NewsletterEmail[], link?: string) => atomFeed("k7q2m9abcdef", feedUrl, emails.map((e) => atomEntry("k7q2m9abcdef", e, link ?? `${feedUrl}/${e.id}`)), 0);
 
 describe("codes and addresses", () => {
   it("makes random codes of 12 letters and digits, without look-alikes", () => {
@@ -202,12 +205,12 @@ describe("an inbox", () => {
   });
 
   it("writes an Atom feed titled Newsletters, with each email's page as its link", () => {
-    const feed = atomFeed("k7q2m9abcdef", "https://w.example/newsletters/k7q2m9abcdef/t", [{ id: "0123456789abcdef", at: 0, from: "The Weekly", subject: "Issue <1>", html: "<p>Hi</p>" }], 0);
+    const feed = feedOf("https://w.example/newsletters/k7q2m9abcdef/t", [{ id: "0123456789abcdef", at: 0, from: "The Weekly", subject: "Issue <1>", html: "<p>Hi</p>" }]);
     expect(feed).toContain("<title>Newsletters</title>");
     expect(feed).toContain("<title>Issue &lt;1&gt;</title>");
     expect(feed).toContain('href="https://w.example/newsletters/k7q2m9abcdef/t/0123456789abcdef"');
     // With the emails' own links, those are used: they don't hold the feed's token.
-    const linked = atomFeed("k7q2m9abcdef", "https://w.example/newsletters/k7q2m9abcdef/t", [{ id: "0123456789abcdef", at: 0, from: "The Weekly", subject: "S", html: "" }], 0, new Map([["0123456789abcdef", "https://w.example/newsletters/k7q2m9abcdef/e/0123456789abcdef/x"]]));
+    const linked = feedOf("https://w.example/newsletters/k7q2m9abcdef/t", [{ id: "0123456789abcdef", at: 0, from: "The Weekly", subject: "S", html: "" }], "https://w.example/newsletters/k7q2m9abcdef/e/0123456789abcdef/x");
     expect(linked).toContain('href="https://w.example/newsletters/k7q2m9abcdef/e/0123456789abcdef/x"');
     expect(linked).not.toContain('/t/0123456789abcdef');
     expect(feed).toContain("<content type=\"html\">&lt;p&gt;Hi&lt;/p&gt;</content>");
@@ -215,7 +218,7 @@ describe("an inbox", () => {
   });
 
   it("names the sender's website in the feed, when known", () => {
-    const feed = atomFeed("k7q2m9abcdef", "https://w.example/f", [{ id: "0123456789abcdef", at: 0, from: "The Weekly", site: "https://weekly.example", subject: "S", html: "" }], 0);
+    const feed = feedOf("https://w.example/f", [{ id: "0123456789abcdef", at: 0, from: "The Weekly", site: "https://weekly.example", subject: "S", html: "" }]);
     expect(feed).toContain("<author><name>The Weekly</name><uri>https://weekly.example</uri></author>");
   });
 });
@@ -264,7 +267,7 @@ describe("the website of an email kept before senders had one", () => {
     const second = await inbox.emails();
     expect(second.every((e) => e.site === "https://bozar.be" && e.siteGuessed)).toBe(true);
     // Kept: the feed names the website, and an email's page reads the same.
-    expect(atomFeed("k7q2m9abcdef", "https://w.example/f", second, now)).toContain("<uri>https://bozar.be</uri>");
+    expect(feedOf("https://w.example/f", second)).toContain("<uri>https://bozar.be</uri>");
     expect(await inbox.email(second[0].id)).toEqual(second[0]);
   });
 
@@ -656,5 +659,91 @@ describe("newsletter addresses, from sign-in to feed", () => {
     expect((await call(env, "DELETE", "/account", key)).status).toBe(204);
     expect(objects.get(`newsletter:${address.code}`)!.storage.map.size).toBe(0);
     expect(objects.get(`newsletter:${codeOf(renewed.address)}`)!.storage.map.size).toBe(0);
+  });
+});
+
+describe("a feed that always arrives (2026-12-21)", () => {
+  const read = async (env: Env, url: string) => (await handle(new Request(url), env, async () => new Response("unused", { status: 500 }))).text();
+  const titles = (xml: string) => [...xml.matchAll(/<title>(Issue[^<]*)<\/title>/g)].map((m) => m[1]);
+  const nextOf = (xml: string) => /<link rel="next" href="([^"]+)"\/>/.exec(xml)?.[1] ?? null;
+  const setup = async () => {
+    const { env, objects } = accounts();
+    const address = (await (await call(env, "POST", "/account/newsletters", await signIn(env), { tagHash: TECH })).json()) as { code: string; address: string; feedUrl: string };
+    return { env, address, storage: objects.get(`newsletter:${address.code}`)!.storage };
+  };
+
+  it("leaves out characters XML can't hold", () => {
+    const feed = feedOf("https://w.example/f", [{ id: "0123456789abcdef", at: 0, from: "A\u0000B", subject: "Hi\u0008 \ud83d", html: "<p>a\u001fb\uffff \ud83d\ude00\t\n</p>" }]);
+    expect(feed).toContain("<name>AB</name>");
+    expect(feed).toContain("<title>Hi </title>");
+    expect(feed).toContain("&lt;p&gt;ab \ud83d\ude00\t\n&lt;/p&gt;");
+  });
+
+  it("gives every email kept, page after page", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 1), toFake: ["Date"] });
+    try {
+      const { env, address } = await setup();
+      for (let i = 0; i < KEEP; i++) {
+        vi.setSystemTime(Date.now() + 1000);
+        await receiveEmail(message(address.address, rawEmail({ subject: `Issue ${i}` })), env);
+      }
+      const seen: string[] = [];
+      for (let url: string | null = address.feedUrl; url; ) {
+        const xml = await read(env, url);
+        seen.push(...titles(xml));
+        url = nextOf(xml);
+        if (url) expect(url.startsWith(`${address.feedUrl}?before=`)).toBe(true);
+      }
+      expect(seen).toEqual(Array.from({ length: KEEP }, (_, i) => `Issue ${KEEP - 1 - i}`));
+      expect((await handle(new Request(`${address.feedUrl}?before=x`), env, async () => new Response("", { status: 500 }))).status).toBe(400);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a page under the apps' limit, with at least one email", async () => {
+    const { env, address } = await setup();
+    // Quotes are six times as long once escaped.
+    const html = `<p>${'"'.repeat(MAX_HTML_CHARS)}</p>`;
+    for (let i = 0; i < 4; i++) await receiveEmail(message(address.address, rawEmail({ subject: `Issue ${i}`, html })), env);
+    let pages = 0;
+    const seen = new Set<string>();
+    for (let url: string | null = address.feedUrl; url; pages++) {
+      const xml = await read(env, url);
+      expect(new TextEncoder().encode(xml).byteLength).toBeLessThan(MAX_FEED_BYTES + 2000);
+      titles(xml).forEach((t) => seen.add(t));
+      url = nextOf(xml);
+    }
+    expect(pages).toBe(2);
+    expect(seen.size).toBe(4);
+  });
+
+  it("shows no email past its 90 days and deletes it, also when nothing arrives any more", async () => {
+    const start = Date.UTC(2026, 11, 1);
+    vi.useFakeTimers({ now: start, toFake: ["Date"] });
+    try {
+      const { env, address, storage } = await setup();
+      let alarm: number | null = null;
+      Object.assign(storage, { getAlarm: async () => alarm, setAlarm: async (at: number) => void (alarm = at) });
+      await receiveEmail(message(address.address, rawEmail()), env);
+      expect(alarm).toBeGreaterThan(start + KEEP_DAYS * DAY);
+      const link = /type="text\/html" href="([^"]+)"/.exec(await read(env, address.feedUrl))![1];
+      vi.setSystemTime(start + KEEP_DAYS * DAY + 2000);
+      expect((await handle(new Request(link), env, async () => new Response("", { status: 500 }))).status).toBe(404);
+      await new Account({ storage, getWebSockets: () => [] } as unknown as DurableObjectState, env).alarm();
+      expect([...storage.map.keys()].filter((k) => k.startsWith("m:"))).toEqual([]);
+      expect(titles(await read(env, address.feedUrl))).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("answers 400 to a body that isn't an object, and reads HTML with impossible entities", async () => {
+    const { env, address } = await setup();
+    const key = await signIn(env);
+    expect((await call(env, "POST", "/account/newsletters", key, null)).status).toBe(400);
+    expect((await call(env, "POST", "/account/newsletters/new", key, null)).status).toBe(404);
+    expect((await handle(new Request(`${address.feedUrl}/unsubscribe`, { method: "POST", body: "null" }), env, async () => new Response("", { status: 500 }))).status).toBe(400);
+    expect(unsubscribeLinkOf('<a href="https://x.example/u">Unsubscribe &#99999999; &#xfffffff;</a>', checkTarget)).toBe("https://x.example/u");
   });
 });
