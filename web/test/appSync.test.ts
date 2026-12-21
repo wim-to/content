@@ -151,6 +151,43 @@ describe("storage that fails", () => {
     expect(server.feeds("a").sort()).toEqual([A, C]);
   });
 
+  it("a page closed while it saves doesn't bring back what another device removes meanwhile", async () => {
+    signedIn();
+    const one = await openTab();
+    await one.sync();
+    const account = server.account("a");
+    const row = (version: number, data: unknown) => account.rows.set("read:https://a.example/feed 1", { key: "read:https://a.example/feed 1", version, data });
+    row(1, { time: Date.now() });
+    account.itemsVersion = 1;
+    one.importOpml(opml(A));
+    // The page closes during the first save after reading: it never gets an answer.
+    one.saveArticle("https://x.example/1", "One", false);
+    let closed = false;
+    server.before = (method, path) => {
+      if (method !== "POST" || path !== "/account/items") return;
+      closed = true;
+      return new Promise(() => undefined);
+    };
+    void one.sync();
+    await settle();
+    await settle();
+    expect(closed).toBe(true);
+    expect(storage.stores.kv.get("itemsVersion")).toBe(1);
+  });
+
+  it("syncs again once a setting that couldn't be stored can be", async () => {
+    signedIn();
+    const one = await openTab();
+    storage.full = true;
+    one.updateSettings({ hiddenWords: "x" });
+    await settle();
+    storage.full = false;
+    one.importOpml(opml(A));
+    await settle();
+    await one.sync();
+    expect(server.feeds("a")).toEqual([A]);
+  });
+
   it("shared articles stay in the account until they are stored here", async () => {
     signedIn();
     const one = await openTab();
@@ -206,6 +243,56 @@ describe("accounts in one browser", () => {
     await one.sync();
     expect(server.feeds("a")).toEqual([A]);
     expect([...((storage.stores.kv.get("feeds") as unknown[]) ?? [])]).toEqual([]);
+  });
+
+  it("a sync that still runs for the old account leaves nothing behind for the new one", async () => {
+    signedIn();
+    const one = await openTab();
+    one.importOpml(opml(A));
+    await settle();
+    await one.sync();
+    server.account("a").itemsVersion = 9;
+    server.account("b");
+    server.links.set("link", { key: "b.secret", email: "you@example.com" });
+    let answer = () => {};
+    server.before = (method, path) => (method === "GET" && path === "/account/items" ? new Promise<void>((resolve) => (answer = resolve)) : undefined);
+    const opening = openTab("/signin#token=link");
+    await settle();
+    const { app: two } = await import("../src/lib/app");
+    void two.sync();
+    await settle();
+    two.confirmSignIn(true);
+    setTimeout(() => {
+      server.before = () => undefined;
+      answer();
+    }, 5);
+    await opening;
+    await two.sync();
+    expect(storage.stores.kv.get("itemsVersion") ?? 0).toBe(0);
+    expect(server.feeds("b")).toEqual([]);
+    expect(two.get().account?.key).toBe("b.secret");
+  });
+
+  it("a switch this browser can't store leaves it with the old account", async () => {
+    signedIn();
+    const one = await openTab();
+    one.importOpml(opml(A));
+    await settle();
+    await one.sync();
+    server.account("b");
+    server.links.set("link", { key: "b.secret", email: "you@example.com" });
+    const opening = openTab("/signin#token=link");
+    await settle();
+    const { app: two } = await import("../src/lib/app");
+    storage.full = true;
+    two.confirmSignIn(true);
+    await opening;
+    expect(two.get().accountNotice).toBe("failed");
+    expect(two.get().account?.key).toBe(KEY);
+    storage.full = false;
+    await two.sync();
+    expect(server.feeds("a")).toEqual([A]);
+    expect(server.feeds("b")).toEqual([]);
   });
 
   it("a link nobody asked for here doesn't take the library along unless you say so", async () => {

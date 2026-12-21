@@ -103,6 +103,16 @@ describe("syncing highlights with a service (#164)", () => {
     expect(service.have.size).toBe(1);
   });
 
+  it("sends nothing again when the changed note came through the account first", async () => {
+    const service = new Fake();
+    const { links } = await service.sync([h("a", "One")], {});
+    await service.removeHighlight("r1");
+    await service.addHighlight("1", "One", "new", 0);
+    const synced = await service.sync([h("a", "One", "new")], links, 0, true);
+    expect(synced.links.a.remoteId).toBe("r2");
+    expect([...service.have.keys()]).toEqual(["r2"]);
+  });
+
   it("takes in a note changed there, unless it changed here too", async () => {
     const service = new Fake();
     const first = await service.sync([h("a", "One", "old")], {});

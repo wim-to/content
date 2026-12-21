@@ -445,4 +445,42 @@ class ItemSyncTest {
         web.sync(account)
         assertEquals(listOf("news.example/3"), web.library.items.map { it.key })
     }
+
+    @Test
+    fun `what couldn't be stored here isn't in the base, so it isn't removed for everyone next time`() {
+        val account = FakeItems()
+        Device(libraryWith().addToReadingList("https://news.example/3", null, now).first).sync(account)
+        val phone = Device(libraryWith())
+        runCatching {
+            runBlocking {
+                ItemSync.run(account, phone.state, now, keep = { phone.state = it }) { change ->
+                    change(phone.library)
+                    throw IllegalStateException("storage full")
+                }
+            }
+        }
+        assertTrue(phone.state.rows.isEmpty())
+        phone.sync(account)
+        assertEquals(listOf("news.example/3"), phone.library.items.map { it.key })
+        assertNotNull(account.rows["item:news.example/3"]?.data)
+    }
+
+    @Test
+    fun `the base is kept before saving, as an app that is closed says nothing`() {
+        val account = FakeItems()
+        Device(libraryWith().addToReadingList("https://news.example/3", null, now).first).sync(account)
+        val phone = Device(libraryWith().addToReadingList("https://news.example/4", null, now).first)
+        var keptBefore: ItemSyncState? = null
+        var kept: ItemSyncState? = null
+        val watching =
+            object : ItemsTarget by account {
+                override suspend fun writeItems(rows: List<ItemChange>): ItemsWritten {
+                    keptBefore = kept
+                    return account.writeItems(rows)
+                }
+            }
+        runBlocking { ItemSync.run(watching, phone.state, now, keep = { kept = it }) { change -> change(phone.library).also { phone.library = it } } }
+        assertNotNull(keptBefore?.rows?.get("item:news.example/3"))
+        assertNull(keptBefore?.rows?.get("item:news.example/4"))
+    }
 }

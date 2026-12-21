@@ -106,7 +106,8 @@ export function takeInHighlights(
     const match = again.find((r) => (r.position ?? 0) === h.occurrence) ?? again[0];
     if (!match) continue;
     taken.add(match.remoteId);
-    out[h.id] = { ...link, remoteId: match.remoteId };
+    // Its note came here through the account already: nothing to send again.
+    out[h.id] = { ...link, remoteId: match.remoteId, note: match.note.trim() === h.note.trim() ? h.note : link.note };
   }
   // Deleted there: deleted here too.
   const gone = new Set(Object.entries(out).flatMap(([id, l]) => (l.remoteId !== null && !byId.has(l.remoteId) ? [id] : [])));

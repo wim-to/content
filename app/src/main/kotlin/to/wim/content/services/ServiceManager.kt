@@ -271,15 +271,17 @@ class ServiceManager(
         everything: Boolean,
     ) {
         val service = services[id] ?: return
+        var failed = false
         lock.withLock {
             val state = library.serviceState(id)
             if (importOf(id) != null || state.rows.isNotEmpty()) return@withLock
             _statuses.update { it + (id to ServiceStatus.Syncing) }
             val imported = ServiceSync.import(service, state, everything) { change -> library.edit(change) }
             finish(id, service, state, imported)
-            if (imported.problem == null) recordImport(id, ServiceImport(clock(), imported.imported, everything))
+            if (imported.problem == null) recordImport(id, ServiceImport(clock(), imported.imported, everything)) else failed = true
         }
-        sync()
+        // A sync would ask the same question again at once, over what went wrong.
+        if (!failed) sync()
     }
 
     private suspend fun finish(

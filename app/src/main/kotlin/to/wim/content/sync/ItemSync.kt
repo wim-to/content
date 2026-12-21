@@ -76,8 +76,10 @@ object ItemSync {
 
     /**
      * [update] changes the library in one step (nothing else changes it meanwhile) and returns it.
-     * Returns the new state, to keep for the next sync; a sync that stops halfway gives [keep] how
-     * far it got.
+     * Returns the new state, to keep for the next sync. [keep] stores it after each step: what was
+     * merged in is in the library then, so it must be in the base too. Else a sync that is cut off
+     * (offline, the app closed) makes the next one take it for this device's own change, and undo
+     * what another device did meanwhile.
      */
     suspend fun run(
         target: ItemsTarget,
@@ -86,37 +88,26 @@ object ItemSync {
         keep: suspend (ItemSyncState) -> Unit = {},
         update: suspend ((Library) -> Library) -> Library,
     ): ItemSyncState {
-        val base = HashMap(state.rows)
-        val reached = Reached(state.version)
-        try {
-            sync(target, base, reached, now, update)
-        } catch (e: Exception) {
-            // What was merged in is in the library now, so it must be in the base too: else the next
-            // sync takes it for this device's own change, and undoes what another device did meanwhile.
-            keep(ItemSyncState(reached.version, base))
-            throw e
-        }
-        return ItemSyncState(reached.version, base)
-    }
-
-    private class Reached(
-        var version: Long,
-    )
-
-    private suspend fun sync(
-        target: ItemsTarget,
-        base: HashMap<String, ItemRow>,
-        reached: Reached,
-        now: Long,
-        update: suspend ((Library) -> Library) -> Library,
-    ) {
         val keepSince = now - SyncRows.KEEP_READ_MS
+        var base = HashMap(state.rows)
+        var version = state.version
+
+        // The base only counts once the library is stored: a write that fails leaves both as they were.
+        suspend fun merge(
+            rows: List<ItemRow>,
+            keepDeleted: Boolean = false,
+        ) {
+            var merged = base
+            update { library -> HashMap(base).let { copy -> takeIn(library, copy, rows, keepSince, keepDeleted).also { merged = copy } } }
+            base = merged
+        }
 
         // The other devices' changes first.
         while (true) {
-            val page = target.readItems(reached.version)
-            if (page.rows.isNotEmpty()) update { library -> takeIn(library, base, page.rows, keepSince) }
-            reached.version = page.version
+            val page = target.readItems(version)
+            if (page.rows.isNotEmpty()) merge(page.rows)
+            version = page.version
+            if (page.rows.isNotEmpty()) keep(ItemSyncState(version, HashMap(base)))
             if (!page.more) break
         }
 
@@ -139,9 +130,11 @@ object ItemSync {
                     val saved = written.saved[change.key] ?: continue
                     if (change.data == null) base.remove(change.key) else base[change.key] = ItemRow(change.key, saved, change.data)
                 }
-                if (written.conflicts.isNotEmpty()) update { library -> takeIn(library, base, written.conflicts, keepSince, keepDeleted = true) }
+                if (written.conflicts.isNotEmpty()) merge(written.conflicts, keepDeleted = true)
+                keep(ItemSyncState(version, HashMap(base)))
             }
         }
+        return ItemSyncState(version, base)
     }
 
     /** [changes] in saves the account accepts: at most [BATCH] rows and about [BATCH_BYTES] each. */

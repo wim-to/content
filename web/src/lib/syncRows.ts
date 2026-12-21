@@ -6,6 +6,7 @@
  * a read row only the article's date.
  */
 
+import { SyncError } from "./account";
 import { cleanTags, isWebLink, itemOf as itemByKey, putItem, type Highlight, type Item, type SharedBy } from "./items";
 import { articleKey, setRead, sortTime, type Article, type Library } from "./library";
 import { KEEP_READ_MS } from "./sync";
@@ -393,8 +394,10 @@ export function batches(changes: ItemChange[]): ItemChange[][] {
 /**
  * One per-item sync: reads the rows changed since the last sync and merges them in, then saves the
  * rows this browser changed; a conflict is merged the same way and saved again. `update` changes
- * the library in one step and returns it. Returns the new state, to keep for the next sync; a sync
- * that stops halfway gives `keep` how far it got.
+ * the library in one step and returns it. Returns the new state, to keep for the next sync. `keep`
+ * stores it after each step: what was merged in is in the library then, so it must be in the base
+ * too. Else a sync that is cut off (offline, the page closed) makes the next one take it for this
+ * browser's own change, and undo what another device did meanwhile.
  */
 export async function syncItems(
   target: ItemsTarget,
@@ -404,30 +407,13 @@ export async function syncItems(
   keep: (state: ItemSyncState) => Promise<void> = async () => undefined,
 ): Promise<ItemSyncState> {
   const base: Record<string, ItemRow> = { ...state.rows };
-  const reached = { version: state.version };
-  try {
-    await syncItemsFrom(target, base, reached, now, update);
-  } catch (e) {
-    // What was merged in is in the library now, so it must be in the base too: else the next sync
-    // takes it for this browser's own change, and undoes what another device did meanwhile.
-    await keep({ version: reached.version, rows: base });
-    throw e;
-  }
-  return { version: reached.version, rows: base };
-}
-
-async function syncItemsFrom(
-  target: ItemsTarget,
-  base: Record<string, ItemRow>,
-  reached: { version: number },
-  now: number,
-  update: (change: (lib: Library) => Library) => Library,
-): Promise<void> {
+  let version = state.version;
   const keepSince = now - KEEP_READ_MS;
   for (;;) {
-    const page = await target.readItems(reached.version);
+    const page = await target.readItems(version);
     if (page.rows.length > 0) update((lib) => takeIn(lib, base, page.rows, keepSince));
-    reached.version = page.version;
+    version = page.version;
+    if (page.rows.length > 0) await keep({ version, rows: { ...base } });
     if (!page.more) break;
   }
   // Rows too large for the account (a very long link, very many highlights) are left out, so the
@@ -440,7 +426,7 @@ async function syncItemsFrom(
       return lib;
     });
     if (changes.length === 0) break;
-    if (attempt >= MAX_ATTEMPTS) throw new Error("Items kept changing on another device");
+    if (attempt >= MAX_ATTEMPTS) throw new SyncError("server");
     for (const batch of batches(changes)) {
       const written = await target.writeItems(batch);
       for (const key of written.refused ?? []) refused.add(key);
@@ -451,6 +437,8 @@ async function syncItemsFrom(
         else base[change.key] = { key: change.key, version: saved, data: change.data };
       }
       if (written.conflicts.length > 0) update((lib) => takeIn(lib, base, written.conflicts, keepSince, true));
+      await keep({ version, rows: { ...base } });
     }
   }
+  return { version, rows: base };
 }

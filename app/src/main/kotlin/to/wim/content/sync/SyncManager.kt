@@ -379,9 +379,13 @@ class SyncManager(
         baseStore.updateData { baseText(next) }
         syncedVersion = next.version
         // Then the reading list, Bookmarks and read marks, one row per item (#106).
-        val items = library.itemSyncState()
-        val nextItems = ItemSync.run(target, items, clock(), keep = { library.saveItemSyncState(items, it) }) { change -> library.edit(change) }
-        library.saveItemSyncState(items, nextItems)
+        var items = library.itemSyncState()
+        val keepItems: suspend (ItemSyncState) -> Unit = {
+            library.saveItemSyncState(items, it)
+            items = it
+        }
+        val nextItems = ItemSync.run(target, items, clock(), keepItems) { change -> library.edit(change) }
+        keepItems(nextItems)
         syncedItemsVersion = nextItems.version
         if (newFeeds) scope.launch { library.refreshAll() }
         // What other Content users shared (#167): into the app's inbox (#246), then out of the account's.

@@ -217,4 +217,16 @@ class HighlightCopyTest {
             assertEquals("r2", synced.links["a"]?.remoteId)
             assertEquals(1, service.have.size)
         }
+
+    @Test
+    fun `nothing is sent again when the changed note came through the account first`() =
+        runBlocking {
+            val service = FakeHighlights()
+            val first = HighlightCopy.sync(service, "instapaper", "1", listOf(h("a", "One")), emptyMap(), 0)
+            service.removeHighlight("r1")
+            service.addHighlight("1", "One", "new", 0)
+            val synced = HighlightCopy.sync(service, "instapaper", "1", listOf(h("a", "One", "new")), first.links, 0, look = true)
+            assertEquals("r2", synced.links["a"]?.remoteId)
+            assertEquals(setOf("r2"), service.have.keys.toSet())
+        }
 }

@@ -1,6 +1,7 @@
 package to.wim.content.sync
 
 import android.content.Context
+import android.database.SQLException
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -150,6 +151,10 @@ class ContentAccount(
                 }
             } catch (e: EmailLinkException) {
                 e.notice
+            } catch (e: IOException) {
+                AccountNotice.Failed
+            } catch (e: SQLException) {
+                AccountNotice.Failed
             }
     }
 

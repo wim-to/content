@@ -876,10 +876,27 @@ class AppStore {
       }
     }
     await remove(LINK_ASKED_KEY).catch(() => undefined);
-    if (replaces) await this.startEmpty(before);
     // Deleted on another device and made again: what was synced with the old one says nothing about this one.
-    else if (before && before !== session.key && (await keyRefused(before))) await this.forgetSync();
-    await this.setAccount(session);
+    const again = !replaces && before !== null && before !== session.key && (await keyRefused(before));
+    const old = this.state.account;
+    // A sync that is running stops, and other tabs do too, before anything of the old account is cleared.
+    this.set({ account: null });
+    if (replaces) this.tell("leaving");
+    try {
+      await locked("content-sync", async () => {
+        if (replaces) await this.startEmpty();
+        else if (again) await this.forgetSync();
+        await save("account", session);
+        await this.setAccount(session);
+      });
+    } catch {
+      // This browser couldn't store it: still the old account's, which brings back what was cleared.
+      void new AccountClient(session.key).signOut().catch(() => undefined);
+      this.set({ account: old, accountNotice: "failed" });
+      if (replaces) this.tell("changed");
+      return;
+    }
+    if (replaces && before) void new AccountClient(before).signOut().catch(() => undefined);
     this.tell("changed");
     this.set({ accountNotice: "signedIn" });
     this.updateLive();
@@ -1002,9 +1019,7 @@ class AppStore {
    * with, its hidden words, newsletter names and imports, the articles kept for reading again and
    * this browser's notifications. How the app looks (theme, reader, list) stays.
    */
-  private async startEmpty(before: string | null) {
-    this.tell("leaving");
-    if (before) void new AccountClient(before).signOut().catch(() => undefined);
+  private async startEmpty() {
     void turnOffNotifications(null);
     await this.forgetSync();
     await remove(INSTAPAPER_SYNC_KEY).catch(() => undefined);
@@ -1133,8 +1148,10 @@ class AppStore {
     const session = this.state.instapaper;
     if (!session) return;
     await this.instapaperSyncing?.catch(() => undefined);
-    const next = await resendText(new InstapaperSync(new InstapaperApi(session.token)), await this.instapaperState(), key, content);
-    if (next && this.state.instapaper?.token === session.token) await save(INSTAPAPER_SYNC_KEY, next).catch(() => undefined);
+    await locked("content-instapaper", async () => {
+      const next = await resendText(new InstapaperSync(new InstapaperApi(session.token)), await this.instapaperState(), key, content);
+      if (next && this.state.instapaper?.token === session.token) await save(INSTAPAPER_SYNC_KEY, next).catch(() => undefined);
+    });
   }
 
   /** Disconnects Instapaper in this browser, and through the account on its other devices; the Content account stays signed in (#166). */
@@ -1514,7 +1531,8 @@ class AppStore {
   /** What a sync took in is stored before what it was based on: the other way around, a write that fails looks like a removal here next time. */
   private async keepSynced(key: string, write: () => Promise<void>) {
     try {
-      await this.settingsStored;
+      // A save that failed before is tried again: else no sync would work until a setting changes.
+      await this.settingsStored.catch(() => (this.settingsStored = save("settings", this.state.settings)));
       await this.flush();
       // Signed out, or in to another account, in this tab or another: nothing of this sync is for that one.
       if (this.accountKey() !== key || (await load<AccountSession>("account"))?.key !== key) throw new SyncError("signedOut");

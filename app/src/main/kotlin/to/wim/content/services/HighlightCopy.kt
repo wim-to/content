@@ -106,7 +106,8 @@ object HighlightCopy {
             val again = remote.filter { it.remoteId !in taken && Anchors.fold(it.text) == Anchors.fold(h.quote) }
             val match = again.firstOrNull { it.position == h.occurrence } ?: again.firstOrNull() ?: continue
             taken += match.remoteId
-            out[h.id] = link.copy(remoteId = match.remoteId)
+            // Its note came here through the account already: nothing to send again.
+            out[h.id] = link.copy(remoteId = match.remoteId, note = if (match.note.trim() == h.note.trim()) h.note else link.note)
         }
         // Deleted there: deleted here too.
         val gone = out.filterValues { it.remoteId != null && it.remoteId !in byId }.keys

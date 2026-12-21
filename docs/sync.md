@@ -151,8 +151,8 @@ One sync, after the document:
    looked at again at the next sync. Before 2026-12-04 one such row made the account refuse the
    whole save, so nothing synced any more.
 
-The base is stored **before** each save and, when a sync stops halfway, for the part it reached: the
-library then already holds what was merged in, and without its base the next sync would take that for
+The base is stored after each step, so **before** each save and again after it: an app or page that is
+closed halfway says nothing. The library then already holds what was merged in, and without its base the next sync would take that for
 this device's own change (and take the absence of a row another device added for a removal). A
 device that can't store the library stops the sync with "couldn't be stored on this device" and
 saves nothing to the account.
