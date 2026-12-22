@@ -24,7 +24,7 @@ fun Library.savedArticleKeys(): Set<String> {
 /** The feed article with this link, while the library still has it. */
 fun Library.feedArticleFor(url: String?): Article? {
     val key = ItemKeys.of(url) ?: return null
-    return articles.firstOrNull { ItemKeys.of(it.link) == key }
+    return articlesByLink[key]
 }
 
 /**

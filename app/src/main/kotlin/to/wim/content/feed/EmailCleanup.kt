@@ -8,13 +8,15 @@ package to.wim.content.feed
  * on the JVM.
  */
 object EmailCleanup {
-    private val tag = Regex("""<(/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>""")
-    private val anchor = Regex("""<a\b[^>]*>([\s\S]*?)</a\s*>""", RegexOption.IGNORE_CASE)
-    private val image = Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE)
+    // These stop at the next "<": an email that repeats an unclosed tag thousands of times can't make
+    // them start over from every one (which froze the app).
+    private val tag = Regex("""<(/?)([a-zA-Z][a-zA-Z0-9]*)([^<>]*)>""")
+    private val anchorTag = Regex("""<a\b[^<>]*>|</a\s*>""", RegexOption.IGNORE_CASE)
+    private val image = Regex("""<img\b[^<>]*>""", RegexOption.IGNORE_CASE)
     private val styleAttr = Regex("""\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')""", RegexOption.IGNORE_CASE)
     private val srcAttr = Regex("""\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')""", RegexOption.IGNORE_CASE)
-    private val skipped = Regex("""<head\b[\s\S]*?</head\s*>|<style\b[\s\S]*?</style\s*>|<!--[\s\S]*?-->""", RegexOption.IGNORE_CASE)
-    private val anyTag = Regex("""<[^>]*>""")
+    private val skipped = Regex("""<head\b|<style\b|<!--""")
+    private val anyTag = Regex("""<[^<>]*>""")
     private val richInner = Regex("""<(?:img|a|table)\b""", RegexOption.IGNORE_CASE)
     private val spaces = Regex("""\s+""")
     private val invisible = Regex("""[\u200B-\u200D\u00A0\u2060]""")
@@ -134,26 +136,58 @@ object EmailCleanup {
     /** A "View in browser" link (and "Having trouble viewing this email?" right before it) near the top. */
     fun removeViewInBrowser(html: String): String {
         // The same text with head, styles and comments blanked out, to measure how far down a link is.
-        val scan = skipped.replace(html) { " ".repeat(it.value.length) }
-        val found =
-            anchor.findAll(scan).filter { m ->
-                val label = linkText(m.groupValues[1])
-                label.length <= LINK_MAX && viewOnline.matches(label) && textLength(scan.substring(0, m.range.first)) <= TOP_TEXT
-            }.toList()
+        val scan = blankSkipped(html)
+        val tags = anchorTag.findAll(scan).toList()
+        val found = ArrayList<IntRange>()
+        for (i in 0 until tags.size - 1) {
+            if (tags[i].value.startsWith("</") || !tags[i + 1].value.startsWith("</")) continue
+            val inner = scan.substring(tags[i].range.last + 1, tags[i + 1].range.first)
+            val label = linkText(inner)
+            if (label.length > LINK_MAX || !viewOnline.matches(label)) continue
+            // The links after this one are even further down.
+            if (textLength(scan.substring(0, tags[i].range.first)) > TOP_TEXT) break
+            found += tags[i].range.first..tags[i + 1].range.last
+        }
         if (found.isEmpty()) return html
         val out = StringBuilder()
         var copied = 0
         for (m in found) {
-            var start = m.range.first
+            var start = m.first
             val before = html.substring(copied, start)
             val textStart = before.lastIndexOf('>') + 1
             val leadMatch = leadIn.find(before.substring(textStart))
             if (leadMatch != null) start = copied + textStart + leadMatch.range.first
             out.append(html, copied, start)
-            copied = m.range.last + 1
+            copied = m.last + 1
         }
         out.append(html, copied, html.length)
         return out.toString()
+    }
+
+    /** [html] with head, styles and comments blanked out, at the same length. One without an end stays. */
+    private fun blankSkipped(html: String): String {
+        val lower = String(CharArray(html.length) { html[it].lowercaseChar() })
+        val without = HashSet<String>()
+        val out = StringBuilder(html.length)
+        var copied = 0
+        var from = 0
+        while (true) {
+            val m = skipped.find(lower, from) ?: break
+            from = m.range.last + 1
+            val end = if (m.value == "<!--") "-->" else "</" + m.value.drop(1)
+            if (end in without) continue
+            var at = lower.indexOf(end, from)
+            if (at >= 0 && end != "-->") at = lower.indexOf('>', at)
+            if (at < 0) {
+                without += end
+                continue
+            }
+            from = at + if (end == "-->") end.length else 1
+            out.append(html, copied, m.range.first)
+            repeat(from - m.range.first) { out.append(' ') }
+            copied = from
+        }
+        return out.append(html, copied, html.length).toString()
     }
 
     private fun linkText(inner: String): String =

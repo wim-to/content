@@ -3,10 +3,7 @@ package to.wim.content.feed
 /** Small, dependency-free helpers for the HTML found in feeds. */
 object Html {
     private val removedBlocks =
-        Regex(
-            """<(script|style|iframe|object|embed|noscript|form|svg|video|audio|picture|button|select|textarea)\b[^>]*>.*?</\1\s*>""",
-            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
-        )
+        HtmlScan.openingOf("script", "style", "iframe", "object", "embed", "noscript", "form", "svg", "video", "audio", "picture", "button", "select", "textarea")
     private val removedTags =
         Regex(
             """</?(img|source|input|font|link|meta|base|track|wbr|iframe|script|style|embed|object)\b[^>]*>""",
@@ -17,9 +14,10 @@ object Html {
             """\s(style|color|bgcolor|face|size|width|height|align|class|id)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)""",
             RegexOption.IGNORE_CASE,
         )
-    private val comments = Regex("""<!--.*?-->""", RegexOption.DOT_MATCHES_ALL)
+    private val openingTag = Regex("""<[a-zA-Z][^>]*>""")
     private val tags = Regex("""<[^>]*>""")
     private val blockBreaks = Regex("""<(br|/p|/div|/li|/h[1-6]|/blockquote|/tr)\b[^>]*>""", RegexOption.IGNORE_CASE)
+    private val spaces = Regex("""\s+""")
     private val entity = Regex("""&(#[xX][0-9a-fA-F]{1,6}|#\d{1,7}|[a-zA-Z][a-zA-Z0-9]{1,31});""")
 
     /** The HTML entities found in feeds besides XML's own five, as Unicode code points. */
@@ -51,25 +49,21 @@ object Html {
      * Article HTML ready for display: scripts, embeds, images and forms removed, and colours,
      * fonts and sizes stripped so the reader's own style (and dark or sepia pages) apply.
      */
-    fun clean(html: String): String =
-        html
-            .replace(comments, "")
-            .replace(removedBlocks, "")
-            .replace(removedTags, "")
-            .replace(presentationAttributes, "")
+    fun clean(html: String): String {
+        val kept = HtmlScan.replaceElements(HtmlScan.withoutComments(html), removedBlocks, "")
+        // Only inside tags: an article about code can have " width=100" in its text.
+        return HtmlScan
+            .replaceTags(HtmlScan.replaceTags(kept, removedTags) { "" }, openingTag) { it.value.replace(presentationAttributes, "") }
             .trim()
+    }
 
     /** The text of some HTML, on one line: tags removed, entities decoded, whitespace collapsed. */
-    fun toPlainText(html: String): String =
-        decodeEntities(
-            html
-                .replace(comments, "")
-                .replace(removedBlocks, " ")
-                .replace(blockBreaks, " ")
-                .replace(tags, ""),
-        ).replace(' ', ' ')
-            .replace(Regex("""\s+"""), " ")
-            .trim()
+    fun toPlainText(html: String): String {
+        if ('<' !in html) return decodeEntities(html).replace('\u00A0', ' ').replace(spaces, " ").trim()
+        val kept = HtmlScan.replaceElements(HtmlScan.withoutComments(html), removedBlocks, " ")
+        val text = HtmlScan.replaceTags(HtmlScan.replaceTags(kept, blockBreaks) { " " }, tags) { "" }
+        return decodeEntities(text).replace('\u00A0', ' ').replace(spaces, " ").trim()
+    }
 
     /** A short plain-text preview for the article list. */
     fun snippet(

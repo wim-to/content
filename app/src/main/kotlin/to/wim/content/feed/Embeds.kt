@@ -63,7 +63,9 @@ data class EmbedSize(
  */
 object Embeds {
     private val youTube = Regex("""(?:youtube(?:-nocookie)?\.com/(?:embed/|watch\?v=|v/|shorts/|live/)|youtu\.be/)([A-Za-z0-9_-]{6,20})""")
-    private val vimeo = Regex("""vimeo\.com/(?:video/)?(\d+)""")
+    private val youTubePlaylist = Regex("""youtube(?:-nocookie)?\.com/(?:embed/?(?:videoseries)?|playlist)\?(?:.*&)?list=([A-Za-z0-9_-]+)""")
+    private val vimeo = Regex("""vimeo\.com/(?:video/)?(\d+)(?:/([0-9a-f]{6,20})(?![\w-]))?""")
+    private val vimeoCode = Regex("""^[0-9a-fA-F]+$""")
     private val spotify = Regex("""open\.spotify\.com/(?:embed(?:-podcast)?/)?(?:intl-[a-z-]+/)?(track|album|playlist|episode|show|artist)/([A-Za-z0-9]+)""")
     private val dailymotion = Regex("""(?:dailymotion\.com/(?:embed/)?video/|dai\.ly/|dailymotion\.com/player\.html\?(?:.*&)?video=)([A-Za-z0-9]+)""")
     private val appleEmbed = Regex("""^https://embed\.(music|podcasts)\.apple\.com/(.+)$""")
@@ -76,13 +78,14 @@ object Embeds {
     private val reddit = Regex("""^https://(?:embed\.reddit\.com|(?:www\.)?redditmedia\.com)/(r/[A-Za-z0-9_]+/comments/[A-Za-z0-9]+(?:/[^?#]*)?)""")
     private val twitchVideo = Regex("""^https://player\.twitch\.tv/\?""")
     private val twitchClip = Regex("""^https://clips\.twitch\.tv/embed\?""")
-    private val googleMaps = Regex("""^https://(?:www\.|maps\.)?google\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})/maps/embed""")
+    private val googleMaps = Regex("""^https://(?:www\.|maps\.)?google\.(?:com|[a-z]{2}|com?\.[a-z]{2})/maps/embed""")
     private val codePen = Regex("""^https://codepen\.io/([A-Za-z0-9_-]+)/embed/(?:preview/)?([A-Za-z0-9]+)""")
     private val giphy = Regex("""^https://giphy\.com/embed/([A-Za-z0-9]+)""")
 
     // Posts written as a quote that the service's script turns into the post (scripts never run in
     // the reader): the class and the attribute that name the post.
-    private val postQuote = Regex("""<blockquote\b[^>]*\bclass\s*=\s*["'][^"']*\b(bluesky-embed|mastodon-embed|text-post-media|reddit-embed-bq)\b[^>]*>.*?</blockquote\s*>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val quoteTag = Regex("""<(/?)blockquote\b[^<>]*>""", RegexOption.IGNORE_CASE)
+    private val postClass = Regex("""\bclass\s*=\s*["'][^"']*\b(bluesky-embed|mastodon-embed|text-post-media|reddit-embed-bq)\b""", RegexOption.IGNORE_CASE)
     private val blueskyUri = Regex("""data-bluesky-uri\s*=\s*["']at://(did:[^/"']+)/app\.bsky\.feed\.post/([A-Za-z0-9]+)["']""")
     private val mastodonEmbed = Regex("""data-embed-url\s*=\s*["'](https://[^"']+/embed)["']""")
     private val threadsPermalink = Regex("""data-text-post-permalink\s*=\s*["'](https://(?:www\.)?threads\.(?:net|com)/@[A-Za-z0-9._]+/post/[A-Za-z0-9_-]+)""")
@@ -93,17 +96,30 @@ object Embeds {
      * Threads, Reddit) turned into an iframe of that post, so the reader shows it like the iframes
      * it knows. A quote it can't read stays a quote. The same as the web app's `postQuotesToFrames`.
      */
-    fun postQuotesToFrames(html: String): String =
-        postQuote.replace(html) { m ->
-            val quote = m.value
-            val src =
-                when (m.groupValues[1].lowercase()) {
-                    "bluesky-embed" -> blueskyUri.find(quote)?.let { "https://embed.bsky.app/embed/${it.groupValues[1]}/app.bsky.feed.post/${it.groupValues[2]}" }
-                    "mastodon-embed" -> mastodonEmbed.find(quote)?.groupValues?.get(1)
-                    "text-post-media" -> threadsPermalink.find(quote)?.let { it.groupValues[1] + "/embed" }
-                    else -> redditLink.find(quote)?.let { "https://embed.reddit.com/${it.groupValues[1]}" }
-                }
-            if (src == null) quote else """<iframe src="${Html.escape(src)}"></iframe>"""
+    fun postQuotesToFrames(html: String): String {
+        val tags = quoteTag.findAll(html).toList()
+        val out = StringBuilder()
+        var copied = 0
+        for ((i, open) in tags.withIndex()) {
+            // The quote ends at the tag right after it: one with another quote inside isn't a post's.
+            val close = tags.getOrNull(i + 1)?.takeIf { it.groupValues[1] == "/" && open.groupValues[1].isEmpty() } ?: continue
+            val kind = postClass.find(open.value)?.groupValues?.get(1)?.lowercase() ?: continue
+            val src = postAddress(kind, html.substring(open.range.first, close.range.last + 1)) ?: continue
+            out.append(html, copied, open.range.first).append("""<iframe src="${Html.escape(src)}"></iframe>""")
+            copied = close.range.last + 1
+        }
+        return if (copied == 0) html else out.append(html, copied, html.length).toString()
+    }
+
+    private fun postAddress(
+        kind: String,
+        quote: String,
+    ): String? =
+        when (kind) {
+            "bluesky-embed" -> blueskyUri.find(quote)?.let { "https://embed.bsky.app/embed/${it.groupValues[1]}/app.bsky.feed.post/${it.groupValues[2]}" }
+            "mastodon-embed" -> mastodonEmbed.find(quote)?.groupValues?.get(1)
+            "text-post-media" -> threadsPermalink.find(quote)?.let { it.groupValues[1] + "/embed" }
+            else -> redditLink.find(quote)?.let { "https://embed.reddit.com/${it.groupValues[1]}" }
         }
 
     /**
@@ -114,6 +130,15 @@ object Embeds {
         url: String,
         statedHeight: Int? = null,
     ): ArticleBlock.Embed {
+        youTubePlaylist.find(url)?.let {
+            val list = it.groupValues[1]
+            return ArticleBlock.Embed(
+                EmbedKind.YouTube,
+                "https://www.youtube.com/playlist?list=$list",
+                null,
+                player = "https://www.youtube-nocookie.com/embed/videoseries?list=$list&rel=0&playsinline=1",
+            )
+        }
         youTube.find(url)?.let {
             val id = it.groupValues[1]
             return ArticleBlock.Embed(
@@ -125,7 +150,14 @@ object Embeds {
         }
         vimeo.find(url)?.let {
             val id = it.groupValues[1]
-            return ArticleBlock.Embed(EmbedKind.Vimeo, "https://vimeo.com/$id", null, player = "https://player.vimeo.com/video/$id")
+            // An unlisted video only plays with the code its address carries.
+            val code = it.groupValues[2].ifEmpty { query(url, "h")?.takeIf(vimeoCode::matches).orEmpty() }
+            return ArticleBlock.Embed(
+                EmbedKind.Vimeo,
+                "https://vimeo.com/$id" + (if (code.isEmpty()) "" else "/$code"),
+                null,
+                player = "https://player.vimeo.com/video/$id" + (if (code.isEmpty()) "" else "?h=$code"),
+            )
         }
         spotify.find(url)?.let {
             val (type, id) = it.destructured

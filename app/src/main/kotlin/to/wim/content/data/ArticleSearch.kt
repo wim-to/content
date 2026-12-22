@@ -29,10 +29,13 @@ class ArticleSearch(
             Entry(article, title, normalize("${article.title} ${feed.title} ${article.author.orEmpty()} ${Html.toPlainText(article.html)}"))
         }
 
-    /** The articles that match [query], at most [limit]; none for an empty query. */
+    /**
+     * The articles that match [query], best first; none for an empty query. All of them by default: the
+     * filters still choose from them ([SearchResults] keeps the first [MAX_RESULTS] of what is left).
+     */
     fun search(
         query: String,
-        limit: Int = MAX_RESULTS,
+        limit: Int = Int.MAX_VALUE,
     ): List<Article> {
         val words = words(query)
         if (words.isEmpty()) return emptyList()

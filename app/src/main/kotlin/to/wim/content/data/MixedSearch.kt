@@ -82,7 +82,7 @@ object ItemSearch {
     fun search(
         items: List<Item>,
         query: String,
-        limit: Int = ArticleSearch.MAX_RESULTS,
+        limit: Int = Int.MAX_VALUE,
     ): List<Item> {
         val words = ArticleSearch.words(query)
         if (words.isEmpty()) return emptyList()

@@ -424,4 +424,27 @@ class LibraryTest {
         val library = Library(feeds = listOf(Feed("https://a.example/feed", "A"), Feed(secret, "Newsletters")))
         assertEquals(listOf("https://a.example/feed"), library.toOpmlEntries().map { it.url })
     }
+
+    @Test
+    fun `an article dated in the future keeps the moment it was first seen`() {
+        val first = Library().addFeed(Feed(a, "A")).merge(a, parsed(item("1", 90_000)), now = 1_000)
+        assertEquals(1_000L, first.articles.single().publishedAt)
+        assertEquals(1_000L, first.merge(a, parsed(item("1", 90_000)), now = 5_000).articles.single().publishedAt)
+        assertEquals(90_000L, first.merge(a, parsed(item("1", 90_000)), now = 95_000).articles.single().publishedAt)
+    }
+
+    @Test
+    fun `unread counts add up per feed, folder and tag, without articles of feeds that are gone`() {
+        val library =
+            twoFeeds
+                .copy(folders = listOf(Folder("f", "News")), feeds = twoFeeds.feeds.map { if (it.url == a) it.copy(folderId = "f") else it })
+                .feedFoldersToTags()
+                .setRead(Article.keyOf(a, "1"), true)
+        val stray = library.copy(articles = library.articles + library.articles.first().copy(feedUrl = "https://gone", read = false))
+        val counts = stray.unreadCounts()
+        for ((selection, count) in counts) assertEquals("$selection", stray.unreadCount(selection), count)
+        assertEquals(2, counts[FeedSelection.All])
+        assertEquals(1, counts[FeedSelection.InFolder("f")])
+        assertEquals(1, counts[FeedSelection.Tagged("News")])
+    }
 }

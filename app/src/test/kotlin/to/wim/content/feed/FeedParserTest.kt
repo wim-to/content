@@ -164,6 +164,40 @@ class FeedParserTest {
     }
 
     @Test
+    fun `gives HTML entities to the parser as numbers, since Android drops the ones it doesn't know`() {
+        val fixed = { xml: String -> String(FeedParser.withNumericEntities(xml.toByteArray()), Charsets.UTF_8) }
+        assertEquals("<t>Expos&#233; &amp; &#8212; é &amp;bogus; &#60;</t>", fixed("<t>Expos&eacute; &amp; &mdash; é &bogus; &#60;</t>"))
+        // In CDATA it is the article's own HTML, and a name the file explains itself keeps its meaning.
+        assertEquals("<t><![CDATA[&eacute;]]>&#233;<!-- &eacute; --></t>", fixed("<t><![CDATA[&eacute;]]>&eacute;<!-- &eacute; --></t>"))
+        val declared = "<!DOCTYPE rss [<!ENTITY eacute \"E\">]><rss>&eacute;</rss>"
+        assertEquals(declared, fixed(declared))
+        val latin = "<t>caf\u00e9 &eacute;</t>".toByteArray(Charsets.ISO_8859_1)
+        assertEquals("<t>caf\u00e9 &#233;</t>", String(FeedParser.withNumericEntities(latin), Charsets.ISO_8859_1))
+    }
+
+    @Test
+    fun `reads a feed in the charset the server names`() {
+        val bytes = "<rss><channel><title>Caf\u00e9</title></channel></rss>".toByteArray(Charsets.ISO_8859_1)
+        assertEquals("Caf\u00e9", FeedParser.parse(bytes, "https://example.com/", "ISO-8859-1").title)
+        val marked = "\uFEFF<rss><channel><title>Caf\u00e9</title></channel></rss>".toByteArray()
+        assertEquals("Caf\u00e9", FeedParser.parse(marked, "https://example.com/", "ISO-8859-1").title)
+        val own = "<rss><channel><title>Caf\u00e9</title></channel></rss>".toByteArray()
+        assertEquals("Caf\u00e9", FeedParser.parse(own, "https://example.com/", "no-such-charset").title)
+    }
+
+    @Test(expected = NotAFeedException::class)
+    fun `a feed nested thousands of levels deep is no feed, not a crash`() {
+        val depth = 200_000
+        parse("<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>T</title><entry><content type=\"xhtml\">" + "<b>".repeat(depth) + "</b>".repeat(depth) + "</content></entry></feed>")
+    }
+
+    @Test
+    fun `links other than web pages are no link`() {
+        val item = parse("<rss><channel><title>T</title><item><title>A</title><link>mailto:me@example.com</link></item></channel></rss>").items.single()
+        assertNull(item.link)
+    }
+
+    @Test
     fun `gives items without guid or link a stable id`() {
         val xml = "<rss><channel><title>T</title><item><title>Only a title</title></item></channel></rss>"
         assertEquals(parse(xml).items.single().id, parse(xml).items.single().id)

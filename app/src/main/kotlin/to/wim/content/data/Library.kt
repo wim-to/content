@@ -151,7 +151,14 @@ data class Library(
      */
     val readElsewhere: Map<String, Long> = emptyMap(),
 ) {
-    fun feed(url: String): Feed? = feeds.firstOrNull { it.url == url }
+    /** Made once per library, on first use: with thousands of articles, searching a list for each of them takes seconds. */
+    private val feedsByUrl by lazy { feeds.asReversed().associateBy { it.url } }
+    private val articlesByKey by lazy { articles.asReversed().associateBy { it.key } }
+    internal val articlesByLink by lazy {
+        buildMap<String, Article> { articles.forEach { article -> ItemKeys.of(article.link)?.let { putIfAbsent(it, article) } } }
+    }
+
+    fun feed(url: String): Feed? = feedsByUrl[url]
 
     /** The names of the feeds at `urls` (a refresh's failures), in the library's order, for the message that names them. */
     fun feedTitles(urls: Collection<String>): List<String> = feeds.filter { it.url in urls }.map { it.title }
@@ -261,7 +268,7 @@ data class Library(
     /** The feeds of a folder, or the feeds in no folder for null. */
     fun feedsIn(folderId: String?): List<Feed> = feeds.filter { it.folderId == folderId }
 
-    fun article(key: String): Article? = articles.firstOrNull { it.key == key }
+    fun article(key: String): Article? = articlesByKey[key]
 
     /** Adds [feed] at the end, unless a feed with the same address is already there. */
     fun addFeed(feed: Feed): Library = if (feed(feed.url) != null) this else copy(feeds = feeds + feed)
@@ -318,7 +325,8 @@ data class Library(
                 if (item == null || !seen.add(item.id)) return@mapNotNull null
                 val old = existing[item.id]
                 // A date in the future (a wrong clock or time zone) would stick to the top.
-                val published = (item.publishedAt ?: old?.publishedAt)?.coerceAtMost(now)
+                // Such an article keeps the moment it was first seen, or it would be the newest again at every refresh.
+                val published = (item.publishedAt ?: old?.publishedAt)?.let { if (it <= now) it else minOf(old?.publishedAt ?: now, now) }
                 Article(
                     feedUrl = feedUrl,
                     id = item.id,
@@ -449,10 +457,13 @@ data class Library(
     /** Unread counts for All, every folder and every feed, for the drawer. */
     fun unreadCounts(): Map<FeedSelection, Int> =
         buildMap {
-            put(FeedSelection.All, unreadCount(FeedSelection.All))
-            folders.forEach { put(FeedSelection.InFolder(it.id), unreadCount(FeedSelection.InFolder(it.id))) }
-            feeds.forEach { put(FeedSelection.Single(it.url), unreadCount(FeedSelection.Single(it.url))) }
-            feedTags().forEach { put(FeedSelection.Tagged(it), unreadCount(FeedSelection.Tagged(it))) }
+            // One pass over the articles, then the feeds' counts added up.
+            val perFeed = articles.filterNot { it.read }.groupingBy { it.feedUrl }.eachCount()
+            fun sum(of: (Feed) -> Boolean) = feeds.sumOf { if (of(it)) perFeed[it.url] ?: 0 else 0 }
+            put(FeedSelection.All, sum { true })
+            folders.forEach { folder -> put(FeedSelection.InFolder(folder.id), sum { it.folderId == folder.id }) }
+            feeds.forEach { put(FeedSelection.Single(it.url), perFeed[it.url] ?: 0) }
+            feedTags().forEach { tag -> put(FeedSelection.Tagged(tag), sum { feed -> feed.tags.any { it.equals(tag, ignoreCase = true) } }) }
         }
 
     fun unreadCount(selection: FeedSelection): Int = articles.count { selection.includes(it) && !it.read }

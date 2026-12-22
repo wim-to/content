@@ -85,7 +85,9 @@ object TextLayout {
 
     fun blocks(html: String): List<ArticleBlock> {
         val b = Builder()
-        val tokens = token.findAll(html).toList()
+        // After the last ">" there is no tag any more, only text.
+        val end = html.lastIndexOf('>') + 1
+        val tokens = token.findAll(html.substring(0, end) + html.substring(end).replace("<", "&lt;")).toList()
         var index = 0
         while (index < tokens.size) {
             val m = tokens[index]
@@ -166,7 +168,19 @@ object TextLayout {
 
     private fun bullet(depth: Int): String = if (depth % 2 == 1) "•" else "◦"
 
-    private val edgeBreaks = Regex("""^(\s*<br\s*/?>\s*)+|(\s*<br\s*/?>\s*)+$""", RegexOption.IGNORE_CASE)
+    private val lineBreak = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE)
 
-    private fun String.removeEdgeBreaks(): String = replace(edgeBreaks, "")
+    private fun String.removeEdgeBreaks(): String {
+        var text = trim()
+        while (true) {
+            val first = lineBreak.matchAt(text, 0) ?: break
+            text = text.substring(first.range.last + 1).trimStart()
+        }
+        while (text.endsWith('>')) {
+            val last = text.lastIndexOf('<')
+            if (last < 0 || !lineBreak.matches(text.substring(last))) break
+            text = text.substring(0, last).trimEnd()
+        }
+        return text
+    }
 }

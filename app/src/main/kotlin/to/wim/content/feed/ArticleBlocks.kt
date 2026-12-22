@@ -1,7 +1,5 @@
 package to.wim.content.feed
 
-import java.net.URI
-
 /** One piece of an article as the reader shows it. */
 sealed interface ArticleBlock {
     /** A paragraph with simple formatting (links, bold, italics, line breaks), as cleaned HTML. */
@@ -52,14 +50,14 @@ sealed interface ArticleBlock {
  * unit tested.
  */
 object ArticleBlocks {
-    private val figure = Regex("""<figure\b[^>]*>(.*?)</figure\s*>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val special = HtmlScan.openingOf("figure", "iframe", "video", "img")
+    private val alone = setOf("iframe", "img")
     private val img = Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE)
-    private val iframe = Regex("""<iframe\b[^>]*>(?:.*?</iframe\s*>)?""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-    private val video = Regex("""<video\b[^>]*>(.*?)</video\s*>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val iframe = HtmlScan.openingOf("iframe")
+    private val video = HtmlScan.openingOf("video")
     private val source = Regex("""<source\b[^>]*>""", RegexOption.IGNORE_CASE)
-    private val figcaption = Regex("""<figcaption\b[^>]*>(.*?)</figcaption\s*>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-    private val special = Regex("""${figure.pattern}|${iframe.pattern}|${video.pattern}|${img.pattern}""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-    private val attribute = Regex("""([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))""")
+    private val figcaption = HtmlScan.openingOf("figcaption")
+    private val attribute = Regex("""(?<![-a-zA-Z0-9_:.])([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))""")
 
     /** The reader's blocks for [html] downloaded from [baseUrl], in order. */
     fun split(
@@ -80,15 +78,14 @@ object ArticleBlocks {
             blocks += block
         }
         var last = 0
-        for (m in special.findAll(html)) {
-            addText(html.substring(last, m.range.first))
-            last = m.range.last + 1
-            val tag = m.value.substringAfter('<').takeWhile { it.isLetter() }.lowercase()
-            when (tag) {
-                "figure" -> figureBlocks(m.value, baseUrl).forEach(::add)
-                "iframe" -> frameEmbed(m.value, baseUrl)?.let(::add)
-                "video" -> videoBlock(m.value, baseUrl)?.let(::add)
-                else -> imageFor(m.value, baseUrl)?.let { add(ArticleBlock.Image(it, null)) }
+        for (element in HtmlScan.elements(html, special, alone)) {
+            addText(html.substring(last, element.start))
+            last = element.end
+            when (element.name) {
+                "figure" -> figureBlocks(element.inner.orEmpty(), baseUrl).forEach(::add)
+                "iframe" -> frameEmbed(element.tag, baseUrl)?.let(::add)
+                "video" -> videoBlock(element, baseUrl)?.let(::add)
+                else -> imageFor(element.tag, baseUrl)?.let { add(ArticleBlock.Image(it, null)) }
             }
         }
         addText(html.substring(last))
@@ -101,7 +98,7 @@ object ArticleBlocks {
     fun firstImage(
         html: String,
         baseUrl: String,
-    ): String? = img.findAll(html).firstNotNullOfOrNull { imageFor(it.value, baseUrl) }
+    ): String? = img.findAll(HtmlScan.upToLastTag(html)).firstNotNullOfOrNull { imageFor(it.value, baseUrl) }
 
     /**
      * True when two addresses show the same picture, also in another size (sites serve
@@ -129,14 +126,8 @@ object ArticleBlocks {
         baseUrl: String,
     ): String? {
         val value = raw?.trim()?.takeIf { it.isNotEmpty() && !it.startsWith("data:", ignoreCase = true) } ?: return null
-        val resolved = runCatching { URI(baseUrl).resolve(URI(value.replace(" ", "%20"))).toString() }.getOrNull() ?: return null
-        return when {
-            resolved.startsWith("https://", ignoreCase = true) -> resolved
-            // Android blocks unencrypted connections; most image hosts also serve https.
-            resolved.startsWith("http://", ignoreCase = true) -> "https://" + resolved.substring(7)
-            resolved.startsWith("//") -> "https:$resolved"
-            else -> null
-        }
+        // Android blocks unencrypted connections; most image hosts also serve https.
+        return WebAddress.resolve(baseUrl, value)?.replaceFirst("http://", "https://")
     }
 
     private fun figureBlocks(
@@ -144,15 +135,15 @@ object ArticleBlocks {
         baseUrl: String,
     ): List<ArticleBlock> {
         val caption =
-            figcaption
-                .find(figureHtml)
-                ?.groupValues
-                ?.get(1)
+            HtmlScan
+                .elements(figureHtml, figcaption)
+                .firstOrNull()
+                ?.inner
                 ?.let(Html::toPlainText)
                 ?.ifEmpty { null }
-        iframe.find(figureHtml)?.let { m -> frameEmbed(m.value, baseUrl)?.let { return listOf(it) } }
-        video.find(figureHtml)?.let { m -> videoBlock(m.value, baseUrl)?.let { return listOf(it) } }
-        val image = img.findAll(figureHtml).firstNotNullOfOrNull { imageFor(it.value, baseUrl) }
+        iframe.find(HtmlScan.upToLastTag(figureHtml))?.let { m -> frameEmbed(m.value, baseUrl)?.let { return listOf(it) } }
+        HtmlScan.elements(figureHtml, video).firstOrNull()?.let { videoBlock(it, baseUrl)?.let { return listOf(it) } }
+        val image = img.findAll(HtmlScan.upToLastTag(figureHtml)).firstNotNullOfOrNull { imageFor(it.value, baseUrl) }
         return when {
             image != null -> listOf(ArticleBlock.Image(image, caption))
             caption != null -> listOf(ArticleBlock.Text("<p>${Html.escape(caption)}</p>"))
@@ -161,12 +152,12 @@ object ArticleBlocks {
     }
 
     private fun videoBlock(
-        videoHtml: String,
+        element: HtmlScan.Element,
         baseUrl: String,
     ): ArticleBlock? {
-        val attrs = attributes(videoHtml)
-        val src = attrs["src"] ?: source.findAll(videoHtml).firstNotNullOfOrNull { attributes(it.value)["src"] }
-        val url = src?.let { resolve(baseUrl, it) } ?: return null
+        val attrs = attributes(element.tag)
+        val src = attrs["src"] ?: source.findAll(HtmlScan.upToLastTag(element.inner.orEmpty())).firstNotNullOfOrNull { attributes(it.value)["src"] }
+        val url = src?.let { WebAddress.resolve(baseUrl, it) } ?: return null
         return Embeds.video(url, attrs["poster"]?.let { imageUrl(it, baseUrl) })
     }
 
@@ -188,7 +179,7 @@ object ArticleBlocks {
         baseUrl: String,
         statedHeight: Int? = null,
     ): ArticleBlock.Embed? {
-        val url = src?.let { resolve(baseUrl, it) } ?: return null
+        val url = src?.let { WebAddress.resolve(baseUrl, it) } ?: return null
         // Players only load over https; an http address is upgraded, like pictures.
         return Embeds.of(if (url.startsWith("http://", ignoreCase = true)) "https://" + url.substring(7) else url, statedHeight)
     }
@@ -261,16 +252,6 @@ object ArticleBlocks {
         return attribute.findAll(start).associate { m ->
             m.groupValues[1].lowercase() to Html.decodeEntities(m.groups[3]?.value ?: m.groups[4]?.value ?: m.groups[5]?.value.orEmpty())
         }
-    }
-
-    private fun resolve(
-        base: String,
-        href: String,
-    ): String? {
-        val resolved = runCatching { URI(base).resolve(URI(href.trim().replace(" ", "%20"))).toString() }.getOrNull() ?: return null
-        val withScheme = if (resolved.startsWith("//")) "https:$resolved" else resolved
-        val scheme = withScheme.substringBefore(':').lowercase()
-        return withScheme.takeIf { scheme == "http" || scheme == "https" }
     }
 
     /** Parts of addresses that belong to tracking pixels and share buttons, not pictures. */

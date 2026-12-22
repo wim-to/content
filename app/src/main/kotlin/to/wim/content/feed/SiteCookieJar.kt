@@ -25,19 +25,10 @@ object SiteCookieJar {
     }
 
     /** Forgets a site's cookies (all it has now, and those of the copy), so removing it signs out. */
-    fun forget(
-        site: String,
-        copy: String,
-    ) {
+    fun forget(signIn: SiteSignIn) {
         runCatching {
             val cookies = CookieManager.getInstance()
-            for (host in listOf("https://$site", "https://www.$site")) {
-                val names = (SiteSignIns.cookieNames(cookies.getCookie(host).orEmpty()) + SiteSignIns.cookieNames(copy)).toSet()
-                for (name in names) {
-                    cookies.setCookie(host, "$name=; Max-Age=0; Path=/")
-                    cookies.setCookie(host, "$name=; Max-Age=0; Path=/; Domain=.$site")
-                }
-            }
+            for (removal in SiteSignIns.removals(signIn) { cookies.getCookie(it) }) cookies.setCookie(removal.url, removal.setCookie)
             cookies.flush()
         }
     }
