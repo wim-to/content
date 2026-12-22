@@ -10,6 +10,9 @@ import to.wim.content.instapaper.InstapaperSession
  * disconnects every device.
  */
 object SharedInstapaper {
+    /** In the last synced document as it is stored with the library: there is a sign-in, kept apart ([to.wim.content.instapaper.InstapaperAccount.shared]). */
+    const val KEPT_APART = "kept apart"
+
     /** What happens on this device after a sync. */
     sealed interface Action {
         data object None : Action

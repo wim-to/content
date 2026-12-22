@@ -46,7 +46,7 @@ class ItemSyncTest {
         /** Keys this account refuses for their size, as the Worker does. */
         val refuse = mutableSetOf<String>()
 
-        override suspend fun writeItems(rows: List<ItemChange>): ItemsWritten {
+        override suspend fun writeItems(rows: List<ItemChange>, together: Boolean, quiet: Boolean): ItemsWritten {
             sent += Json.write(rows.map { mapOf("key" to it.key, "baseVersion" to it.baseVersion, "data" to it.data) })
             val next = version + 1
             val saved = LinkedHashMap<String, Long>()
@@ -433,7 +433,7 @@ class ItemSyncTest {
         val web = Device(libraryWith().addToReadingList("https://news.example/3", null, now).first)
         val cut =
             object : ItemsTarget by account {
-                override suspend fun writeItems(rows: List<ItemChange>): ItemsWritten = throw SyncException(SyncProblem.Offline)
+                override suspend fun writeItems(rows: List<ItemChange>, together: Boolean, quiet: Boolean): ItemsWritten = throw SyncException(SyncProblem.Offline)
             }
         runCatching {
             runBlocking { ItemSync.run(cut, web.state, now, keep = { web.state = it }) { change -> change(web.library).also { web.library = it } } }
@@ -474,9 +474,9 @@ class ItemSyncTest {
         var kept: ItemSyncState? = null
         val watching =
             object : ItemsTarget by account {
-                override suspend fun writeItems(rows: List<ItemChange>): ItemsWritten {
+                override suspend fun writeItems(rows: List<ItemChange>, together: Boolean, quiet: Boolean): ItemsWritten {
                     keptBefore = kept
-                    return account.writeItems(rows)
+                    return account.writeItems(rows, together, quiet)
                 }
             }
         runBlocking { ItemSync.run(watching, phone.state, now, keep = { kept = it }) { change -> change(phone.library).also { phone.library = it } } }

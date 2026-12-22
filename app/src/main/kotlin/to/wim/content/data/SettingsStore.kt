@@ -12,6 +12,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -92,13 +94,17 @@ class SettingsStore(
     /** Forgets [email] as a recipient: no longer offered, on every device (synced). */
     suspend fun forgetRecipient(email: String) = edit { it[RECIPIENTS] = Recipients.encode(Recipients.forget(Recipients.decode(it[RECIPIENTS]).orEmpty(), email)) }
 
-    /** Takes the synced settings from another device (see SyncSettings.applyTo); the rest stays as it is. */
-    suspend fun applySynced(
-        values: Map<String, String>,
-        connected: Boolean = false,
-    ) =
+    /**
+     * Takes the synced settings from another device (see SyncSettings.applyTo); the rest stays as it
+     * is. [merge] makes them from this device's settings in the same step, so one the user changes
+     * at that very moment isn't put back; it also says whether Instapaper was just connected.
+     */
+    suspend fun applySynced(merge: (Settings) -> Pair<Map<String, String>, Boolean>): Map<String, String> {
+        var merged = emptyMap<String, String>()
         edit { prefs ->
             val current = read(prefs)
+            val (values, connected) = merge(current)
+            merged = values
             val s = SyncSettings.applyTo(current, values, connected)
             if (s != current) {
                 prefs[THEME_MODE] = s.appearance.themeMode.name
@@ -121,6 +127,8 @@ class SettingsStore(
                 prefs[RECIPIENTS] = Recipients.encode(s.recipients)
             }
         }
+        return merged
+    }
 
     /**
      * Forgets what belongs to the account this device had, when another one signs in
@@ -140,8 +148,9 @@ class SettingsStore(
 
     suspend fun setLastSyncedAt(time: Long) = edit { it[LAST_SYNCED_AT] = time }
 
+    /** A change that has begun is finished, also when the screen that made it closes. */
     private suspend fun edit(change: (MutablePreferences) -> Unit) {
-        dataStore.edit(change)
+        withContext(NonCancellable) { dataStore.edit(change) }
     }
 
     private fun read(p: Preferences): Settings {

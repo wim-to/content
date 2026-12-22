@@ -277,6 +277,7 @@
     <string name="reading_list_none_title">Hier ist nichts</string>
     <string name="services_reading_body">Content behält deine gespeicherten Elemente. Melde dich mit Instapaper an, um sie auch dort zu behalten.</string>
     <string name="services_problem_later">Instapaper bat, kurz zu warten. Der Rest folgt später.</string>
+    <string name="services_problem_account">Wartet, bis Content mit deinem Konto synchronisieren kann.</string>
     <string name="services_syncs_everything">Synchronisiert alles in Gespeichert</string>
     <string name="service_import_title">Importieren</string>
     <string name="tags_title">Tags</string>

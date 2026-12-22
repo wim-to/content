@@ -106,9 +106,11 @@ any article: unread, Mark all as read, the chips' dots, the reader and Search al
   email go (100 per address, 90 days), the app's copy is the only one. RSS feeds keep only the 200
   newest: their articles are web pages, and a busy feed would grow without end.
 - **Removing a tag** removes its Newsletters feed (`Library.removeFolder`, the web's `removeTopic`)
-  and its address (`DELETE /account/newsletters`). An address whose tag is gone otherwise (merged
-  into another tag, or removed while offline) is removed a day after it was made
+  and its address (`DELETE /account/newsletters`). An address whose tag is gone otherwise
+  (removed while offline) is removed a day after it was made
   (`NewsletterAddresses.orphans`): sooner, its tag may still be on its way from another device. Only right after a sync that worked.
+  A tag that was joined into another (two devices gave a tag the same name) keeps its address and feed,
+  until the tag it became is removed.
 - **Another address for the same tag** (the account was deleted and made again): the newsletters on
   the device move to the tag's new feed, as they may be the only copy left
   (`NewsletterAddresses.reconcile`).

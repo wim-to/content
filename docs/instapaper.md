@@ -19,16 +19,18 @@ when it comes on screen or connects, two seconds after a change to Saved (five w
 another device), on pull-to-refresh and on Sync now. Signed in to a Content account, always after a
 sync with the account that worked (`docs/sync.md`). Never in the background.
 
-What the device last saw at Instapaper is stored after every step, so a sync that is cut off doesn't do
-the same thing twice. An article Instapaper has twice under two addresses is in step with one of them;
-the other is remembered and takes over when the first is removed there.
+What was last seen at Instapaper is stored after every step, so a sync that is cut off doesn't do
+the same thing twice. Signed in to a Content account it is kept there, shared by all devices, and one
+device at a time syncs with Instapaper (`docs/sync.md`, "What was seen at Instapaper"). An article
+Instapaper has twice under two addresses is in step with one of them; a like, tag or archive set on the
+other comes in too, and it takes over when the first is removed there.
 
 - **Reading changes:** `GET /api/2/bookmarks?since=<time>` (500 a page, with `deleted_ids`) returns
   everything changed since the last sync across the whole account; the first sync asks with
   `since=1`, so the device keeps a full copy and Search covers every article. The next `since` is
   the time of the request minus five minutes (clocks differ; taking a change twice is harmless).
 - **Merging:** each article is merged three ways with the article as last seen or sent at Instapaper
-  (the `service_rows` table): a change on one side wins; both changed, the later change wins
+  (its row in the account, or the `service_rows` table without one): a change on one side wins; both changed, the later change wins
   (Instapaper's only change time is the reading progress's, so otherwise Reader's); an edit beats a
   removal; tags as a set (`ServiceSync.merge`). An article seen there but not imported stays there
   until it changes.
@@ -107,8 +109,9 @@ tags, like, archive, folder, reading progress); the web app asks the same import
 (`app.chooseInstapaperImport`, #251), and Settings › Saved › Instapaper says how many came in.
 `web/src/lib/instapaperSync.ts` is Instapaper's side (`InstapaperReadingList.kt`'s twin), through the
 Worker. It runs after every sync with the Reader account (when the page opens, a moment after a
-change, and when it comes back into view). This browser's copy of what Instapaper had is kept in
-IndexedDB (`instapaperSync`) with the Instapaper user it is about, is never used for another user, and
+change, and when it comes back into view). What Instapaper had is kept in the account
+(`web/src/lib/sharedNotes.ts`), with a copy in
+IndexedDB (`instapaperSync`) for after signing out, with the Instapaper user it is about, is never used for another user, and
 is forgotten on sign-out; Saved stays.
 
 ## How sign-in works
@@ -135,6 +138,8 @@ is forgotten on sign-out; Saved stays.
 - **Disconnecting** on any device, or Instapaper refusing the token (401), writes `""`: every
   device disconnects at its next sync. A refusal only counts for the token it was about: one that
   another device got since stays (2026-12-21).
+- **Android:** a sign-in file that can't be read isn't a sign-out (`InstapaperState.Unreadable`): the
+  others stay connected, and this phone takes the account's sign-in again.
 - A device that has **never** been connected sends nothing, so it doesn't disconnect the others; a
   device that was connected at its last sync and isn't now sends `""`.
 - A new token for the **same Instapaper user** (same user id; two devices that each signed in
@@ -156,7 +161,7 @@ One callback address serves both apps:
 | Token swap, and the web app's Instapaper calls | `worker/src/instapaper.ts` (tests in `worker/test/instapaper.test.ts`) |
 | Web: client, sign-in helpers | `web/src/lib/instapaper.ts` |
 | Web: Saved and the reader | `web/src/lib/saved.ts` (tested), `Sidebar.tsx`, `ArticleList.tsx`, `SavedActions.tsx` in the reader; Save in `ArticleView.tsx`; sign-in in Settings |
-| Android: client, sign-in, the reading list's service | `app/src/main/kotlin/to/wim/content/instapaper/` (`InstapaperClient`, `InstapaperAuth`, `InstapaperAccount`, `InstapaperReadingList`) and `services/` (`ServiceSync`, `ServiceManager`) |
+| Android: client, sign-in, the reading list's service | `app/src/main/kotlin/to/wim/content/instapaper/` (`InstapaperClient`, `InstapaperAuth`, `InstapaperAccount`, `InstapaperReadingList`) and `services/` (`ServiceSync`, `ServiceManager`, `SharedNotes`) |
 | Android: the reading list's screens | `ui/home/ReadingListContent.kt`, `FolderTabs.kt` (`ReadingListTabRow`), `FeedDrawer.kt`, `ui/reader/ItemSheets.kt`, `ui/feeds/TagsManage.kt`, `ui/settings/ServicesScreen.kt` |
 | Android: App Link and backup exclusion | `AndroidManifest.xml`, `res/xml/data_extraction_rules.xml` |
 | App Link proof for the website | `web/public/.well-known/assetlinks.json` |
@@ -216,8 +221,10 @@ Both ways, with the same rules and tests on Android (`services/HighlightCopy.kt`
   to read from the start. It keeps its tags, like and highlights from Content (`linksInStep`).
 - **The limit:** Instapaper answers 403 when the month's highlights are used up. The highlight stays
   in Content, its list shows "Not in Instapaper yet", and it is tried again a day later.
-- Which copy belongs to which highlight is kept per device (`<service>-highlights` in the database's
-  meta table on Android, `instapaperHighlights` in IndexedDB on the web) and forgotten on disconnect.
+- Which copy belongs to which highlight is kept with the article's row in the account, so two devices
+  don't make a copy each. Without an account it is kept on the device (`<service>-highlights` in the
+  database's meta table on Android, `instapaperHighlights` in IndexedDB on the web). Forgotten on
+  disconnect.
 - Instapaper places a highlight at the nth occurrence of the passage in *its* text, using Content's
   occurrence number, and the other way round. When a passage appears more than once, the two may mark
   different occurrences.

@@ -37,7 +37,29 @@ data class ItemsWritten(
 interface ItemsTarget {
     suspend fun readItems(since: Long): ItemsPage
 
-    suspend fun writeItems(rows: List<ItemChange>): ItemsWritten
+    /**
+     * Saves [rows]. [together]: all of them or, when one is in the way, none. [quiet]: only what was
+     * seen at Instapaper, which the other devices needn't be told of.
+     */
+    suspend fun writeItems(
+        rows: List<ItemChange>,
+        together: Boolean = false,
+        quiet: Boolean = false,
+    ): ItemsWritten
+}
+
+/**
+ * This device's library together with what it last synced of the account's items. Both are stored
+ * in one step: apart, an app that is closed or storage that fails in between would look like a
+ * change made here next time.
+ */
+interface ItemsStore {
+    /** Changes the library in one step (nothing else changes it meanwhile), and what was synced unless that is null; returns the library. */
+    suspend fun edit(change: (Library) -> Pair<Library, ItemSyncState?>): Library
+
+    suspend fun keep(state: ItemSyncState) {
+        edit { it to state }
+    }
 }
 
 /**
@@ -75,41 +97,20 @@ object ItemSync {
         change.key.length > MAX_KEY_LENGTH || (change.data != null && Json.write(change.data).length > MAX_ROW_BYTES)
 
     /**
-     * [update] changes the library in one step (nothing else changes it meanwhile) and returns it.
-     * Returns the new state, to keep for the next sync. [keep] stores it after each step: what was
-     * merged in is in the library then, so it must be in the base too. Else a sync that is cut off
-     * (offline, the app closed) makes the next one take it for this device's own change, and undo
-     * what another device did meanwhile.
+     * Returns the new state, which is stored after each step: what was merged in is in the library
+     * then, so it must be in the base too. Else a sync that is cut off (offline, the app closed) makes
+     * the next one take it for this device's own change, and undo what another device did meanwhile.
      */
     suspend fun run(
         target: ItemsTarget,
         state: ItemSyncState,
         now: Long,
-        keep: suspend (ItemSyncState) -> Unit = {},
-        update: suspend ((Library) -> Library) -> Library,
+        store: ItemsStore,
     ): ItemSyncState {
         val keepSince = now - SyncRows.KEEP_READ_MS
-        var base = HashMap(state.rows)
-        var version = state.version
-
-        // The base only counts once the library is stored: a write that fails leaves both as they were.
-        suspend fun merge(
-            rows: List<ItemRow>,
-            keepDeleted: Boolean = false,
-        ) {
-            var merged = base
-            update { library -> HashMap(base).let { copy -> takeIn(library, copy, rows, keepSince, keepDeleted).also { merged = copy } } }
-            base = merged
-        }
-
         // The other devices' changes first.
-        while (true) {
-            val page = target.readItems(version)
-            if (page.rows.isNotEmpty()) merge(page.rows)
-            version = page.version
-            if (page.rows.isNotEmpty()) keep(ItemSyncState(version, HashMap(base)))
-            if (!page.more) break
-        }
+        val read = readChanges(target, state, now, store)
+        val base = HashMap(read.rows)
 
         // Then this device's changes. Rows too large for the account (a very long link, very many
         // highlights) are left out, so the others still sync; they are looked at again next time.
@@ -117,9 +118,9 @@ object ItemSync {
         var attempt = 0
         while (true) {
             var changes: List<ItemChange> = emptyList()
-            update { library ->
+            store.edit { library ->
                 changes = changes(library, base, keepSince).filter { it.key !in refused && (!tooLarge(it) || !refused.add(it.key)) }
-                library
+                library to null
             }
             if (changes.isEmpty()) break
             if (attempt++ >= MAX_ATTEMPTS) throw SyncException(SyncProblem.ServerError)
@@ -132,15 +133,35 @@ object ItemSync {
                 }
                 // One this version can't read can't be merged: left alone too, else it would hold up every sync.
                 written.conflicts.filterNot(::readable).mapTo(refused) { it.key }
-                if (written.conflicts.isNotEmpty()) merge(written.conflicts, keepDeleted = true)
-                keep(ItemSyncState(version, HashMap(base)))
+                store.edit { library ->
+                    takeIn(library, base, written.conflicts, keepSince, keepDeleted = true) to ItemSyncState(read.version, HashMap(base))
+                }
             }
         }
-        return ItemSyncState(version, base)
+        return ItemSyncState(read.version, base).also { if (it != state) store.keep(it) }
+    }
+
+    /** Takes in what the other devices changed since [state]; gives what is synced then. */
+    suspend fun readChanges(
+        target: ItemsTarget,
+        state: ItemSyncState,
+        now: Long,
+        store: ItemsStore,
+    ): ItemSyncState {
+        val base = HashMap(state.rows)
+        var version = state.version
+        while (true) {
+            val page = target.readItems(version)
+            version = page.version
+            if (page.rows.isNotEmpty()) {
+                store.edit { library -> takeIn(library, base, page.rows, now - SyncRows.KEEP_READ_MS) to ItemSyncState(version, HashMap(base)) }
+            }
+            if (!page.more) return ItemSyncState(version, base)
+        }
     }
 
     /** Whether this version understands the row's data. */
-    private fun readable(row: ItemRow): Boolean =
+    fun readable(row: ItemRow): Boolean =
         row.data == null || !row.key.startsWith(SyncRows.ITEM) || SyncRows.itemOf(row.key.removePrefix(SyncRows.ITEM), row.data, null) != null
 
     /** [changes] in saves the account accepts: at most [BATCH] rows and about [BATCH_BYTES] each. */

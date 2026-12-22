@@ -5,17 +5,20 @@ import android.util.Log
 import to.wim.content.data.ChangedBy
 import to.wim.content.data.Item
 import to.wim.content.data.LibraryRepository
-import to.wim.content.data.changeItem
 import to.wim.content.data.ServiceImport
-import to.wim.content.data.item
 import to.wim.content.instapaper.InstapaperAccount
 import to.wim.content.instapaper.InstapaperClient
 import to.wim.content.instapaper.InstapaperReadingList
 import to.wim.content.instapaper.InstapaperSession
 import to.wim.content.instapaper.InstapaperState
 import to.wim.content.sync.SharedInstapaper
+import to.wim.content.sync.SyncException
+import to.wim.content.sync.SyncProblem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +33,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.IOException
 
@@ -73,10 +77,12 @@ class ServiceManager(
     /** Mark incoming newsletters as unread (the setting, Newsletters). */
     private val markNewslettersUnread: () -> Boolean = { false },
     /**
-     * Brings the Content account in step first and says whether that worked (true without one). What
+     * Brings the Content account in step first; gives why that didn't work (null when it did, or without one). What
      * Instapaper is told must be known to the other devices first, or they take it for a change made there.
      */
-    private val accountReady: suspend () -> Boolean = { true },
+    private val accountReady: suspend () -> SyncProblem? = { null },
+    /** What was last seen at Instapaper as the Content account keeps it, for this user and sign-in; null without an account. */
+    private val sharedNotes: suspend (user: String, token: String, own: ServiceState) -> SharedNotes? = { _, _, _ -> null },
 ) {
     private val _statuses = MutableStateFlow<Map<String, ServiceStatus>>(emptyMap())
 
@@ -98,6 +104,12 @@ class ServiceManager(
     @Volatile
     private var waiting = false
 
+    /** The answer to "Import from Instapaper?" until the sync that does it, by service. */
+    private val choices = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /** Another device has the turn: a sync after it. */
+    private var later: Job? = null
+
     private var started = false
 
     @OptIn(FlowPreview::class)
@@ -107,7 +119,8 @@ class ServiceManager(
         scope.launch {
             var last: InstapaperSession? = null
             instapaper.state
-                .filter { it != InstapaperState.Loading }
+                // A sign-in that can't be read now is no sign-out: nothing is forgotten for it.
+                .filter { it != InstapaperState.Loading && it != InstapaperState.Unreadable }
                 .map { (it as? InstapaperState.SignedIn)?.session }
                 .distinctUntilChanged { a, b -> a?.token == b?.token }
                 .collect { session ->
@@ -125,8 +138,7 @@ class ServiceManager(
         }
         scope.launch {
             // A change to Saved: its items' core, progress and note. What another device changed waits
-            // longer: that device tells Instapaper itself, and both at the same moment would take each
-            // other's news for changes made at Instapaper, and undo or double them.
+            // longer: that device tells Instapaper itself, and has the turn until it did.
             library.library
                 .filterNotNull()
                 .map { lib -> lib.items.filter { it.readingList != null }.associate { it.key to core(it) } }
@@ -175,8 +187,9 @@ class ServiceManager(
             library.forgetEditedAt()
             _statuses.value = emptyMap()
             _notCopied.value = emptyMap()
+            choices.clear()
         }
-        instapaper.signOut()
+        instapaper.leave()
     }
 
     private suspend fun refreshNotCopied() {
@@ -204,7 +217,12 @@ class ServiceManager(
             // Before [lock]: another account taking this device waits for it while it holds the account's.
             // Set first: the account's sync may end while this asks.
             waiting = true
-            if (!accountReady()) return
+            val problem = accountReady()
+            if (problem != null) {
+                val why = if (problem == SyncProblem.Offline) ServiceProblem.Offline else ServiceProblem.Account
+                _statuses.update { all -> all.mapValues { (_, status) -> if (status == ServiceStatus.ImportChoice) status else ServiceStatus.Failed(why) } }
+                return
+            }
             waiting = false
             syncAll(full)
         } catch (e: SQLException) {
@@ -235,30 +253,111 @@ class ServiceManager(
             lock.withLock {
                 // Disconnected while this waited: nothing of that connection is synced any more.
                 if (services[id] !== service) return@withLock
-                val state = library.serviceState(id)
-                if (importOf(id) == null && state.rows.isEmpty()) {
-                    _statuses.update { it + (id to ServiceStatus.ImportChoice) }
-                    return@withLock
-                }
-                _statuses.update { it + (id to ServiceStatus.Syncing) }
-                val elsewhere = HashSet<String>()
-                for (other in services.keys) {
-                    if (other != id) library.serviceState(other).rows.filterValues { it.linked }.keys.forEach { elsewhere += it }
-                }
-                var kept = state
-                val keep: suspend (ServiceState) -> Unit = { next ->
-                    library.saveServiceState(id, kept, next)
-                    kept = next
-                }
-                var result =
-                    ServiceSync.run(service, state, full = full, editedAt = library.editedAt, elsewhere = elsewhere, textOf = textOf, now = clock(), markNewslettersUnread = markNewslettersUnread(), keep = keep) { change ->
-                        library.edit(ChangedBy.Service, change)
-                    }
-                if (result.problem == null && service is HighlightService) result = copyHighlights(service, result)
-                finish(id, service, kept, result)
+                syncOne(id, service, full)
             }
         }
         lock.withLock { refreshNotCopied() }
+    }
+
+    private suspend fun syncOne(
+        id: String,
+        service: ReadingListService,
+        full: Boolean,
+    ) {
+        val own = library.serviceState(id)
+        val shared = shared(service, own)
+        val elsewhere = HashSet<String>()
+        for (other in services.keys) {
+            if (other != id) library.serviceState(other).rows.filterValues { it.linked }.keys.forEach { elsewhere += it }
+        }
+        var kept = own
+        val keep: suspend (ServiceState) -> Unit = { next ->
+            library.saveServiceState(id, kept, next)
+            kept = next
+        }
+        val keeper: Keeper = shared ?: OwnNotes(own, { change -> library.edit(ChangedBy.Service, change) }, clock, keep)
+        _statuses.update { it + (id to ServiceStatus.Syncing) }
+        var asks = false
+        var problem: ServiceProblem? = null
+        try {
+            val wait = shared?.open()
+            if (wait != null) {
+                // Another device does it now, and saves what it takes in: this one goes on after it.
+                _statuses.update { it + (id to ServiceStatus.Idle) }
+                syncAfter(wait)
+                return
+            }
+            if (importOf(id) == null) {
+                // Just connected: the user says first whether to import what the service has (#251). Not
+                // when another device of the account did.
+                if (keeper.notes.rows.isEmpty() && keeper.notes.cursor == null) {
+                    val everything = choices.remove(id)
+                    if (everything == null) {
+                        asks = true
+                    } else {
+                        val imported = ServiceSync.import(service, keeper, everything)
+                        problem = imported.problem
+                        if (problem == null) recordImport(id, ServiceImport(clock(), imported.imported, everything))
+                    }
+                } else {
+                    recordImport(id, ServiceImport(clock(), 0, true))
+                }
+            }
+            if (!asks && problem == null) problem = round(service, keeper, full, elsewhere)
+        } catch (e: ServiceException) {
+            problem = e.problem
+        } catch (e: SyncException) {
+            problem = ServiceSync.problemOf(e)
+        } finally {
+            withContext(NonCancellable) { shared?.close() }
+        }
+        // This device's own copy, for when it is signed out of the account.
+        if (problem != ServiceProblem.Stopped && !asks) keep(keeper.notes.state())
+        val status =
+            when (problem) {
+                null -> if (asks) ServiceStatus.ImportChoice else ServiceStatus.Idle
+                ServiceProblem.Stopped -> ServiceStatus.Idle
+                else -> ServiceStatus.Failed(problem)
+            }
+        _statuses.update { if (id in services) it + (id to status) else it - id }
+        if (problem == ServiceProblem.SignedOut) (service as? InstapaperReadingList)?.let { instapaper.refused(it.token) }
+    }
+
+    /** The sync, and then the highlights of each article in step with the service (#164). */
+    private suspend fun round(
+        service: ReadingListService,
+        keeper: Keeper,
+        full: Boolean,
+        elsewhere: Set<String>,
+    ): ServiceProblem? {
+        val result =
+            ServiceSync.run(
+                service, keeper,
+                full = full, editedAt = library.editedAt, elsewhere = elsewhere, textOf = textOf, now = clock(), markNewslettersUnread = markNewslettersUnread(),
+            )
+        if (result.problem != null || service !is HighlightService) return result.problem
+        val look = lookAt.toSet()
+        lookAt.removeAll(look)
+        return HighlightCopy.copy(service, service.id, keeper, clock(), look)
+    }
+
+    private suspend fun shared(
+        service: ReadingListService,
+        own: ServiceState,
+    ): SharedNotes? {
+        val token = (service as? InstapaperReadingList)?.token ?: return null
+        val session = instapaper.session()?.takeIf { it.token == token } ?: return null
+        return sharedNotes(SharedNotes.userOf(session.userId, token), token, own)
+    }
+
+    private fun syncAfter(wait: Long) {
+        later?.cancel()
+        later =
+            scope.launch {
+                delay(wait)
+                // The sync itself isn't this job's: another wait would end it halfway.
+                scope.launch { sync() }
+            }
     }
 
     /**
@@ -273,11 +372,34 @@ class ServiceManager(
         for ((id, service) in services) {
             lock.withLock {
                 if (services[id] !== service) return@withLock
-                val state = library.serviceState(id)
-                val next = ServiceSync.resendText(service, state, key, content) ?: return@withLock
-                library.saveServiceState(id, state, next)
+                try {
+                    resendText(id, service, key, content)
+                } catch (e: ServiceException) {
+                    Log.w("RssReader", "Text not sent", e)
+                } catch (e: SyncException) {
+                    Log.w("RssReader", "Text not sent", e)
+                }
             }
         }
+    }
+
+    private suspend fun resendText(
+        id: String,
+        service: ReadingListService,
+        key: String,
+        content: String,
+    ) {
+        val own = library.serviceState(id)
+        val shared = shared(service, own)
+        val state = shared?.known() ?: own
+        val next = ServiceSync.resendText(service, state, key, content) ?: return
+        val sent = next.rows.getValue(key).remoteId
+        if (sent == state.rows[key]?.remoteId) return
+        if (shared == null) return library.saveServiceState(id, state, next)
+        // Another device has the turn: its next look at the service finds the new id by the address.
+        if (shared.open() != null) return
+        shared.note { notes -> notes.rows[key]?.let { notes.rows[key] = it.copy(remoteId = sent) } }
+        shared.close()
     }
 
     /**
@@ -288,60 +410,9 @@ class ServiceManager(
         id: String,
         everything: Boolean,
     ) {
-        val service = services[id] ?: return
-        var failed = false
-        lock.withLock {
-            // Disconnected, or another account came here, while this waited: its articles don't belong here.
-            if (services[id] !== service) return@withLock
-            val state = library.serviceState(id)
-            if (importOf(id) != null || state.rows.isNotEmpty()) return@withLock
-            _statuses.update { it + (id to ServiceStatus.Syncing) }
-            val imported = ServiceSync.import(service, state, everything) { change -> library.edit(ChangedBy.Service, change) }
-            finish(id, service, state, imported)
-            if (imported.problem == null) recordImport(id, ServiceImport(clock(), imported.imported, everything)) else failed = true
-        }
-        // A sync would ask the same question again at once, over what went wrong.
-        if (!failed) sync()
-    }
-
-    private suspend fun finish(
-        id: String,
-        service: ReadingListService,
-        state: ServiceState,
-        result: ServiceSyncResult,
-    ) {
-        library.saveServiceState(id, state, result.state)
-        _statuses.update { if (id in services) it + (id to (result.problem?.let { p -> ServiceStatus.Failed(p) } ?: ServiceStatus.Idle)) else it - id }
-        if (result.problem == ServiceProblem.SignedOut) {
-            (service as? InstapaperReadingList)?.let { instapaper.refused(it.token) }
-        }
-    }
-
-    /**
-     * Copies the highlights of each article in step with the service there (#164). Only articles
-     * with something to do cost a call; it stops at the first problem and goes on next time.
-     */
-    private suspend fun copyHighlights(
-        service: HighlightService,
-        result: ServiceSyncResult,
-    ): ServiceSyncResult {
-        val lib = library.library.filterNotNull().first()
-        val state = result.state
-        val links = state.highlights.filterKeys { state.rows[it]?.linked == true }.toMutableMap()
-        val now = clock()
-        val look = lookAt.toSet()
-        lookAt.removeAll(look)
-        for ((key, row) in state.rows) {
-            if (!row.linked) continue
-            val item = lib.item(key)?.takeIf { it.readingList != null } ?: continue
-            val synced = HighlightCopy.sync(service, (service as ReadingListService).id, row.remoteId, item.highlights, links[key].orEmpty(), now, look = key in look)
-            links[key] = synced.links
-            if (synced.highlights != item.highlights) {
-                library.edit(ChangedBy.Service) { l -> l.changeItem(key) { i -> i.copy(highlights = HighlightCopy.apply(i.highlights, item.highlights, synced.highlights)) } }
-            }
-            if (synced.problem != null) return result.copy(state = state.copy(highlights = links), problem = synced.problem)
-        }
-        return result.copy(state = state.copy(highlights = links))
+        if (id !in services) return
+        choices[id] = everything
+        sync()
     }
 
     /** Saved items whose highlights are looked up at the service on the next sync (opened in the reader). */

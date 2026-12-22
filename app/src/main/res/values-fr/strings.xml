@@ -285,6 +285,7 @@
     <string name="reading_list_none_title">Rien ici</string>
     <string name="services_reading_body">Content garde vos éléments enregistrés. Connectez-vous avec Instapaper pour les garder aussi là-bas.</string>
     <string name="services_problem_later">Instapaper a demandé d’attendre un moment. Le reste suivra.</string>
+    <string name="services_problem_account">Attend que Content puisse se synchroniser avec votre compte.</string>
     <string name="services_syncs_everything">Synchronise tout ce qui est enregistré</string>
     <string name="service_import_title">Importer</string>
     <string name="tags_title">Tags</string>

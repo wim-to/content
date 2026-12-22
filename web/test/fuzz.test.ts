@@ -56,9 +56,8 @@ const ON_SCREEN: Record<string, [Step[], Parameters<typeof live>[1][]]> = {
 };
 
 /**
- * Problems these simulators found. `it.fails` passes while one is still there and fails once it is
- * solved: then make it a plain `it`. What is left needs one record of Instapaper shared by all
- * devices (docs/audit/report.md).
+ * Problems these simulators found, all solved (docs/audit/report.md). One that can't be solved at
+ * once is marked `it.fails`, which fails once it is.
  */
 describe("problems found before", () => {
   for (const [name, [before, steps]] of Object.entries(ON_SCREEN)) {

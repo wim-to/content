@@ -277,6 +277,7 @@
     <string name="reading_list_none_title">Niets hier</string>
     <string name="services_reading_body">Content bewaart je items zelf. Meld je aan met Instapaper om ze daar ook te bewaren.</string>
     <string name="services_problem_later">Instapaper vroeg even te wachten. De rest gaat later.</string>
+    <string name="services_problem_account">Wacht tot Content met je account kan synchroniseren.</string>
     <string name="services_syncs_everything">Synchroniseert alles in Bewaard</string>
     <string name="service_import_title">Importeren</string>
     <string name="tags_title">Tags</string>

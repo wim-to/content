@@ -125,23 +125,45 @@ object NewsletterAddresses {
         addresses: List<NewsletterAddress>,
     ): List<String?> = (folders.map { it.id } + kotlin.collections.listOf<String?>(null)).filter { forTag(addresses, it) == null }
 
+    /** The addresses whose tag isn't in [library]. */
+    private fun tagless(
+        library: Library,
+        addresses: List<NewsletterAddress>,
+    ): List<NewsletterAddress> {
+        val hashes = library.folders.mapTo(HashSet()) { tagHash(it.id) }
+        return addresses.filter { it.tagHash != null && it.tagHash !in hashes }
+    }
+
     /**
-     * The addresses whose tag is gone (merged into another, or removed while offline): removed from
-     * the account once older than [ORPHAN_GRACE_MS].
+     * The feeds of addresses whose tag became part of another one: two devices gave a tag the same
+     * name. The feed went along to that tag, and newsletters are still sent to its address, so both
+     * stay. A tag that is removed takes its feed along, so such an address has no feed under a tag.
+     */
+    private fun joined(
+        library: Library,
+        addresses: List<NewsletterAddress>,
+    ): Set<String> {
+        val under = library.feeds.filter { feed -> feed.folderId != null && library.folder(feed.folderId) != null }.mapTo(HashSet()) { it.url }
+        return tagless(library, addresses).map { it.feedUrl }.filterTo(HashSet()) { it in under }
+    }
+
+    /**
+     * The addresses whose tag is gone (removed while offline; not one that is [joined]): removed
+     * from the account once older than [ORPHAN_GRACE_MS].
      */
     fun orphans(
-        folders: List<Folder>,
+        library: Library,
         addresses: List<NewsletterAddress>,
         now: Long,
     ): List<NewsletterAddress> {
-        val hashes = folders.mapTo(HashSet()) { tagHash(it.id) }
-        return addresses.filter { it.tagHash != null && it.tagHash !in hashes && now - it.createdAt > ORPHAN_GRACE_MS }
+        val kept = joined(library, addresses)
+        return tagless(library, addresses).filter { it.feedUrl !in kept && now - it.createdAt > ORPHAN_GRACE_MS }
     }
 
     /**
      * The library with one newsletter feed per address whose tag is here, under that tag and called
      * [title] (Newsletters, in the app's language, when it is added); the newsletter feeds of any
-     * other address are removed, and one that ended up under another tag goes back. [addresses]
+     * other address are removed (not those of a tag that is [joined]), and one that ended up under another tag goes back. [addresses]
      * must be the account's whole list, just read.
      */
     fun reconcile(
@@ -151,9 +173,10 @@ object NewsletterAddresses {
     ): Library {
         val tagOf = LinkedHashMap<String, String?>()
         for (tagId in library.folders.map { it.id } + kotlin.collections.listOf<String?>(null)) forTag(addresses, tagId)?.let { tagOf[it.feedUrl] = tagId }
+        val kept = joined(library, addresses)
         var result = library
         for (feed in library.feeds) {
-            if (!isNewsletterFeed(feed.url)) continue
+            if (!isNewsletterFeed(feed.url) || feed.url in kept) continue
             if (feed.url !in tagOf) {
                 // Another address for the same tag now (the account was deleted and made again): the
                 // newsletters here may be the only copy left, so they move along.

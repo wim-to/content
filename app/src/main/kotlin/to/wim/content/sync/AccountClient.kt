@@ -7,6 +7,8 @@ import to.wim.content.data.InboxMessage
 import to.wim.content.data.LibraryRows
 import to.wim.content.data.SharedArticle
 import to.wim.content.data.SharedBy
+import to.wim.content.services.NotesTarget
+import to.wim.content.services.Turn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -80,7 +82,7 @@ class AccountClient(
     private val key: String,
     private val base: String = BASE_URL,
 ) : SyncTarget,
-    ItemsTarget {
+    NotesTarget {
     override suspend fun read(knownVersion: Long?): Versioned? {
         val request = request("/account/sync").apply { if (knownVersion != null) header("If-None-Match", "\"$knownVersion\"") }.get().build()
         return call(request) { code, text -> if (code == 304) null else documentFrom(text) }
@@ -98,9 +100,26 @@ class AccountClient(
 
     override suspend fun readItems(since: Long): ItemsPage = call(request("/account/items?since=$since").get().build()) { _, text -> itemsPageFrom(text) }
 
-    override suspend fun writeItems(rows: List<ItemChange>): ItemsWritten {
-        val body = Json.write(mapOf("rows" to rows.map { linkedMapOf("key" to it.key, "baseVersion" to it.baseVersion, "data" to it.data) }))
+    override suspend fun writeItems(
+        rows: List<ItemChange>,
+        together: Boolean,
+        quiet: Boolean,
+    ): ItemsWritten {
+        val body =
+            Json.write(
+                buildMap {
+                    put("rows", rows.map { linkedMapOf("key" to it.key, "baseVersion" to it.baseVersion, "data" to it.data) })
+                    if (together) put("together", true)
+                    if (quiet) put("quiet", true)
+                },
+            )
         return call(request("/account/items").post(body.toRequestBody(JSON_TYPE)).build()) { _, text -> itemsWrittenFrom(text) }
+    }
+
+    /** Asks for the turn with Instapaper (one device at a time, services/SharedNotes.kt), or for more time; with [release], gives it back. */
+    override suspend fun turn(release: Boolean): Turn {
+        val body = Json.write(if (release) mapOf("release" to true) else emptyMap<String, Any?>()).toRequestBody(JSON_TYPE)
+        return call(request("/account/turn").post(body).build()) { _, text -> turnFrom(text) }
     }
 
     /** The text stored for item [key] (one per saved article, shared by every device), or null when none is. */
@@ -314,6 +333,13 @@ class AccountClient(
             val map = runCatching { Json.parse(text) }.getOrNull() as? Map<*, *> ?: throw SyncException(SyncProblem.ServerError)
             val version = (map["version"] as? Number)?.toLong() ?: throw SyncException(SyncProblem.ServerError)
             return ItemsPage(version, rowsFrom(map["rows"]), map["more"] == true)
+        }
+
+        /** `{"granted": bool, "wait": ms, "items": n}`. */
+        fun turnFrom(text: String): Turn {
+            val map = runCatching { Json.parse(text) }.getOrNull() as? Map<*, *> ?: throw SyncException(SyncProblem.ServerError)
+            val items = (map["items"] as? Number)?.toLong() ?: throw SyncException(SyncProblem.ServerError)
+            return Turn(map["granted"] == true, (map["wait"] as? Number)?.toLong() ?: 0L, items)
         }
 
         /** `{"version": n, "saved": [{"key", "version"}], "conflicts": [...]}`. */

@@ -279,6 +279,7 @@
     <string name="reading_list_none_title">Nothing here</string>
     <string name="services_reading_body">Content keeps your saved items. Sign in with Instapaper to keep them there too.</string>
     <string name="services_problem_later">Instapaper asked to wait a moment. The rest goes later.</string>
+    <string name="services_problem_account">Waits until Content can sync with your account.</string>
     <string name="services_syncs_everything">Syncs everything in Saved</string>
     <string name="service_import_title">Import</string>
     <string name="tags_title">Tags</string>

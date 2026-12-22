@@ -14,7 +14,9 @@ const NAME = "Instapaper";
  * doing. Everything in Saved syncs both ways, highlights included: there is nothing to choose.
  */
 export function InstapaperSettings() {
-  const { instapaper, instapaperBusy, instapaperImportChoice, settings } = useApp();
+  const { instapaper, instapaperBusy, instapaperImportChoice, settings, syncStatus } = useApp();
+  // Nothing goes to Instapaper while the account can't be synced (App.sync).
+  const waits = app.accountFailed(syncStatus);
   // Instapaper is a connected service, separate from the Content account (#166).
   if (!instapaper) {
     return (
@@ -52,7 +54,7 @@ export function InstapaperSettings() {
   }
   return (
     <Group>
-      <GroupRow icon={BookmarkCheck} title={NAME} summary={instapaperBusy ? t("syncing") : t("instapaperSyncsEverything")}>
+      <GroupRow icon={BookmarkCheck} title={NAME} summary={instapaperBusy ? t("syncing") : waits ? t("instapaperWaits") : t("instapaperSyncsEverything")}>
         <Button variant="outline" onClick={() => void app.disconnectInstapaper()}>
           {t("instapaperSignOut")}
         </Button>

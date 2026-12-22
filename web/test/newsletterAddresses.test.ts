@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { removeTopic } from "../src/lib/topics";
+import { removeTopic, topicsForTags } from "../src/lib/topics";
 import type { Article, Feed, Folder, Library } from "../src/lib/library";
 import {
   chosenTag,
@@ -91,7 +91,22 @@ describe("newsletter addresses (newsletterAddresses.ts), as on Android", () => {
 
   it("removes an address whose tag is gone after a day, never the one without a tag", async () => {
     const list = [await address("aaaaaaaaaaaa", "gone", 0), await address("bbbbbbbbbbbb", "new", 2 * ORPHAN_GRACE_MS), await address("cccccccccccc", null), await address("dddddddddddd", "1")];
-    expect(orphans(await tagHashes([tech]), list, 2 * ORPHAN_GRACE_MS + 1).map((a) => a.code)).toEqual(["aaaaaaaaaaaa"]);
+    expect(orphans(lib([], [tech]), await tagHashes([tech]), list, 2 * ORPHAN_GRACE_MS + 1).map((a) => a.code)).toEqual(["aaaaaaaaaaaa"]);
+  });
+
+  it("keeps the address of a tag that became part of another, with its feed there", async () => {
+    // Two devices called a tag Tech: topicsForTags made them one, the feeds of both under it.
+    const twin: Folder = { ...tech, id: "2" };
+    const [a, b] = [await address("aaaaaaaaaaaa", "1"), await address("bbbbbbbbbbbb", "2")];
+    const both = topicsForTags(lib([feed(a.feedUrl, "Newsletters", "1", true), feed(b.feedUrl, "Newsletters", "2", true)], [tech, twin]));
+    expect(both.folders).toEqual([tech]);
+    const hashes = await tagHashes(both.folders);
+    expect(orphans(both, hashes, [a, b], 2 * ORPHAN_GRACE_MS)).toEqual([]);
+    expect(reconcile(both, hashes, [a, b], "Newsletters").feeds.map((f) => [f.url, f.folderId])).toEqual([[a.feedUrl, "1"], [b.feedUrl, "1"]]);
+    // Removing the tag removes both.
+    const without = removeTopic(both, "1");
+    expect(without.feeds).toEqual([]);
+    expect(orphans(without, new Map(), [a, b], 2 * ORPHAN_GRACE_MS).map((x) => x.code)).toEqual([a.code, b.code]);
   });
 
   it("gives the library one Newsletters feed per tag, under that tag", async () => {

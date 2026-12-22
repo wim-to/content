@@ -2,7 +2,10 @@ package to.wim.content.services
 
 import to.wim.content.data.Anchors
 import to.wim.content.data.Highlight
+import to.wim.content.data.changeItem
+import to.wim.content.data.item
 import to.wim.content.sync.Json
+import to.wim.content.sync.SyncException
 
 /**
  * What became of one highlight at a service: its copy there ([remoteId]) with the note it was last
@@ -19,14 +22,23 @@ data class HighlightLink(
  * on. Both ways: a highlight made in the service's own apps comes into Content (placed by its passage
  * and which occurrence it is), one deleted there is deleted here, and a note changed there comes in;
  * Content's go there. One with the same passage on both sides is the same highlight (another device
- * may have sent it). A note changed here is sent as a new highlight (the old one deleted), since a
- * service can't edit one; a highlight deleted here is deleted there. A plan's limit keeps the
+ * may have sent it). A note changed here is sent as a new highlight, since a service can't edit one,
+ * and only then is the old one deleted, so the passage never goes missing there; a highlight deleted
+ * here is deleted there. A plan's limit keeps the
  * highlight in Content, marked as not copied, and it is tried again a day later. Plain Kotlin,
  * tested with a fake service.
  */
 object HighlightCopy {
     /** A highlight refused for a plan's limit is tried again after this long. */
     const val RETRY_MS = 24 * 60 * 60 * 1000L
+
+    /** Before the service's id: the link of a copy there whose highlight has a newer one, to be deleted. */
+    private const val REPLACED = "replaced:"
+
+    private fun waits(
+        link: HighlightLink,
+        now: Long,
+    ) = link.refusedAt != null && now - link.refusedAt < RETRY_MS
 
     /** Ids of highlights that came from a service start like this ("instapaper-501"). */
     fun idFor(
@@ -44,12 +56,7 @@ object HighlightCopy {
         if (links.any { (id, link) -> id !in ids && link.remoteId != null }) return true
         return highlights.any { h ->
             val link = links[h.id]
-            val refusedAt = link?.refusedAt
-            when {
-                link == null -> true
-                link.remoteId != null -> link.note != h.note
-                else -> refusedAt == null || now - refusedAt >= RETRY_MS
-            }
+            link == null || ((link.remoteId == null || link.note != h.note) && !waits(link, now))
         }
     }
 
@@ -59,6 +66,15 @@ object HighlightCopy {
         val links: Map<String, HighlightLink>,
         val problem: ServiceProblem?,
     )
+
+    /** Where the outcome of a sync is kept while it goes on ([copy]). */
+    interface Steps {
+        /** Takes in what the service has ([takeIn]), and gives the highlights and links to go on with. */
+        suspend fun take(remote: List<RemoteHighlight>): Pair<List<Highlight>, Map<String, HighlightLink>>
+
+        /** Before each call, and with the links after it. */
+        suspend fun step(links: Map<String, HighlightLink>) = Unit
+    }
 
     /**
      * Syncs the highlights of the article [remoteId] at [service]: what changed there comes in, then
@@ -72,6 +88,10 @@ object HighlightCopy {
         links: Map<String, HighlightLink>,
         now: Long,
         look: Boolean = false,
+        steps: Steps =
+            object : Steps {
+                override suspend fun take(remote: List<RemoteHighlight>) = takeIn(serviceId, highlights, links, remote)
+            },
     ): Synced {
         if (!look && !pending(highlights, links, now)) return Synced(highlights, links, null)
         val remote =
@@ -80,8 +100,62 @@ object HighlightCopy {
             } catch (e: ServiceException) {
                 return Synced(highlights, links, e.problem)
             }
-        val (taken, takenLinks) = takeIn(serviceId, highlights, links, remote)
-        return push(service, remoteId, taken, takenLinks, now)
+        val (taken, takenLinks) = steps.take(remote)
+        return push(service, remoteId, taken, takenLinks, now, steps)
+    }
+
+    /**
+     * Syncs the highlights of each article in step with the service (#164), those with something to
+     * send and those in [look]. It stops at the first problem, which it gives back, and goes on next time.
+     */
+    suspend fun copy(
+        service: HighlightService,
+        serviceId: String,
+        keeper: Keeper,
+        now: Long,
+        look: Set<String> = emptySet(),
+    ): ServiceProblem? {
+        try {
+            for ((key, row) in keeper.notes.rows.toList()) {
+                val item = keeper.current().item(key)?.takeIf { it.readingList != null } ?: continue
+                if (!row.inStep) continue
+                val own = keeper.notes.links[key].orEmpty()
+                if (key !in look && !pending(item.highlights, own, now)) continue
+                keeper.tick()
+                var gone = false
+                val steps =
+                    object : Steps {
+                        override suspend fun take(remote: List<RemoteHighlight>): Pair<List<Highlight>, Map<String, HighlightLink>> {
+                            val library =
+                                keeper.take { library, notes ->
+                                    val have = library.item(key)?.takeIf { it.readingList != null }
+                                    if (have == null || key !in notes.rows) return@take library
+                                    val (highlights, links) = takeIn(serviceId, have.highlights, notes.links[key].orEmpty(), remote)
+                                    notes.links[key] = links
+                                    if (highlights == have.highlights) library else library.changeItem(key) { it.copy(highlights = highlights) }
+                                }
+                            val saved = library.item(key)?.takeIf { it.readingList != null }
+                            // Taken out of Saved meanwhile: nothing goes there for it (the article itself is removed there).
+                            gone = saved == null || key !in keeper.notes.rows
+                            return if (gone) emptyList<Highlight>() to emptyMap() else saved!!.highlights to keeper.notes.links[key].orEmpty()
+                        }
+
+                        override suspend fun step(links: Map<String, HighlightLink>) {
+                            keeper.note { it.links[key] = links }
+                            keeper.tick()
+                        }
+                    }
+                val synced = sync(service, serviceId, row.remoteId, item.highlights, own, now, look = true, steps = steps)
+                if (gone) continue
+                keeper.note { it.links[key] = synced.links }
+                if (synced.problem != null) return synced.problem
+            }
+            return null
+        } catch (e: ServiceException) {
+            return e.problem
+        } catch (e: SyncException) {
+            return ServiceSync.problemOf(e)
+        }
     }
 
     /**
@@ -97,9 +171,19 @@ object HighlightCopy {
     ): Pair<List<Highlight>, Map<String, HighlightLink>> {
         val byId = remote.associateBy { it.remoteId }
         val out = links.toMutableMap()
+        // A changed note that got there, while the app closed before that was written down: that copy is
+        // the highlight now, and the one with the old note goes.
+        for (h in highlights) {
+            val link = out[h.id] ?: continue
+            if (link.remoteId == null || link.note == h.note || link.remoteId !in byId) continue
+            val known = out.values.mapNotNullTo(HashSet()) { it.remoteId }
+            val newer = remote.firstOrNull { it.remoteId !in known && Anchors.fold(it.text) == Anchors.fold(h.quote) && it.position == h.occurrence && it.note.trim() == h.note.trim() } ?: continue
+            out[REPLACED + link.remoteId] = link.copy(refusedAt = null)
+            out[h.id] = HighlightLink(newer.remoteId, h.note)
+        }
         // Sent again under a new id, by another device whose note changed: the same passage, so the
         // same highlight, not one that was deleted.
-        val taken = links.values.mapNotNullTo(HashSet()) { it.remoteId }
+        val taken = out.values.mapNotNullTo(HashSet()) { it.remoteId }
         for (h in highlights) {
             val link = out[h.id] ?: continue
             if (link.remoteId == null || link.remoteId in byId) continue
@@ -155,37 +239,44 @@ object HighlightCopy {
         highlights: List<Highlight>,
         links: Map<String, HighlightLink>,
         now: Long,
+        steps: Steps,
     ): Synced {
         val out = links.toMutableMap()
+
+        suspend fun drop(
+            id: String,
+            copy: String?,
+        ) {
+            steps.step(out.toMap())
+            if (copy != null) service.removeHighlight(copy)
+            out.remove(id)
+        }
         try {
             val ids = highlights.mapTo(HashSet()) { it.id }
-            for ((id, link) in links) {
-                if (id in ids) continue
-                link.remoteId?.let { service.removeHighlight(it) }
-                out.remove(id)
-            }
+            for ((id, link) in links) if (id !in ids) drop(id, link.remoteId)
             var limitReached = false
             for (h in highlights.sortedBy { it.createdAt }) {
                 val link = out[h.id]
                 if (link?.remoteId != null && link.note == h.note) continue
-                val refusedAt = link?.refusedAt
-                if (link?.remoteId == null && refusedAt != null && (limitReached || now - refusedAt < RETRY_MS)) continue
+                if (link?.refusedAt != null && (limitReached || waits(link, now))) continue
+                // Refused: an older copy there stays, with its note.
+                val refused = HighlightLink(link?.remoteId, if (link?.remoteId != null) link.note else h.note, now)
                 if (limitReached) {
-                    out[h.id] = HighlightLink(note = h.note, refusedAt = now)
+                    out[h.id] = refused
                     continue
                 }
-                // A changed note: the service can't edit one, so the old copy goes and a new one is made.
-                link?.remoteId?.let {
-                    service.removeHighlight(it)
-                    out.remove(h.id)
-                }
+                steps.step(out.toMap())
                 try {
                     val made = service.addHighlight(remoteId, h.quote, h.note, h.occurrence)
+                    // A changed note: the service can't edit one, so the old copy goes now that the new one is there.
+                    val old = link?.remoteId?.takeIf { it != made.remoteId }
+                    if (old != null) out[REPLACED + old] = link.copy(refusedAt = null)
                     out[h.id] = HighlightLink(made.remoteId, h.note)
+                    if (old != null) drop(REPLACED + old, old)
                 } catch (e: ServiceException) {
                     if (e.problem != ServiceProblem.LimitReached) throw e
                     limitReached = true
-                    out[h.id] = HighlightLink(note = h.note, refusedAt = now)
+                    out[h.id] = refused
                 }
             }
         } catch (e: ServiceException) {
@@ -204,28 +295,6 @@ object HighlightCopy {
         before: Map<String, RemoteEntry>,
         after: Map<String, RemoteEntry>,
     ): Map<String, Map<String, HighlightLink>> = links.filterKeys { key -> after[key]?.let { it.remoteId == before[key]?.remoteId } == true }
-
-    /**
-     * [current] (the item's highlights now) with what a sync changed from [before] to [after]: added,
-     * removed and changed notes. A highlight changed here meanwhile keeps that change.
-     */
-    fun apply(
-        current: List<Highlight>,
-        before: List<Highlight>,
-        after: List<Highlight>,
-    ): List<Highlight> {
-        val was = before.associateBy { it.id }
-        val now = after.associateBy { it.id }
-        val removed = was.keys - now.keys
-        val result =
-            current.filter { it.id !in removed }.map { h ->
-                val b = was[h.id]
-                val a = now[h.id]
-                if (b != null && a != null && a.note != b.note && h.note == b.note) h.copy(note = a.note) else h
-            }
-        val have = result.mapTo(HashSet()) { it.id }
-        return result + after.filter { it.id !in was && it.id !in have }
-    }
 
     /** The highlights the service refused (shown as "Not in Instapaper"). */
     fun notCopied(links: Map<String, HighlightLink>): Set<String> = links.filterValues { it.remoteId == null && it.refusedAt != null }.keys

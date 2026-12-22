@@ -285,6 +285,7 @@
     <string name="reading_list_none_title">No hay nada aquí</string>
     <string name="services_reading_body">Content guarda tus elementos. Inicia sesión con Instapaper para guardarlos también allí.</string>
     <string name="services_problem_later">Instapaper pidió esperar un momento. El resto irá después.</string>
+    <string name="services_problem_account">Espera hasta que Content pueda sincronizar con tu cuenta.</string>
     <string name="services_syncs_everything">Sincroniza todo lo guardado</string>
     <string name="service_import_title">Importar</string>
     <string name="tags_title">Etiquetas</string>

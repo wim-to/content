@@ -1,6 +1,9 @@
 package to.wim.content.services
 
 import to.wim.content.data.Highlight
+import to.wim.content.data.Library
+import to.wim.content.data.addToReadingList
+import to.wim.content.data.changeItem
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,9 +20,11 @@ class HighlightCopyTest {
         var made = 0
         var listed = 0
         var fail: ServiceProblem? = null
+        var onList: () -> Unit = {}
 
         override suspend fun highlights(remoteId: String): List<RemoteHighlight> {
             listed++
+            onList()
             return have.values.toList()
         }
 
@@ -185,16 +190,41 @@ class HighlightCopyTest {
         }
 
     @Test
-    fun `what a sync changed lands on the highlights as they are now`() {
-        val before = listOf(h("a", "One"), h("b", "Two", "old"))
-        val after = listOf(h("b", "Two", "theirs"), h("instapaper-r9", "New"))
-        // Meanwhile: "c" added here.
-        val current = before + h("c", "Three")
-        assertEquals(listOf(h("b", "Two", "theirs"), h("c", "Three"), h("instapaper-r9", "New")), HighlightCopy.apply(current, before, after))
-        // A note changed here meanwhile keeps that change.
-        val edited = listOf(h("a", "One"), h("b", "Two", "mine"))
-        assertEquals("mine", HighlightCopy.apply(edited, before, after).first { it.id == "b" }.note)
-    }
+    fun `what a sync takes in lands on the highlights as they are then`() =
+        runBlocking {
+            val service = FakeHighlights()
+            var library = Library().addToReadingList("https://a.example/1", "One", 1).first
+            val key = library.items.single().key
+
+            fun set(vararg highlights: Highlight) {
+                library = library.changeItem(key) { it.copy(highlights = highlights.toList()) }
+            }
+            set(h("a", "One"), h("b", "Two", "old"))
+            val row = RemoteEntry("1", "https://a.example/1", "One", addedAt = 1, archived = false, liked = false, tags = emptyList())
+            val keeper = OwnNotes(ServiceState("0", mapOf(key to row)), { change -> change(library).also { library = it } })
+            assertNull(HighlightCopy.copy(service, "instapaper", keeper, 0))
+            // There: "One" deleted, the note of "Two" changed, "New" made. Here, while that is asked for: "Three".
+            service.have.remove("r1")
+            service.have["r2"] = service.have.getValue("r2").copy(note = "theirs")
+            service.have["r9"] = RemoteHighlight("r9", "New", "", 0)
+            service.onList = { set(h("a", "One"), h("b", "Two", "old"), h("c", "Three")) }
+            assertNull(HighlightCopy.copy(service, "instapaper", keeper, 0, setOf(key)))
+            assertEquals(listOf("Two" to "theirs", "Three" to "", "New" to ""), library.items.single().highlights.map { it.quote to it.note })
+            assertEquals(setOf("Two", "Three", "New"), service.have.values.map { it.text }.toSet())
+        }
+
+    @Test
+    fun `a changed note that got there before the app closed isn't doubled`() =
+        runBlocking {
+            val service = FakeHighlights()
+            val links = service.sync(listOf(h("a", "One")), emptyMap()).links
+            // The new copy was made; that wasn't written down, and the old one is still there.
+            service.addHighlight("1", "One", "new", 0)
+            val synced = service.sync(listOf(h("a", "One", "new")), links, look = true)
+            assertEquals(listOf(h("a", "One", "new")), synced.highlights)
+            assertEquals(listOf("new"), service.have.values.map { it.note })
+            assertFalse(HighlightCopy.pending(synced.highlights, synced.links, 0))
+        }
 
     @Test
     fun `links are stored and read back`() {

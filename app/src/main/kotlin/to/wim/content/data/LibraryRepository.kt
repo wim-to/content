@@ -7,6 +7,7 @@ import to.wim.content.data.db.LibraryDatabase
 import to.wim.content.data.db.MetaRow
 import to.wim.content.data.db.ServiceRowRow
 import to.wim.content.data.db.SyncRowRow
+import to.wim.content.data.db.SyncedRows
 import to.wim.content.feed.FeedFinder
 import to.wim.content.feed.FeedParser
 import to.wim.content.feed.FetchError
@@ -24,9 +25,11 @@ import to.wim.content.services.ServiceState
 import to.wim.content.services.ServiceSync
 import to.wim.content.sync.ItemRow
 import to.wim.content.sync.ItemSyncState
+import to.wim.content.sync.ItemsStore
 import to.wim.content.sync.Json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
@@ -41,6 +44,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import java.util.Collections
 import java.util.UUID
 
@@ -96,9 +100,7 @@ class LibraryRepository(
 
     private suspend fun load(): Library {
         val read = LibraryRows.library(dao.read())
-        // A folder becomes a tag (#187), items of the same article become one (#253), every tag has
-        // its topic, and a feed's tag follows its topic (#186).
-        val settled = Saved.foldersToTags(read).joinDuplicateItems().topicsForTags().feedFoldersToTags()
+        val settled = tidied(read)
         if (settled !== read) dao.write(LibraryChanges.between(read, settled))
         return settled
     }
@@ -125,25 +127,68 @@ class LibraryRepository(
         tagsToo: Boolean = true,
         by: ChangedBy = ChangedBy.User,
         change: (Library) -> Pair<Library, T>,
+    ): T = updateWith(tagsToo, by, along = { null }, change)
+
+    /** What a sync stores in the same step as the library. */
+    private class Along(
+        val items: SyncedRows? = null,
+        val base: String? = null,
+    )
+
+    private suspend fun <T> updateWith(
+        tagsToo: Boolean,
+        by: ChangedBy,
+        along: (T) -> Along?,
+        change: (Library) -> Pair<Library, T>,
     ): T {
         // Read from storage first: that takes the lock too.
         current()
-        return writeLock.withLock {
-            val old = current()
-            val (changed, value) = change(old)
-            // A folder (filed here or synced in) becomes a tag (#187); items of the same article become
-            // one (#253); every tag has its topic, and a feed's tag follows its topic.
-            val updated = Saved.foldersToTags(changed).joinDuplicateItems().let { if (tagsToo) it.topicsForTags() else it }.feedFoldersToTags()
-            if (updated !== old) {
-                val changes = LibraryChanges.between(old, updated)
-                if (!changes.isEmpty) dao.write(changes)
-                if (by == ChangedBy.User) stamp(old, updated)
-                lastChangeBy = by
-                state.value = updated
+        // A change that has begun is finished, also when what asked for it ends (its screen closed).
+        return withContext(NonCancellable) {
+            writeLock.withLock {
+                val old = current()
+                val (changed, value) = change(old)
+                val updated = tidied(changed, tagsToo)
+                val changes = if (updated === old) LibraryChanges() else LibraryChanges.between(old, updated)
+                val with = along(value)
+                if (with != null) dao.writeWith(changes, with.items, with.base) else if (!changes.isEmpty) dao.write(changes)
+                if (updated !== old) {
+                    if (by == ChangedBy.User) stamp(old, updated)
+                    lastChangeBy = by
+                    state.value = updated
+                }
+                value
             }
-            value
         }
     }
+
+    /** Changes the library during a sync of the account's document, and stores the base it reached ([syncBase]) with it when there is one. */
+    suspend fun <T> updateWithBase(
+        base: String?,
+        change: (Library) -> Pair<Library, T>,
+    ): T = updateWith(tagsToo = false, by = ChangedBy.Account, along = { base?.let { Along(base = it) } }, change)
+
+    /** The library with what was synced of its items ([from] is what is stored now), changed together ([ItemsStore]). */
+    fun itemsStore(
+        from: ItemSyncState,
+        by: ChangedBy,
+        tagsToo: Boolean,
+    ): ItemsStore =
+        object : ItemsStore {
+            private var stored = from
+
+            override suspend fun edit(change: (Library) -> Pair<Library, ItemSyncState?>): Library {
+                val (library, state) =
+                    updateWith(tagsToo, by, along = { (_, next) -> next?.let { Along(items = rowsBetween(stored, it)) } }) { library ->
+                        change(library).let { it.first to it }
+                    }
+                if (state != null) stored = state
+                return library
+            }
+        }
+
+    /** The account's document as last synced (sync/SyncManager.kt); null when there is none. */
+    suspend fun syncBase(): String? = dao.meta(LibraryDao.SYNC_BASE)
 
     /** Who made the last change. */
     @Volatile
@@ -211,21 +256,21 @@ class LibraryRepository(
         return ItemSyncState(dao.meta(LibraryDao.ITEMS_VERSION)?.toLongOrNull() ?: 0, rows)
     }
 
-    /** Stores [next] after a sync that started from [previous], writing only the rows that changed. */
-    suspend fun saveItemSyncState(
+    /** From [previous] to [next]: only the rows that changed. */
+    private fun rowsBetween(
         previous: ItemSyncState,
         next: ItemSyncState,
-    ) {
+    ): SyncedRows {
         // Deleted rows aren't kept: saving that key again later costs one conflict, which brings the deletion back.
         val put = next.rows.values.filter { it.data != null && previous.rows[it.key] != it }.map { SyncRowRow(it.key, it.version, Json.write(it.data)) }
         val delete = previous.rows.keys.filter { next.rows[it]?.data == null }
-        dao.writeSyncRows(put, delete, next.version)
+        return SyncedRows(put, delete, next.version)
     }
 
     /** What this device last saw of the reading list at [service] (services/ServiceSync.kt). */
     suspend fun serviceState(service: String): ServiceState {
         val rows = dao.serviceRows(service).mapNotNull { row -> ServiceRows.decode(row.data)?.let { row.itemKey to it } }.toMap()
-        val stored = ServiceState(dao.meta("$service-cursor"), rows, ServiceRows.decodeOrigins(dao.meta("$service-origins")), HighlightCopy.decode(dao.meta("$service-highlights")))
+        val stored = ServiceState(dao.meta("$service-cursor")?.ifEmpty { null }, rows, ServiceRows.decodeOrigins(dao.meta("$service-origins")), HighlightCopy.decode(dao.meta("$service-highlights")))
         // Keys from before #253 follow the items (joinDuplicateItems), stored at once so they move only once.
         val settled = ServiceSync.rekey(stored)
         if (settled !== stored && stored.cursor != null) saveServiceState(service, stored, settled)
@@ -268,10 +313,8 @@ class LibraryRepository(
         if (owner() != accountId) dao.putMeta(MetaRow(LibraryDao.OWNER, accountId))
     }
 
-    /** Forgets what was synced of the items (signed out, or another account). */
-    suspend fun forgetItemSync() {
-        dao.writeSyncRows(emptyList(), emptyList(), 0, clear = true)
-    }
+    /** Forgets what was synced with the account (signed out, or another account). */
+    suspend fun forgetSynced() = dao.clearSynced()
 
     suspend fun putText(
         itemKey: String,
@@ -505,11 +548,20 @@ class LibraryRepository(
             FetchError.TooLarge -> FeedProblem.TooLarge
         }
 
-    private companion object {
-        const val PARALLEL_DOWNLOADS = 4
+    companion object {
+        /**
+         * What holds for every library: a folder (filed here or synced in) becomes a tag (#187); items of
+         * the same article become one (#253); every tag has its topic, and a feed's tag follows its topic (#186).
+         */
+        fun tidied(
+            library: Library,
+            tagsToo: Boolean = true,
+        ): Library = Saved.foldersToTags(library).joinDuplicateItems().let { if (tagsToo) it.topicsForTags() else it }.feedFoldersToTags()
+
+        private const val PARALLEL_DOWNLOADS = 4
 
         /** Article HTML has about this many characters per word, tags included. */
-        const val HTML_CHARS_PER_WORD = 7
+        private const val HTML_CHARS_PER_WORD = 7
     }
 }
 

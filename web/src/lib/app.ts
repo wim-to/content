@@ -147,7 +147,7 @@ const INSTAPAPER_KEYS = ["instapaper", INSTAPAPER_SYNC_KEY, INSTAPAPER_HIGHLIGHT
 const INSTAPAPER_FORGET_KEY = "instapaperForget";
 
 /** Whose Instapaper a sign-in is: a new token for the same user is the same (sameUser). */
-const instapaperUserOf = (session: InstapaperSession) => (session.userId != null ? String(session.userId) : `token ${session.token}`);
+const instapaperUserOf = (session: InstapaperSession) => (session.userId != null ? String(session.userId) : `token ${session.token.slice(-6)}`);
 
 export const defaultSettings: Settings = {
   lastSyncedAt: null,
@@ -720,7 +720,7 @@ class AppStore {
       let list = await client.newsletters();
       // Only right after a sync: before it this browser may not have the other devices' tags yet, and
       // an address that goes takes its newsletters along.
-      const gone = afterSync ? orphans(hashes, list, Date.now()) : [];
+      const gone = afterSync ? orphans(this.state.library, hashes, list, Date.now()) : [];
       for (const a of gone) await client.deleteNewsletter(a.code);
       const missing = missingTags(folders, hashes, list);
       for (const id of missing) await client.createNewsletter(id);
@@ -746,7 +746,7 @@ class AppStore {
     this.updateLibrary((lib) => addTopic(lib, id, title, icon));
     return id;
   };
-  /** Renames a topic on its feeds and saved articles; another topic's name joins the two. */
+  /** Renames a topic on its feeds and saved articles; another topic's name changes nothing. */
   updateFolder = (id: string, title: string, icon: string) => this.updateLibrary((lib) => renameTopic(lib, id, title, icon));
   /** Its feeds and saved articles stay, without the topic; its newsletter feed goes with it, and so does its address. */
   removeFolder = (id: string) => {
@@ -1654,8 +1654,7 @@ class AppStore {
   private instapaperToo = false;
 
   /** Whether the last sync of the account went wrong; signed out by the account is as without one. */
-  private accountFailed(): boolean {
-    const status = this.state.syncStatus;
+  accountFailed(status: SyncStatus = this.state.syncStatus): boolean {
     return this.accountKey() !== null && status.kind === "failed" && status.problem !== "signedOut";
   }
 

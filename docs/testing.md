@@ -38,12 +38,14 @@ whole web app with tabs and two accounts. The same seed gives the same actions. 
 after a change to sync, run more in `web/`:
 
 ```sh
-FUZZ_FROM=1000 FUZZ_COUNT=400 npx vitest run test/fuzz.test.ts
+FUZZ_FROM=1000 FUZZ_COUNT=100 npx vitest run test/fuzz.test.ts
 ```
 
-The cases marked `it.fails` are the known small problems of #489: once solved, that mark must go.
-Seeds 5480, 6026, 10741 and 20139 fail for the same reasons. Android has the same rules but no such
-test, only tests of its parts.
+A hundred at a time finishes in time; start several with another `FUZZ_FROM` next to each other for more.
+
+"Problems found before" replays the ones these devices found. No seed is known to fail. Android has the
+same rules but no such test, only tests of its parts: `SharedNotesTest` (what was seen at Instapaper, in
+the account; the web's `sharedNotes.test.ts`), `ServiceSyncTest`, `HighlightCopyTest` and `ItemSyncTest`.
 
 ## What is covered
 

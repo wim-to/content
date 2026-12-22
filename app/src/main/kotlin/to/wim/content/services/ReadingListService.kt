@@ -31,6 +31,12 @@ enum class ServiceProblem {
 
     /** A plan's limit was reached (Instapaper: five highlights a month on a free account). */
     LimitReached,
+
+    /** The Content account can't be synced, and what a service is told must be known to its other devices first. */
+    Account,
+
+    /** Another device of the account goes on with it, or the service was disconnected: nothing to show. */
+    Stopped,
 }
 
 /** A highlight as the service has it (#164): its id there, the passage, its note, which occurrence (from 0) and when it was made. */
@@ -98,6 +104,16 @@ data class RemoteEntry(
      * left the scope.
      */
     val linked: Boolean = true,
+    /**
+     * In a row: what was being sent when this was written down. A row without an id is an article
+     * being added there. Settled by the next look at the service ([ServiceSync.takeIn]).
+     */
+    val want: Want? = null,
+)
+
+/** What was being sent: the article like this, or null for a removal. */
+data class Want(
+    val entry: RemoteEntry?,
 )
 
 /** What changed at the service since a cursor. */
