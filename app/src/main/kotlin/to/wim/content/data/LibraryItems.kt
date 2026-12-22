@@ -2,6 +2,7 @@ package to.wim.content.data
 
 import to.wim.content.feed.Html
 import to.wim.content.feed.PageInfo
+import to.wim.content.feed.WebAddress
 
 // The reading list and Bookmarks inside the library (#106): one item per link, with memberships.
 // Every change returns a new Library, like the rest of it. Plain Kotlin, unit tested.
@@ -22,10 +23,10 @@ fun Library.savedArticleKeys(): Set<String> {
     return articles.filter { ItemKeys.of(it.link) in saved }.mapTo(HashSet()) { it.key }
 }
 
-/** The feed article with this link, while the library still has it. */
+/** The feed article with this link, while the library still has it; also for a link saved before links were written as browsers write them. */
 fun Library.feedArticleFor(url: String?): Article? {
     val key = ItemKeys.of(url) ?: return null
-    return articlesByLink[key]
+    return articlesByLink[key] ?: articlesByLink[ItemKeys.of(WebAddress.resolve(url!!, url))]
 }
 
 /**

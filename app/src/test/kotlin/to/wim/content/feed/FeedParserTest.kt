@@ -289,6 +289,12 @@ class FeedParserTest {
     }
 
     @Test
+    fun `a server that calls a latin1 file UTF-8 isn't believed`() {
+        val bytes = "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><rss><channel><title>Caf\u00e9</title></channel></rss>".toByteArray(Charsets.ISO_8859_1)
+        assertEquals("Caf\u00e9", FeedParser.parse(bytes, "https://example.com/", "UTF-8").title)
+    }
+
+    @Test
     fun `a server that calls everything latin1 is only believed when the file isn't UTF-8`() {
         fun feed(encoding: String) = """<?xml version="1.0" encoding="$encoding"?><rss version="2.0"><channel><title>Café</title><item><title>It’s</title><link>https://x.example/1</link></item></channel></rss>"""
         val utf8 = FeedParser.parse(feed("UTF-8").toByteArray(), "https://x.example/", "ISO-8859-1")

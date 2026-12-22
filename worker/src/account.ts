@@ -62,6 +62,8 @@ const MAX_TEXT_BODY = MAX_TEXT_BYTES + MAX_KEY_LENGTH + 1024;
  */
 export const MAX_ACCOUNT_BYTES_WITH_TEXTS = 250 * 1024 * 1024;
 export const MAX_ACCOUNT_BYTES = 500 * 1024 * 1024;
+/** What the key of an item's row begins with (docs/sync.md); its text is stored under the rest. */
+const ITEM = "item:";
 
 /** The largest document a device may save (its JSON text). */
 export const MAX_DOCUMENT_BYTES = 8 * 1024 * 1024;
@@ -508,7 +510,7 @@ export class AccountData {
       const next = current + 1;
       const saved: { key: string; version: number }[] = [];
       const conflicts: ItemRow[] = [];
-      const accepted: { change: ItemChange; id: string; previous: number }[] = [];
+      let accepted: { change: ItemChange; id: string; previous: number }[] = [];
       for (const change of changes) {
         const id = await this.rowId(change.key);
         const previous = (await this.storage.get<number>("r:" + id)) ?? 0;
@@ -520,8 +522,15 @@ export class AccountData {
         }
       }
       if (accepted.length === 0 || (together && conflicts.length > 0)) return { version: current, saved, conflicts };
-      // Full: deleting still works.
-      if (this.size() > MAX_ACCOUNT_BYTES && accepted.some(({ change }) => change.data !== null)) throw new TooLarge();
+      // Full: what was deleted goes, also when something new came along; that is refused after it.
+      const full = this.size() > MAX_ACCOUNT_BYTES && accepted.some(({ change }) => change.data !== null);
+      if (full) {
+        accepted = together ? [] : accepted.filter(({ change }) => change.data === null);
+        if (accepted.length === 0) throw new TooLarge();
+      }
+      // An article's text stays after it is removed (it may be put back), until the account has no room for new ones.
+      const texts = this.size() > MAX_ACCOUNT_BYTES_WITH_TEXTS ? accepted.filter(({ change }) => change.data === null && change.key.startsWith(ITEM)) : [];
+      const goneTexts = await Promise.all(texts.map(({ change }) => this.textId(change.key.slice(ITEM.length))));
       const sealed = await Promise.all(accepted.map(({ change, id }) => this.sealRow(next, id, change.key, change.data)));
       // All asked for at once, with nothing awaited in between: Durable Object storage then writes all or
       // nothing. A save cut off halfway would leave rows newer than itemsVersion, which no device would get.
@@ -531,8 +540,10 @@ export class AccountData {
         writes.push(this.storage.put(versionKey(next, id), sealed[i]), this.storage.put("r:" + id, next));
         saved.push({ key: change.key, version: next });
       }
+      for (const id of goneTexts) writes.push(this.storage.delete("t:" + id));
       writes.push(this.storage.put("itemsVersion", next));
       await Promise.all(writes);
+      if (full) throw new TooLarge();
       return { version: next, saved, conflicts };
     });
   }

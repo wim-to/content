@@ -501,6 +501,25 @@ describe("devices that aren't signed in any more (2026-12-21)", () => {
     expect((await data.writeItems([{ key: "two", baseVersion: 2, data: null }])).saved).toHaveLength(1);
   });
 
+  it("a full account deletes what comes with something new, and gives the texts' room back", async () => {
+    const storage = Object.assign(new MemoryStorage(), { sql: { databaseSize: 0 } });
+    const data = new AccountData(storage, MASTER, "a".repeat(32));
+    await data.writeItems([{ ...row, key: "item:one" }, { ...row, key: "item:two" }]);
+    await data.writeText("one", "<p>Hi</p>");
+    await data.writeText("two", "<p>Hi</p>");
+    await data.writeItems([{ key: "item:one", baseVersion: 1, data: null }]);
+    expect(await data.readText("one")).toBe("<p>Hi</p>");
+    storage.sql.databaseSize = MAX_ACCOUNT_BYTES + 1;
+    const mixed = [{ key: "item:two", baseVersion: 1, data: null }, { ...row, key: "item:three" }];
+    await expect(data.writeItems(mixed, undefined, true)).rejects.toThrow(TooLarge);
+    expect(await data.readText("two")).toBe("<p>Hi</p>");
+    await expect(data.writeItems(mixed)).rejects.toThrow(TooLarge);
+    expect(await data.readText("two")).toBeNull();
+    const rows = (await data.readItems(0)).rows;
+    expect(rows.find((r) => r.key === "item:two")?.data).toBeNull();
+    expect(rows.some((r) => r.key === "item:three")).toBe(false);
+  });
+
   it("a save still waiting when the account is deleted brings nothing back", async () => {
     const storage = new MemoryStorage();
     const data = new AccountData(storage, MASTER, "a".repeat(32));

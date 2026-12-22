@@ -457,5 +457,6 @@ class LibraryTest {
         assertEquals(listOf("https://x.example/caf%C3%A9" to true, "https://x.example/a%20b" to false), merged.articles.map { it.id to it.read })
         assertEquals(setOf(Article.keyOf(a, "https://x.example/caf%C3%A9")), merged.savedArticleKeys())
         assertEquals(1, merged.addToReadingList("https://x.example/caf%C3%A9", null, 10).first.items.size)
+        assertEquals("https://x.example/caf%C3%A9", ReadingLists.feedArticle(merged.items.single(), merged)?.id)
     }
 }

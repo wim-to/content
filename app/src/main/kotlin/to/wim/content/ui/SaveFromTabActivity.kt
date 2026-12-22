@@ -22,6 +22,7 @@ import to.wim.content.data.Saved
 import to.wim.content.data.Article
 import to.wim.content.data.Item
 import to.wim.content.data.ItemKeys
+import to.wim.content.data.itemForLink
 import to.wim.content.data.ReadingLists
 import to.wim.content.data.Place
 import to.wim.content.data.SaveChoice
@@ -149,7 +150,7 @@ private fun SaveFromTab(
                     onReorder = { ids -> app.appScope.launch { app.library.reorderTopics(ids) } },
                 ),
             onSave = { url, choice ->
-                val key = ItemKeys.of(url)
+                val key = library.itemForLink(url)?.key ?: ItemKeys.of(url)
                 if (url == null) return@SaveSheet
                 val saved =
                     if (key != null && choice.keep) {

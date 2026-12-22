@@ -32,6 +32,11 @@ describe("loading through the feed loader (proxy.ts)", () => {
   });
 });
 
+it("a server that calls a latin1 file UTF-8 isn't believed", () => {
+  const bytes = Uint8Array.from('<?xml version="1.0" encoding="ISO-8859-1"?><rss><title>Café</title></rss>', (c) => c.charCodeAt(0));
+  expect(decodeText(bytes, "text/xml; charset=utf-8")).toContain("Café");
+});
+
 describe("a server that calls everything latin1", () => {
   const feed = (encoding: string) => `<?xml version="1.0" encoding="${encoding}"?><rss><title>Café</title></rss>`;
   it("is only believed when the file isn't UTF-8", () => {

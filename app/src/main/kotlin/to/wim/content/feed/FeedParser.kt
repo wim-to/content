@@ -98,6 +98,8 @@ object FeedParser {
         val mark = bytes.take(3).joinToString("") { "%02x".format(it) }
         val marked = mark == "efbbbf" || mark.startsWith("fffe") || mark.startsWith("feff")
         val charset = served?.takeIf { !marked && runCatching { Charset.isSupported(it) }.getOrDefault(false) } ?: return null
+        // Called UTF-8 while it isn't: a file that names another charset knows better.
+        if (charset.equals("utf-8", ignoreCase = true) && declaredCharset(bytes) != Charsets.UTF_8 && !isUtf8(bytes)) return null
         if (charset.lowercase() !in WESTERN) return charset
         // What many servers say of everything. A file that says it is UTF-8, and is, knows better.
         if (declaredCharset(bytes) == Charsets.UTF_8 && isUtf8(bytes)) return null

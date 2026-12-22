@@ -307,6 +307,7 @@ data class Library(
         if (!NewsletterAddresses.isNewsletterFeed(feedUrl)) return { false }
         val keptIds = items.filter { it.feedUrl == feedUrl && it.articleId != null && it.kept }.mapTo(HashSet()) { it.articleId }
         val keptLinks = items.filter { it.kept }.mapTo(HashSet()) { it.key }
+        itemsRespelled.forEach { (key, item) -> if (item.kept) keptLinks += key }
         return { !it.read || it.id in keptIds || ItemKeys.of(it.link) in keptLinks }
     }
 
