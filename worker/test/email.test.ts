@@ -187,6 +187,18 @@ describe("signing in with an email link (#166)", () => {
     expect((await post("/account/email/finish", { token })).status).toBe(410);
   });
 
+  it("leaves the link usable when signing in with it failed", async () => {
+    const { env, post, lastToken } = setup();
+    await post("/account/email/start", { email: "me@example.com" });
+    const get = env.ACCOUNTS!.get;
+    // The account itself can't be reached for a moment; the address's directory can.
+    env.ACCOUNTS!.get = ((id: unknown) => (String(id).startsWith("email:") ? get(id as DurableObjectId) : { fetch: async () => new Response("", { status: 500 }) })) as typeof get;
+    expect((await post("/account/email/finish", { token: lastToken() })).status).toBe(503);
+    env.ACCOUNTS!.get = get;
+    expect((await post("/account/email/finish", { token: lastToken() })).status).toBe(200);
+    expect((await post("/account/email/finish", { token: lastToken() })).status).toBe(410);
+  });
+
   it("opens the same account every time", async () => {
     const { post, lastToken } = setup();
     await post("/account/email/start", { email: "me@example.com" });

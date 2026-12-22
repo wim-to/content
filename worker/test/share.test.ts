@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { Account, AccountData, MAX_INBOX_BYTES, MAX_INBOX_PER_SENDER, type Storage } from "../src/account";
 import { handle, type Env } from "../src/index";
 import { fromBase64Url, toBase64Url, vapidJwt } from "../src/push";
-import { previewOf, shareOf } from "../src/share";
+import { previewOf, senderName, shareOf } from "../src/share";
 
 const APP = "https://app.example";
 const MASTER = "a-test-master-key-of-at-least-32-characters";
@@ -248,6 +248,13 @@ describe("sharing with other Content users (#167)", () => {
     expect(ok.to).toBe("b@x.be");
     expect(ok.from.name).toBe("Ann");
     expect(ok.items[0]).toEqual({ url: "https://x.be/1", title: "https://x.be/1", imageUrl: null, description: "" });
+  });
+
+  it("doesn't let a sender's name pass for someone's address", () => {
+    expect(senderName("Ann  de\u202E Wit 👩‍🚀")).toBe("Ann de Wit 👩‍🚀");
+    expect(senderName("boss@x.be")).toBe("");
+    expect(senderName("Ann (boss＠x.be)")).toBe("");
+    expect(senderName(7)).toBe("");
   });
 
   it("previews the first article for a phone's notification", () => {

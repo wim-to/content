@@ -41,6 +41,10 @@ export const MAX_EMAIL_BYTES = 4 * 1024 * 1024;
 export const MAX_HTML_CHARS = 512 * 1024;
 /** Emails kept per address, and for how long. */
 export const KEEP = 100;
+/** The most one address keeps in all (encrypted): the oldest go first, whatever is sent to it. Its Durable Object reads it whole, within 128 MB. */
+export const MAX_INBOX_TOTAL_BYTES = 40 * 1024 * 1024;
+/** The longest name and subject kept. */
+const MAX_LINE_CHARS = 1000;
 export const KEEP_DAYS = 90;
 /** Entries on one page of the feed, newest first; the page links to the next one (`rel="next"`, RFC 5005) when there are more. */
 export const FEED_ENTRIES = 50;
@@ -320,14 +324,20 @@ const arrivedAt = (key: string) => Number(key.slice(2, 17));
 const isExpired = (key: string, now: number) => arrivedAt(key) < now - KEEP_DAYS * DAY_MS;
 
 /**
- * At most KEEP emails, none older than KEEP_DAYS. An alarm is set for when the oldest one left
+ * At most KEEP emails and MAX_INBOX_TOTAL_BYTES, none older than KEEP_DAYS. An alarm is set for when the oldest one left
  * reaches that age, so it also goes when no mail arrives and no app asks any more. Returns what is left, oldest first.
  */
 export async function pruneInbox(storage: Storage, now: number): Promise<[string, SealedEmail][]> {
   const all = [...(await storage.list<SealedEmail>({ prefix: "m:" })).entries()].sort(([a], [b]) => (a < b ? -1 : 1));
   const kept: [string, SealedEmail][] = [];
+  // The first of the newest ones that fit together; the newest always stays.
+  let first = all.length;
+  for (let size = 0; first > 0 && all.length - first < KEEP; first--) {
+    size += all[first - 1][1].data.byteLength;
+    if (size > MAX_INBOX_TOTAL_BYTES && first < all.length) break;
+  }
   for (const [i, [key, sealed]] of all.entries()) {
-    if (i < all.length - KEEP || isExpired(key, now)) await storage.delete(key);
+    if (i < first || isExpired(key, now)) await storage.delete(key);
     else kept.push([key, sealed]);
   }
   if (kept.length > 0 && storage.setAlarm && !(await storage.getAlarm?.())) await storage.setAlarm(arrivedAt(kept[0][0]) + KEEP_DAYS * DAY_MS + 1000);
@@ -337,7 +347,7 @@ export async function pruneInbox(storage: Storage, now: number): Promise<[string
 /** What is kept of an email: its HTML (or its text as HTML), cut at MAX_HTML_CHARS; no attachments. */
 export async function emailOf(raw: ArrayBuffer | Uint8Array, now: number): Promise<NewsletterEmail> {
   const parsed = await PostalMime.parse(raw, { attachmentEncoding: "base64" });
-  const from = parsed.from?.name?.trim() || parsed.from?.address?.trim() || "";
+  const from = (parsed.from?.name?.trim() || parsed.from?.address?.trim() || "").slice(0, MAX_LINE_CHARS);
   const site = senderSite(parsed.from?.address);
   const html = parsed.html?.trim() ? parsed.html : textAsHtml(parsed.text ?? "");
   const id = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -348,7 +358,7 @@ export async function emailOf(raw: ArrayBuffer | Uint8Array, now: number): Promi
     at: now,
     from,
     ...(site ? { site } : {}),
-    subject: parsed.subject?.trim() ?? "",
+    subject: (parsed.subject?.trim() ?? "").slice(0, MAX_LINE_CHARS),
     html: html.length > MAX_HTML_CHARS ? html.slice(0, MAX_HTML_CHARS) : html,
     ...(unsubscribe ? { unsubscribe } : {}),
   };

@@ -29,6 +29,8 @@ export function pushAddressOf(target: PushTarget): string {
 
 /** How long a push service keeps a poke for a device that is offline. */
 const TTL_SECONDS = 24 * 60 * 60;
+/** How long a push service may take to answer: whoever shares waits for it. */
+const PUSH_TIMEOUT_MS = 10_000;
 
 /** A push target a device may register, or null when it isn't one. */
 export function pushTargetOf(body: unknown): PushTarget | null {
@@ -89,6 +91,7 @@ export async function poke(target: PushTarget, env: Env, fetcher: Fetcher, now =
       method: "POST",
       // A push service answers directly; a redirect would send the signed request somewhere else.
       redirect: "manual",
+      signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
       headers: { TTL: String(TTL_SECONDS), Urgency: "normal", Authorization: `vapid t=${jwt}, k=${env.VAPID_PUBLIC_KEY}` },
     });
     if (answer.status === 404 || answer.status === 410) return "gone";

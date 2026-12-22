@@ -161,7 +161,11 @@ async function finish(request: Request, env: Env, claims: LinkClaims, cors: Reco
   const { account } = (await claim.json()) as { account: string };
   if (claims.account) return json({ email: claims.email }, cors);
   const key = await addDeviceKey(env, account);
-  if (!key) return plain(503, "Try again", cors);
+  if (!key) {
+    // Nobody was signed in, so the link isn't used up: opening it again works.
+    await directory.fetch("https://account/emailClaim", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ ...body, release: true }) });
+    return plain(503, "Try again", cors);
+  }
   return json({ key, email: claims.email }, cors);
 }
 
@@ -169,10 +173,16 @@ async function finish(request: Request, env: Env, claims: LinkClaims, cors: Reco
  * The directory side, in the address's own Durable Object: which account the address opens (set the
  * first time) and which links were used. An added address may only join when it has no account yet,
  * or already that one, or when the feed loader found its account deleted (replace names that account).
+ * With `release` a link that was just used can be used again: signing in with it failed.
  */
 export async function emailClaim(storage: { get<T>(key: string): Promise<T | undefined>; put<T>(key: string, value: T): Promise<void> }, body: string, now: number): Promise<Response> {
-  const { id, expires, account, add, replace } = JSON.parse(body) as { id: string; expires: number; account: string; add: boolean; replace?: string };
+  const { id, expires, account, add, replace, release } = JSON.parse(body) as { id: string; expires: number; account: string; add: boolean; replace?: string; release?: boolean };
   const used = (await storage.get<Record<string, number>>("used")) ?? {};
+  if (release) {
+    delete used[id];
+    await storage.put("used", used);
+    return new Response(null, { status: 204 });
+  }
   if (used[id] || expires < now) return plain(410, "Used");
   let current = await storage.get<string>("account");
   if (add && current && current !== account) {

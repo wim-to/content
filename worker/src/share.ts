@@ -182,7 +182,7 @@ export function shareOf(body: Record<string, unknown>): { to: string; from: { em
   }
   // A short message for the receiver (#167), shown with what was shared.
   const message = clip(body.message).slice(0, MAX_MESSAGE) || null;
-  return { to, from: { email: fromEmail, name: clip(fromBody?.name).slice(0, 100) }, items, message };
+  return { to, from: { email: fromEmail, name: senderName(fromBody?.name) }, items, message };
 }
 
 /** What a phone's notification shows of a share: the first article, its intro (or the message), who shared it. */
@@ -215,10 +215,19 @@ export async function gravatarName(email: string, fetcher: Fetcher): Promise<str
     const answer = await fetcher(`https://api.gravatar.com/v3/profiles/${hash}`, { headers: { Accept: "application/json" } });
     if (!answer.ok) return "";
     const profile = (await answer.json()) as { display_name?: unknown } | null;
-    return typeof profile?.display_name === "string" ? profile.display_name.trim().slice(0, 100) : "";
+    return senderName(profile?.display_name);
   } catch {
     return "";
   }
+}
+
+/**
+ * The name a sender goes by, or "" for one that could pass for an address (the receiver sees the
+ * name instead of the address that was checked) or holds characters that can't be seen.
+ */
+export function senderName(value: unknown): string {
+  const name = clip(value).replace(/[\p{Cc}\s\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/gu, " ").trim().slice(0, 100);
+  return /[@\uFF20\uFE6B]/.test(name) ? "" : name;
 }
 
 function clip(value: unknown): string {
