@@ -183,6 +183,14 @@ internal fun FolderSheet(
 
 private val ICON_GRID_HEIGHT = 240.dp
 
+/** What Save in the feed sheet changes: only what differs from what it opened with, as another device may have changed the other meanwhile. */
+data class FeedEdit(
+    val title: String,
+    val renamed: Boolean,
+    val topicId: String?,
+    val moved: Boolean,
+)
+
 /**
  * Edit a feed, as a sheet like Add feed: its name (blank brings back the feed's own title), its
  * address, why its last download failed (if it did), its topic as chips (No topic, then every
@@ -195,13 +203,15 @@ internal fun FeedSheet(
     feed: Feed,
     topics: List<Folder>,
     problem: String?,
-    onSave: (title: String, topicId: String?) -> Unit,
+    onSave: (FeedEdit) -> Unit,
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
     topicActions: TopicEditActions? = null,
 ) {
-    var title by rememberSaveable { mutableStateOf(feed.title) }
-    var topicId by rememberSaveable { mutableStateOf(feed.folderId?.takeIf { id -> topics.any { it.id == id } }) }
+    val openedTitle by rememberSaveable { mutableStateOf(feed.title) }
+    val openedTopic by rememberSaveable { mutableStateOf(feed.folderId?.takeIf { id -> topics.any { it.id == id } }) }
+    var title by rememberSaveable { mutableStateOf(openedTitle) }
+    var topicId by rememberSaveable { mutableStateOf(openedTopic) }
     var removing by rememberSaveable { mutableStateOf(false) }
     // A topic made in the sheet: chosen once it exists.
     var made by rememberSaveable { mutableStateOf<String?>(null) }
@@ -255,7 +265,7 @@ internal fun FeedSheet(
             )
             val close = rememberSheetClose()
             SheetActions(onCancel = onDismiss) {
-                Button(onClick = { close { onSave(title, chosen) } }) { Text(stringResource(R.string.action_save)) }
+                Button(onClick = { close { onSave(FeedEdit(title, renamed = title.trim() != openedTitle.trim(), chosen, moved = chosen != openedTopic)) } }) { Text(stringResource(R.string.action_save)) }
             }
         }
     }

@@ -152,6 +152,9 @@ class LibraryItemsTest {
         assertEquals(listOf("news", "work"), tagged.itemTags())
         assertEquals(listOf("news"), tagged.renameTag("WORK", "news").item(key)!!.tags)
         assertSame(tagged, tagged.renameTag("work", " "))
+        // A tag's name can be stored with spaces around it.
+        assertEquals(listOf("news"), tagged.renameTag(" work ", "news").item(key)!!.tags)
+        assertEquals(listOf("news"), tagged.removeTag(" work ").item(key)!!.tags)
     }
 
     @Test

@@ -90,6 +90,20 @@ class ArticleFilter private constructor(
             entry: String,
         ): List<String> = entries - entry
 
+        /**
+         * What Save stores: the entries as they are now ([current]; another device may have changed
+         * them while the dialog was open), with what was added and removed in the dialog, which
+         * opened with [opened].
+         */
+        fun merged(
+            opened: List<String>,
+            edited: List<String>,
+            current: List<String>,
+        ): List<String> {
+            val kept = current.filter { it in edited || it !in opened }
+            return kept + edited.filter { it !in opened && it !in kept }
+        }
+
         /** How the entries are stored and synced: one per line, which [parse] and [words] read back. */
         fun text(entries: List<String>): String = entries.joinToString("\n")
 

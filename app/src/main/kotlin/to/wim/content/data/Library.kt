@@ -244,7 +244,9 @@ data class Library(
                     library.folders.firstOrNull { it.title.equals(title, ignoreCase = true) }?.id
                         ?: newId().also { library = library.addFolder(Folder(it, title)) }
                 }
-            library = library.addFeed(Feed(url = entry.url, title = entry.title.ifBlank { entry.url }, folderId = folderId))
+            // Its name in the file may be one the user gave: it stays, as after renaming the feed here.
+            val named = entry.title.isNotBlank() && entry.title != entry.url
+            library = library.addFeed(Feed(url = entry.url, title = entry.title.ifBlank { entry.url }, folderId = folderId, renamed = named))
             added++
         }
         return library to added

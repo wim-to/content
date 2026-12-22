@@ -98,19 +98,19 @@ fun List<Folder>.nameTaken(
 ): Boolean = any { it.id != id && it.title.trim().equals(title.trim(), ignoreCase = true) }
 
 /**
- * Renames a topic and sets its icon, on its feeds and on every saved article that has it. The
+ * Renames a topic and sets its icon (null: stays as it is), on its feeds and on every saved article that has it. The
  * name of another topic changes nothing ([nameTaken]): tags are never merged.
  */
 fun Library.renameTopic(
     id: String,
-    title: String,
-    icon: String,
+    title: String?,
+    icon: String?,
 ): Library {
     val topic = folder(id) ?: return this
-    val clean = title.trim()
+    val clean = (title ?: topic.title).trim()
     if (clean.isEmpty()) return this
     if (folders.nameTaken(id, clean)) return this
-    return updateFolder(id, clean, icon).renameTag(topic.title, clean).feedFoldersToTags()
+    return updateFolder(id, clean, icon ?: topic.icon).renameTag(topic.title, clean).feedFoldersToTags()
 }
 
 /** Removes a topic: its feeds stay, without a topic, and its saved articles stay, without it. */

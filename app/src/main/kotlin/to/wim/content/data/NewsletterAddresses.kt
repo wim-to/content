@@ -119,11 +119,11 @@ object NewsletterAddresses {
         tagId: String?,
     ): NewsletterAddress? = tagHash(tagId).let { hash -> addresses.firstOrNull { it.tagHash == hash } }
 
-    /** The tags (by id, in their order, then null for No tag) that have no address yet: the apps ask the feed loader for these. */
+    /** The tags (null for No tag, then by id, in their order) that have no address yet: the apps ask the feed loader for these. */
     fun missing(
         folders: List<Folder>,
         addresses: List<NewsletterAddress>,
-    ): List<String?> = (folders.map { it.id } + kotlin.collections.listOf<String?>(null)).filter { forTag(addresses, it) == null }
+    ): List<String?> = (kotlin.collections.listOf<String?>(null) + folders.map { it.id }).filter { forTag(addresses, it) == null }
 
     /** The addresses whose tag isn't in [library]. */
     private fun tagless(

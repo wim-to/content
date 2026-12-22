@@ -39,6 +39,15 @@ export function withoutEntry(entries: string[], entry: string): string[] {
   return entries.filter((e) => e !== entry);
 }
 
+/**
+ * What Save stores: the entries as they are now (`current`; another device may have changed them while the
+ * dialog was open), with what was added and removed in the dialog, which opened with `opened`.
+ */
+export function mergedEntries(opened: string[], edited: string[], current: string[]): string[] {
+  const kept = current.filter((e) => edited.includes(e) || !opened.includes(e));
+  return [...kept, ...edited.filter((e) => !opened.includes(e) && !kept.includes(e))];
+}
+
 /** How the entries are stored and synced: one per line, which [hiddenWords] reads back. */
 export function entriesText(entries: string[]): string {
   return entries.join("\n");

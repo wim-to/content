@@ -1,6 +1,6 @@
 import { ALargeSmall, ArrowLeft, Circle, CircleCheck, EllipsisVertical, ExternalLink, FileText, Flag, MailMinus, Plus, Quote, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { positionOf, scrollFor } from "@/lib/readingProgress";
+import { positionOf, progressToStore, scrollFor } from "@/lib/readingProgress";
 import { app, useApp } from "@/lib/app";
 import { useShare } from "./useShare";
 import { MAX_REPORT_COMMENT, REPORT_PROBLEMS, report, textOf, type ReportProblem } from "@/lib/articleReport";
@@ -143,6 +143,8 @@ export function ArticleView({
   const page = useRef<HTMLDivElement>(null);
   const restored = useRef(false);
   const position = useRef<number | null>(null);
+  /** Where it opened, or was last stored: staying there stores nothing. */
+  const known = useRef<number | null>(null);
   const progressKey = saved?.key ?? null;
   const startAt = saved?.progress ?? 0;
   const textReady = !useFull || !!loaded;
@@ -153,6 +155,7 @@ export function ArticleView({
     const top = scrollFor(startAt, el.scrollHeight, el.clientHeight);
     if (top !== null) el.scrollTop = top;
     position.current = positionOf(el.scrollTop, el.scrollHeight, el.clientHeight);
+    known.current = position.current;
   }, [progressKey, startAt, textReady, html]);
   useEffect(() => {
     const el = page.current;
@@ -161,7 +164,10 @@ export function ArticleView({
       if (restored.current) position.current = positionOf(el.scrollTop, el.scrollHeight, el.clientHeight);
     };
     const report = () => {
-      if (position.current !== null) app.setProgress(progressKey, position.current);
+      const now = progressToStore(known.current, position.current);
+      if (now === null) return;
+      known.current = now;
+      app.setProgress(progressKey, now);
     };
     const onHidden = () => document.visibilityState === "hidden" && report();
     el.addEventListener("scroll", onScroll, { passive: true });
@@ -383,7 +389,7 @@ export function ArticleView({
           key={opened.id}
           highlight={opened}
           anchor={anchors.get(opened.id)}
-          onSave={(note) => note.trim() !== opened.note && app.setHighlightNote(found.key, opened.id, note)}
+          onSave={(note, before) => note.trim() !== before && app.setHighlightNote(found.key, opened.id, note)}
           onRemove={() => app.removeHighlight(found.key, opened.id)}
           onClose={() => setOpenHighlight(null)}
         />

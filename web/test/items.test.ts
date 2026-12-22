@@ -125,6 +125,8 @@ describe("items: one per link (#106)", () => {
     expect(itemTags(tagged)).toEqual(["news", "work"]);
     expect(itemOf(renameTag(tagged, "WORK", "news"), key)?.tags).toEqual(["news"]);
     expect(renameTag(tagged, "work", " ")).toBe(tagged);
+    // A tag's name can be stored with spaces around it.
+    expect(itemOf(renameTag(tagged, " work ", "news"), key)?.tags).toEqual(["news"]);
   });
 
   it("lists newest first, and keeps items when their feed goes", () => {

@@ -2,6 +2,18 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-22: Save in a dialog stores only what was changed in it
+
+Found in the next two checks of sync and accounts, in both apps:
+- **A dialog compares with what it opened with**, not with how things are now: another device may have changed them
+  while it was open. That was already so in the tags sheet; now also for a highlight's note, the hidden words, a
+  sender's name, a tag and (Android) a feed.
+- **An article's reading place is stored only after the reader moved** in it.
+- **Two notes on the same passage, here and at Instapaper, are kept as one note with both.** Rejected: letting one win,
+  which lost the other without a word.
+- **A name in an imported file counts as given by the user**, so loading the feed doesn't replace it.
+- **When not every tag can get a newsletter address, the others still do**, No tag first.
+
 ## 2026-12-22: A new bookmark for an article starts without what the old one had
 
 Found in the next check of sync and accounts:

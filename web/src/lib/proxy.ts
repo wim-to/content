@@ -67,12 +67,17 @@ async function fromWorker(url: string, page: boolean): Promise<Fetched> {
   return { text: decodeText(bytes, response.headers.get("Content-Type") ?? ""), url: response.headers.get("X-Final-Url") ?? url };
 }
 
+/** The byte order mark a UTF-16 text begins with: what its declaration says can't be read before that. */
+const utf16 = (bytes: Uint8Array): string | null => (bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : null);
+
 /** Decodes with the charset from the header, the XML declaration or the HTML meta tag, else UTF-8. */
 export function decodeText(bytes: Uint8Array, contentType: string): string {
   const head = new TextDecoder("latin1").decode(bytes.slice(0, 1024));
   const charset =
+    utf16(bytes) ??
     /charset=["']?([\w-]+)/i.exec(contentType)?.[1] ??
-    /<\?xml[^>]*encoding=["']([\w-]+)["']/i.exec(head)?.[1] ??
+    // Readable here and still saying UTF-16: it was saved as something else than it says.
+    /<\?xml[^>]*encoding=["']((?!utf-16)[\w-]+)["']/i.exec(head)?.[1] ??
     /<meta[^>]+charset=["']?([\w-]+)/i.exec(head)?.[1] ??
     "utf-8";
   try {

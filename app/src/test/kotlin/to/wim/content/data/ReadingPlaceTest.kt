@@ -68,4 +68,37 @@ class ReadingPlaceTest {
         // The stored progress may still be the old one: where the screen was scrolled to counts.
         assertNull(ReadingPlace(0f, cameBack = true).scrollTo(1000))
     }
+
+    @Test
+    fun `an article left where it opened stores nothing`() {
+        val place = ReadingPlace(0.3f)
+        place.found(0.3f)
+        assertNull(place.toStore(300, 1000))
+        assertEquals(0.5f, place.toStore(500, 1000))
+        // Stored when the app went to the background: leaving after that adds nothing.
+        assertNull(place.toStore(500, 1000))
+    }
+
+    @Test
+    fun `scrolling while the page still loads counts as reading on`() {
+        val place = ReadingPlace(0.3f)
+        place.found(0.6f, byHand = true)
+        assertEquals(0.6f, place.toStore(600, 1000))
+    }
+
+    @Test
+    fun `a longer text under a reader who stayed stores nothing, under one who read on it does`() {
+        val stayed = ReadingPlace(0.3f)
+        stayed.found(0.3f)
+        stayed.progress(300, 1000)
+        stayed.pageChanges(byResize = false)
+        stayed.found(0.1f)
+        assertNull(stayed.toStore(300, 3000))
+        val readOn = ReadingPlace(0.3f)
+        readOn.found(0.3f)
+        readOn.progress(900, 1000)
+        readOn.pageChanges(byResize = false)
+        readOn.found(0.45f)
+        assertEquals(0.45f, readOn.toStore(900, 2000))
+    }
 }

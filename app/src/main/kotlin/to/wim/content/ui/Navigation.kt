@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import to.wim.content.R
+import to.wim.content.ui.feeds.FeedEdit
 import to.wim.content.ui.feeds.TopicEditActions
 import to.wim.content.data.ArticleReport
 import to.wim.content.sync.AccountState
@@ -313,12 +314,11 @@ fun RssReaderNavigation(
     /** A feed's new name and topic, from its dialog in Manage topics or on a topic's page. */
     fun editFeed(
         feed: Feed,
-        title: String,
-        topicId: String?,
+        edit: FeedEdit,
     ) {
         app.appScope.launch {
-            if (title.trim() != feed.title) repository.renameFeed(feed.url, title)
-            if (topicId != feed.folderId) repository.moveFeed(feed.url, topicId)
+            if (edit.renamed) repository.renameFeed(feed.url, edit.title)
+            if (edit.moved) repository.moveFeed(feed.url, edit.topicId)
         }
     }
 
@@ -838,7 +838,7 @@ fun RssReaderNavigation(
             onNewsletterUnreadChange = ::setNewsletterUnread,
             onShowImagesChange = { enabled -> app.appScope.launch { app.settings.setShowImages(enabled) } },
             onMarkReadOnScrollChange = { enabled -> app.appScope.launch { app.settings.setMarkReadOnScroll(enabled) } },
-            onHiddenWordsChange = { text -> app.appScope.launch { app.settings.setHiddenWords(text) } },
+            onHiddenWordsChange = { opened, edited -> app.appScope.launch { app.settings.changeHiddenWords(opened, edited) } },
             onListViewChange = { view -> app.appScope.launch { app.settings.setListView(view) } },
             onThemeModeChange = { mode -> app.appScope.launch { app.settings.setThemeMode(mode) } },
             onDynamicColorChange = { enabled -> app.appScope.launch { app.settings.setDynamicColor(enabled) } },
@@ -1575,7 +1575,7 @@ fun RssReaderNavigation(
                             addIntoTopic = ""
                             addDialogOpen = true
                         },
-                        onEditFeed = { feed, title, topicId -> editFeed(feed, title, topicId) },
+                        onEditFeed = { feed, edit -> editFeed(feed, edit) },
                         onRemoveFeed = { feed -> app.appScope.launch { repository.removeFeed(feed.url) } },
                         onReorderFeeds = { topicId, urls -> app.appScope.launch { repository.reorderFeedsIn(topicId, urls) } },
                         onMoveFeed = { feed, topicId, urls -> app.appScope.launch { repository.moveFeedInto(feed.url, topicId, urls) } },

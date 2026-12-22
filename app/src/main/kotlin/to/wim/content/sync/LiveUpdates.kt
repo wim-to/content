@@ -77,6 +77,15 @@ class LiveUpdates(
                         versionOf(text)?.let(onVersion)
                     }
 
+                    /** The server closes: only once this side does too is it closed, and [onClosed] called. */
+                    override fun onClosing(
+                        webSocket: WebSocket,
+                        code: Int,
+                        reason: String,
+                    ) {
+                        webSocket.close(1000, null)
+                    }
+
                     override fun onClosed(
                         webSocket: WebSocket,
                         code: Int,

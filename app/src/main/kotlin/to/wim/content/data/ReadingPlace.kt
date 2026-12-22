@@ -1,5 +1,7 @@
 package to.wim.content.data
 
+import kotlin.math.abs
+
 /**
  * The reader's place in one open article (0 to 1), from opening it until leaving it. Scroll positions
  * only count once the place has been [found] on the page as it now is; until then the last known one does.
@@ -15,6 +17,9 @@ class ReadingPlace(
     private var opened = false
     private var resized = false
 
+    /** The progress it opened at, or was last stored: staying there stores nothing. */
+    private var known: Float? = null
+
     var found = false
         private set
 
@@ -26,6 +31,23 @@ class ReadingPlace(
         if (found) ReadingPosition.of(scroll, max)?.let { last = it }
         return last
     }
+
+    /**
+     * The progress to store when the article is left, or null to leave what is stored: only when the
+     * reader moved since it opened or was last stored. An article left open here and read further on
+     * another device would else go back to where it was here.
+     */
+    fun toStore(
+        scroll: Int,
+        max: Int,
+    ): Float? {
+        val now = progress(scroll, max) ?: return null
+        if (!moved(now)) return null
+        known = now
+        return now
+    }
+
+    private fun moved(now: Float): Boolean = known.let { it == null || abs(now - it) >= ReadingPosition.CHANGED }
 
     /** The page gets another height: [progress] was asked just before. [byResize]: the same text at another width. */
     fun pageChanges(byResize: Boolean) {
@@ -48,7 +70,16 @@ class ReadingPlace(
         }
     }
 
-    fun found() {
+    /** The place is found: the page is scrolled to [position]. [byHand]: the reader scrolled there meanwhile. */
+    fun found(
+        position: Float? = null,
+        byHand: Boolean = false,
+    ) {
+        when {
+            !opened -> known = if (byHand) start else position
+            // Another version of the text, at another height, with the reader still where it opened.
+            !resized && !byHand && last.let { it == null || !moved(it) } -> known = position ?: known
+        }
         found = true
         opened = true
         resized = false

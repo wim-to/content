@@ -320,7 +320,7 @@ export function recentTags(items: Item[]): string[] {
 export function renameTag(lib: Library, from: string, to: string): Library {
   const clean = to.trim();
   if (!clean) return lib;
-  const same = (t: string) => t.toLowerCase() === from.toLowerCase();
+  const same = (t: string) => t.trim().toLowerCase() === from.trim().toLowerCase();
   return { ...lib, items: lib.items.map((i) => (i.tags.some(same) ? { ...i, tags: cleanTags(i.tags.map((t) => (same(t) ? clean : t))) } : i)) };
 }
 

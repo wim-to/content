@@ -16,16 +16,8 @@ object Opml {
 
     /** Every feed in the file, folders included. Empty when the file isn't OPML. */
     fun parse(bytes: ByteArray): List<Entry> {
-        val root =
-            try {
-                xmlDocumentBuilder()
-                    .parse(ByteArrayInputStream(bytes))
-                    .documentElement
-            } catch (_: SAXException) {
-                return emptyList()
-            } catch (_: IOException) {
-                return emptyList()
-            }
+        // A character XML has no place for in one name makes the whole file unreadable: then without them.
+        val root = root(bytes) ?: root(bytes.filterNot { it in 0..31 && it.toInt() !in XML_CONTROLS }.toByteArray()) ?: return emptyList()
         if (!root.nodeName.equals("opml", ignoreCase = true)) return emptyList()
         val outlines = root.getElementsByTagNameNS("*", "outline")
         return (0 until outlines.length)
@@ -42,6 +34,21 @@ object Opml {
                 Entry(url, title, folder)
             }.distinctBy { it.url }
     }
+
+    private fun root(bytes: ByteArray): Element? =
+        try {
+            xmlDocumentBuilder().parse(ByteArrayInputStream(bytes)).documentElement
+        } catch (_: SAXException) {
+            null
+        } catch (_: IOException) {
+            null
+        }
+
+    /** The control characters XML does have: tab, new line and return. */
+    private val XML_CONTROLS = setOf(9, 10, 13)
+
+    /** Everything XML has no place for, which a feed's name can hold. */
+    private val NOT_XML = Regex("[^\\t\\n\\r\\x{20}-\\x{D7FF}\\x{E000}-\\x{FFFD}\\x{10000}-\\x{10FFFF}]")
 
     fun write(
         title: String,
@@ -60,7 +67,7 @@ object Opml {
                 append("    </outline>\n")
             }
             append("  </body>\n</opml>\n")
-        }
+        }.replace(NOT_XML, "")
 
     private fun StringBuilder.appendFeed(
         entry: Entry,

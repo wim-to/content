@@ -500,9 +500,13 @@ function senderFacts(sender: NewsletterSender): string {
 /** One sender's page: facts on it with Open newest, its name, and Unsubscribe. */
 function SenderDialog({ sender, givenName, onClose }: { sender: NewsletterSender; givenName: string | null; onClose: () => void }) {
   const [name, setName] = useState(givenName ?? "");
+  // What it opened with or saved last: another device may have given it another name since, which stays.
+  const [before, setBefore] = useState(name);
   const newestKey = sender.newestKey;
   const save = () => {
-    if (name.trim() !== (givenName ?? "")) app.editSenders((rules) => renamedSender(rules, sender.key, name));
+    if (name.trim() === before) return;
+    app.editSenders((rules) => renamedSender(rules, sender.key, name));
+    setBefore(name.trim());
   };
   const close = (open: boolean) => {
     if (open) return;
@@ -642,6 +646,8 @@ export function FolderDialog({
   const { library } = useApp();
   const [title, setTitle] = useState(folder && folder !== "new" ? folder.title : "");
   const [icon, setIcon] = useState(folder && folder !== "new" ? folder.icon : "folder");
+  // Only what is changed here is saved: another device may have changed the other meanwhile.
+  const [before] = useState({ title, icon });
   const [query, setQuery] = useState("");
   const [confirming, setConfirming] = useState(false);
   if (!folder) return null;
@@ -652,8 +658,9 @@ export function FolderDialog({
     if (!canSave) return;
     if (folder === "new") onCreated?.(app.addFolder(title, icon));
     else {
-      app.updateFolder(folder.id, title, icon);
-      onRenamed?.(folder.title, title);
+      const renamed = title.trim() !== before.title.trim();
+      app.updateFolder(folder.id, renamed ? title : null, icon !== before.icon ? icon : null);
+      if (renamed) onRenamed?.(folder.title, title);
     }
     onClose();
   };

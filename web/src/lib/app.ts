@@ -738,14 +738,20 @@ class AppStore {
       const gone = afterSync ? orphans(this.state.library, hashes, list, Date.now()) : [];
       for (const a of gone) await client.deleteNewsletter(a.code);
       const missing = missingTags(folders, hashes, list);
-      for (const id of missing) await client.createNewsletter(id);
+      let all = true;
+      try {
+        for (const id of missing) await client.createNewsletter(id);
+      } catch {
+        // More tags than an account can have addresses, or too many at once: the others still work.
+        all = false;
+      }
       if (gone.length > 0 || missing.length > 0) list = await client.newsletters();
       const before = this.state.library;
       // The tags as they are now (one may have come meanwhile): their hashes too.
       const now = await tagHashes(this.state.library.folders);
       this.updateLibrary((lib) => reconcile(lib, now, list, t("newsletters")));
-      if (afterSync) this.newsletterTags = tags;
-      this.newsletterFailed = null;
+      if (afterSync && all) this.newsletterTags = tags;
+      this.newsletterFailed = all ? null : { tags, at: Date.now() };
       if (this.state.library.feeds.some((f) => !before.feeds.some((b) => b.url === f.url))) void this.refresh(false);
       return list;
     } catch {
@@ -761,8 +767,8 @@ class AppStore {
     this.updateLibrary((lib) => addTopic(lib, id, title, icon));
     return id;
   };
-  /** Renames a topic on its feeds and saved articles; another topic's name changes nothing. */
-  updateFolder = (id: string, title: string, icon: string) => this.updateLibrary((lib) => renameTopic(lib, id, title, icon));
+  /** Renames a topic (null: keeps its name, or its icon) on its feeds and saved articles; another topic's name changes nothing. */
+  updateFolder = (id: string, title: string | null, icon: string | null) => this.updateLibrary((lib) => renameTopic(lib, id, title, icon));
   /** Its feeds and saved articles stay, without the topic; its newsletter feed goes with it, and so does its address. */
   removeFolder = (id: string) => {
     const codes = this.state.library.feeds.filter((f) => f.folderId === id).flatMap((f) => codeOfFeed(f.url) ?? []);
@@ -1309,6 +1315,8 @@ class AppStore {
         return false;
       }
     }
+    // As when signing out: else they look on after signing in again, while the new account knows nothing of this browser.
+    void turnOffNotifications(null);
     await this.forgetAccount();
     return true;
   }

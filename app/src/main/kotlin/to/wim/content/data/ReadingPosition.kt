@@ -9,6 +9,9 @@ object ReadingPosition {
     /** Past this an article counts as (nearly) finished. */
     const val FINISHED = 0.98f
 
+    /** Another place in the article only from this much on, as on the web. */
+    const val CHANGED = 0.01f
+
     /** Where the reader is: 0 at the top, 1 at the bottom; null when the page doesn't scroll. */
     fun of(
         scroll: Int,

@@ -200,6 +200,9 @@ fun List<Item>.recentTags(): List<String> {
     return latest.entries.sortedWith(compareByDescending<Map.Entry<String, Pair<String, Long>>> { it.value.second }.thenBy { it.key }).map { it.value.first }
 }
 
+/** The same tag, whatever the case; a name can be stored with spaces around it. */
+private fun String.isTag(name: String): Boolean = trim().equals(name.trim(), ignoreCase = true)
+
 /** Renames a tag on every item; renaming to the name of another tag joins the two. */
 fun Library.renameTag(
     from: String,
@@ -210,10 +213,10 @@ fun Library.renameTag(
     return copy(
         items =
             items.map { item ->
-                if (item.tags.none { it.equals(from, ignoreCase = true) }) {
+                if (item.tags.none { it.isTag(from) }) {
                     item
                 } else {
-                    item.copy(tags = cleanTags(item.tags.map { if (it.equals(from, ignoreCase = true)) clean else it }))
+                    item.copy(tags = cleanTags(item.tags.map { if (it.isTag(from)) clean else it }))
                 }
             },
     )
@@ -226,8 +229,8 @@ internal fun cleanTags(tags: List<String>): List<String> = tags.map(String::trim
 
 /** Takes a tag off every item; an item with nothing left on it goes. */
 fun Library.removeTag(name: String): Library =
-    items.filter { item -> item.tags.any { it.equals(name, ignoreCase = true) } }.fold(this) { lib, item ->
-        lib.putItem(item.copy(tags = item.tags.filterNot { it.equals(name, ignoreCase = true) }))
+    items.filter { item -> item.tags.any { it.isTag(name) } }.fold(this) { lib, item ->
+        lib.putItem(item.copy(tags = item.tags.filterNot { it.isTag(name) }))
     }
 
 /** How many items have each tag, by tag (as [itemTags] names them). */

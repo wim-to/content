@@ -477,8 +477,8 @@ class LibraryRepository(
 
     suspend fun updateFolder(
         id: String,
-        title: String,
-        icon: String,
+        title: String?,
+        icon: String?,
     ) {
         // Its saved articles follow; renaming it to another topic's name joins the two.
         edit { it.renameTopic(id, title, icon) }

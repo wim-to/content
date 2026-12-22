@@ -241,3 +241,23 @@ describe("syncing highlights with a service (#164)", () => {
     expect(service.have.size).toBe(2);
   });
 });
+
+describe("the same passage highlighted here and at the service before they met", () => {
+  it("keeps the notes of both", async () => {
+    const service = new Fake();
+    service.have.set("r", { remoteId: "r", text: "One", note: "there", position: 0 });
+    const synced = await service.sync([h("a", "One", "here")], {}, 0, true);
+    expect(synced.highlights).toHaveLength(1);
+    expect(synced.highlights[0].note).toContain("here");
+    expect(synced.highlights[0].note).toContain("there");
+    expect([...service.have.values()].map((r) => r.note)).toEqual([synced.highlights[0].note]);
+  });
+
+  it("links the one at the same place first, when the words are marked in several", async () => {
+    const service = new Fake();
+    service.have.set("r2", { remoteId: "r2", text: "One", note: "second", position: 1 });
+    service.have.set("r1", { remoteId: "r1", text: "One", note: "first", position: 0 });
+    const synced = await service.sync([h("a", "One"), { ...h("b", "One"), occurrence: 1 }], {}, 0, true);
+    expect(synced.highlights.map((x) => x.note)).toEqual(["first", "second"]);
+  });
+});

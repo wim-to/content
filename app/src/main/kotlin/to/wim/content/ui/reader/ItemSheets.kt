@@ -131,7 +131,7 @@ fun SaveSheet(
             TopicEditActions(
                 onNew = actions.onNew,
                 onEdit = { topic, name, icon ->
-                    choice = SaveChoices.withTopicRenamed(choice, topic.title, name)
+                    if (name != null) choice = SaveChoices.withTopicRenamed(choice, topic.title, name)
                     actions.onEdit(topic, name, icon)
                 },
                 onRemove = { topic ->

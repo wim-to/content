@@ -83,7 +83,7 @@ describe("newsletter addresses (newsletterAddresses.ts), as on Android", () => {
   it("asks once for every tag's and No tag's address", async () => {
     const hashes = await tagHashes([tech, news]);
     const made = [await address("aaaaaaaaaaaa", "1")];
-    expect(missingTags([tech, news], hashes, made)).toEqual(["topic:news", null]);
+    expect(missingTags([tech, news], hashes, made)).toEqual([null, "topic:news"]);
     expect(missingTags([tech], hashes, [...made, await address("bbbbbbbbbbbb", null)])).toEqual([]);
     expect(forTag(made, hashes, "1")?.code).toBe("aaaaaaaaaaaa");
     expect(forTag(made, hashes, null)).toBeUndefined();

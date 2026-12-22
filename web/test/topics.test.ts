@@ -70,6 +70,9 @@ describe("topics", () => {
     expect(feed(renamed, "https://a/feed").tags).toEqual(["Technology"]);
     expect(item(renamed, "x.example/1").tags).toEqual(["Technology", "Recipes"]);
     expect(renameTopic(library, "f1", " ", "memory")).toBe(library);
+    // Only the name, or only the icon: the other stays as it is.
+    expect(renameTopic(renamed, "f1", null, "star").folders.find((f) => f.id === "f1")).toMatchObject({ title: "Technology", icon: "star" });
+    expect(renameTopic(renamed, "f1", "Tech", null).folders.find((f) => f.id === "f1")).toMatchObject({ title: "Tech", icon: "memory" });
   });
 
   it("won't give a tag another tag's name, so tags are never merged", () => {

@@ -621,7 +621,7 @@ private fun HighlightDialogs(
             HighlightSheet(
                 highlight = open,
                 anchor = anchors[open.id],
-                onSave = { note -> if (note.trim() != open.note) highlights.onNote(open.id, note) },
+                onSave = { note, before -> if (note.trim() != before) highlights.onNote(open.id, note) },
                 onRemove = { highlights.onRemove(open.id) },
                 onDismiss = { onOpenIdChange(null) },
             )
@@ -633,7 +633,7 @@ private fun HighlightDialogs(
         HighlightSheet(
             highlight = draft,
             anchor = null,
-            onSave = { note -> highlights.onAdd(draft.copy(note = note.trim())) },
+            onSave = { note, _ -> highlights.onAdd(draft.copy(note = note.trim())) },
             onRemove = null,
             onDismiss = { onDraftChange(null) },
         )
@@ -673,6 +673,7 @@ private fun ReadingProgress(
     // text has loaded, and leaving it before the position is found would store the top as the progress.
     val place = remember { ReadingPlace(start, cameBack = scrollState.value > 0) }
     fun position(): Float? = place.progress(scrollState.value, scrollState.maxValue)
+    fun toStore(): Float? = place.toStore(scrollState.value, scrollState.maxValue)
     // Rotated or folded: the same text has another height, so the place is found again from the part read.
     // Noted while composing, when the scroll position still belongs to the page as it was.
     val width = LocalConfiguration.current.screenWidthDp
@@ -690,8 +691,8 @@ private fun ReadingProgress(
         val max = snapshotFlow { scrollState.maxValue }.debounce(ReadingPosition.SETTLE_MS).first { it > 0 }
         watch.cancel()
         if (!byHand) place.scrollTo(max)?.let { scrollState.scrollTo(it) }
-        place.found()
+        place.found(ReadingPosition.of(scrollState.value, scrollState.maxValue), byHand)
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { position()?.let(report) }
-    DisposableEffect(Unit) { onDispose { position()?.let(report) } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { toStore()?.let(report) }
+    DisposableEffect(Unit) { onDispose { toStore()?.let(report) } }
 }

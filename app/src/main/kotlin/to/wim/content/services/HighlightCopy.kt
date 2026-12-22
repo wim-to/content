@@ -6,6 +6,7 @@ import to.wim.content.data.changeItem
 import to.wim.content.data.item
 import to.wim.content.sync.Json
 import to.wim.content.sync.SyncException
+import to.wim.content.sync.SyncRows
 import kotlin.math.abs
 
 /**
@@ -215,14 +216,21 @@ object HighlightCopy {
                 }
             }
         val linked = out.values.mapNotNullTo(HashSet()) { it.remoteId }
-        for (r in remote) {
+
+        fun unlinked(
+            r: RemoteHighlight,
+            samePlace: Boolean,
+        ) = result.indexOfFirst { h -> out[h.id]?.remoteId == null && Anchors.fold(h.quote) == Anchors.fold(r.text) && (!samePlace || h.occurrence == r.position) }
+        // The ones at exactly the same place first: the same words can be marked in several places.
+        val (exact, others) = remote.partition { unlinked(it, samePlace = true) >= 0 }
+        for (r in exact + others) {
             if (r.remoteId in linked || r.text.isBlank()) continue
             val text = Anchors.fold(r.text)
-            val index = result.indexOfFirst { h -> out[h.id]?.remoteId == null && Anchors.fold(h.quote) == text }
+            val index = unlinked(r, samePlace = true).takeIf { it >= 0 } ?: unlinked(r, samePlace = false)
             if (index >= 0) {
-                // The same passage: the same highlight; a note only there comes in.
+                // The same passage: the same highlight, with the notes of both.
                 val h = result[index]
-                val note = h.note.ifBlank { r.note.trim() }
+                val note = SyncRows.bothNotes(h.note, r.note.trim())
                 result[index] = h.copy(note = note)
                 out[h.id] = HighlightLink(r.remoteId, r.note.trim())
             } else if (result.none { h -> out[h.id]?.remoteId != null && Anchors.fold(h.quote) == text && h.occurrence == r.position }) {

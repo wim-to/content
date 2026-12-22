@@ -131,4 +131,11 @@ class ArticleFilterTest {
         assertEquals(0, preview.count)
         assertTrue(preview.newest.isEmpty())
     }
+
+    @Test
+    fun `saving keeps what another device added or removed while the dialog was open`() {
+        assertEquals(listOf("b", "d", "c"), ArticleFilter.merged(listOf("a", "b"), listOf("b", "c"), listOf("a", "b", "d")))
+        assertEquals(listOf("a"), ArticleFilter.merged(listOf("a", "b"), listOf("a", "b"), listOf("a")))
+        assertEquals(listOf("a"), ArticleFilter.merged(emptyList(), listOf("a"), listOf("a")))
+    }
 }

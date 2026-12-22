@@ -57,11 +57,13 @@ class ReaderHighlights(
 fun HighlightSheet(
     highlight: Highlight,
     anchor: Anchor?,
-    onSave: (note: String) -> Unit,
+    /** [before] is the note the sheet opened with: the highlight's own may have changed on another device since. */
+    onSave: (note: String, before: String) -> Unit,
     onRemove: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
-    var note by rememberSaveable(highlight.id) { mutableStateOf(highlight.note) }
+    val before by rememberSaveable(highlight.id) { mutableStateOf(highlight.note) }
+    var note by rememberSaveable(highlight.id) { mutableStateOf(before) }
     // ContentSheet, as every sheet with a field: a swipe or a tap beside it while typing closes the
     // keyboard, not the sheet. Opened from the highlights' list it is a page of it, with a back arrow.
     ContentSheet(onDismiss = onDismiss) {
@@ -97,7 +99,7 @@ fun HighlightSheet(
             ) {
                 Button(onClick = {
                     close {
-                        onSave(note)
+                        onSave(note, before)
                         onDismiss()
                     }
                 }) { Text(stringResource(R.string.action_save)) }

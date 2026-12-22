@@ -1,7 +1,7 @@
 import { EyeOff, Plus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { app, useApp } from "@/lib/app";
-import { entriesText, hiddenPreview, hiddenWords, withEntry, withoutEntry } from "@/lib/articleFilter";
+import { entriesText, hiddenPreview, hiddenWords, mergedEntries, withEntry, withoutEntry } from "@/lib/articleFilter";
 import { plural, t } from "@/lib/i18n";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
@@ -29,7 +29,8 @@ export function HiddenWordsRow() {
 
 function HiddenWordsDialog({ initial, onClose }: { initial: string; onClose: () => void }) {
   const { library } = useApp();
-  const [entries, setEntries] = useState(() => hiddenWords(initial));
+  const [opened] = useState(() => hiddenWords(initial));
+  const [entries, setEntries] = useState(opened);
   const [typed, setTyped] = useState("");
   // What Save stores: the chips, and what is still in the field.
   const words = useMemo(() => withEntry(entries, typed), [entries, typed]);
@@ -54,7 +55,7 @@ function HiddenWordsDialog({ initial, onClose }: { initial: string; onClose: () 
           </Button>
           <Button
             onClick={() => {
-              app.updateSettings({ hiddenWords: entriesText(words) });
+              app.updateSettings({ hiddenWords: entriesText(mergedEntries(opened, words, hiddenWords(app.get().settings.hiddenWords))) });
               onClose();
             }}
           >
