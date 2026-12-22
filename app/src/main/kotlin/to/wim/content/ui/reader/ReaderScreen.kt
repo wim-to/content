@@ -95,6 +95,7 @@ import to.wim.content.feed.EmailCleanup
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.snapshots.Snapshot
+import to.wim.content.data.ReadingPlace
 import to.wim.content.data.ReadingPosition
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
@@ -670,21 +671,26 @@ private fun ReadingProgress(
     val report by rememberUpdatedState(onProgress)
     // Not kept when Android closes the screen and brings it back: the page is then short again until its
     // text has loaded, and leaving it before the position is found would store the top as the progress.
-    var restored by remember { mutableStateOf(false) }
-    fun position(): Float? = if (restored) ReadingPosition.of(scrollState.value, scrollState.maxValue) else null
+    val place = remember { ReadingPlace(start, cameBack = scrollState.value > 0) }
+    fun position(): Float? = place.progress(scrollState.value, scrollState.maxValue)
     // Rotated or folded: the same text has another height, so the place is found again from the part read.
+    // Noted while composing, when the scroll position still belongs to the page as it was.
     val width = LocalConfiguration.current.screenWidthDp
-    val from = remember(width) { Snapshot.withoutReadObservation { position() } } ?: start
+    val shown = remember { arrayOf(width to ready) }
+    if (shown[0] != width to ready) {
+        Snapshot.withoutReadObservation { position() }
+        place.pageChanges(byResize = width != shown[0].first)
+        shown[0] = width to ready
+    }
     LaunchedEffect(ready, width) {
-        restored = false
         if (!ready) return@LaunchedEffect
         // Scrolled by hand meanwhile: that is where the reader is.
         var byHand = false
         val watch = launch { byHand = snapshotFlow { scrollState.isScrollInProgress }.first { it } }
         val max = snapshotFlow { scrollState.maxValue }.debounce(ReadingPosition.SETTLE_MS).first { it > 0 }
         watch.cancel()
-        if (!byHand) ReadingPosition.scrollFor(from, max)?.let { scrollState.scrollTo(it) }
-        restored = true
+        if (!byHand) place.scrollTo(max)?.let { scrollState.scrollTo(it) }
+        place.found()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { position()?.let(report) }
     DisposableEffect(Unit) { onDispose { position()?.let(report) } }

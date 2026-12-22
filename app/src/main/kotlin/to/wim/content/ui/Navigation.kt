@@ -23,6 +23,8 @@ import to.wim.content.data.Inbox
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.SnackbarDuration
@@ -884,7 +886,9 @@ fun RssReaderNavigation(
     CompositionLocalProvider(LocalMessageArea provides messageArea, LocalNewsletterSenders provides senders) {
         AnimatedContent(
             targetState = backStack.size to backStack.last(),
-            modifier = Modifier.closesMessageOnTap(messageArea) { messages.cancel() },
+            // Behind screens that fade into each other. The window's own color stays as the app was opened,
+            // while the theme can change to dark in the meantime.
+            modifier = Modifier.background(MaterialTheme.colorScheme.background).closesMessageOnTap(messageArea) { messages.cancel() },
             transitionSpec = { Motion.sharedAxisX(forward = targetState.first > initialState.first, offsetPx = axisOffset) },
             contentKey = { it.second },
             label = "screen",

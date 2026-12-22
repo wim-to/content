@@ -6,6 +6,9 @@ package to.wim.content.data
  * unit tested.
  */
 object ReadingPosition {
+    /** Past this an article counts as (nearly) finished. */
+    const val FINISHED = 0.98f
+
     /** Where the reader is: 0 at the top, 1 at the bottom; null when the page doesn't scroll. */
     fun of(
         scroll: Int,
@@ -16,7 +19,7 @@ object ReadingPosition {
     fun scrollFor(
         progress: Float,
         max: Int,
-    ): Int? = if (max <= 0 || progress < 0.02f || progress > 0.98f) null else Math.round(max * progress)
+    ): Int? = if (max <= 0 || progress < 0.02f || progress > FINISHED) null else Math.round(max * progress)
 
     /**
      * How long the page's height must stay the same before scrolling back (#270): pictures and the

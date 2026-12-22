@@ -28,6 +28,7 @@ object FeedDiscovery {
         val parts = address.matchEntire(text) ?: return null
         val (user, name, port, rest) = parts.destructured
         // A domain in another script goes as browsers send it (bücher.example is xn--bcher-kva.example).
+        if (name.any { it in MAPPED_AWAY }) return null
         val host = runCatching { IDN.toASCII(name, IDN.ALLOW_UNASSIGNED) }.getOrNull()?.takeIf { hostName.matches(it) } ?: return null
         if (!host.contains('.') && host != "localhost") return null
         val uri = "https://$user$host$port${escape(rest)}"
@@ -36,21 +37,29 @@ object FeedDiscovery {
 
     private val address = Regex("""https://([^/?#@\\\s]*@)?([^/?#@:\\\s]+)(:\d{1,5})?([/?#].*)?""")
 
+    /**
+     * Java's older rules turn these into another name ("ß" into "ss"), which can be someone else's
+     * site; a browser keeps them. Such a name can be added in its xn-- form.
+     */
+    private const val MAPPED_AWAY = "\u00DF\u1E9E\u03C2\u200C\u200D"
+
     /** Underscores aren't allowed in host names, but some sites have them, and browsers open those. */
     private val hostName = Regex("""[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*\.?""")
 
-    /** Characters an address can't hold, as browsers send them: "é" and "|" become %C3%A9 and %7C; what is encoded stays. */
+    /** Characters an address can't hold, as browsers send them: "é" and "|" become %C3%A9 and %7C; what is encoded stays, and so do [ and ] after the "?". */
     internal fun escape(text: String): String =
         buildString {
             var i = 0
             var fragment = false
+            var query = false
             while (i < text.length) {
                 val code = text.codePointAt(i)
                 val size = Character.charCount(code)
                 val c = text[i]
                 val encoded = c == '%' && i + 2 < text.length && text[i + 1].isHexDigit() && text[i + 2].isHexDigit()
-                if (encoded || (size == 1 && (c.isAsciiLetterOrDigit() || c in ALLOWED || (c == '#' && !fragment)))) {
+                if (encoded || (size == 1 && (c.isAsciiLetterOrDigit() || c in ALLOWED || (query && c in "[]") || (c == '#' && !fragment)))) {
                     if (c == '#') fragment = true
+                    if (c == '?') query = true
                     append(c)
                 } else {
                     for (byte in text.substring(i, i + size).toByteArray()) append("%%%02X".format(java.util.Locale.ROOT, byte.toInt() and 0xFF))

@@ -64,7 +64,7 @@ class FeedDiscoveryTest {
     fun `addresses browsers open work here too`() {
         assertEquals("https://xn--bcher-kva.example/feed", FeedDiscovery.normalizeUrl("bücher.example/feed"))
         assertEquals("https://my_blog.example.com/rss", FeedDiscovery.normalizeUrl("my_blog.example.com/rss"))
-        assertEquals("https://example.com/caf%C3%A9?q=a%7Cb&c=[1]".replace("[", "%5B").replace("]", "%5D"), FeedDiscovery.normalizeUrl("https://example.com/café?q=a|b&c=[1]"))
+        assertEquals("https://example.com/caf%C3%A9?q=a%7Cb&c=[1]", FeedDiscovery.normalizeUrl("https://example.com/café?q=a|b&c=[1]"))
         // What is encoded stays; a loose % becomes one.
         assertEquals("https://example.com/%C3%A9/100%25", FeedDiscovery.normalizeUrl("https://example.com/%C3%A9/100%"))
         assertEquals("https://me:pw@example.com:8443/feed#a%23b", FeedDiscovery.normalizeUrl("https://me:pw@example.com:8443/feed#a#b"))
@@ -76,6 +76,8 @@ class FeedDiscoveryTest {
         assertNull(FeedDiscovery.normalizeUrl("https://example.com\\@evil.example/"))
         assertNull(FeedDiscovery.normalizeUrl("https://exa mple.com/"))
         assertNull(FeedDiscovery.normalizeUrl("https://[::1]/feed"))
+        // Java would make this strasse.example, another site than the browser opens.
+        assertNull(FeedDiscovery.normalizeUrl("https://stra\u00DFe.example/feed"))
         assertNull(FeedDiscovery.normalizeUrl("https:///feed"))
     }
 
