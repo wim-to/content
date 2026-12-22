@@ -59,15 +59,16 @@ small storage: the device keys, one sync document and the item rows (`docs/sync.
 | `GET /account/texts?key=…` | The stored text of a saved item (`{"html"}`), or `404` when none is stored |
 | `POST /account/texts` | `{"key", "html"}` (HTML up to 1 MB): stored when the item has no text yet (`201`); one already stored wins and comes back (`200`). With `"replace": true` (a device that loaded the article with a site's sign-in, #467, #468) it replaces the stored text when it has clearly more text (`isFuller`: a fifth more and 200 characters) (`201`) |
 | `POST /account/items` | `{"rows": [{"key", "baseVersion", "data"}]}` (at most 500): each row is saved when its stored version is still `baseVersion` (0 for new), all with one new items version; the others come back in `conflicts` with what is stored now: `{"version", "saved": [{"key", "version"}], "conflicts": [...], "refused": [key, ...]}`; `refused` names rows that are too large (key over 2,048 characters, data over 64 KB), which are not saved |
-| `GET /account/live?key=…` | A WebSocket that sends `{"version": n, "items": m}` whenever a device saves (and once right after connecting) |
+| `GET /account/live?key=…` | A WebSocket that sends `{"version": n, "items": m}` whenever a device saves (and once right after connecting), with `"inbox": true` when something was shared with the account. Closed with code 4401 when the device is signed out |
 | `POST /account/share/check` | `{"email"}`: `{"exists"}`, whether that address has a Content account (#167) |
-| `POST /account/share` | `{"to", "from": {"email", "name"}, "items": [...], "message"?}`: into that account's inbox (your own too: every device of it is notified); one article at a time since #251 (no more tags); the apps send no `message` since #246; `404` without an account there, `403` when `from` isn't this account's address |
+| `POST /account/share` | `{"to", "from": {"email", "name"}, "items": [...], "message"?}`: into that account's inbox (your own too: every device of it is notified); one article at a time since #251 (no more tags); the apps send no `message` since #246; `429` when that inbox is full (4 MB; from one sender 50 articles or 1 MB), `404` without an account there, `403` when `from` isn't this account's address |
 | `GET /account/inbox` | What others shared with this account: `{"messages": [...]}` |
 | `POST /account/inbox/done` | `{"ids"}`: taken in, so they leave the inbox |
 | `GET /account/push/key` | `{"publicKey"}`: the VAPID public key for Web Push (#235), or `404` when notifications aren't set up |
 | `PUT /account/push` | `{"kind": "web", "endpoint"}` (a browser) or `{"kind": "fcm", "token"}` (the Android app's Firebase token): where this device gets a notification when something is shared with the account (one per device, encrypted, forgotten on sign-out); `DELETE` takes it back. Sharing then pokes every device's address with an empty, VAPID-signed Web Push message and forgets addresses the push service says are gone |
 | `POST /account/profile` | `{"email"}`: `{"name"}`, the name on that address's Gravatar profile, or `""` (#234). The feed loader asks Gravatar (`api.gravatar.com/v3/profiles/<SHA-256 of the address>`); sharing also fills in the sender's name this way when the device sent none |
 | `POST /account/signout` | Forgets this device's key |
+| `POST /account/signout-others` | Forgets every other device's key (Settings › Account › Sign out other devices), with their push addresses and live connections |
 | `DELETE /account` | Deletes the document and every device key |
 
 All calls send the key as `Authorization: Bearer <key>` (the WebSocket, which a browser can't give

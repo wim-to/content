@@ -835,6 +835,12 @@ fun RssReaderNavigation(
                 }
             },
             onSignOut = { app.appScope.launch { app.sync.signOut() } },
+            onSignOutOthers = {
+                app.appScope.launch {
+                    val done = app.sync.signOutOtherDevices()
+                    showMessage(resources.getString(if (done) R.string.account_others_signed_out else R.string.sync_failed_offline))
+                }
+            },
             onRemoveSiteSignIn = { site ->
                 siteSignIns.firstOrNull { it.site == site }?.let { SiteCookieJar.forget(it.site, it.cookie) }
                 app.appScope.launch { app.siteSignIns.remove(site) }

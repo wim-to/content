@@ -62,7 +62,7 @@ import to.wim.content.ui.theme.SettingsSection
  * The Content account (#166, docs/account.md): sign in with an emailed link; it syncs feeds, read
  * articles, Saved and settings. Instapaper is only a connected service (#215). Signed in: who (the email
  * address with its Gravatar picture and name, #234), how sync is doing, Sync now, Add email address (an account
- * opened with Instapaper), Sign out and Delete synced data. Shown once the stored sign-in is known.
+ * opened with Instapaper), Sign out, Sign out other devices and Delete synced data. Shown once the stored sign-in is known.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -79,11 +79,13 @@ fun AccountSection(
     onSendLink: (email: String, result: (Boolean) -> Unit) -> Unit,
     onSyncNow: () -> Unit,
     onSignOut: () -> Unit,
+    onSignOutOthers: () -> Unit,
     onDeleteData: () -> Unit,
     showImages: Boolean = true,
 ) {
     if (state is AccountState.Loading) return
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var confirmOthers by rememberSaveable { mutableStateOf(false) }
     Column {
     // Signed out, the first row already says "Content account".
     SettingsSection(title = if (state is AccountState.SignedIn) stringResource(R.string.account_title) else null) {
@@ -141,6 +143,9 @@ fun AccountSection(
                     FilledTonalButton(onClick = onSyncNow, enabled = status !is SyncStatus.Syncing) { Text(stringResource(R.string.sync_now)) }
                 }
                 TextButton(onClick = onSignOut) { Text(stringResource(R.string.account_sign_out)) }
+                if (!signedOutThere) {
+                    TextButton(onClick = { confirmOthers = true }) { Text(stringResource(R.string.account_sign_out_others)) }
+                }
                 TextButton(
                     onClick = { confirmDelete = true },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -163,6 +168,22 @@ fun AccountSection(
     } else if (state.session.email == null) {
         SettingsExplanation(R.string.account_add_email_summary)
     }
+    }
+    if (confirmOthers) {
+        AlertDialog(
+            onDismissRequest = { confirmOthers = false },
+            title = { Text(stringResource(R.string.account_sign_out_others)) },
+            text = { Text(stringResource(R.string.account_sign_out_others_confirm)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmOthers = false
+                        onSignOutOthers()
+                    },
+                ) { Text(stringResource(R.string.account_sign_out)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmOthers = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
     }
     if (confirmDelete) {
         AlertDialog(

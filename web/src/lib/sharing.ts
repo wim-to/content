@@ -19,6 +19,8 @@ export interface InboxMessage {
   id: string;
   from: SharedBy;
   items: SharedArticle[];
+  /** When it was shared, by the server's clock; missing when it doesn't say. The same on every device that takes it in. */
+  at?: number;
 }
 
 /** What taking in the inbox brought: from whom, and how many articles. */
@@ -47,7 +49,10 @@ export function takeInShared(lib: Library, messages: InboxMessage[], now: number
       const existing = itemOf(result, key);
       const base = existing ?? newItem(result, shared.url, shared.title, now, shared.description ?? "", shared.imageUrl ?? null);
       if (!base) continue;
-      const updated: Item = { ...base, sharedBy: { ...message.from, at: now, waits: true, read: false } };
+      const at = message.at ?? now;
+      // Taken in before (another device was first, or the server didn't hear it was): read stays read.
+      if (existing?.sharedBy?.at === at && existing.sharedBy.email === message.from.email) continue;
+      const updated: Item = { ...base, sharedBy: { ...message.from, at, waits: true, read: false } };
       if (JSON.stringify(updated) !== JSON.stringify(existing)) {
         result = putItem(result, updated);
         count++;
@@ -71,6 +76,6 @@ export function inboxOf(body: unknown): InboxMessage[] {
       if (!a || typeof a.url !== "string") return [];
       return [{ url: a.url, title: typeof a.title === "string" ? a.title : a.url, imageUrl: typeof a.imageUrl === "string" && a.imageUrl.startsWith("https://") ? a.imageUrl : null, description: typeof a.description === "string" ? a.description : "" }];
     });
-    return [{ id: m.id, from: { email: from.email, name: typeof from.name === "string" ? from.name : "" }, items }];
+    return [{ id: m.id, from: { email: from.email, name: typeof from.name === "string" ? from.name : "" }, items, ...(typeof m.at === "number" ? { at: m.at } : {}) }];
   });
 }

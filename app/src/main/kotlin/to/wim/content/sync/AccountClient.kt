@@ -210,6 +210,11 @@ class AccountClient(
         call(request("/account/signout").post(ByteArray(0).toRequestBody()).build()) { _, _ -> }
     }
 
+    /** Forgets every other device's key on the server. */
+    suspend fun signOutOthers() {
+        call(request("/account/signout-others").post(ByteArray(0).toRequestBody()).build()) { _, _ -> }
+    }
+
     /** Deletes everything the account keeps, for every device. */
     suspend fun deleteAll() {
         call(request("/account").delete().build()) { _, _ -> }
@@ -272,7 +277,7 @@ class AccountClient(
                         val url = a["url"] as? String ?: return@mapNotNull null
                         SharedArticle(url, a["title"] as? String ?: url, (a["imageUrl"] as? String)?.takeIf { it.startsWith("https://") }, a["description"] as? String ?: "")
                     }
-                InboxMessage(id, from, items)
+                InboxMessage(id, from, items, (m["at"] as? Number)?.toLong())
             }
         }
 

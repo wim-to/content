@@ -136,6 +136,7 @@ class SettingsActions(
     val onDynamicColorChange: (Boolean) -> Unit,
     val onSyncNow: () -> Unit,
     val onSignOut: () -> Unit,
+    val onSignOutOthers: () -> Unit,
     val onDeleteAccountData: () -> Unit,
     /** Emails a sign-in link (or, signed in, one that adds the address); gives back whether it was sent (#166). */
     val onSendLink: (email: String, result: (Boolean) -> Unit) -> Unit = { _, _ -> },
@@ -313,6 +314,7 @@ fun SettingsPageScreen(
                         showImages = state.settings.showImages,
                         onSyncNow = actions.onSyncNow,
                         onSignOut = actions.onSignOut,
+                        onSignOutOthers = actions.onSignOutOthers,
                         onDeleteData = actions.onDeleteAccountData,
                     )
                 }

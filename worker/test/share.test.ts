@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { Account, type Storage } from "../src/account";
+import { Account, AccountData, MAX_INBOX_BYTES, MAX_INBOX_PER_SENDER, type Storage } from "../src/account";
 import { handle, type Env } from "../src/index";
 import { fromBase64Url, toBase64Url, vapidJwt } from "../src/push";
 import { previewOf, shareOf } from "../src/share";
@@ -33,7 +33,7 @@ function setup(vapid?: { publicKey: string; privateKey: string }) {
   const namespace = {
     idFromName: (name: string) => name,
     get: (id: string) => {
-      if (!objects.has(id)) objects.set(id, new Account({ storage: new MemoryStorage(), getWebSockets: () => [] } as unknown as DurableObjectState, env));
+      if (!objects.has(id)) objects.set(id, new Account({ storage: new MemoryStorage(), getWebSockets: () => [], getTags: () => [] } as unknown as DurableObjectState, env));
       const account = objects.get(id)!;
       return { fetch: (input: string, init?: RequestInit) => account.fetch(new Request(input, init)) };
     },
@@ -271,3 +271,57 @@ async function vapidKeys(): Promise<{ publicKey: string; privateKey: string }> {
   const jwk = (await crypto.subtle.exportKey("jwk", pair.privateKey)) as JsonWebKey;
   return { publicKey: toBase64Url(raw), privateKey: jwk.d! };
 }
+
+describe("an inbox nobody can fill (2026-12-21)", () => {
+  const row = (id: string, at: number, size = 10) => ({ id, at, from: { email: "a@b.example", name: "" }, items: [{ url: "https://x.example/" + "a".repeat(size), title: "T" }] });
+
+  it("stops one sender before others' shares are pushed out", async () => {
+    const storage = new MemoryStorage();
+    const data = new AccountData(storage, MASTER, "a".repeat(32));
+    await data.addDevice();
+    expect(await data.addToInbox(row("friend", 1), "friend")).toBe("added");
+    for (let i = 0; i < MAX_INBOX_PER_SENDER; i++) expect(await data.addToInbox(row(`m${i}`, 2 + i), "flood")).toBe("added");
+    expect(await data.addToInbox(row("more", 999), "flood")).toBe("full");
+    expect(await data.addToInbox(row("other", 1000), "other")).toBe("added");
+    expect((await data.inbox()).map((m) => m.id)).toEqual(expect.arrayContaining(["friend", "other"]));
+    // Once taken in, there is room again.
+    await data.inboxDone(["m0"]);
+    expect(await data.addToInbox(row("more", 1001), "flood")).toBe("added");
+  });
+
+  it("keeps the inbox under its size, the oldest going first", async () => {
+    const storage = new MemoryStorage();
+    const data = new AccountData(storage, MASTER, "a".repeat(32));
+    await data.addDevice();
+    const size = 500 * 1024;
+    for (let i = 0; i < 12; i++) expect(await data.addToInbox(row(`m${i}`, 1 + i, size), `sender${i}`)).toBe("added");
+    const kept = (await data.inbox()).map((m) => m.id);
+    expect(kept.length * size).toBeLessThanOrEqual(MAX_INBOX_BYTES);
+    expect(kept.at(-1)).toBe("m11");
+    expect(await data.addToInbox(row("a", 50, size), "sender11")).toBe("added");
+    expect(await data.addToInbox(row("b", 51, size), "sender11")).toBe("full");
+  });
+
+  it("leaves nothing in an account that was deleted meanwhile", async () => {
+    const storage = new MemoryStorage();
+    expect(await new AccountData(storage, MASTER, "a".repeat(32)).addToInbox(row("a", 1), "x")).toBe("gone");
+    expect(storage.map.size).toBe(0);
+  });
+
+  it("answers 400 or nothing to a body that isn't what it should be", async () => {
+    const { call, signIn } = setup();
+    const key = await signIn("wim@example.com");
+    expect((await call("POST", "/account/share", key, null)).status).toBe(400);
+    expect((await call("POST", "/account/share/check", key, null)).status).toBe(400);
+    expect((await call("POST", "/account/inbox/done", key, null)).status).toBe(204);
+  });
+
+  it("tells the receiver's open devices at once", async () => {
+    const sent: string[] = [];
+    const account = new Account({ storage: new MemoryStorage(), getWebSockets: () => [{ send: (text: string) => sent.push(text) }], getTags: () => [] } as unknown as DurableObjectState, { ALLOWED_ORIGINS: APP, ACCOUNT_KEY: MASTER });
+    const headers = { "X-Account": "a".repeat(32), "X-Sender": "b".repeat(32) };
+    await account.fetch(new Request("https://account/device", { method: "POST", headers }));
+    await account.fetch(new Request("https://account/inboxAdd", { method: "POST", headers, body: JSON.stringify(row("a", 1)) }));
+    expect(sent.map((t) => JSON.parse(t))).toEqual([{ version: 0, items: 0, inbox: true }]);
+  });
+});

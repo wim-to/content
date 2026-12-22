@@ -108,6 +108,7 @@ class AccountSyncTest {
         assertEquals("wss://worker.example/account/live?key=a.b", AccountClient.liveUrl("a.b", "https://worker.example"))
         assertEquals(LiveVersions(7L, null), LiveUpdates.versionOf("""{"version":7}"""))
         assertEquals(LiveVersions(7L, 3L), LiveUpdates.versionOf("""{"version":7,"items":3}"""))
+        assertEquals(LiveVersions(7L, 3L, inbox = true), LiveUpdates.versionOf("""{"version":7,"items":3,"inbox":true}"""))
         assertNull(LiveUpdates.versionOf("pong"))
         assertEquals(2_000L, LiveUpdates.retryDelay(1))
         assertEquals(4_000L, LiveUpdates.retryDelay(2))

@@ -129,7 +129,7 @@ class SharingTest {
     fun `reads the inbox the account sends`() {
         val text = """{"messages":[{"id":"m1","at":1,"from":{"email":"ann@example.com","name":"Ann"},"items":[{"url":"https://a.example/1","title":"One","imageUrl":"http://x"}],"tag":null,"message":"Hi"},{"id":"bad"}]}"""
         val messages = AccountClient.inboxFrom(text)
-        assertEquals(listOf(InboxMessage("m1", ann, listOf(SharedArticle("https://a.example/1", "One")))), messages)
+        assertEquals(listOf(InboxMessage("m1", ann, listOf(SharedArticle("https://a.example/1", "One")), at = 1)), messages)
         assertTrue(AccountClient.inboxFrom("nonsense").isEmpty())
     }
 
@@ -153,5 +153,20 @@ class SharingTest {
         assertEquals(SharedArticle("https://b.example/story", "Feed title", "https://b.example/hero.jpg", "First words of the story."), Sharing.articleFor(library, "https://b.example/story", "Feed title"))
         // Unknown: just the link and its title.
         assertEquals(SharedArticle("https://c.example/", "C"), Sharing.articleFor(library, "https://c.example/", "C"))
+    }
+
+    @Test
+    fun `two devices that take in the same share agree, and read stays read`() {
+        val message = InboxMessage("m", ann, listOf(SharedArticle("https://a.example/1", "One")), at = 50)
+        val phone = Sharing.takeIn(Library(), listOf(message), 100).first
+        val pc = Sharing.takeIn(Library(), listOf(message), 101).first
+        assertEquals(50L, phone.items.single().sharedBy!!.at)
+        val read = Inbox.markRead(pc, pc.items.single().key)
+        val merged = to.wim.content.sync.SyncRows.mergeItems(null, phone.items.single(), read.items.single())
+        assertEquals(true, merged.sharedBy!!.read)
+        // The same message once more (the server didn't hear it was taken in): nothing changes.
+        val (again, got) = Sharing.takeIn(read, listOf(message), 200)
+        assertEquals(read, again)
+        assertEquals(0, got.count)
     }
 }

@@ -23,7 +23,8 @@
  *  - POST   /account/newsletters/new {"code"} a new address for that tag (2026-11-15): mail to the one it had
  *                                             still arrives for OLD_ADDRESS_DAYS, then is refused; same feed
  *  - DELETE /account/newsletters?code=<code>  the address stops taking mail; its emails are deleted
- *  - GET    /newsletters/<code>/<token>       the feed (no sign-in: the token is the key)
+ *  - GET    /newsletters/<code>/<token>       the feed (no sign-in: the token is the key), a page at a time:
+ *                                             <link rel="next"> is the same address with ?before=
  *  - GET    /newsletters/<code>/e/<id>/<etok> one email as a page (the entries' link; it opens only that email)
  *  - GET    /newsletters/<code>/<token>/<id>  one email as a page (the entries' link before 2026-11-15)
  *  - POST   /newsletters/<code>/<token>/unsubscribe {"id"}  unsubscribes from that email's sender, or says
@@ -31,7 +32,7 @@
  */
 
 import PostalMime from "postal-mime";
-import { allowedOrigins, corsHeaders, derive, plain, type Storage } from "./account";
+import { allowedOrigins, corsHeaders, derive, jsonObject, plain, type Storage } from "./account";
 import type { Env } from "./index";
 
 /** Emails larger than this (as sent, with attachments) are refused. */
@@ -41,8 +42,10 @@ export const MAX_HTML_CHARS = 512 * 1024;
 /** Emails kept per address, and for how long. */
 export const KEEP = 100;
 export const KEEP_DAYS = 90;
-/** Entries in the feed, newest first. */
+/** Entries on one page of the feed, newest first; the page links to the next one (`rel="next"`, RFC 5005) when there are more. */
 export const FEED_ENTRIES = 50;
+/** The largest page of the feed: well under the apps' limit for a feed (10 MB). A page holds at least one email. */
+export const MAX_FEED_BYTES = 8 * 1024 * 1024;
 /** Addresses per account: one per tag, and one without a tag. */
 export const MAX_ADDRESSES = 200;
 /** How long an address keeps taking mail after its tag got a new one (POST /account/newsletters/new). */
@@ -55,6 +58,8 @@ const TAG_HASH_PATTERN = /^[0-9a-f]{64}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CODE_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
 const CODE_PATTERN = /^[a-z0-9]{12}$/;
+/** Where a page of the feed starts (`?before=`): when the last email of the page before arrived, and its id. */
+const BEFORE_PATTERN = /^\d{15}:[0-9a-f]{16}$/;
 
 /** One email as kept: its id, when it arrived, who sent it (and their website), its subject and its HTML. */
 export interface NewsletterEmail {
@@ -243,16 +248,28 @@ export class NewsletterInbox {
     const email = await emailOf(raw, this.clock());
     const sealed = await this.seal(email);
     await this.storage.put(`m:${String(email.at).padStart(15, "0")}:${email.id}`, sealed);
-    await this.prune();
+    await pruneInbox(this.storage, this.clock());
     return true;
   }
 
   /** The newest [limit] emails, newest first. */
   async emails(limit = FEED_ENTRIES): Promise<NewsletterEmail[]> {
-    const keys = [...(await this.storage.list<SealedEmail>({ prefix: "m:" })).entries()].sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, limit);
+    return (await this.page(null, () => true, limit)).emails;
+  }
+
+  /**
+   * One page of emails, newest first: those older than the email at [before] (null: from the newest),
+   * at most [limit], for as long as [fits] takes them. [next] is where the
+   * page after this one starts, null when this is the last. Emails past KEEP_DAYS are deleted, not shown.
+   */
+  async page(before: string | null, fits: (email: NewsletterEmail) => boolean | Promise<boolean>, limit = FEED_ENTRIES): Promise<{ emails: NewsletterEmail[]; next: string | null }> {
+    const kept = await pruneInbox(this.storage, this.clock());
+    const entries = kept.reverse().filter(([key]) => before === null || key.slice(2) < before);
     const out: NewsletterEmail[] = [];
+    let last: string | null = null;
     let backfilled = 0;
-    for (const [key, sealed] of keys) {
+    for (const [key, sealed] of entries) {
+      if (out.length >= limit) return { emails: out, next: last };
       let email = await this.open(sealed);
       if (!email) continue;
       // Kept before senders had websites: look for it once, and keep what was found.
@@ -262,15 +279,17 @@ export class NewsletterInbox {
         email = { ...email, ...(site ? { site } : {}), siteGuessed: true };
         await this.storage.put(key, await this.seal(email));
       }
+      if (!(await fits(email))) return { emails: out, next: last };
       out.push(email);
+      last = key.slice(2);
     }
-    return out;
+    return { emails: out, next: null };
   }
 
   async email(id: string): Promise<NewsletterEmail | null> {
     if (!/^[0-9a-f]{16}$/.test(id)) return null;
     for (const [key, sealed] of await this.storage.list<SealedEmail>({ prefix: "m:" })) {
-      if (key.endsWith(`:${id}`)) return this.open(sealed);
+      if (key.endsWith(`:${id}`)) return isExpired(key, this.clock()) ? null : this.open(sealed);
     }
     return null;
   }
@@ -278,16 +297,6 @@ export class NewsletterInbox {
   /** Forgets the address and its emails. */
   deleteAll(): Promise<void> {
     return this.storage.deleteAll();
-  }
-
-  /** At most KEEP emails, none older than KEEP_DAYS. */
-  private async prune(): Promise<void> {
-    const keys = [...(await this.storage.list<SealedEmail>({ prefix: "m:" })).keys()].sort();
-    const oldest = this.clock() - KEEP_DAYS * DAY_MS;
-    const tooMany = Math.max(0, keys.length - KEEP);
-    for (const [i, key] of keys.entries()) {
-      if (i < tooMany || Number(key.slice(2, 17)) < oldest) await this.storage.delete(key);
-    }
   }
 
   private async seal(email: NewsletterEmail): Promise<SealedEmail> {
@@ -304,6 +313,25 @@ export class NewsletterInbox {
       return null;
     }
   }
+}
+
+/** When the email stored at [key] arrived. */
+const arrivedAt = (key: string) => Number(key.slice(2, 17));
+const isExpired = (key: string, now: number) => arrivedAt(key) < now - KEEP_DAYS * DAY_MS;
+
+/**
+ * At most KEEP emails, none older than KEEP_DAYS. An alarm is set for when the oldest one left
+ * reaches that age, so it also goes when no mail arrives and no app asks any more. Returns what is left, oldest first.
+ */
+export async function pruneInbox(storage: Storage, now: number): Promise<[string, SealedEmail][]> {
+  const all = [...(await storage.list<SealedEmail>({ prefix: "m:" })).entries()].sort(([a], [b]) => (a < b ? -1 : 1));
+  const kept: [string, SealedEmail][] = [];
+  for (const [i, [key, sealed]] of all.entries()) {
+    if (i < all.length - KEEP || isExpired(key, now)) await storage.delete(key);
+    else kept.push([key, sealed]);
+  }
+  if (kept.length > 0 && storage.setAlarm && !(await storage.getAlarm?.())) await storage.setAlarm(arrivedAt(kept[0][0]) + KEEP_DAYS * DAY_MS + 1000);
+  return kept;
 }
 
 /** What is kept of an email: its HTML (or its text as HTML), cut at MAX_HTML_CHARS; no attachments. */
@@ -355,13 +383,16 @@ export function unsubscribeOf(list: string | null | undefined, post: string | nu
 const UNSUBSCRIBE_WORDS =
   /unsubscri|uitschrijv|schrijf (je |u )?uit|afmeld|meld (je |u )?af|d[ée]sabonn|d[ée]sinscri|d[ée]sincri|abbestell|abmeld|darse de baja|date de baja|dar de baja|baja de (la )?suscripci|cancelar (la |tu |su )?suscripci|annulla(re)? (l'|la )?iscrizione|disiscri|cancella(re)? (l'|la )?iscrizione/i;
 
+/** A numeric entity's character; nothing for a number that isn't one. */
+const character = (code: number) => (code <= 0x10ffff ? String.fromCodePoint(code) : "");
+
 const decodeEntities = (text: string) =>
   text
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
     .replace(/&eacute;/gi, "é")
-    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)));
+    .replace(/&#(\d+);/g, (_, n: string) => character(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => character(parseInt(n, 16)));
 
 /**
  * An unsubscribe link in an email's HTML, for emails without List-Unsubscribe: the first link
@@ -498,33 +529,39 @@ function textAsHtml(text: string): string {
     .join("\n");
 }
 
+/** What XML can't hold, not even as an entity: control characters and half characters (a cut emoji). One of them makes the whole feed unreadable. */
+const NOT_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|\p{Surrogate}/gu;
+
 export function escapeXml(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return text.replace(NOT_XML, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** The address's emails as an Atom feed, titled Newsletters (the apps show it as that, in their language); each entry links to its page. */
-export function atomFeed(code: string, feedUrl: string, emails: NewsletterEmail[], now: number, links: ReadonlyMap<string, string> = new Map()): string {
-  const iso = (ms: number) => new Date(ms).toISOString();
-  const entries = emails
-    .map(
-      (e) => `  <entry>
+/** One email as an entry of the feed; it links to its page ([link]). */
+export function atomEntry(code: string, e: NewsletterEmail, link: string): string {
+  const at = new Date(e.at).toISOString();
+  return `  <entry>
     <id>urn:content:newsletter:${code}:${e.id}</id>
     <title>${escapeXml(e.subject || e.from || "Newsletter")}</title>
-    <link rel="alternate" type="text/html" href="${escapeXml(links.get(e.id) ?? `${feedUrl}/${e.id}`)}"/>
-    <published>${iso(e.at)}</published>
-    <updated>${iso(e.at)}</updated>
+    <link rel="alternate" type="text/html" href="${escapeXml(link)}"/>
+    <published>${at}</published>
+    <updated>${at}</updated>
     <author><name>${escapeXml(e.from || "Newsletter")}</name>${e.site ? `<uri>${escapeXml(e.site)}</uri>` : ""}</author>
     <content type="html">${escapeXml(e.html)}</content>
-  </entry>`,
-    )
-    .join("\n");
+  </entry>`;
+}
+
+/**
+ * A page of the address's emails ([entries], atomEntry) as an Atom feed, titled Newsletters (the apps
+ * show it as that, in their language); [next]: where the page after it starts.
+ */
+export function atomFeed(code: string, feedUrl: string, entries: string[], updated: number, next: string | null = null): string {
   return `<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <id>urn:content:newsletter:${code}</id>
   <title>Newsletters</title>
-  <link rel="self" href="${escapeXml(feedUrl)}"/>
-  <updated>${iso(emails[0]?.at ?? now)}</updated>
-${entries}
+  <link rel="self" href="${escapeXml(feedUrl)}"/>${next ? `\n  <link rel="next" href="${escapeXml(`${feedUrl}?before=${next}`)}"/>` : ""}
+  <updated>${new Date(updated).toISOString()}</updated>
+${entries.join("\n")}
 </feed>
 `;
 }
@@ -587,11 +624,20 @@ export async function inboxAnswer(storage: Storage, masterKey: string, route: st
     case "nlFeed": {
       if (!(await inbox.owner())) return plain(404, "Unknown address");
       const feedUrl = request.headers.get("X-Feed-Url") ?? "";
-      const emails = await inbox.emails();
+      const before = new URL(request.url).searchParams.get("before");
+      if (before !== null && !BEFORE_PATTERN.test(before)) return plain(400, "Bad page");
       // Each entry links to its own page, which doesn't open the feed (emailToken).
       const origin = feedUrl.match(/^https?:\/\/[^/]+/)?.[0] ?? "";
-      const links = new Map(await Promise.all(emails.map(async (e) => [e.id, emailUrlOf(origin, code, e.id, await emailToken(masterKey, code, e.id))] as const)));
-      return new Response(atomFeed(code, feedUrl, emails, Date.now(), links), {
+      const entries: string[] = [];
+      let bytes = 0;
+      const { emails, next } = await inbox.page(before, async (e) => {
+        const entry = atomEntry(code, e, emailUrlOf(origin, code, e.id, await emailToken(masterKey, code, e.id)));
+        bytes += new TextEncoder().encode(entry).byteLength;
+        if (bytes > MAX_FEED_BYTES && entries.length > 0) return false;
+        entries.push(entry);
+        return true;
+      });
+      return new Response(atomFeed(code, feedUrl, entries, emails[0]?.at ?? Date.now(), next), {
         headers: { "Content-Type": "application/atom+xml; charset=utf-8", "Cache-Control": "private, max-age=60" },
       });
     }
@@ -642,7 +688,7 @@ export async function addressesAnswer(storage: Storage, env: Env, accountId: str
       return json({ addresses: await Promise.all(list.map(shown)) });
     case "nlCreate": {
       if (!addressOf(env.NEWSLETTER_ADDRESS, "x".repeat(12))) return plain(503, "Newsletter addresses aren't set up on this server");
-      const tagHash = cleanTagHash(((await request.json().catch(() => ({}))) as { tagHash?: unknown }).tagHash);
+      const tagHash = cleanTagHash((await jsonObject(request)).tagHash);
       if (tagHash === undefined) return plain(400, 'Send {"tagHash": <the SHA-256 of its tag\'s id, or null>}');
       const has = list.find((a) => a.tagHash === tagHash);
       if (has) return json(await shown(has));
@@ -655,6 +701,11 @@ export async function addressesAnswer(storage: Storage, env: Env, accountId: str
         if (made.status !== 201) continue;
         // Two devices asking at once: the other request may have made the tag's address meanwhile.
         const now = (await stored()).filter((a) => !isLegacy(a));
+        // The account was deleted meanwhile: nothing is left behind for it.
+        if (!(await storage.get("devices"))) {
+          await wipe(env, code);
+          return plain(401, "Sign in again");
+        }
         const theirs = now.find((a) => a.tagHash === tagHash);
         if (theirs) {
           await wipe(env, code);
@@ -669,7 +720,7 @@ export async function addressesAnswer(storage: Storage, env: Env, accountId: str
     case "nlRenew": {
       // Get a new address (2026-11-15): a new code sends its mail into the same inbox, so the feed and
       // its emails stay; the code it had takes mail for OLD_ADDRESS_DAYS more, then refuses it.
-      const code = ((await request.json().catch(() => ({}))) as { code?: unknown }).code;
+      const code = (await jsonObject(request)).code;
       const before = typeof code === "string" ? list.find((a) => a.code === code) : undefined;
       if (!before) return plain(404, "Not found");
       const now = Date.now();
@@ -758,7 +809,8 @@ export async function handleNewsletterFeed(url: URL, env: Env): Promise<Response
   const [, code, token, id] = match;
   if (token !== (await feedToken(env.ACCOUNT_KEY, code))) return plain(404, "Not found");
   const feedUrl = feedUrlOf(url.origin, code, token);
-  return inboxStub(env, code).fetch(`https://newsletter/${id ? "nlEntry" : "nlFeed"}`, { headers: { "X-Code": code, "X-Feed-Url": feedUrl, "X-Entry": id ?? "" } });
+  const before = id ? null : url.searchParams.get("before");
+  return inboxStub(env, code).fetch(`https://newsletter/${id ? "nlEntry" : "nlFeed"}${before === null ? "" : `?before=${encodeURIComponent(before)}`}`, { headers: { "X-Code": code, "X-Feed-Url": feedUrl, "X-Entry": id ?? "" } });
 }
 
 /**
@@ -786,7 +838,7 @@ export async function handleNewsletterUnsubscribe(request: Request, url: URL, en
   if (body.length > 1024) return answer(413, "Too large");
   let id: unknown;
   try {
-    id = (JSON.parse(body) as { id?: unknown }).id;
+    id = (JSON.parse(body) as { id?: unknown } | null)?.id;
   } catch {
     id = undefined;
   }

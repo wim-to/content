@@ -9,6 +9,7 @@ import to.wim.content.data.Library
 import to.wim.content.data.LibraryRows
 import to.wim.content.data.ReadingListEntry
 import to.wim.content.data.ReadingState
+import to.wim.content.data.SharedBy
 import to.wim.content.data.cleanTags
 import to.wim.content.data.item
 import to.wim.content.data.putItem
@@ -213,11 +214,24 @@ object SyncRows {
             highlights = mergeHighlights(b?.highlights.orEmpty(), l.highlights, r.highlights),
             progress = pick(b?.progress, l.progress, r.progress),
             // Who shared it: once known it stays; the latest share, read and in the inbox follow the side that changed it.
-            sharedBy = if (l.sharedBy == null || r.sharedBy == null) l.sharedBy ?: r.sharedBy else pick(b?.sharedBy, l.sharedBy, r.sharedBy),
+            sharedBy = if (l.sharedBy == null || r.sharedBy == null) l.sharedBy ?: r.sharedBy else mergeShared(b?.sharedBy, l.sharedBy, r.sharedBy),
             // Read on either device is read: nothing makes a newsletter unread again.
             unread = l.unread && r.unread,
         )
     }
+
+    /** The latest share. Two devices that took in the same one: read or removed on either is read or removed. */
+    private fun mergeShared(
+        base: SharedBy?,
+        local: SharedBy,
+        remote: SharedBy,
+    ): SharedBy =
+        when {
+            local == base -> remote
+            remote == base -> local
+            local.at == remote.at && local.email == remote.email -> local.copy(read = local.read || remote.read, inInbox = local.inInbox && remote.inInbox)
+            else -> local
+        }
 
     /** Tags as a set: each side's additions and removals both count (case ignored). */
     fun mergeTags(

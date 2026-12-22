@@ -34,7 +34,7 @@ function accounts() {
     get: (id: string) => {
       if (!objects.has(id)) {
         const storage = new MemoryStorage();
-        const state = { storage, getWebSockets: () => [] } as unknown as DurableObjectState;
+        const state = { storage, getWebSockets: () => [], getTags: () => [] } as unknown as DurableObjectState;
         objects.set(id, { account: new Account(state, env), storage });
       }
       const { account } = objects.get(id)!;
@@ -455,5 +455,72 @@ describe("/account/items (#106)", () => {
     await call(env, "DELETE", "/account", key);
     const again = await signIn(env);
     expect(await items(env, again)).toEqual({ version: 0, rows: [], more: false });
+  });
+});
+
+describe("devices that aren't signed in any more (2026-12-21)", () => {
+  const row = { key: "i:1", baseVersion: 0, data: { a: 1 } };
+
+  it("signs out every other device and keeps this one", async () => {
+    const { env } = accounts();
+    const mine = await signIn(env);
+    const other = await signIn(env);
+    const someone = await signIn(env, 7);
+    expect((await call(env, "POST", "/account/signout-others", mine)).status).toBe(204);
+    expect((await call(env, "GET", "/account/sync", mine)).status).toBe(200);
+    expect((await call(env, "GET", "/account/sync", other)).status).toBe(401);
+    expect((await call(env, "GET", "/account/sync", someone)).status).toBe(200);
+    expect((await call(env, "POST", "/account/signout-others", other)).status).toBe(401);
+    expect((await call(env, "GET", "/account/signout-others", mine)).status).toBe(405);
+  });
+
+  it("closes the live connection of a device that was signed out, not the others'", async () => {
+    const { env, objects } = accounts();
+    const mine = await signIn(env);
+    const other = await signIn(env);
+    const { account } = objects.get(mine.slice(0, 32))!;
+    const hash = async (key: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key.split(".")[1])))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const sockets = [mine, other].map((key) => ({ key, closed: 0, sent: [] as string[], close(code: number) { this.closed = code; }, send(text: string) { this.sent.push(text); } }));
+    const tags = new Map(await Promise.all(sockets.map(async (s) => [s, [await hash(s.key)]] as const)));
+    Object.assign((account as unknown as { state: object }).state, { getWebSockets: () => sockets, getTags: (s: (typeof sockets)[number]) => tags.get(s)! });
+    await call(env, "POST", "/account/signout", other);
+    expect(sockets.map((s) => s.closed)).toEqual([0, 4401]);
+  });
+
+  it("a save still waiting when the account is deleted brings nothing back", async () => {
+    const storage = new MemoryStorage();
+    const data = new AccountData(storage, MASTER, "a".repeat(32));
+    const secret = await data.addDevice();
+    const gone = data.deleteAll();
+    const late = await Promise.allSettled([
+      data.write(0, JSON.stringify(doc()), secret),
+      data.writeItems([row], secret),
+      data.writeText("k", "<p>Hi</p>", false, secret),
+      data.setPushTarget(secret, { kind: "fcm", token: "t" }),
+      data.removeOtherDevices(secret),
+    ]);
+    await gone;
+    expect(late.map((r) => r.status)).toEqual(Array(5).fill("rejected"));
+    expect(storage.map.size).toBe(0);
+  });
+
+  it("writes a save's rows at once, so one cut off halfway leaves none", async () => {
+    const storage = new MemoryStorage();
+    const data = new AccountData(storage, MASTER, "a".repeat(32));
+    await data.writeItems([row]);
+    // Durable Object storage writes together what is asked for without waiting in between.
+    let asked = 0;
+    let first: number | null = null;
+    const put = storage.put.bind(storage);
+    storage.put = async (key, value) => {
+      asked++;
+      if (first === null) {
+        first = 0;
+        queueMicrotask(() => (first = asked));
+      }
+      return put(key, value);
+    };
+    await data.writeItems([{ ...row, baseVersion: 1 }, { ...row, key: "i:2" }, { ...row, key: "i:3" }]);
+    expect(first).toBe(7);
   });
 });

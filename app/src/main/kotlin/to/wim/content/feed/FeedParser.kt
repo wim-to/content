@@ -20,6 +20,8 @@ data class ParsedFeed(
     val title: String,
     val siteUrl: String?,
     val items: List<ParsedItem>,
+    /** The page after this one (Atom's rel="next"), when the feed says it has one. */
+    val nextUrl: String? = null,
 )
 
 data class ParsedItem(
@@ -199,6 +201,13 @@ object FeedParser {
             title = feed.child("title", atomNamespaces)?.let(::atomText)?.let(Html::toPlainText).orEmpty(),
             siteUrl = alternateLink(feed)?.let { resolve(feedBase, it) },
             items = items,
+            nextUrl =
+                feed
+                    .children("link", atomNamespaces)
+                    .firstOrNull { it.getAttribute("rel") == "next" }
+                    ?.getAttribute("href")
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { resolve(feedBase, it) },
         )
     }
 

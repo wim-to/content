@@ -101,10 +101,23 @@ describe("sharing with other Content users (#167) and the inbox (#246)", () => {
   });
 
   it("reads the inbox and names who shared", () => {
-    const messages = inboxOf({ messages: [{ id: "m1", from: ann, items: [{ url: "https://a.example/1", title: "One", imageUrl: "http://x" }], tag: null }, { id: "bad" }] });
-    expect(messages).toEqual([{ id: "m1", from: ann, items: [{ url: "https://a.example/1", title: "One", imageUrl: null, description: "" }] }]);
+    const messages = inboxOf({ messages: [{ id: "m1", at: 1, from: ann, items: [{ url: "https://a.example/1", title: "One", imageUrl: "http://x" }], tag: null }, { id: "bad" }] });
+    expect(messages).toEqual([{ id: "m1", at: 1, from: ann, items: [{ url: "https://a.example/1", title: "One", imageUrl: null, description: "" }] }]);
     expect(inboxOf("nonsense")).toEqual([]);
     expect(sharedByLabel(ann)).toBe("Ann");
     expect(sharedByLabel({ email: "x@y.be", name: " " })).toBe("x@y.be");
+  });
+
+  it("two devices that take in the same share agree, and read stays read", () => {
+    const message = { ...share("m", ann, "https://a.example/1"), at: 50 };
+    const phone = takeInShared(emptyLibrary(), [message], 100).library;
+    const pc = takeInShared(emptyLibrary(), [message], 101).library;
+    expect(phone.items[0].sharedBy?.at).toBe(50);
+    const read = markInboxRead(pc, "a.example/1");
+    expect(mergeItems(null, phone.items[0], read.items[0]).sharedBy?.read).toBe(true);
+    // The same message once more (the server didn't hear it was taken in): nothing changes.
+    const again = takeInShared(read, [message], 200);
+    expect(again.library).toEqual(read);
+    expect(again.received.count).toBe(0);
   });
 });
