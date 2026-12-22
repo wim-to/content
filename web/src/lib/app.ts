@@ -407,6 +407,8 @@ class AppStore {
     // The library and what goes along are taken at the same moment.
     const library = this.state.library;
     const along = this.along;
+    // A base says what the settings were too: stored without them, another device's change would look undone here.
+    if (this.settingsPending && along.bound?.values.has("syncBase")) along.bound.values.set("settings", this.state.settings);
     this.along = { values: new Map(), bound: null };
     const changes = changesBetween(this.stored, library);
     const mine = crypto.randomUUID();
@@ -460,12 +462,24 @@ class AppStore {
     const before = this.state.settings;
     const settings = { ...before, ...patch };
     this.set({ settings });
-    if (!this.frozen) this.settingsStored = save("settings", settings).then(() => this.tell("settings"));
-    this.settingsStored.catch(() => undefined);
+    if (!this.frozen) this.storeSettings();
     if (syncSoon && !sameValues(SS.syncedSettings(before), SS.syncedSettings(settings))) this.syncSoon();
   }
 
   private settingsStored: Promise<void> = Promise.resolve();
+  /** The settings as they are now aren't in storage yet: being stored, or refused. */
+  private settingsPending = false;
+
+  private storeSettings(): Promise<void> {
+    const settings = this.state.settings;
+    this.settingsPending = true;
+    this.settingsStored = save("settings", settings).then(() => {
+      if (this.state.settings === settings) this.settingsPending = false;
+      this.tell("settings");
+    });
+    this.settingsStored.catch(() => undefined);
+    return this.settingsStored;
+  }
 
   /** The settings and the Instapaper sign-in as another tab stored them; what this tab lists (unread only) stays its own. */
   private async readShared(): Promise<void> {
@@ -937,8 +951,8 @@ class AppStore {
     }
     await remove(LINK_ASKED_KEY).catch(() => undefined);
     // Deleted on another device and made again: what was synced with the old one says nothing about this one.
-    // Not known: then so too, as both sides stay when they are combined.
-    const again = !replaces && before !== null && before !== session.key && (await keyRefused(before)) !== false;
+    // Not known (also: signed out here before, and forgetting may have failed): then so too, as both sides stay when they are combined.
+    const again = !replaces && before !== session.key && (before === null || (await keyRefused(before)) !== false);
     const old = this.state.account;
     // A sync that is running stops, and other tabs do too, before anything of the old account is cleared.
     this.set({ account: null });
@@ -1229,7 +1243,8 @@ class AppStore {
     await locked("content-instapaper", async () => {
       const goesOn = () => !this.frozen && this.state.instapaper?.token === session.token;
       const account = this.accountKey();
-      const own = await this.instapaperState(session);
+      // With an account only what is in it counts: this browser's own copy may be older (ownNotes).
+      const own = account ? emptyServiceSyncState : await this.instapaperState(session);
       const state = (account && notesIn((await loadItemSyncState()).rows, instapaperUserOf(session))) || own;
       const next = await resendText(new InstapaperSync(new InstapaperApi(session.token)), state, key, content);
       const id = next?.rows[key].remoteId;
@@ -1462,7 +1477,7 @@ class AppStore {
       const session = this.state.instapaper;
       if (!session) return;
       await this.libraryLoaded;
-      const own = await this.instapaperState(session);
+      const own = await this.ownNotes(session);
       this.set({ instapaperBusy: true });
       const service = new InstapaperSync(new InstapaperApi(session.token));
       // Disconnected, or another account came here, while this waits for an answer: it stops, so
@@ -1632,6 +1647,18 @@ class AppStore {
     return { cursor: state.cursor ?? null, rows: rekeyed(state.rows ?? {}), links: rekeyed(links ?? {}) };
   }
 
+  /**
+   * instapaperState for a sync. In an account without the record of an import, Instapaper was disconnected
+   * on another device, and maybe connected again, while this one slept: what it still knew is of the old
+   * connection. Taken for the new one's, every article that left Saved in between would be removed at Instapaper.
+   */
+  private async ownNotes(session: InstapaperSession): Promise<ServiceSyncState> {
+    const own = await this.instapaperState(session);
+    if (!this.accountKey() || this.state.settings.imports[INSTAPAPER_ID] || (own.cursor === null && Object.keys(own.rows).length === 0)) return own;
+    await this.storeAlong({ [INSTAPAPER_SYNC_KEY]: undefined, [INSTAPAPER_HIGHLIGHTS_KEY]: undefined });
+    return emptyServiceSyncState;
+  }
+
   // Sync with the Reader account, the same way as the Android app (docs/sync.md).
 
   /**
@@ -1701,7 +1728,7 @@ class AppStore {
     this.along.bound = bound;
     try {
       // A save that failed before is tried again: else no sync would work until a setting changes.
-      await this.settingsStored.catch(() => (this.settingsStored = save("settings", this.state.settings)));
+      await this.settingsStored.catch(() => this.storeSettings());
       await this.flush();
     } catch {
       throw new SyncError("storage");

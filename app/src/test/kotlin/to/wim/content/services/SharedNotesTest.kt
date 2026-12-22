@@ -2,6 +2,7 @@ package to.wim.content.services
 
 import to.wim.content.data.Feed
 import to.wim.content.data.Library
+import to.wim.content.data.ServiceImport
 import to.wim.content.data.addToReadingList
 import to.wim.content.data.changeItem
 import to.wim.content.sync.ItemChange
@@ -434,6 +435,25 @@ class SharedNotesTest {
         assertEquals(setOf(key, "a.example/3"), result.items.map { it.key }.toSet())
         assertEquals("typed" to true, result.items.first { it.key == key }.let { it.note to it.liked })
         assertEquals(listOf(feed.url), result.feeds.map { it.url })
+    }
+
+    @Test
+    fun `an article saved here while a sync brings it in keeps its tags and like`() {
+        val taken = change(add(Library(), 1)) { it.copy(liked = true, tags = listOf("keep")) }
+        val here = change(add(Library(), 1)) { it.copy(note = "typed") }
+        val item = SharedNotes.rebase(Library(), here, taken).items.single()
+        assertEquals(Triple("typed", true, listOf("keep")), Triple(item.note, item.liked, item.tags))
+    }
+
+    @Test
+    fun `what this device knew is out of date once the account has no import any more`() {
+        val own = ServiceState(cursor = "1", rows = mapOf(key to entry("1")))
+        // Disconnected on another device, and maybe connected again.
+        assertTrue(SharedNotes.outOfDate(own, null))
+        // From before the notes were shared: the account has the import's record.
+        assertFalse(SharedNotes.outOfDate(own, ServiceImport(1, 1, true)))
+        // Just connected: nothing known yet.
+        assertFalse(SharedNotes.outOfDate(ServiceState(), null))
     }
 
     @Test

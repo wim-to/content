@@ -201,11 +201,11 @@ export function rebase(base: Library, local: Library, disk: Library): Library {
   };
 }
 
-/** An item changed in this tab, with what another tab changed on it since. */
+/** An item changed in this tab, with what another tab (or a sync) changed on it since, also when both just made it. */
 function bothTabs(base: Library, mine: Item, disk: Library): Item {
   const was = base.items.find((i) => i.key === mine.key);
   const theirs = disk.items.find((i) => i.key === mine.key);
-  return was && theirs && JSON.stringify(was) !== JSON.stringify(theirs) ? mergeItems(was, mine, theirs) : mine;
+  return theirs && JSON.stringify(was) !== JSON.stringify(theirs) ? mergeItems(was ?? null, mine, theirs) : mine;
 }
 
 function patch<T>(list: T[], changed: T[], deleted: string[], key: (t: T) => string): T[] {

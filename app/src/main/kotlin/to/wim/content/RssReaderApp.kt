@@ -106,7 +106,7 @@ class RssReaderApp :
             library,
             instapaper,
             http,
-            importOf = { id -> settings.settings.value?.imports?.get(id) },
+            importOf = settings::importOf,
             recordImport = { id, record -> settings.setImport(id, record) },
             markNewslettersUnread = { settings.settings.value?.newsletterUnread == true },
             accountReady = { sync.inStep() },

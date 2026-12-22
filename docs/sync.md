@@ -218,7 +218,9 @@ one row per article, shared by every device (`services/SharedNotes.kt`,
   device itself.
 - **The `ip:` row goes last**, so a sync that was cut off reads the same changes again.
 - **The first time**, the device that gets the turn puts its own notes in the account. Notes about
-  another Instapaper user aren't used.
+  another Instapaper user aren't used, and neither are a device's own notes in an account without the record of
+  an import (`services.instapaper.imported`): Instapaper was disconnected elsewhere since, and maybe connected
+  again, so they would make articles that left Saved in between look removed here.
 - **The text of an article** to send is waited for at most 20 seconds; then the article goes there without it.
   Before, one page that never answered used up the turn at every sync, and nothing went to Instapaper any more.
 - **Disconnecting** Instapaper removes the rows from the account.

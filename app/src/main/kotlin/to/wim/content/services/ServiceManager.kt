@@ -68,7 +68,7 @@ class ServiceManager(
     private val instapaper: InstapaperAccount,
     private val http: OkHttpClient,
     /** What was imported from each service, or null before its import (a setting, #145). */
-    private val importOf: (String) -> ServiceImport? = { null },
+    private val importOf: suspend (String) -> ServiceImport? = { null },
     /** Records an import, or forgets it (null) when the service is disconnected. */
     private val recordImport: suspend (String, ServiceImport?) -> Unit = { _, _ -> },
     /** The text Content shows for a saved item, sent with it to a service that takes it (#247). */
@@ -164,6 +164,9 @@ class ServiceManager(
                 library.saveServiceState(id, library.serviceState(id), null)
                 if (service == null || another) recordImport(id, null)
             }
+            // Disconnected, and the app was killed before that was forgotten. The import's record stays: it may
+            // be the account's, from a device that is connected.
+            if (service == null && services[id] == null) library.serviceState(id).let { if (it != ServiceState()) library.saveServiceState(id, it, null) }
             if (service != null && user != null) library.setServiceUser(id, user)
             services = (services - id).let { if (service != null) it + (id to service) else it }.toSortedMap(compareBy { ORDER.indexOf(it) }).toMap()
         }
@@ -264,8 +267,13 @@ class ServiceManager(
         service: ReadingListService,
         full: Boolean,
     ) {
-        val own = library.serviceState(id)
-        val shared = shared(service, own)
+        var own = library.serviceState(id)
+        var shared = shared(service, own)
+        if (shared != null && SharedNotes.outOfDate(own, importOf(id))) {
+            library.saveServiceState(id, own, ServiceState())
+            own = ServiceState()
+            shared = shared(service, own)
+        }
         val elsewhere = HashSet<String>()
         for (other in services.keys) {
             if (other != id) library.serviceState(other).rows.filterValues { it.linked }.keys.forEach { elsewhere += it }
@@ -392,7 +400,8 @@ class ServiceManager(
         content: String,
     ) {
         val own = library.serviceState(id)
-        val shared = shared(service, own)
+        // With an account only what is in it counts: this device's own copy may be older ([syncOne]).
+        val shared = shared(service, ServiceState())
         val state = shared?.known() ?: own
         val next = ServiceSync.resendText(service, state, key, content) ?: return
         val sent = next.rows.getValue(key).remoteId

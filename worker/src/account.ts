@@ -42,7 +42,7 @@
 import { pushAddressOf, type PushTarget } from "./push";
 import { emailClaim, emailMail } from "./email";
 import type { Env } from "./index";
-import { addressesAnswer, clearLeftover, deleteAddresses, inboxAnswer, isInboxRoute, LEFTOVER, pruneInbox } from "./newsletters";
+import { addressesAnswer, clearLeftover, deleteAddresses, inboxAnswer, isInboxRoute, LEFTOVER, pruneInbox, putLeftover } from "./newsletters";
 
 /** The most item rows one save may send, and one read returns (more come on the next page). */
 export const MAX_ROWS = 500;
@@ -404,7 +404,7 @@ export class AccountData {
   deleteAll(leftover: string[] = []): Promise<void> {
     return this.serial(async () => {
       // Asked for together, so there is no moment with one done and not the other.
-      await Promise.all([this.storage.deleteAll(), ...(leftover.length > 0 ? [this.storage.put(LEFTOVER, leftover)] : [])]);
+      await Promise.all([this.storage.deleteAll(), ...(leftover.length > 0 ? [putLeftover(this.storage, leftover)] : [])]);
     });
   }
 

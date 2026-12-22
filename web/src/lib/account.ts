@@ -430,11 +430,14 @@ export async function sendEmailLink(email: string, key: string | null, doFetch: 
   if (!response.ok) throw new SyncError(response.status === 401 ? "signedOut" : response.status === 503 ? "notSetUp" : "server");
 }
 
-/** Whether the server no longer knows key: signed out, or its account was deleted. Null when it couldn't be asked. */
+/** Newer than any account's rows, and still a number the server takes (sinceOf in worker/src/account.ts): only the key matters. */
+const NO_ROWS_SINCE = 999_999_999_999_999;
+
+/** Whether the server no longer knows key: signed out, or its account was deleted. Null when it couldn't be asked, or gave no real answer (busy). */
 export async function keyRefused(key: string, doFetch: Fetch = browserFetch, base = PROXY_URL): Promise<boolean | null> {
-  return new AccountClient(key, doFetch, base).readItems(Number.MAX_SAFE_INTEGER).then(
+  return new AccountClient(key, doFetch, base).readItems(NO_ROWS_SINCE).then(
     () => false,
-    (e) => (e instanceof SyncError && e.problem !== "offline" ? e.problem === "signedOut" : null),
+    (e) => (e instanceof SyncError && e.problem === "signedOut" ? true : null),
   );
 }
 
