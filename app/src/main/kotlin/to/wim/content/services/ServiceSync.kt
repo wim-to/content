@@ -71,6 +71,11 @@ object ServiceSync {
         now: Long = System.currentTimeMillis(),
         /** Mark incoming newsletters as unread (the setting, Newsletters): off, they come in read. */
         markNewslettersUnread: Boolean = false,
+        /**
+         * Stores the state after each thing done there: a sync that is cut off (the app closed) would
+         * otherwise do it again, or take it for a change made there.
+         */
+        keep: suspend (ServiceState) -> Unit = {},
         update: suspend ((Library) -> Library) -> Library,
     ): ServiceSyncResult {
         val rows = HashMap(state.rows)
@@ -79,7 +84,9 @@ object ServiceSync {
         val notes = ServiceFeature.Notes in service.features
         val content = ServiceFeature.Content in service.features
         if (service.origins.isEmpty()) service.origins = state.origins
-        fun result(problem: ServiceProblem?) = ServiceSyncResult(ServiceState(cursor, rows, service.origins.ifEmpty { state.origins }, HighlightCopy.linksInStep(state.highlights, state.rows, rows)), problem)
+
+        // A copy of the rows: what is stored is the difference with the state before, which must not change with this one.
+        fun result(problem: ServiceProblem?) = ServiceSyncResult(ServiceState(cursor, HashMap(rows), service.origins.ifEmpty { state.origins }, HighlightCopy.linksInStep(state.highlights, state.rows, rows)), problem)
         try {
             val changes = service.changes(cursor, full)
             // A first look without an import record here (another device imported): what isn't in
@@ -87,6 +94,7 @@ object ServiceSync {
             val adopt = cursor != null
             update { library -> takeIn(library, rows, changes, progress, adopt, editedAt, elsewhere, markNewslettersUnread) }
             cursor = changes.cursor
+            keep(result(null).state)
         } catch (e: ServiceException) {
             return result(e.problem)
         }
@@ -116,6 +124,7 @@ object ServiceSync {
                         }
                         if (!sameCore(added, target, progress)) added = service.update(added, target)
                         rows[item.key] = added.copy(linked = true)
+                        keep(result(null).state)
                     }
                     else -> {
                         // In step (again): only what differs from what was last seen or sent goes.
@@ -131,7 +140,9 @@ object ServiceSync {
                             val joined = library.item(item.key)?.takeIf { it.readingList != null } ?: continue
                             want = entryOf(joined, have.remoteId, notes)
                         }
-                        rows[item.key] = (if (sameCore(have, want, progress)) have else service.update(have, want)).copy(linked = true)
+                        val same = sameCore(have, want, progress)
+                        rows[item.key] = (if (same) have else service.update(have, want)).copy(linked = true)
+                        if (!same) keep(result(null).state)
                     }
                 }
             }
@@ -144,6 +155,7 @@ object ServiceSync {
             for (key in gone) {
                 service.remove(rows.getValue(key).remoteId)
                 rows.remove(key)
+                keep(result(null).state)
             }
         } catch (e: ServiceException) {
             return result(e.problem)
@@ -314,6 +326,9 @@ object ServiceSync {
         return match.takeIf { rows[it]?.linked != true } ?: exact
     }
 
+    /** Before the service's id: the key of a second copy there of an article in step under another address (see [takeIn]). */
+    private const val TWIN = "twin:"
+
     /** Progress changes smaller than this aren't worth a call. */
     private const val PROGRESS_STEP = 0.01f
 
@@ -340,11 +355,29 @@ object ServiceSync {
         val listed = changes.entries.mapTo(HashSet()) { it.remoteId }
         val deleted = if (changes.complete) changes.deleted + rows.values.map { it.remoteId }.filter { it !in listed } else changes.deleted
         for (remote in changes.entries) {
-            val key = byRemoteId[remote.remoteId] ?: keyFor(result, rows, loose, remote.url) ?: continue
+            var key = byRemoteId[remote.remoteId] ?: keyFor(result, rows, loose, remote.url) ?: continue
+            if (key.startsWith(TWIN)) {
+                // A second copy there: it waits, until it changes while the first is gone.
+                val main = ItemKeys.of(remote.url) ?: continue
+                val twin = rows.getValue(key)
+                if (rows[main]?.linked == true || sameCore(twin, remote, progress)) {
+                    rows[key] = remote.copy(linked = false)
+                    continue
+                }
+                rows.remove(key)
+                rows[main] = twin
+                key = main
+            }
             val base = rows[key]
             val item = result.item(key)
             val saved = item?.takeIf { it.readingList != null }
             val linked = base?.linked == true
+            // Saved there a second time under another address (tracking parameters): the one in step
+            // counts, else this one's empty tags and like would pass for changes. It is remembered, to take over when the first goes.
+            if (base != null && linked && base.remoteId != remote.remoteId && base.url != remote.url && base.remoteId !in deleted) {
+                rows[TWIN + remote.remoteId] = remote.copy(linked = false)
+                continue
+            }
             val changedThere = base == null || !sameCore(base, remote, progress)
             var link = linked
             when {
@@ -391,6 +424,15 @@ object ServiceSync {
             if (!base.linked) continue
             val item = result.item(key) ?: continue
             if (item.readingList == null) continue
+            // Only one of two copies was removed there: the other takes its place, and it stays in Saved.
+            val twin = rows.entries.firstOrNull { (k, row) -> k.startsWith(TWIN) && row.remoteId !in deleted && ItemKeys.of(row.url) == key }
+            if (twin != null) {
+                val other = twin.value
+                rows.remove(twin.key)
+                rows[key] = other.copy(linked = true)
+                result = put(result, key, item, merge(null, entryOf(item, other.remoteId, other.note != null), other, progress), other)
+                continue
+            }
             // Changed here since: the edit stays (and is saved again); otherwise it leaves Saved.
             if (!sameCore(base, entryOf(item, base.remoteId, base.note != null), progress)) continue
             // Another service keeps it in step: it stays in Saved, and nothing is deleted there.
@@ -472,6 +514,12 @@ object ServiceSync {
 
 /** A service entry as stored text and back (the service_rows table). Plain Kotlin, unit tested. */
 object ServiceRows {
+    /** What to store after [previous] for [next]: the rows that are new or changed, and the keys that went. */
+    fun difference(
+        previous: Map<String, RemoteEntry>,
+        next: Map<String, RemoteEntry>,
+    ): Pair<Map<String, RemoteEntry>, List<String>> = next.filter { (key, entry) -> previous[key] != entry } to previous.keys.filter { it !in next }
+
     fun encode(e: RemoteEntry): String =
         Json.write(
             linkedMapOf(

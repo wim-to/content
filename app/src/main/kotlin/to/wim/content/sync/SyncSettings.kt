@@ -76,7 +76,8 @@ object SyncSettings {
     const val INSTAPAPER_TOKEN = "services.instapaper.token"
 
     /** The services whose import record travels with the account (#145). */
-    val SERVICES = listOf("instapaper")
+    private const val INSTAPAPER = "instapaper"
+    val SERVICES = listOf(INSTAPAPER)
 
     fun importName(service: String) = "services.$service.imported"
 
@@ -124,13 +125,41 @@ object SyncSettings {
                 // An import this device doesn't know of stays as the file has it.
                 settings.imports.entries.filter { it.key in SERVICES }.associate { importName(it.key) to ServiceImport.encode(it.value) } +
                 listOfNotNull(instapaperToken?.let { INSTAPAPER_TOKEN to it })
-        return base.filterKeys { it !in known && !dropped(it) } + mine
+        val all = base.filterKeys { it !in known && !dropped(it) } + mine
+        // Disconnected, or connected again and not asked yet: the import before that doesn't count any
+        // more, else the question whether to import would never come back.
+        val forgotten = instapaperToken == "" || (instapaperToken != null && INSTAPAPER !in settings.imports && instapaperToken != base[INSTAPAPER_TOKEN])
+        return if (forgotten) all - importName(INSTAPAPER) else all
     }
 
-    /** [settings] with the synced [values] it understands; missing or unknown values change nothing. */
+    /** Synced settings that hold what the user wrote or connected, where empty can just mean "never used here". */
+    private val personal = listOf(HIDDEN_WORDS, NEWSLETTER_SENDERS, RECIPIENTS, INSTAPAPER_TOKEN)
+
+    /**
+     * The settings of a device that joins an account (never synced with it): the account's, so the
+     * device's defaults don't overwrite them, but an empty value there never wipes what is here.
+     */
+    fun join(
+        local: Map<String, String>,
+        account: Map<String, String>,
+    ): Map<String, String> {
+        val kept = personal.filter { !local[it].isNullOrEmpty() && (account[it] == "" || account[it] == "[]") }.associateWith { local.getValue(it) }
+        val joined = local + account + kept
+        // Its own connection stays, so what the account once imported from another says nothing about it.
+        if (local[INSTAPAPER_TOKEN].isNullOrEmpty() || !account[INSTAPAPER_TOKEN].isNullOrEmpty()) return joined
+        val name = importName(INSTAPAPER)
+        return local[name]?.let { joined + (name to it) } ?: (joined - name)
+    }
+
+    /**
+     * [settings] with the synced [values] it understands; missing or unknown values change nothing.
+     * With [connected] (they bring another Instapaper sign-in) the import this device knows of was
+     * that of the one before: kept, it would answer the import question on every device.
+     */
     fun applyTo(
         settings: Settings,
         values: Map<String, String>,
+        connected: Boolean = false,
     ): Settings {
         fun bool(
             key: String,
@@ -144,7 +173,11 @@ object SyncSettings {
         ) = entries.firstOrNull { it.name == values[key] } ?: current
         val reader = settings.reader
         val size = values[READER_TEXT_SIZE]?.toIntOrNull()?.takeIf { it in ReaderStyle.MIN_TEXT_SIZE..ReaderStyle.MAX_TEXT_SIZE } ?: reader.textSize
-        val imports = SERVICES.mapNotNull { id -> ServiceImport.decode(values[importName(id)])?.let { id to it } }.toMap()
+        val imports =
+            SERVICES
+                .filterNot { it == INSTAPAPER && values[INSTAPAPER_TOKEN] == "" }
+                .mapNotNull { id -> ServiceImport.decode(values[importName(id)])?.let { id to it } }
+                .toMap()
         return settings.copy(
             appearance =
                 Appearance(
@@ -167,7 +200,7 @@ object SyncSettings {
             listView = enum(LIST_VIEW, ListView.entries, settings.listView),
             hiddenWords = values[HIDDEN_WORDS] ?: values[OWN_HIDDEN_WORDS] ?: settings.hiddenWords,
             newsletterSenders = values[NEWSLETTER_SENDERS] ?: settings.newsletterSenders,
-            imports = settings.imports + imports,
+            imports = (if (connected) settings.imports - INSTAPAPER else settings.imports) + imports,
             recipients = Recipients.decode(values[RECIPIENTS]) ?: settings.recipients,
         )
     }

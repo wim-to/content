@@ -15,10 +15,12 @@ import androidx.datastore.dataStoreFile
 import to.wim.content.data.Item
 import to.wim.content.instapaper.InstapaperAccount
 import to.wim.content.instapaper.InstapaperState
+import to.wim.content.data.ChangedBy
 import to.wim.content.data.Library
 import to.wim.content.data.LibraryRepository
 import to.wim.content.data.Received
 import to.wim.content.data.SharedArticle
+import to.wim.content.data.followTopics
 import to.wim.content.data.SharedBy
 import to.wim.content.data.Sharing
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -85,6 +87,8 @@ class SyncManager(
      * else belongs to the old one goes (the connected services, notifications), before the library does.
      */
     private val onReplace: suspend () -> Unit = {},
+    /** A sync with the account worked: what waited for that can go on (ServiceManager.accountSynced). */
+    private val onSynced: () -> Unit = {},
 ) {
     /** The document as this device last saved or read it, and its version: the base for [SyncMerge]. */
     private val baseStore: DataStore<String> =
@@ -176,13 +180,37 @@ class SyncManager(
     /** Syncs now, if signed in to an account. */
     suspend fun sync() {
         lock.withLock { syncLocked() }
+        if (worked()) onSynced()
+    }
+
+    /** The library as the last sync that worked left it, and when: another sync right after it would find nothing. */
+    @Volatile
+    private var synced: Pair<Library?, Long>? = null
+
+    private suspend fun worked(): Boolean = _status.value == SyncStatus.Idle && accountKey() != null
+
+    /**
+     * Whether the account has everything of this device, after a sync when needed: only then a
+     * connected service may be told. True without an account, or when it signed this device out.
+     */
+    suspend fun inStep(): Boolean {
+        if (accountKey() == null) return true
+        return lock.withLock {
+            val last = synced
+            val fresh = last != null && last.first === library.library.value && clock() - last.second in 0..IN_STEP_MS && _status.value == SyncStatus.Idle
+            if (!fresh) syncLocked()
+            val status = _status.value
+            status !is SyncStatus.Failed || status.problem == SyncProblem.SignedOut
+        }
     }
 
     /** Syncs unless the last sync was only seconds ago (see [SyncTiming.isDue]). */
     suspend fun syncIfDue() {
         lock.withLock {
-            if (SyncTiming.isDue(settings.settings.filterNotNull().first().lastSyncedAt, clock())) syncLocked()
+            if (!SyncTiming.isDue(settings.settings.filterNotNull().first().lastSyncedAt, clock())) return
+            syncLocked()
         }
+        if (worked()) onSynced()
     }
 
     /**
@@ -315,7 +343,7 @@ class SyncManager(
                 AccountSwitch.Step.Combine -> forgetLocked()
                 AccountSwitch.Step.Replace -> {
                     onReplace()
-                    library.edit { Library() }
+                    library.edit(ChangedBy.Account) { Library() }
                     settings.forgetPersonal()
                     forgetLocked()
                     // The old account forgets this device (and where its notifications went), as on signing out.
@@ -340,6 +368,7 @@ class SyncManager(
                 val key = session?.key ?: return
                 _status.value = SyncStatus.Syncing
                 syncWith(AccountClient(http, key))
+                synced = library.library.value to clock()
                 settings.setLastSyncedAt(clock())
                 SyncStatus.Idle
             } catch (e: SyncException) {
@@ -355,6 +384,7 @@ class SyncManager(
 
     /** Forgets the base and the last sync, so the next account starts by combining this library with its document. */
     private suspend fun forgetLocked() {
+        synced = null
         baseStore.updateData { "" }
         library.forgetItemSync()
         syncedVersion = null
@@ -367,10 +397,11 @@ class SyncManager(
 
     private suspend fun base(): SyncBase? = baseFrom(baseStore.data.first())
 
-    private suspend fun editInSync(change: (Library) -> Library): Library = library.update(tagsToo = false) { lib -> change(lib).let { it to it } }
+    private suspend fun editInSync(change: (Library) -> Library): Library = library.update(tagsToo = false, by = ChangedBy.Account) { lib -> change(lib).let { it to it } }
 
     private suspend fun syncWith(target: AccountClient) {
         var newFeeds = false
+        val topicChanges = mutableListOf<Pair<Map<String, String>, Map<String, String>>>()
         val next =
             SyncRound.run(target, base(), keep = { reached -> baseStore.updateData { baseText(reached) } }) { base, remote ->
                 val session = instapaper.session()
@@ -382,15 +413,18 @@ class SyncManager(
                     )
                 // Merged with the library as it is right now, so changes made while the document loaded count.
                 val merged =
-                    library.update(tagsToo = false) { current ->
+                    library.update(tagsToo = false, by = ChangedBy.Account) { current ->
                         val local = SyncMerge.localDocument(current).copy(settings = localSettings)
                         val merged = if (remote == null) local else SyncMerge.merge(base, local, remote)
                         newFeeds = newFeeds || SyncMerge.hasNewFeeds(current, merged)
-                        SyncMerge.apply(current, merged) to merged
+                        val followed = if (base == null) current else current.followTopics(base.folders.names(), merged.folders.names())
+                        SyncMerge.apply(followed, merged) to merged
                     }
-                settings.applySynced(merged.settings)
+                if (base != null) topicChanges += base.folders.names() to merged.folders.names()
                 // Connected or disconnected on another device: the same here (docs/instapaper.md).
-                when (val action = SharedInstapaper.action(session, SyncSettings.instapaperToken(merged.settings))) {
+                val action = SharedInstapaper.action(session, SyncSettings.instapaperToken(merged.settings))
+                settings.applySynced(merged.settings, connected = action is SharedInstapaper.Action.SignIn)
+                when (action) {
                     SharedInstapaper.Action.None -> Unit
                     SharedInstapaper.Action.SignOut -> instapaper.signOut()
                     is SharedInstapaper.Action.SignIn -> instapaper.adopt(action.session)
@@ -409,7 +443,9 @@ class SyncManager(
         keepItems(nextItems)
         syncedItemsVersion = nextItems.version
         // Both are in now: tags only on articles get their place in the list.
-        library.edit { it }
+        // The articles follow the tags removed or renamed elsewhere, also those that got one here since
+        // (a tag made again here meanwhile is in the list, and stays).
+        library.edit(ChangedBy.Account) { lib -> topicChanges.fold(lib) { l, (before, after) -> l.followTopics(before, after + l.folders.associate { it.id to it.title }) } }
         if (newFeeds) scope.launch { library.refreshAll() }
         // What other Content users shared (#167): into the app's inbox (#246), then out of the account's.
         val inbox = runCatching { target.inbox() }.getOrDefault(emptyList())
@@ -429,6 +465,8 @@ class SyncManager(
         }
         keepNewsletters(target)
     }
+
+    private fun List<SyncFolder>.names(): Map<String, String> = associate { it.id to it.title }
 
     /**
      * Every tag, and No tag, has a newsletter address (NewsletterAddresses): after a sync whose tags
@@ -555,6 +593,9 @@ class SyncManager(
     internal companion object {
         /** How long after a failure the newsletter addresses are tried again (unless the tags change). */
         const val NEWSLETTER_RETRY_MS = 10 * 60 * 1000L
+
+        /** [inStep] trusts a sync this recent when nothing changed here since. */
+        const val IN_STEP_MS = 10_000L
 
         /** The stored base: the version, a line break, the document. Anything else (an older file) is no base. */
         fun baseText(base: SyncBase): String = "${base.version}\n${base.text}"

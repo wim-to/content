@@ -2,6 +2,25 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-22: The account goes before Instapaper, and undoing takes back only what was done here
+
+A fourth, separate look at sync and accounts, this time also with made-up devices that do random
+things (`web/test/fuzz.test.ts`). Fixed in both apps:
+- Instapaper is only updated after a sync with the account that worked, and later for changes from
+  another device. Before, two devices told Instapaper at once and undid or doubled each other's
+  changes. Rejected for now: one record of Instapaper shared by all devices, which is the real
+  solution but changes what is synced (#489).
+- Undo, or Remove right after saving, takes back only what that save did. Before, it also removed the
+  note, tags and highlights another device had on the article.
+- What was synced with one Instapaper user is never used for another (**web**: it is stored with its user).
+- What was done at Instapaper is stored after every step, not at the end.
+- A tag removed or renamed elsewhere is followed by articles that got it here meanwhile.
+- Disconnecting Instapaper forgets the answer to the import question on every device.
+- Signing in to an account with empty hidden words, senders, people or Instapaper keeps this device's.
+- Saving a saved link again with a note adds the note after the one there was.
+- An article Instapaper has twice stays when one of the two is removed there.
+- **Consequence:** while the account can't be synced, nothing goes to or comes from Instapaper.
+
 ## 2026-12-22: Without a common past nothing empty wins, and no work goes on for another account
 
 A third, separate look at sync and accounts, fixed in both apps unless it says otherwise:

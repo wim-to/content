@@ -42,14 +42,33 @@ export function topicsForTags(lib: Library): Library {
   if (missing.length === 0 && moved.size === 0) return lib;
   const topics = lib.folders.filter((f) => !moved.has(f.id));
   const ids = new Set(topics.map((f) => f.id));
-  const added = missing.flatMap((name) => {
-    const id = topicIdFor(name);
-    if (ids.has(id)) return [];
+  const added = missing.map((name) => {
+    // Taken by a tag that had this name before it was renamed: the next free one, the same on every device.
+    let id = topicIdFor(name);
+    for (let n = 2; ids.has(id); n++) id = `${topicIdFor(name)}~${n}`;
     ids.add(id);
-    return [{ id, title: name, icon: DEFAULT_TOPIC_ICON }];
+    return { id, title: name, icon: DEFAULT_TOPIC_ICON };
   });
   const feeds = moved.size === 0 ? lib.feeds : lib.feeds.map((f) => (f.folderId && moved.has(f.folderId) ? { ...f, folderId: moved.get(f.folderId)! } : f));
   return { ...lib, folders: [...topics, ...added], feeds };
+}
+
+/**
+ * The articles follow the tags another device removed or renamed: `before` is the account's list at
+ * the last sync, `after` the list now. Without this, an article that got the tag here meanwhile would
+ * make it again (topicsForTags). A name that is still a tag stays. As Android's followTopics.
+ */
+export function followTopics(lib: Library, before: Folder[], after: Folder[]): Library {
+  const names = new Set(after.map((f) => key(f.title)));
+  const now = new Map(after.map((f) => [f.id, f.title.trim()]));
+  const to = new Map<string, string | null>();
+  for (const f of before) if (!names.has(key(f.title))) to.set(key(f.title), now.get(f.id) ?? null);
+  if (to.size === 0 || !lib.items.some((i) => i.tags.some((t) => to.has(key(t))))) return lib;
+  const follow = (t: string): string[] => {
+    const name = to.get(key(t));
+    return name === undefined ? [t] : name === null ? [] : [name];
+  };
+  return { ...lib, items: lib.items.map((i) => (i.tags.some((t) => to.has(key(t))) ? { ...i, tags: cleanTags(i.tags.flatMap(follow)) } : i)) };
 }
 
 /** The topics in a new order, by id (#314: dragging their chips); topics not named keep their place at the end. As Android's reorderTopics. */

@@ -60,6 +60,9 @@ sealed interface AddFeedResult {
     data class Failed(val problem: FeedProblem) : AddFeedResult
 }
 
+/** Who changes the library: the user, a connected service (Instapaper) or the Content account. */
+enum class ChangedBy { User, Service, Account }
+
 /**
  * The user's library (feeds and articles, the reading list and Bookmarks): kept in a database on
  * the device (Room, data/db), held in memory as one [Library] value, refreshed from the network on
@@ -120,6 +123,7 @@ class LibraryRepository(
     suspend fun <T> update(
         /** False halfway a sync: the tags came in, the articles with their new names not yet, and a tag renamed or removed elsewhere would be made again from the old name. */
         tagsToo: Boolean = true,
+        by: ChangedBy = ChangedBy.User,
         change: (Library) -> Pair<Library, T>,
     ): T {
         // Read from storage first: that takes the lock too.
@@ -133,14 +137,45 @@ class LibraryRepository(
             if (updated !== old) {
                 val changes = LibraryChanges.between(old, updated)
                 if (!changes.isEmpty) dao.write(changes)
+                if (by == ChangedBy.User) stamp(old, updated)
+                lastChangeBy = by
                 state.value = updated
             }
             value
         }
     }
 
+    /** Who made the last change. */
+    @Volatile
+    var lastChangeBy = ChangedBy.User
+        private set
+
+    private val changedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * When the user last changed each saved item here, by key, for "the later change wins" with a
+     * service (in memory). Not what a sync brought: that is as old as it was there.
+     */
+    val editedAt: Map<String, Long> get() = HashMap(changedAt)
+
+    fun forgetEditedAt() = changedAt.clear()
+
+    private fun stamp(
+        old: Library,
+        new: Library,
+    ) {
+        if (old.items === new.items) return
+        val before = old.items.associateBy { it.key }
+        val now = clock()
+        // What the page itself fills in after a save is no change of the user's.
+        for (i in new.items) if (before[i.key]?.copy(description = i.description, imageUrl = i.imageUrl) != i) changedAt[i.key] = now
+    }
+
     /** Changes the stored library in one step and returns it. */
-    suspend fun edit(change: (Library) -> Library): Library = update { library -> change(library).let { it to it } }
+    suspend fun edit(
+        by: ChangedBy = ChangedBy.User,
+        change: (Library) -> Library,
+    ): Library = update(by = by) { library -> change(library).let { it to it } }
 
     /**
      * Fills in what a saved link lacks (an added or shared link): the page's title, description and
@@ -207,11 +242,10 @@ class LibraryRepository(
             dao.writeServiceRows(service, emptyList(), emptyList(), null)
             return
         }
-        val put = next.rows.filter { (key, entry) -> previous.rows[key] != entry }.map { (key, entry) -> ServiceRowRow(service, key, ServiceRows.encode(entry)) }
-        val delete = previous.rows.keys.filter { it !in next.rows }
+        val (changed, delete) = ServiceRows.difference(previous.rows, next.rows)
         dao.writeServiceRows(
             service,
-            put,
+            changed.map { (key, entry) -> ServiceRowRow(service, key, ServiceRows.encode(entry)) },
             delete,
             next.cursor ?: "",
             ServiceRows.encodeOrigins(next.origins).takeIf { next.origins != previous.origins },

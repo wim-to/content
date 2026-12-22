@@ -2,6 +2,7 @@ package to.wim.content.services
 
 import android.database.SQLException
 import android.util.Log
+import to.wim.content.data.ChangedBy
 import to.wim.content.data.Item
 import to.wim.content.data.LibraryRepository
 import to.wim.content.data.changeItem
@@ -25,7 +26,6 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -72,6 +72,11 @@ class ServiceManager(
     private val clock: () -> Long = System::currentTimeMillis,
     /** Mark incoming newsletters as unread (the setting, Newsletters). */
     private val markNewslettersUnread: () -> Boolean = { false },
+    /**
+     * Brings the Content account in step first and says whether that worked (true without one). What
+     * Instapaper is told must be known to the other devices first, or they take it for a change made there.
+     */
+    private val accountReady: suspend () -> Boolean = { true },
 ) {
     private val _statuses = MutableStateFlow<Map<String, ServiceStatus>>(emptyMap())
 
@@ -89,8 +94,9 @@ class ServiceManager(
     @Volatile
     private var services: Map<String, ReadingListService> = emptyMap()
 
-    /** When each saved item last changed here, by key, for "the later change wins" (in memory). */
-    private val editedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** A sync waits for the account to be reached again ([accountSynced]). */
+    @Volatile
+    private var waiting = false
 
     private var started = false
 
@@ -118,21 +124,15 @@ class ServiceManager(
                 }
         }
         scope.launch {
-            // A change to Saved: its items' core, progress and note. Each changed item is stamped.
-            var before: Map<String, Core>? = null
+            // A change to Saved: its items' core, progress and note. What another device changed waits
+            // longer: that device tells Instapaper itself, and both at the same moment would take each
+            // other's news for changes made at Instapaper, and undo or double them.
             library.library
                 .filterNotNull()
                 .map { lib -> lib.items.filter { it.readingList != null }.associate { it.key to core(it) } }
                 .distinctUntilChanged()
-                .onEach { now ->
-                    val previous = before
-                    if (previous != null) {
-                        val time = clock()
-                        for ((key, c) in now) if (previous[key] != c) editedAt[key] = time
-                    }
-                    before = now
-                }.drop(1)
-                .debounce(CHANGE_DELAY_MS)
+                .drop(1)
+                .debounce { if (library.lastChangeBy == ChangedBy.Account) OTHERS_DELAY_MS else CHANGE_DELAY_MS }
                 .collect { sync(full = false) }
         }
     }
@@ -172,7 +172,7 @@ class ServiceManager(
                 library.saveServiceState(id, library.serviceState(id), null)
                 recordImport(id, null)
             }
-            editedAt.clear()
+            library.forgetEditedAt()
             _statuses.value = emptyMap()
             _notCopied.value = emptyMap()
         }
@@ -200,12 +200,25 @@ class ServiceManager(
      */
     suspend fun sync(full: Boolean = true) {
         try {
+            if (services.isEmpty()) return
+            // Before [lock]: another account taking this device waits for it while it holds the account's.
+            // Set first: the account's sync may end while this asks.
+            waiting = true
+            if (!accountReady()) return
+            waiting = false
             syncAll(full)
         } catch (e: SQLException) {
             stopped(e)
         } catch (e: IOException) {
             stopped(e)
         }
+    }
+
+    /** The Content account was synced: what waited for that goes on. */
+    fun accountSynced() {
+        if (!waiting) return
+        waiting = false
+        scope.launch { sync() }
     }
 
     private fun stopped(e: Exception) {
@@ -232,12 +245,17 @@ class ServiceManager(
                 for (other in services.keys) {
                     if (other != id) library.serviceState(other).rows.filterValues { it.linked }.keys.forEach { elsewhere += it }
                 }
+                var kept = state
+                val keep: suspend (ServiceState) -> Unit = { next ->
+                    library.saveServiceState(id, kept, next)
+                    kept = next
+                }
                 var result =
-                    ServiceSync.run(service, state, full = full, editedAt = HashMap(editedAt), elsewhere = elsewhere, textOf = textOf, now = clock(), markNewslettersUnread = markNewslettersUnread()) { change ->
-                        library.edit(change)
+                    ServiceSync.run(service, state, full = full, editedAt = library.editedAt, elsewhere = elsewhere, textOf = textOf, now = clock(), markNewslettersUnread = markNewslettersUnread(), keep = keep) { change ->
+                        library.edit(ChangedBy.Service, change)
                     }
                 if (result.problem == null && service is HighlightService) result = copyHighlights(service, result)
-                finish(id, service, state, result)
+                finish(id, service, kept, result)
             }
         }
         lock.withLock { refreshNotCopied() }
@@ -278,7 +296,7 @@ class ServiceManager(
             val state = library.serviceState(id)
             if (importOf(id) != null || state.rows.isNotEmpty()) return@withLock
             _statuses.update { it + (id to ServiceStatus.Syncing) }
-            val imported = ServiceSync.import(service, state, everything) { change -> library.edit(change) }
+            val imported = ServiceSync.import(service, state, everything) { change -> library.edit(ChangedBy.Service, change) }
             finish(id, service, state, imported)
             if (imported.problem == null) recordImport(id, ServiceImport(clock(), imported.imported, everything)) else failed = true
         }
@@ -319,7 +337,7 @@ class ServiceManager(
             val synced = HighlightCopy.sync(service, (service as ReadingListService).id, row.remoteId, item.highlights, links[key].orEmpty(), now, look = key in look)
             links[key] = synced.links
             if (synced.highlights != item.highlights) {
-                library.edit { l -> l.changeItem(key) { i -> i.copy(highlights = HighlightCopy.apply(i.highlights, item.highlights, synced.highlights)) } }
+                library.edit(ChangedBy.Service) { l -> l.changeItem(key) { i -> i.copy(highlights = HighlightCopy.apply(i.highlights, item.highlights, synced.highlights)) } }
             }
             if (synced.problem != null) return result.copy(state = state.copy(highlights = links), problem = synced.problem)
         }
@@ -358,6 +376,9 @@ class ServiceManager(
     private companion object {
         /** A row of changes (archiving several, tagging) goes as one sync. */
         const val CHANGE_DELAY_MS = 2_000L
+
+        /** What came from the account waits this long, as in the web app. */
+        const val OTHERS_DELAY_MS = 5_000L
 
         val ORDER = listOf(InstapaperReadingList.ID)
     }

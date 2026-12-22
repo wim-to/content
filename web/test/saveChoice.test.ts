@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { itemOf } from "../src/lib/items";
+import { itemOf, putItem } from "../src/lib/items";
 import { emptyLibrary, type Library } from "../src/lib/library";
 import { applyChoice, choiceOf, emptyChoice, newFolder, isArchived, places, saveNew, tagChoices, tagsLabel, undoSave, withArchived, withoutTopic, withTag, withTopicRenamed, withTyped } from "../src/lib/saveChoice";
 import { archiveItem, folderOf, isIn, saveLink } from "../src/lib/saved";
@@ -102,10 +102,34 @@ describe("Remove right after saving", () => {
   it("takes the save back: gone when new, as it was when saved before", () => {
     const lib = sample();
     const [added, item] = saveLink(lib, "https://b.example/new", "New", 5);
-    expect(itemOf(undoSave(added, item!.key, null), item!.key)).toBeUndefined();
+    expect(itemOf(undoSave(added, item!.key, { before: null, made: item }), item!.key)).toBeUndefined();
     const before = itemOf(lib, "a.example/3")!;
-    const [again] = saveLink(lib, "https://a.example/3", null, 9);
-    expect(itemOf(undoSave(again, "a.example/3", before), "a.example/3")).toEqual(before);
+    const [again, made] = saveLink(lib, "https://a.example/3", null, 9);
+    expect(itemOf(undoSave(again, "a.example/3", { before, made }), "a.example/3")).toEqual(before);
+  });
+});
+
+describe("Remove right after saving, when another device's changes came in meanwhile", () => {
+  it("keeps the article when it turns out to be there already, with all it has", () => {
+    const [added, made] = saveLink(sample(), "https://b.example/new", "New", 5);
+    const synced = putItem(added, { ...made!, createdAt: 1, note: "Long thoughts", tags: ["ai"] });
+    expect(undoSave(synced, made!.key, { before: null, made })).toBe(synced);
+  });
+
+  it("puts back only what the save changed", () => {
+    const lib = archiveItem(saveLink(sample(), "https://b.example/new", "New", 5)[0], "b.example/new", true);
+    const before = itemOf(lib, "b.example/new")!;
+    const [again, made] = saveLink(lib, "https://b.example/new", null, 9);
+    const synced = putItem(again, { ...made!, note: "From the phone", tags: ["ai"] });
+    expect(itemOf(undoSave(synced, before.key, { before, made }), before.key)).toMatchObject({ readingList: { state: "archived" }, note: "From the phone", tags: ["ai"] });
+  });
+
+  it("still goes when only the page's own title came in", () => {
+    const [added, made] = saveLink(sample(), "https://b.example/new", null, 5);
+    const titled = putItem(added, { ...made!, title: "The title" });
+    expect(itemOf(undoSave(titled, made!.key, { before: null, made }), made!.key)).toBeUndefined();
+    const begun = putItem(added, { ...made!, progress: 0.4 });
+    expect(itemOf(undoSave(begun, made!.key, { before: null, made }), made!.key)).toBeUndefined();
   });
 });
 

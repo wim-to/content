@@ -15,8 +15,13 @@ stays there until it changes. The sync waits for the answer (`ServiceStatus.Impo
 `services.instapaper.imported`), so another device doesn't ask again. From then on
 `services/ServiceManager.kt` keeps Instapaper in step with everything in Saved, both ways, through
 `services/ServiceSync.kt` and `instapaper/InstapaperReadingList.kt`, while the app is on screen:
-when it comes on screen or connects, two seconds after a change to Saved, on pull-to-refresh and on
-Sync now. Never in the background.
+when it comes on screen or connects, two seconds after a change to Saved (five when it came from
+another device), on pull-to-refresh and on Sync now. Signed in to a Content account, always after a
+sync with the account that worked (`docs/sync.md`). Never in the background.
+
+What the device last saw at Instapaper is stored after every step, so a sync that is cut off doesn't do
+the same thing twice. An article Instapaper has twice under two addresses is in step with one of them;
+the other is remembered and takes over when the first is removed there.
 
 - **Reading changes:** `GET /api/2/bookmarks?since=<time>` (500 a page, with `deleted_ids`) returns
   everything changed since the last sync across the whole account; the first sync asks with
@@ -103,7 +108,8 @@ tags, like, archive, folder, reading progress); the web app asks the same import
 `web/src/lib/instapaperSync.ts` is Instapaper's side (`InstapaperReadingList.kt`'s twin), through the
 Worker. It runs after every sync with the Reader account (when the page opens, a moment after a
 change, and when it comes back into view). This browser's copy of what Instapaper had is kept in
-IndexedDB (`instapaperSync`) and forgotten on sign-out; Saved stays.
+IndexedDB (`instapaperSync`) with the Instapaper user it is about, is never used for another user, and
+is forgotten on sign-out; Saved stays.
 
 ## How sign-in works
 
@@ -124,7 +130,8 @@ IndexedDB (`instapaperSync`) and forgotten on sign-out; Saved stays.
 
 - **Connecting** on one device puts its token (with the Instapaper user's id and name) in the
   file; another device takes it at its next sync and is connected, without the import question
-  (its answer is synced too, `services.instapaper.imported`).
+  (its answer is synced too, `services.instapaper.imported`). Without an answer in the file yet, the one a
+  device still has from the connection before is dropped, so it can't answer for the new one.
 - **Disconnecting** on any device, or Instapaper refusing the token (401), writes `""`: every
   device disconnects at its next sync. A refusal only counts for the token it was about: one that
   another device got since stays (2026-12-21).

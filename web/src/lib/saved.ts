@@ -6,7 +6,7 @@
  */
 
 import { escapeHtml, snippet } from "./html";
-import { addToReadingList, changeItem, cleanTags, feedArticleFor, inInbox, putItem, recentTags, setReadingState, type Item } from "./items";
+import { bothNotes, addToReadingList, changeItem, cleanTags, feedArticleFor, inInbox, putItem, recentTags, setReadingState, type Item } from "./items";
 import { keyOf, type Article, type Feed, type Library } from "./library";
 import { isNewsletter } from "./newsletters";
 import { inTopicOrder } from "./topics";
@@ -145,7 +145,7 @@ export function shownFilter(lib: Library, filter: SavedFilter): SavedFilter {
 
 /**
  * Saves a link: To read, or straight into `folder`, with a note and tags. A link already saved
- * moves there and keeps what it had. Null for addresses that aren't web links.
+ * moves there and keeps what it had, its note too (a new one comes after it). Null for addresses that aren't web links.
  */
 export function saveLink(
   lib: Library,
@@ -158,7 +158,7 @@ export function saveLink(
 ): [Library, Item | null] {
   const [added, item] = addToReadingList(lib, url, title, now);
   if (!item) return [lib, null];
-  const updated: Item = { ...item, folder: folder?.trim() || null, note: note.trim() ? note.trim() : item.note, tags: cleanTags([...item.tags, ...tags]) };
+  const updated: Item = { ...item, folder: folder?.trim() || null, note: bothNotes(item.note, note.trim()), tags: cleanTags([...item.tags, ...tags]) };
   return [putItem(added, updated), updated];
 }
 

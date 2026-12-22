@@ -1,6 +1,7 @@
 package to.wim.content.data
 
 import to.wim.content.feed.Html
+import to.wim.content.sync.SyncRows
 
 /** Saved's tabs (#119): To read (the inbox), everything, one folder, or the archive. */
 sealed interface SavedTab {
@@ -228,7 +229,7 @@ object Saved {
         val updated =
             item.copy(
                 folder = folder?.trim()?.ifEmpty { null },
-                note = if (note.isBlank()) item.note else note.trim(),
+                note = SyncRows.bothNotes(item.note, note.trim()),
                 tags = cleanTags(item.tags + tags),
             )
         return added.putItem(updated) to updated

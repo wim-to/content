@@ -203,4 +203,12 @@ class SavedTest {
         assertTrue(Saved.showsChips(emptyList(), showsLiked = true))
         assertEquals(false, Saved.showsChips(emptyList(), showsLiked = false))
     }
+
+    @Test
+    fun `saving a link again with a note keeps the note it had`() {
+        val (first, item) = Saved.save(Library(), "https://n.example/1", "One", 1, note = "Old")
+        val (again, _) = Saved.save(first, "https://n.example/1", "One", 2, note = "New")
+        assertEquals("Old\n\nNew", again.item(item!!.key)?.note)
+        assertEquals("Old", Saved.save(first, "https://n.example/1", "One", 2).second?.note)
+    }
 }

@@ -208,8 +208,8 @@ object SyncRows {
         )
     }
 
-    /** Both notes as one: the longer when it holds the other, else both, the account's first. */
-    private fun bothNotes(
+    /** Both notes as one: the longer when it holds the other, else both, [account] (what was there) first. */
+    fun bothNotes(
         account: String,
         own: String,
     ): String =

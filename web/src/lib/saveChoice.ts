@@ -4,7 +4,7 @@
  */
 
 import { changeItem, cleanTags, itemOf, putItem, type Item } from "./items";
-import { mergeTags } from "./syncRows";
+import { itemData, mergeItems, mergeTags } from "./syncRows";
 import type { Library } from "./library";
 import { archiveItem, fileItem, folderOf, removeSaved, saveLink } from "./saved";
 
@@ -47,14 +47,30 @@ export function places(folders: string[], current: Place): Place[] {
   return [{ kind: "toread" }, { kind: "archive" }, ...folders.map((name): Place => ({ kind: "folder", name })), ...made];
 }
 
-/**
- * Takes back a save that just happened (Remove on the sheet right after Save): the item as it was
- * before, or gone when it wasn't saved then. The same as the Android app's SaveChoices.undoSave.
- */
-export function undoSave(lib: Library, key: string, before: Item | null): Library {
-  if (!itemOf(lib, key)) return lib;
-  return before ? putItem(lib, before) : removeSaved(lib, key);
+/** What a save did to an item: what it was before (null: not saved then), and as the save left it. */
+export interface SaveUndo {
+  before: Item | null;
+  made: Item | null;
 }
+
+/**
+ * Takes back a save that just happened (Remove on the sheet right after Save), and only that:
+ * `made` is the item as the save left it, so whatever is different now came from elsewhere (another
+ * device's note, tags or highlights that synced in meanwhile) and stays. Not saved `before`: gone,
+ * unless something of that kind came in. The same as the Android app's SaveChoices.undoSave.
+ */
+export function undoSave(lib: Library, key: string, { before, made }: SaveUndo): Library {
+  const now = itemOf(lib, key);
+  if (!now || !made) return lib;
+  if (before) {
+    const progress = now.progress === made.progress ? before.progress : now.progress;
+    return putItem(lib, own(now) === own(made) ? { ...before, progress } : mergeItems(made, now, before));
+  }
+  return own(now) === own(made) ? removeSaved(lib, key) : lib;
+}
+
+/** What an item holds, without what fills in by itself after a save (its title, link and picture, how far it was read). */
+const own = (i: Item): string => JSON.stringify({ ...itemData(i), title: null, url: null, imageUrl: null, progress: 0 });
 
 /**
  * The choice with what is still typed in the sheet when Save is tapped: a new folder's name (it

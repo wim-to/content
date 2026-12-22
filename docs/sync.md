@@ -25,6 +25,12 @@ Coming back and the minute skip a sync when the last one was less than ten secon
 (`SyncTiming` on Android, the same constants in `web/src/lib/sync.ts`). A refresh never skips. A
 sync that finds nothing new costs one small request (`304 Not Modified`).
 
+**Instapaper goes after the account.** A change is synced with the account first and only then sent to
+Instapaper, and only when the account was synced: two seconds after a change made here, five after
+one that came from another device, so the device that made it sends it. Offline, or with the account
+refusing, Instapaper waits for the next sync that works (`ServiceManager.sync`, `accountReady`;
+`sync` in `web/src/lib/app.ts`).
+
 ## The sync file
 
 The account's document (it was `rss-reader-sync.json` in Google Drive before), UTF-8 JSON:
@@ -88,7 +94,7 @@ The account's document (it was `rss-reader-sync.json` in Google Drive before), U
   | `articles.newsletterUnread` | Mark incoming newsletters as unread: `true`, `false` (missing: off; 6.12.0 wrote `articles.newsletterDot`, read while this is missing and dropped on saving) | both |
   | `services.instapaper.token` | the Instapaper sign-in, shared by every device of the account (`SharedInstapaper.kt`, `web/src/lib/sharedInstapaper.ts`, see `instapaper.md`): `{"token", "username", "userId"}`; `""` once disconnected | both |
   | `sharing.recipients` | the people shared with (#235): a JSON list of email addresses in lower case, most recent first, at most 12 | both |
-  | `services.instapaper.imported` | the answer to the import question when Instapaper was connected (#251): `{"at": ms, "count": n, "everything": true}` (`false`: not imported); one without `everything` (from before #251) counts as everything; an app without one keeps the file's | both |
+  | `services.instapaper.imported` | the answer to the import question when Instapaper was connected (#251): `{"at": ms, "count": n, "everything": true}` (`false`: not imported); one without `everything` (from before #251) counts as everything; an app without one keeps the file's; gone when Instapaper is disconnected, or connected again and not asked yet, so the question comes back | both |
 
   Names earlier versions wrote are dropped when a device saves the file: `services.<id>.scope`
   (what each service synced, gone with #251: everything syncs), `services.raindrop.*`, and
@@ -181,6 +187,9 @@ and saves again (at most four tries per sync). So two devices never overwrite ea
 - When both sides changed the same feed or folder, this device wins, except that an edit beats a
   removal.
 - The order comes from the side that reordered.
+- An article here that got a tag while another device removed or renamed that tag follows it
+  (`followTopics`), else the article would make the tag again.
+- An item the account sends that this version can't read stays as it is there, and isn't overwritten.
 - Tags get their place in the list only once the document and the items are both in: halfway, a tag
   renamed or removed elsewhere would be made again from an article that still has its old name.
 - Read marks: an article read or unread on one side follows that side; both changed, read wins.
@@ -198,7 +207,9 @@ and saves again (at most four tries per sync). So two devices never overwrite ea
   meant (`combineItems` in `SyncRows.kt` and `syncRows.ts`). A device that has no synced
   settings in its base (new, or last synced before settings were in the file) takes the file's
   settings, keeping its own only for names the file doesn't have, so its defaults never overwrite
-  the user's choices.
+  the user's choices. What the user wrote or connected (hidden words, newsletter senders, people
+  shared with, Instapaper) isn't replaced by an empty value in the account (`SyncSettings.join`,
+  `joinSettings`).
 
 ## Several tabs of the web app (2026-12-21)
 

@@ -560,4 +560,36 @@ describe("articles that are new to each other", () => {
     await sync();
     expect(itemOf(box.lib, "a.example/1")!.tags).toEqual([]);
   });
+  it("removing one of two copies there keeps the article", async () => {
+    const { box, service, sync } = setup();
+    service.put(remote("1", "https://a.example/1", { liked: true, tags: ["x"] }));
+    await sync();
+    service.put(remote("2", "https://a.example/1?utm_source=x"));
+    await sync();
+    service.delete("1");
+    await sync();
+    expect(itemOf(box.lib, "a.example/1")).toMatchObject({ liked: true, tags: ["x"], readingList: { state: "toread" } });
+    // The one that is left is in step now.
+    expect(service.entries.get("2")).toMatchObject({ liked: true, tags: ["x"] });
+    expect(Object.keys(box.state.rows)).toEqual(["a.example/1"]);
+    service.delete("2");
+    await sync();
+    expect(itemOf(box.lib, "a.example/1")?.readingList ?? null).toBeNull();
+  });
+
+  it("an article removed here doesn't come back from its second copy there, until that changes", async () => {
+    const { box, service, sync } = setup();
+    service.put(remote("1", "https://a.example/1"));
+    await sync();
+    service.put(remote("2", "https://a.example/1?utm_source=x"));
+    await sync();
+    box.lib = changeItem(box.lib, "a.example/1", (i) => ({ ...i, readingList: null }));
+    await sync();
+    service.put(remote("2", "https://a.example/1?utm_source=x"));
+    await sync();
+    expect(itemOf(box.lib, "a.example/1")?.readingList ?? null).toBeNull();
+    service.put(remote("2", "https://a.example/1?utm_source=x", { liked: true }));
+    await sync();
+    expect(box.lib.items.filter((i) => i.readingList).map((i) => [i.key, i.liked])).toEqual([["a.example/1", true]]);
+  });
 });

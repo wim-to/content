@@ -225,6 +225,13 @@ export function joinDuplicateItems(lib: Library): Library {
   return { ...lib, items: [...joined.values()] };
 }
 
+/** Both notes as one: the longer when it holds the other, else both, `first` first. */
+export function bothNotes(first: string, second: string): string {
+  if (first.includes(second.trim())) return first;
+  if (second.includes(first.trim())) return second;
+  return `${first}\n\n${second}`;
+}
+
 /**
  * Two items of the same article as one: everything of the user's on either stays (tags, notes,
  * highlights, liked, how far it was read); the reading list place is the latest one. `main` keeps its

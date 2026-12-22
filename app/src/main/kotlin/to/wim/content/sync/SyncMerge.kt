@@ -28,8 +28,9 @@ object SyncMerge {
                 .map { if (it.folderId != null && it.folderId !in folderIds) it.copy(folderId = null) else it }
         // A device that has no synced settings yet (it never synced, or synced before settings
         // were in the file) takes the file's, so its defaults don't overwrite the user's choices.
+        // Emptiness there doesn't wipe what the user wrote here.
         val settings =
-            if (b.settings.isEmpty()) local.settings + remote.settings else mergeSettings(b.settings, local.settings, remote.settings)
+            if (b.settings.isEmpty()) SyncSettings.join(local.settings, remote.settings) else mergeSettings(b.settings, local.settings, remote.settings)
         return SyncDocument(folders, feeds, settings, legacyRead = remote.legacyRead)
     }
 

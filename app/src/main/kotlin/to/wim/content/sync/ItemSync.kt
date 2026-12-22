@@ -130,12 +130,18 @@ object ItemSync {
                     val saved = written.saved[change.key] ?: continue
                     if (change.data == null) base.remove(change.key) else base[change.key] = ItemRow(change.key, saved, change.data)
                 }
+                // One this version can't read can't be merged: left alone too, else it would hold up every sync.
+                written.conflicts.filterNot(::readable).mapTo(refused) { it.key }
                 if (written.conflicts.isNotEmpty()) merge(written.conflicts, keepDeleted = true)
                 keep(ItemSyncState(version, HashMap(base)))
             }
         }
         return ItemSyncState(version, base)
     }
+
+    /** Whether this version understands the row's data. */
+    private fun readable(row: ItemRow): Boolean =
+        row.data == null || !row.key.startsWith(SyncRows.ITEM) || SyncRows.itemOf(row.key.removePrefix(SyncRows.ITEM), row.data, null) != null
 
     /** [changes] in saves the account accepts: at most [BATCH] rows and about [BATCH_BYTES] each. */
     fun batches(changes: List<ItemChange>): List<List<ItemChange>> {
@@ -176,7 +182,7 @@ object ItemSync {
             val known = base[row.key]
             if (known != null && known.version >= row.version) continue
             // Data this version can't read is left alone: neither applied nor taken as the base.
-            if (row.data != null && row.key.startsWith(SyncRows.ITEM) && SyncRows.itemOf(row.key.removePrefix(SyncRows.ITEM), row.data, null) == null) continue
+            if (!readable(row)) continue
             // Taking a row in only changes that row's article, so the articles as they were still answer for the others.
             val local = SyncRows.localRow(result, row.key, keepSince, known?.data, articles)
             val merged = SyncRows.merge(row.key, known?.data, local, row.data)
