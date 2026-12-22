@@ -1,3 +1,65 @@
+# Full audit of 2026-12-22 and 23
+
+All five areas (bugs, screens, structure, security, speed), by five new reviewers, then three reviews of the fixes.
+The earlier rounds, mostly about sync and accounts, are further down. Next: a focused round on sync, accounts and
+lost data, then a full audit again, until a full audit finds nothing Critical or High.
+
+**Counts:** Critical 0, High 7 (plus 1 that a fix here had caused itself), all fixed. Medium and Low: fixed, or listed
+under "Not changed" below.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Speed | Web: with thousands of articles, opening, scrolling, j and k and Saved took seconds | High | FIXED |
+| Bugs | Web: an article behind an http:// link never loaded its full text | High | FIXED |
+| Bugs | Web: with many feeds (a large import) part of them didn't load, because the feed loader was full | High | FIXED |
+| Bugs | Android: letters written as `&eacute;` in a feed disappeared ("Expos" for "Exposé") | High | FIXED |
+| Bugs | Android: one feed nested thousands of levels deep stopped the refresh of all of them | High | FIXED |
+| Security | Android and web: a page or email made for it could freeze the app | High | FIXED |
+| Security | Server: one account or newsletter address could store without limit | High | FIXED |
+| Speed | Android: the fix for the letters made refreshing slow (found by the review, never released) | High | FIXED |
+| Bugs | Search filters looked only at the first hundreds of matches (both) | Medium | FIXED |
+| Bugs | An article dated in the future was the newest again at every refresh (both) | Medium | FIXED |
+| Bugs | The same link was written differently on the phone and the web, so read marks didn't meet | Medium | FIXED |
+| Bugs | A sign-in link was used up when signing in with it failed | Medium | FIXED |
+| Bugs | YouTube playlists and unlisted Vimeo videos didn't play (both) | Medium | FIXED |
+| Bugs | Feeds whose server names the wrong charset had garbled letters (both) | Medium | FIXED |
+| Bugs | A redirect to http:// stopped a feed that works over https | Medium | FIXED |
+| Bugs | Web: a saved link kept its address as title, without picture | Medium | FIXED |
+| Security | A sender's name could look like someone else's address | Medium | FIXED |
+| Security | Web: pictures inside SVG and table backgrounds loaded past the rules for pictures | Medium | FIXED |
+| Security | Android: removing a site's sign-in left some of its cookies | Medium | FIXED |
+| Screens | Android: with large text, buttons and numbers were cut off; highlights looked like links | Medium | FIXED |
+| Screens | Web: after closing a dialog, menu or picture the keyboard started at the top again; the bar over a selection fell outside small windows | Medium | FIXED |
+| Bugs | A full account couldn't sync removals sent along with something new | Low | FIXED |
+
+**Not changed, proposals** (each changes what you see, or how the app is built):
+- Mastodon embeds load from any site with a Mastodon-like address: show them after a tap.
+- Show the checked address of who shared something in the inbox, next to the name.
+- Let a newsletter's feed address be replaced when it leaked.
+- Ask before `/?save=` saves, and before a sign-in link opened in a browser that didn't ask for one signs in.
+- Pin the actions in the workflows to a commit; split the web app's code so the first load is smaller (about 1.1 MB now, before compression).
+
+**Not changed, small:** a bare `&` in a feed; newsletters over 200,000 characters are cut; push addresses may be any
+public host; relative links such as `?p=12` can come twice once after this update; a feed that moved could be added
+twice (suspected); the web header is crowded at 320 px with text at 200%; unused code; feed articles show no Saved
+mark on the web for links saved in the old spelling.
+
+**Measured, web, 50 feeds with 200 articles each and 500 saved** (ms, before and after): load 4425 and 912, open an article 795 and 108,
+key j 714 and 82, scroll 4072 and 664, open Saved 2038 and 163, open a saved article 1137 and 67, open Search 62 and 183, type in Search 206 and 230.
+
+**Checked and sound:** one account can't reach another's data (every route, with two accounts); sign-in links work once and expire;
+XML can't load outside files; article HTML can't run code (14 kinds of attack on the web; Android shows it as text); the feed loader reaches
+only public https addresses, also after a redirect; Android's exported screens and backup rules; no secrets in the history (gitleaks: one hit, a public test key);
+workflows (zizmor: 20 actions by tag, 2 cache notes, no way in found). A separate security review of all changes found nothing.
+
+**Could not be checked here:** OSV-Scanner and Semgrep (their servers are blocked in the cloud session; `npm audit` was used:
+worker 0; web 5 in libraries that aren't in the built app). The apps were tested with made-up accounts, not a real phone, Instapaper or mail provider.
+Settings that exist only at the services: Cloudflare (secrets such as `ACCOUNT_KEY`, workers.dev addresses off, HSTS, what is logged, Email Routing), Resend (tracking off, sending limit),
+GitHub (branch protection).
+
+**Tests:** web 410 at the first audit, now 592; server 138, now 169; Android 750. All pass, lint is clean. 210 runs of made-up devices without a failure,
+after a fault in the simulator itself was fixed (it let storage steps of two tabs run through each other, which browsers don't).
+
 # Audit of 2026-12-21 and 22
 
 Areas: security, bugs, missing functions (server, sync, apps), sync and account safety, and the look and use of the web

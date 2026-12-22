@@ -188,8 +188,10 @@ Durable Objects with SQLite storage are part of Cloudflare's free plan: 100,000 
 the whole account and 5 GB of storage. A device on screen makes one live connection and a request per
 change (and one a minute only while the live connection is down); an idle connection costs nothing
 (hibernation). The document (folders, feeds, settings) is small; everything that grows is an item
-row (at most 64 KB each), so an account has no size limit beyond the plan's 5 GB. Each saved row
+row (at most 64 KB each), and one account holds at most 500 MB (then only
+removals still go in; `413` for the rest), without new article texts past 250 MB. Each saved row
 costs three storage writes (the free plan allows 100,000 a day): marking 500 articles read is 1,500.
 Rows that were deleted stay as small markers, so other devices learn of the removal. A stored text
 is typically 5 to 15 KB once compressed (one write when stored, one read per device that opens it),
-so 1,000 saved articles take some 5 to 15 MB of the 5 GB.
+so 1,000 saved articles take some 5 to 15 MB. It stays when the article is removed, until the account
+is past 250 MB: then removing an article removes its text too.

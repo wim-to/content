@@ -76,6 +76,8 @@ rss-reader/
         │   │   │   ├── FeedParser.kt          RSS / RDF / Atom parser, safe XML parser
         │   │   │   ├── FeedFinder.kt          Address → feed (with discovery)
         │   │   │   ├── FeedDiscovery.kt       Address normalising, <link rel="alternate">
+        │   │   │   ├── WebAddress.kt          A link in a feed, written as browsers write it
+        │   │   │   ├── Hits.kt, HtmlScan.kt   Searching long texts and HTML in one pass
         │   │   │   ├── FeedDates.kt           RFC 822 and ISO 8601 dates
         │   │   │   ├── ArticleBlocks.kt       Article → text, picture and embed blocks
         │   │   │   ├── Embeds.kt              Known players (YouTube, Spotify, …): the card, the player and its page

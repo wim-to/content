@@ -125,7 +125,7 @@ any article: unread, Mark all as read, the chips' dots, the reader and Search al
   of its own with a catch-all, `<code>@…` works too.
 - **Storing:** each code is an inbox, a Durable Object of the `Account` class named
   `newsletter:<code>` (no class of its own, so no migration). It knows its owner and keeps
-  the newest 100 emails, none older than 90 days, encrypted with a key derived from `ACCOUNT_KEY`:
+  the newest 100 emails (at most 40 MB together), none older than 90 days, encrypted with a key derived from `ACCOUNT_KEY`:
   the sender's name, their website (`site`, from the address's domain), the subject and the HTML
   (cut at 512 KB; attachments dropped). Emails over 4 MB
   are refused. Emails past 90 days are deleted when the inbox is read or gets mail, and by the
