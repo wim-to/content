@@ -150,7 +150,7 @@ object HighlightCopy {
                 val synced = sync(service, serviceId, row.remoteId, item.highlights, own, now, look = true, steps = steps)
                 if (gone) continue
                 keeper.note { it.links[key] = synced.links }
-                if (synced.problem != null && !refusals.passes(synced.problem)) return synced.problem
+                if (synced.problem == null) refusals.worked() else if (!refusals.passes(synced.problem)) return synced.problem
             }
             return refusals.problem
         } catch (e: ServiceException) {

@@ -251,4 +251,42 @@ class AccountSyncTest {
         assertEquals("shared", a.doc.settings[token])
         assertEquals("shared", SyncDocument.decode(account.text!!)!!.settings[token])
     }
+
+    @Test
+    fun `a change that arrived without an answer can be undone, next to another device's change of the same feed`() {
+        fun doc(
+            title: String,
+            folder: String,
+        ) = SyncDocument(folders = listOf(SyncFolder("f", "F", "x"), SyncFolder("g", "G", "x")), feeds = listOf(feed.copy(title = title, renamed = true, folderId = folder)))
+        val account = FakeAccount()
+        val a = Device(doc("T1", "f"))
+        a.sync(account)
+        a.doc = doc("T2", "f")
+        account.lost = true
+        a.sync(account)
+        account.lost = false
+        account.text = SyncDocument.encode(doc("T2", "g"))
+        account.version++
+        a.doc = doc("T1", "f")
+        a.sync(account)
+        assertEquals(doc("T1", "g").feeds, SyncDocument.decode(account.text!!)!!.feeds)
+    }
+
+    @Test
+    fun `settings merged just before the app was closed aren't taken for a change here`() {
+        fun with(theme: String) = SyncDocument(feeds = doc("f").feeds, settings = mapOf(SyncSettings.THEME to theme, SyncSettings.INSTAPAPER_TOKEN to "secret"))
+        val stored = SyncManager.withoutToken(SyncBase(3, SyncDocument.encode(with("Light"))))
+        // Version 4 was merged into this device's settings; the library and its base weren't stored any more.
+        val note = SyncManager.settingsNote(SyncBase(4, SyncDocument.encode(with("Dark"))))!!
+        assertEquals(false, "secret" in note)
+        val base = SyncManager.withToken(SyncManager.withSettings(stored, note), "secret")!!
+        assertEquals(SyncBase(3, SyncDocument.encode(with("Dark"))), base)
+        // Another device set it back since: that counts.
+        val account = FakeAccount(5, SyncDocument.encode(with("Light")))
+        val merged = runBlocking { SyncRound.run(account, base) { b, remote, _ -> SyncMerge.merge(b, with("Dark"), remote!!) } }
+        assertEquals("Light", SyncDocument.decode(merged.text)!!.settings[SyncSettings.THEME])
+        // One the library's base has reached or passed says nothing.
+        assertEquals(stored.copy(version = 4), SyncManager.withSettings(stored.copy(version = 4), note))
+        assertEquals(stored, SyncManager.withSettings(stored, null))
+    }
 }

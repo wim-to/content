@@ -21,6 +21,8 @@ import org.junit.Test
 /** Instapaper's answers recorded from API v2's reference; nothing goes to the network. */
 class InstapaperReadingListTest {
     private val calls = mutableListOf<String>()
+    /** The Date header of the answers. */
+    private var date: String? = null
     private var answer: (method: String, path: String, body: String) -> Pair<Int, String> = { _, _, _ -> 200 to "{}" }
 
     private val http =
@@ -39,6 +41,7 @@ class InstapaperReadingListTest {
                         .protocol(Protocol.HTTP_1_1)
                         .code(code)
                         .message("")
+                        .apply { date?.let { header("Date", it) } }
                         .body(text.toResponseBody("application/json".toMediaType()))
                         .build()
                 },
@@ -110,6 +113,20 @@ class InstapaperReadingListTest {
         // An ordinary article keeps its own address.
         assertEquals("https://a.example/9", service.entryOf(InstapaperClient.parseBookmark(Json.parse(bookmark(9, "https://a.example/9")))!!).url)
     }
+
+    @Test
+    fun `it goes by Instapaper's clock, so a fast one here skips nothing`() =
+        runBlocking {
+            answer = { _, path, _ -> if (path.startsWith("/bookmarks")) 200 to """{"bookmarks":[],"deleted_ids":[]}""" else 200 to """{"folders":[],"tags":[]}""" }
+            // Two hours before this device's.
+            date = "Tue, 12 Aug 2025 10:10:00 GMT"
+            val there = 1_754_993_400L
+            assertEquals("p2:${there - 300}", service.changes("p2:1754990000").cursor)
+            assertTrue(calls.any { it.startsWith("GET /bookmarks?since=1754990000&") })
+            // One stored before by a fast clock: everything is read once.
+            service.changes("p2:1755000300")
+            assertTrue(calls.any { it.startsWith("GET /bookmarks?since=1&") })
+        }
 
     @Test
     fun `the first sync asks for everything`() =

@@ -1108,8 +1108,9 @@ class AppStore {
       const mine = crypto.randomUUID();
       // All in one step: an emptied library must never be compared with what was synced before.
       const settings = { ...this.state.settings, imports: {}, recipients: [], hiddenWords: "", newsletterSenders: "" };
-      this.along = { values: new Map<string, unknown>([...INSTAPAPER_KEYS.map((key) => [key, undefined] as const), ["settings", settings]]), bound: null };
-      await writeLibrary(allOf(L.emptyLibrary()), true, mine, this.along);
+      // Only when it is stored: after a failed switch, a next write would else empty the account that stays.
+      const along: Along = { values: new Map<string, unknown>([...INSTAPAPER_KEYS.map((key) => [key, undefined] as const), ["settings", settings]]), bound: null };
+      await writeLibrary(allOf(L.emptyLibrary()), true, mine, along);
       this.along = { values: new Map(), bound: null };
       this.stored = L.emptyLibrary();
       this.revision = mine;

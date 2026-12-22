@@ -98,14 +98,19 @@ class SettingsStore(
     /**
      * Takes the synced settings from another device (see SyncSettings.applyTo); the rest stays as it
      * is. [merge] makes them from this device's settings in the same step, so one the user changes
-     * at that very moment isn't put back; it also says whether Instapaper was just connected.
+     * at that very moment isn't put back; it also says whether Instapaper was just connected. [base] is
+     * what they were merged with (SyncManager.settingsNote), kept in the same step ([syncedBase]).
      */
-    suspend fun applySynced(merge: (Settings) -> Pair<Map<String, String>, Boolean>): Map<String, String> {
+    suspend fun applySynced(
+        base: String?,
+        merge: (Settings) -> Pair<Map<String, String>, Boolean>,
+    ): Map<String, String> {
         var merged = emptyMap<String, String>()
         edit { prefs ->
             val current = read(prefs)
             val (values, connected) = merge(current)
             merged = values
+            if (base == null) prefs.remove(SYNCED_BASE) else prefs[SYNCED_BASE] = base
             val s = SyncSettings.applyTo(current, values, connected)
             if (s != current) {
                 prefs[THEME_MODE] = s.appearance.themeMode.name
@@ -147,8 +152,15 @@ class SettingsStore(
     /** What was imported from [service], as stored now: [settings] may still be a moment behind. */
     suspend fun importOf(service: String): ServiceImport? = read(dataStore.data.first()).imports[service]
 
-    /** Forgets when the last sync was, for a new sign-in. */
-    suspend fun clearLastSyncedAt() = edit { it.remove(LAST_SYNCED_AT) }
+    /** The account's settings these were last merged with, or null: the library's own base may be older. */
+    suspend fun syncedBase(): String? = dataStore.data.first()[SYNCED_BASE]
+
+    /** Forgets when the last sync was and what the settings were merged with, for a new sign-in. */
+    suspend fun forgetSynced() =
+        edit {
+            it.remove(LAST_SYNCED_AT)
+            it.remove(SYNCED_BASE)
+        }
 
     suspend fun setLastSyncedAt(time: Long) = edit { it[LAST_SYNCED_AT] = time }
 
@@ -217,6 +229,7 @@ class SettingsStore(
         val RECIPIENTS = stringPreferencesKey("share_recipients")
         val SHARE_COUNTS = stringPreferencesKey("share_counts")
         val NOTIFY_SHARED = booleanPreferencesKey("notify_shared")
+        val SYNCED_BASE = stringPreferencesKey("synced_base")
         val LAST_SYNCED_AT = longPreferencesKey("last_synced_at")
     }
 }

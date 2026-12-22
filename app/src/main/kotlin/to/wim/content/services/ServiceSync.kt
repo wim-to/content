@@ -54,6 +54,11 @@ class Refusals {
         private set
     private var serverErrors = 0
 
+    /** A call got through: the service works. */
+    fun worked() {
+        serverErrors = 0
+    }
+
     /** Whether the sync goes on after [problem]: it was about one article. */
     fun passes(problem: ServiceProblem): Boolean {
         val one = problem == ServiceProblem.Invalid || (problem == ServiceProblem.Refused && ++serverErrors < MAX_SERVER_ERRORS)
@@ -64,14 +69,14 @@ class Refusals {
     /** What [call] gives, or null when the service refused it for this article. */
     suspend fun <T : Any> around(call: suspend () -> T): T? =
         try {
-            call()
+            call().also { worked() }
         } catch (e: ServiceException) {
             if (!passes(e.problem)) throw e
             null
         }
 
     private companion object {
-        /** So many server errors in one sync mean the service has a problem, not the article. */
+        /** So many server errors in a row mean the service has a problem, not the article. */
         const val MAX_SERVER_ERRORS = 3
     }
 }
@@ -548,14 +553,14 @@ object ServiceSync {
                 // Seen there before but not in step (not imported): only a change there brings it in.
                 base != null -> {
                     if (changedThere) {
-                        result = put(result, key, item, remote, remote)
+                        result = put(result, key, item, joined(item, remote), remote)
                         link = true
                     }
                 }
                 // New there.
                 else -> {
                     if (adopt) {
-                        result = put(result, key, item, remote, remote)
+                        result = put(result, key, item, joined(item, remote), remote)
                         // An email that just arrived there (a newsletter) waits unread, with the setting on (Newsletters).
                         if (markNewslettersUnread && item == null && Newsletters.isNewsletter(remote.url) && !remote.archived) result = result.changeItem(key) { it.copy(unread = true) }
                         link = true
@@ -640,6 +645,12 @@ object ServiceSync {
                 },
         ).let { if (it.archived) it.copy(folder = null) else it }
     }
+
+    /** What comes in for [item], here but not in Saved: its own tags and like stay, next to the service's. */
+    private fun joined(
+        item: Item?,
+        remote: RemoteEntry,
+    ): RemoteEntry = if (item == null) remote else remote.copy(liked = item.liked || remote.liked, tags = SyncRows.mergeTags(emptyList(), item.tags, remote.tags))
 
     private fun put(
         library: Library,

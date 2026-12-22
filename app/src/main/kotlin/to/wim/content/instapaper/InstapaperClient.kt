@@ -140,6 +140,11 @@ class InstapaperClient(
     ): InstapaperTag =
         parseTag(parseJson(call("POST", "/tags/$id", Json.write(mapOf("name" to name))))) ?: throw InstapaperException(InstapaperProblem.ServerError)
 
+    /** When Instapaper last answered, by its own clock (milliseconds), or null: this device's may be wrong. */
+    @Volatile
+    var answeredAt: Long? = null
+        private set
+
     private suspend fun call(
         method: String,
         path: String,
@@ -165,6 +170,7 @@ class InstapaperClient(
                     } catch (e: IOException) {
                         throw InstapaperException(InstapaperProblem.Offline, e)
                     }
+                answeredAt = r.headers.getDate("Date")?.time
                 if (!r.isSuccessful) throw InstapaperException(problemForStatus(r.code))
                 text
             }

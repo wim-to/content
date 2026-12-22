@@ -1005,4 +1005,33 @@ describe("other devices", () => {
     await settle();
     expect(feeds(two)).toEqual([A, B]);
   });
+
+  it("a switch that couldn't be stored wipes nothing of the old account", async () => {
+    server.account("a");
+    storage.stores.kv.set("account", { key: KEY, email: ME });
+    storage.stores.kv.set("lastAccount", { id: "a", email: ME });
+    storage.stores.kv.set("instapaper", { token: "tok", username: "me", userId: 1 });
+    const one = await openTab();
+    one.importOpml(opml(A));
+    one.updateSettings({ hiddenWords: "sport", recipients: ["friend@example.com"] });
+    await settle();
+    await one.sync();
+    const set = () => (server.account("a").document.data as { settings: Record<string, string> }).settings;
+    const before = { ...set() };
+    server.account("b");
+    server.links.set("link", { key: "b.secret", email: "you@example.com" });
+    const opening = openTab("/signin#token=link");
+    await settle();
+    const { app: two } = await import("../src/lib/app");
+    storage.full = true;
+    two.confirmSignIn(true);
+    await opening;
+    expect(two.get().accountNotice).toBe("failed");
+    storage.full = false;
+    await two.sync();
+    await settle();
+    await two.sync();
+    expect(server.feeds("a")).toEqual([A]);
+    expect(set()).toEqual(before);
+  });
 });

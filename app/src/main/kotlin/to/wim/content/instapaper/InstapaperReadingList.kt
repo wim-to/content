@@ -39,13 +39,18 @@ class InstapaperReadingList(
         full: Boolean,
     ): RemoteChanges =
         guarded {
-            // Recorded before asking, a little early, so nothing changed meanwhile is missed (taking a change twice is harmless).
-            val asked = now() / 1000 - CURSOR_MARGIN_S
             folders = client.folders().associate { it.id to it.title }
             tagIds = client.tags().associate { it.name.lowercase() to it.id }
+            // Recorded before asking, a little early, so nothing changed meanwhile is missed (taking a change
+            // twice is harmless). By Instapaper's clock: with this device's a fast one would skip what
+            // changes until then, on every device.
+            val answeredAt = client.answeredAt
+            val time = (answeredAt ?: now()) / 1000
+            val asked = time - CURSOR_MARGIN_S
             // A cursor from before private content came in (another prefix or none) reads everything
-            // once, so the emails skipped then come in now.
-            val since = cursor?.takeIf { it.startsWith(CURSOR_PREFIX) }?.removePrefix(CURSOR_PREFIX)?.toLongOrNull() ?: 1L
+            // once, so the emails skipped then come in now. So does one from a clock that was fast.
+            val known = cursor?.takeIf { it.startsWith(CURSOR_PREFIX) }?.removePrefix(CURSOR_PREFIX)?.toLongOrNull() ?: 1L
+            val since = if (answeredAt != null && known > time) 1L else known
             val entries = ArrayList<RemoteEntry>()
             val deleted = ArrayList<String>()
             var offset = 0

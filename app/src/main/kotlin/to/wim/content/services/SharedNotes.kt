@@ -254,8 +254,9 @@ class SharedNotes(
         if (written.conflicts.isNotEmpty()) {
             for (row in written.conflicts) {
                 if (!row.key.startsWith(NOTES)) continue
-                // Removed before: saving it again must name that version.
-                if (row.data == null) synced.rows[row.key] = row else stop()
+                // Removed before this device looked: saving it again must name that version. One it knew was
+                // removed since: Instapaper was disconnected elsewhere, and nothing of that connection comes back.
+                if (row.data == null && synced.rows[row.key]?.data == null) synced.rows[row.key] = row else stop()
             }
             return written.conflicts
         }

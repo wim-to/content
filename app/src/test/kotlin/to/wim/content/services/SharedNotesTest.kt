@@ -502,4 +502,23 @@ class SharedNotesTest {
         runBlocking { again.notes.open() }
         assertEquals("typed" to true, again.library.items[0].let { it.note to it.liked })
     }
+
+    @Test
+    fun `nothing of an old connection comes back when Instapaper was disconnected elsewhere`() {
+        val account = Account()
+        val b = Device(account, "b")
+        runBlocking {
+            b.notes.open()
+            b.notes.take { library, notes ->
+                for (n in 1..3) notes.rows["a.example/$n"] = entry("$n")
+                notes.cursor = "500"
+                (1..3).fold(library) { all, n -> all.addToReadingList("https://a.example/$n", "$n", 1).first }
+            }
+        }
+        for (key in account.rows.keys.filter { it.startsWith(SharedNotes.NOTES) }) account.put(key, null)
+        b.notes.note { it.rows["a.example/1"] = entry("1").copy(liked = true) }
+        assertThrows(ServiceException::class.java) { runBlocking { b.notes.flush() } }
+        runBlocking { b.notes.close() }
+        assertTrue(account.rows.values.none { it.key.startsWith(SharedNotes.NOTES) && it.data != null })
+    }
 }

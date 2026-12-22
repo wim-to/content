@@ -143,6 +143,9 @@ describe("/instapaper/api", () => {
     expect(await response.json()).toEqual({ bookmarks: [], total: 0 });
     expect(response.headers.get("Access-Control-Allow-Origin")).toBe(APP);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
+    // The web app goes by this clock, not the device's.
+    expect(Math.abs(Date.parse(response.headers.get("Date")!) - Date.now())).toBeLessThan(5_000);
+    expect(response.headers.get("Access-Control-Expose-Headers")).toBe("Date");
 
     const target = new URL(calls[0].input);
     expect(target.origin + target.pathname).toBe(API_BASE + "/bookmarks");

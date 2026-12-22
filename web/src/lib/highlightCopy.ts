@@ -130,6 +130,7 @@ export async function copyHighlights(service: HighlightService, serviceId: strin
       });
       if (synced) keeper.note((notes) => void (notes.links[key] = synced.links));
       if (synced?.problem && !refusals.passes(synced.problem)) return synced.problem;
+      if (synced && !synced.problem) refusals.worked();
     }
     return refusals.problem;
   } catch (e) {

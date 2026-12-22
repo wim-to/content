@@ -148,6 +148,29 @@ describe("Saved and a service (serviceSync.ts)", () => {
     expect(service.calls.filter((c) => c.startsWith("add"))).toHaveLength(3);
   });
 
+  it("goes on past any number of refused articles while others get through", async () => {
+    const { box, service, sync } = setup();
+    await sync();
+    for (let i = 1; i <= 9; i++) {
+      box.lib = addToReadingList(box.lib, `https://b.example/${i}`, "T", i)[0];
+      if (i % 3 !== 0) service.refuses.set(`https://b.example/${i}`, "notApproved");
+    }
+    expect(await sync()).toBe("notApproved");
+    expect(service.entries.size).toBe(3);
+  });
+
+  it("an article here with tags that isn't in Saved keeps them when the service brings it in", async () => {
+    const { box, service, sync } = setup();
+    await sync();
+    const [lib] = addToReadingList(box.lib, "https://a.example/1", "T", 1);
+    box.lib = { ...lib, items: lib.items.map((i) => ({ ...i, readingList: null, liked: true, tags: ["mine"] })) };
+    service.put(remote("1", "https://a.example/1", { tags: ["theirs"] }));
+    expect(await sync()).toBeNull();
+    expect(box.lib.items[0]).toMatchObject({ liked: true, readingList: { state: "toread" } });
+    expect([...box.lib.items[0].tags].sort()).toEqual(["mine", "theirs"]);
+    expect([...service.entries.get("1")!.tags].sort()).toEqual(["mine", "theirs"]);
+  });
+
   it("a link saved without a title takes the service's, and doesn't overwrite it there", async () => {
     const { box, service, sync } = setup();
     await sync();
@@ -431,6 +454,16 @@ describe("Instapaper as Saved's service (instapaperSync.ts)", () => {
     expect(changes.entries[499]).toMatchObject({ folder: null, tags: ["Recipes"], progress: 0.42, addedAt: 1_755_000_000_000 });
     // The next one starts a little before this one.
     expect(changes.cursor).toBe("p2:" + (1_755_000_600 - 300));
+  });
+
+  it("goes by the server's clock, so a fast one here skips nothing", async () => {
+    const api = Object.assign(new FakeApi(), { answeredAt: 1_755_000_600_000 });
+    const sync = new InstapaperSync(api, () => 1_755_009_600_000);
+    expect((await sync.changes("p2:1755000000")).cursor).toBe("p2:" + (1_755_000_600 - 300));
+    // One stored before by a fast clock: everything is read once.
+    api.calls = [];
+    await sync.changes("p2:1755009300");
+    expect(api.calls[0]).toBe("since 1 0 500");
   });
 
   it("reads everything once after a cursor from before emails came in as they do now", async () => {

@@ -28,7 +28,8 @@ other comes in too, and it takes over when the first is removed there.
 - **Reading changes:** `GET /api/2/bookmarks?since=<time>` (500 a page, with `deleted_ids`) returns
   everything changed since the last sync across the whole account; the first sync asks with
   `since=1`, so the device keeps a full copy and Search covers every article. The next `since` is
-  the time of the request minus five minutes (clocks differ; taking a change twice is harmless).
+  the time of the request by the server's clock (the `Date` of its answer, as a device's own can be wrong)
+  minus five minutes (taking a change twice is harmless). A time ahead of that clock starts over with `since=1`.
 - **Merging:** each article is merged three ways with the article as last seen or sent at Instapaper
   (its row in the account, or the `service_rows` table without one): a change on one side wins; both changed, the later change wins
   (Instapaper's only change time is the reading progress's, so otherwise Reader's); an edit beats a
