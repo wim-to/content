@@ -148,6 +148,8 @@ class ContentAccount(
                         return
                     }
                     dataStore.edit {
+                        // The old account forgets this device, also when the app closes before the switch is done.
+                        it[KEY]?.takeIf { old -> AccountSwitch.switches(old, result.key) }?.let { old -> it[LEFT_KEYS] = it[LEFT_KEYS].orEmpty() + old }
                         it[KEY] = result.key
                         it[EMAIL] = result.email
                         it.remove(LINK_ASKED)

@@ -412,8 +412,8 @@ class ServiceManager(
             if (shared.open() != null) return
             shared.note { notes ->
                 notes.rows[key]?.takeIf { it.remoteId != sent }?.let {
-                    notes.rows[key] = it.copy(remoteId = sent)
-                    // Another bookmark now, without the highlights: see ServiceSync.resendText.
+                    // Another bookmark now, without what the old one had: see ServiceSync.resendText.
+                    notes.rows[key] = ServiceSync.madeAgain(it, sent)
                     notes.links.remove(key)
                 }
             }

@@ -18,10 +18,11 @@ app. Every fix is on `main`; details and reasons are in `docs/decisions.md`.
 | 10 | Three new separate looks, with the fixes of round 9: one problem counted as serious (caused by the rebuild) and six smaller ones, below | #494 |
 | 11 | Three new separate looks, with the fixes of round 10: one serious problem (rare, from the rebuild) and nine smaller ones, below | #495 |
 | 12 | Three new separate looks, with the fixes of round 11: one serious problem (rare, from the rebuild) and seven smaller ones, below | #496 |
-| 13 | Three new separate looks, with the fixes of round 12: no serious problem; three medium and four small ones, below | this one |
+| 13 | Three new separate looks, with the fixes of round 12: no serious problem; three medium and four small ones, below | #497 |
+| 14 | The extra round after a clean one, three new separate looks, with the fixes of round 13: no serious problem; one medium and a few small ones, below | this one |
 
 Serious problems in sync and accounts per look: 4 in the first (round 1), 1 in the second (round 5), 3 in the third
-(round 6), 2 in the fourth (round 7), 3 in the fifth (round 8), 3 in the sixth (round 9), 1 in the seventh (round 10), 1 in the eighth (round 11), 1 in the ninth (round 12), none in the tenth (round 13). All are fixed. The fourth look found no way for one account's data to reach another and
+(round 6), 2 in the fourth (round 7), 3 in the fifth (round 8), 3 in the sixth (round 9), 1 in the seventh (round 10), 1 in the eighth (round 11), 1 in the ninth (round 12), none in the tenth (round 13) and the eleventh (round 14). All are fixed. The fourth look found no way for one account's data to reach another and
 none that loses a library.
 
 **Why they kept turning up.** The apps work out what you did by comparing now with last time, so something
@@ -30,6 +31,12 @@ Instapaper, while one change travels both through the account and through Instap
 **Solved on 22 December** (#489): what was seen at Instapaper is in the account, shared by all devices, with
 each removal written down before it is sent; one device at a time syncs with Instapaper; and each device
 stores its library and the last synced copy in one step. The made-up devices that failed before now pass.
+
+Round 14:
+- Both: when a fuller text of an article went to Instapaper just after the article was removed there, its tags, like and reading progress were taken off in Content (medium, rare; round 13 fixed this for the highlights only).
+- Both: of two shares of one article, taken in on two devices, the older could win.
+- Android: closing the app halfway a switch to another account left this phone in the old account's list of devices.
+- Left as they are: a value of an existing setting that only a newer app version knows would be undone by an older one (none exists yet; the fix has to be out before the first); two highlights of the same words in one article can change places after their links were lost.
 
 Round 13:
 - Both: when a fuller text of an article went to Instapaper just after the article was removed there, the highlights in it, notes included, were deleted in Content (medium, rare).

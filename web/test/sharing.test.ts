@@ -128,4 +128,13 @@ describe("sharing with other Content users (#167) and the inbox (#246)", () => {
     expect(again.library).toEqual(read);
     expect(again.received.count).toBe(0);
   });
+
+  it("of two shares taken in on two devices the newest wins", () => {
+    const from = (name: string, at: number) => ({ ...share(name, { email: `${name}@example.com`, name }, "https://a.example/1"), at });
+    const base = takeInShared(emptyLibrary(), [from("a", 50)], 100).library;
+    const phone = takeInShared(base, [from("b", 60)], 100).library.items[0];
+    const pc = takeInShared(base, [from("b", 60), from("c", 70)], 100).library.items[0];
+    expect(mergeItems(base.items[0], phone, pc).sharedBy?.name).toBe("c");
+    expect(mergeItems(base.items[0], pc, phone).sharedBy?.name).toBe("c");
+  });
 });

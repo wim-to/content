@@ -734,10 +734,10 @@ class ServiceSyncTest {
         }
 
     @Test
-    fun `a fuller text that makes a new bookmark there forgets the highlight links of the old one`() =
+    fun `a fuller text that makes a new bookmark there forgets what the old one had`() =
         runBlocking {
             val texts = FakeService(features = setOf(ServiceFeature.Progress, ServiceFeature.Content))
-            texts.put(remote("1", "https://a.example/1"))
+            texts.put(remote("1", "https://a.example/1", liked = true))
             val known = sync(texts, ServiceState()).copy(highlights = mapOf("a.example/1" to mapOf("h" to HighlightLink("r1"))))
             assertEquals(known.highlights, ServiceSync.resendText(texts, known, "a.example/1", "<p>Full</p>")!!.highlights)
             val moved =
@@ -750,6 +750,7 @@ class ServiceSyncTest {
             val next = ServiceSync.resendText(moved, known, "a.example/1", "<p>Full</p>")!!
             assertEquals("9", next.rows.getValue("a.example/1").remoteId)
             assertTrue(next.highlights.isEmpty())
+            assertFalse(next.rows.getValue("a.example/1").liked)
         }
 
     @Test

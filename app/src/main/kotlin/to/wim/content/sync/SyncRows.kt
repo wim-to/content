@@ -265,7 +265,7 @@ object SyncRows {
             local == base -> remote
             remote == base -> local
             local.at == remote.at && local.email == remote.email -> local.copy(read = local.read || remote.read, inInbox = local.inInbox && remote.inInbox)
-            else -> local
+            else -> if (remote.at > local.at) remote else local
         }
 
     /** Tags as a set: each side's additions and removals both count (case ignored). */

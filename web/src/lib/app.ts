@@ -1261,9 +1261,9 @@ class AppStore {
         if (notes instanceof SharedNotes && (await notes.open()) !== null) return;
         notes.note(({ rows, links }) => {
           if (!rows[key] || rows[key].remoteId === id) return;
-          rows[key] = { ...rows[key], remoteId: id };
-          // Removed there meanwhile, so it is a new one without the highlights: with the old links they
-          // would look deleted there, and be deleted here. Without them they are sent again.
+          // Removed there meanwhile, so it is a new one without the tags, like, progress and highlights: with
+          // those of the old one they would look taken off there, and go here too. Now they are sent again.
+          rows[key] = { ...rows[key], remoteId: id, liked: false, tags: [], progress: 0 };
           delete links[key];
         });
         await notes.flush();

@@ -273,7 +273,7 @@ function mergeShared(base: SharedBy | null, local: SharedBy, remote: SharedBy): 
   if (eq(local, base)) return remote;
   if (eq(remote, base)) return local;
   if (local.at === remote.at && local.email === remote.email) return { ...local, read: local.read || remote.read, waits: local.waits && remote.waits };
-  return local;
+  return (remote.at ?? 0) > (local.at ?? 0) ? remote : local;
 }
 
 /** Tags as a set: each side's additions and removals both count (case ignored). */
