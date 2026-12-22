@@ -222,6 +222,8 @@ function isObject(v: unknown): v is Record<string, unknown> {
 export interface SyncBase {
   version: number;
   text: string;
+  /** The account it was synced with (its id); missing in one from an older version. */
+  account?: string;
 }
 
 export interface SyncTarget {

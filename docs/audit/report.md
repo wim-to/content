@@ -10,6 +10,7 @@ app. Every fix is on `main`; details and reasons are in `docs/decisions.md`.
 | 3 | Android: reading place kept when turning or folding, hidden words and Mark all as read, sites that hang, charsets and addresses, sign-in browser | #485 |
 | 4 | Web: covered pictures and titles, cut-off controls, Escape, contrast (CV-4) | #486 |
 | - | The web app and the feed loader had not been deployed since 5 December: Cloudflare followed the old repository. Reconnected | none (Cloudflare setting) |
+| 5 | A separate second look at sync and accounts: a damaged library on Android no longer empties the account, shared articles leave the inbox only once saved in the account, the Newsletter feeds page and an account change wait for each other | #487 |
 
 ## Still open
 

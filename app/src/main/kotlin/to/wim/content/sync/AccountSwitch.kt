@@ -28,7 +28,10 @@ object AccountSwitch {
         /** The same account as before: sync goes on from the last synced copy. */
         Keep,
 
-        /** Just signed in to the account this device had, or its first: the library here is combined with the account's. */
+        /**
+         * Just signed in to the account this device had, or its first, or the library here isn't the one that was last
+         * synced: it is combined with the account's.
+         */
         Combine,
 
         /** Another account than the one this device had: it starts empty and the account's library comes down. */
@@ -47,15 +50,23 @@ object AccountSwitch {
      * never had one), [now] the one signed in, [keyChanged] whether the device key changed while
      * the app runs (signed in, or a new link). The same address is the same person's account even
      * with another id (signed in again after Delete synced data), so it still combines.
+     *
+     * [owner] is the account id stored in the library itself. The last synced copy is kept in another
+     * file: it only says what was removed here while both are this account's. When Android found the
+     * library damaged and started an empty one, that has no owner, and going on would remove every
+     * feed and article from the account and all its devices.
      */
     fun step(
         last: AccountRef?,
         now: AccountRef,
         keyChanged: Boolean,
+        owner: String?,
     ): Step =
         when {
             last != null && !same(last, now) -> Step.Replace
             keyChanged -> Step.Combine
+            // [last] null: from before either was remembered.
+            last != null && (last.id != now.id || owner != now.id) -> Step.Combine
             else -> Step.Keep
         }
 
@@ -71,7 +82,7 @@ object AccountSwitch {
     ): SignInQuestion? {
         if (!hasLibrary) return null
         val email = now.email.orEmpty()
-        if (step(last, now, keyChanged = true) == Step.Replace) return SignInQuestion(email, last?.email.orEmpty())
+        if (step(last, now, keyChanged = true, owner = null) == Step.Replace) return SignInQuestion(email, last?.email.orEmpty())
         // A link someone else sent would otherwise take this library into their account.
         val expected = signedIn || (asked != null && asked.trim().equals(email.trim(), ignoreCase = true))
         return if (expected) null else SignInQuestion(email, null)

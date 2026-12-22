@@ -151,6 +151,9 @@ One sync, after the document:
    looked at again at the next sync. Before 2026-12-04 one such row made the account refuse the
    whole save, so nothing synced any more.
 
+Articles others shared are taken in after that, saved in the account by a second round of these steps,
+and only then taken out of the account's inbox, so they are never on one device alone.
+
 The base is stored after each step, so **before** each save and again after it: an app or page that is
 closed halfway says nothing. The library then already holds what was merged in, and without its base the next sync would take that for
 this device's own change (and take the absence of a row another device added for a removal). A
