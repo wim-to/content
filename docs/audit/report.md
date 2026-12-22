@@ -11,6 +11,21 @@ app. Every fix is on `main`; details and reasons are in `docs/decisions.md`.
 | 4 | Web: covered pictures and titles, cut-off controls, Escape, contrast (CV-4) | #486 |
 | - | The web app and the feed loader had not been deployed since 5 December: Cloudflare followed the old repository. Reconnected | none (Cloudflare setting) |
 | 5 | A separate second look at sync and accounts: a damaged library on Android no longer empties the account, shared articles leave the inbox only once saved in the account, the Newsletter feeds page and an account change wait for each other | #487 |
+| 6 | A third separate look, by reviewers who had not seen the first two: three serious problems and nine smaller ones, below | #488 |
+
+Serious problems in sync and accounts per look: 4 in the first (round 1), 1 in the second (round 5), 3 in the third
+(round 6). All are fixed. Round 6:
+
+| What | Severity |
+| --- | --- |
+| Signing in again, or saving the same article on two devices, could empty its note, like, tags and progress in the account | High |
+| Changing a highlight's note with Instapaper's monthly limit reached, or offline halfway, deleted the highlight everywhere | High |
+| Web: another account signing in while Instapaper was still answering got the first account's article, and could remove articles at Instapaper | High |
+| An article removed in Instapaper and saved there again vanished from Content | Medium |
+| An article left out of the import and saved in Content later lost its tags and like at Instapaper | Medium |
+| Newsletters on a device were removed after the account was deleted and made again | Medium |
+| Web: saving the tags sheet undid what another device had changed since it opened | Medium |
+| Read marks of a feed removed elsewhere; a removed tag coming back; one article changed in two tabs; a change at Instapaper hidden by sending a text; a cut-off list of newsletter addresses taken for an empty one | Low |
 
 ## Still open
 
@@ -20,11 +35,15 @@ app. Every fix is on `main`; details and reasons are in `docs/decisions.md`.
 | C-6: dompurify has two advisories that don't apply to how it is used | Low | Comes with a dependency update |
 | Devices that were signed out by Sign out other devices still receive newsletters by their address | Low | The address belongs to the account's tags, not to a device |
 | A page closed while it asks whether to change accounts asks again | Low | Nothing is lost or mixed |
+| Two tags with the same name become one, and the other's newsletter address stops after a day | Low | What arrived before stays. Newsletters sent to it later bounce |
+| An account deleted on one device while another adds a newsletter address or signs out can leave an empty shell | Low | Holds no articles or emails of yours |
+| An article of more than 64 KB (thousands of highlights) stays on its device | Low | The account refuses it; the rest syncs |
+| More than 100 newsletters on one address before a device looks: the oldest are gone | Low | The limit keeps strangers from filling an account |
 | C-4, C-5, C-8, C-9, C-10, X1, CV-3 | Low | As in the earlier audit below |
 
 ## How it was checked
 
-Web 459 tests and feed loader 155 tests (410 and 138 at the first audit), Android tests and lint, all passing. The web app
+Web 480 tests and feed loader 155 tests (410 and 138 at the first audit), Android tests and lint, all passing. The web app
 in a browser at 320, 360, 820, 1280 and 1440 px, light and dark, in English, Dutch, German and French, with made-up feeds: list, article,
 menus, search, Saved, every settings page. Not checked: the Android app on a device or emulator, and screens that need
 a real account.

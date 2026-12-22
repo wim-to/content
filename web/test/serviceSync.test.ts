@@ -501,3 +501,63 @@ describe("no duplicates from links kept without tracking parameters", () => {
     expect(looseKeyOfLink("https://a.example/x?id=2")).not.toBe(looseKeyOfLink("https://a.example/x?id=3"));
   });
 });
+
+describe("articles that are new to each other", () => {
+  it("one removed there and saved again stays, with its tags and like", async () => {
+    const { box, service, sync } = setup();
+    service.put(remote("1", "https://a.example/1", { liked: true, tags: ["ai"] }));
+    await sync();
+    service.delete("1");
+    service.put(remote("2", "https://a.example/1"));
+    expect(await sync()).toBeNull();
+    expect(itemOf(box.lib, "a.example/1")).toMatchObject({ liked: true, tags: ["ai"], readingList: { state: "toread" } });
+    expect(box.state.rows["a.example/1"].remoteId).toBe("2");
+    await sync();
+    expect(service.entries.get("2")).toMatchObject({ liked: true, tags: ["ai"] });
+  });
+
+  it("one not imported that is saved here later joins what the service has", async () => {
+    const service = new FakeService();
+    service.put(remote("1", "https://a.example/1", { liked: true, tags: ["ai"], progress: 0.7 }));
+    let lib: Library = emptyLibrary();
+    const update = (change: (l: Library) => Library) => (lib = change(lib));
+    let state = (await importService(service, emptyServiceSyncState, false, update, 5_000)).state;
+    lib = addToReadingList(lib, "https://a.example/1", null, 10)[0];
+    state = (await syncService(service, state, update, 5_000, {}, new Set(), async () => null)).state;
+    expect(service.entries.get("1")).toMatchObject({ liked: true, tags: ["ai"], progress: 0.7 });
+    expect(itemOf(lib, "a.example/1")).toMatchObject({ liked: true, tags: ["ai"], progress: 0.7 });
+    expect(state.rows["a.example/1"].linked).toBe(true);
+  });
+
+  it("sending a fuller text hides no change made there meanwhile", async () => {
+    const { box, service, sync } = setup();
+    service.content = true;
+    service.put(remote("1", "https://a.example/1"));
+    await sync();
+    service.put(remote("1", "https://a.example/1", { liked: true }));
+    box.state = (await resendText(service, box.state, "a.example/1", "<p>Full</p>"))!;
+    await sync();
+    expect(itemOf(box.lib, "a.example/1")!.liked).toBe(true);
+  });
+
+  it("one archived, removed there and saved again to read, is to read", async () => {
+    const { box, service, sync } = setup();
+    service.put(remote("1", "https://a.example/1", { archived: true, tags: ["ai"], progress: 1 }));
+    await sync();
+    service.delete("1");
+    service.put(remote("2", "https://a.example/1"));
+    await sync();
+    expect(itemOf(box.lib, "a.example/1")).toMatchObject({ tags: ["ai"], progress: 0, readingList: { state: "toread" } });
+    expect(service.entries.get("2")).toMatchObject({ archived: false, tags: ["ai"] });
+  });
+
+  it("a tag taken off here stays off when the service has the article twice", async () => {
+    const { box, service, sync } = setup();
+    service.put(remote("1", "https://a.example/1", { tags: ["x"] }));
+    await sync();
+    box.lib = setTags(box.lib, "a.example/1", []);
+    service.put(remote("2", "https://a.example/1", { tags: ["x"] }));
+    await sync();
+    expect(itemOf(box.lib, "a.example/1")!.tags).toEqual([]);
+  });
+});

@@ -1365,12 +1365,13 @@ fun RssReaderNavigation(
     // which writes what it says on Save.
     val sheetItem = fileKey?.let { library.item(it) }
     if (sheetItem != null) {
+        val opened = remember(sheetItem.key, fileNote) { SaveChoices.of(sheetItem) }
         SaveSheet(
             kind = if (fileNote) SheetKind.Note else SheetKind.Topics,
-            initial = SaveChoices.of(sheetItem),
+            initial = opened,
             folders = Saved.folders(library),
             allTags = library.topicNames(),
-            onSave = { _, choice -> editLibrary { SaveChoices.apply(it, sheetItem.key, choice) } },
+            onSave = { _, choice -> editLibrary { SaveChoices.apply(it, sheetItem.key, choice, opened) } },
             onDismiss = { fileKey = null },
             key = sheetItem.key,
             topics = library.folders,

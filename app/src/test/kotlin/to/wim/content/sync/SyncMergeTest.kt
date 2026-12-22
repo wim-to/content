@@ -65,7 +65,20 @@ class SyncMergeTest {
         val remote = SyncDocument(feeds = listOf(feed("a", title = "Remote"), feed("y")))
         val merged = SyncMerge.merge(null, local, remote)
         assertEquals(listOf("a", "y", "x"), merged.feeds.map { it.url })
-        assertEquals("a", merged.feeds.first().title)
+        // In both: as the account has it, not as this device had it when it last signed out.
+        assertEquals("Remote", merged.feeds.first().title)
+    }
+
+    @Test
+    fun `the read articles of a feed removed on another device keep their mark`() {
+        fun article(
+            id: String,
+            read: Boolean,
+        ) = Article("a", id, id, null, null, "", 5, 5, read)
+        val before = Library(feeds = listOf(Feed("a", "a")), articles = listOf(article("1", true), article("2", false)))
+        val applied = SyncMerge.apply(before, SyncDocument())
+        assertEquals(emptyList<Article>(), applied.articles)
+        assertEquals(mapOf(before.articles.first().key to 5L), applied.readElsewhere)
     }
 
     private val library =

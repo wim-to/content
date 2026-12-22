@@ -181,6 +181,8 @@ and saves again (at most four tries per sync). So two devices never overwrite ea
 - When both sides changed the same feed or folder, this device wins, except that an edit beats a
   removal.
 - The order comes from the side that reordered.
+- Tags get their place in the list only once the document and the items are both in: halfway, a tag
+  renamed or removed elsewhere would be made again from an article that still has its old name.
 - Read marks: an article read or unread on one side follows that side; both changed, read wins.
   Articles a device doesn't have yet count as unchanged; when they arrive they arrive already
   read. A read article that leaves a device (a feed's newest 200, or a removed feed) keeps its mark
@@ -190,7 +192,10 @@ and saves again (at most four tries per sync). So two devices never overwrite ea
   a new Instapaper sign-in made on another device beats this device's "signed out", as that one
   only says the older sign-in was refused.
 - Without a document (the first device), the device's library becomes the document. Without a
-  base (a device signing in), both sides are combined. A device that has no synced
+  base (a device signing in), both sides are combined: a feed or tag in both is as the account has
+  it, and an item in both keeps the note, highlights, tags, like and furthest progress of either
+  (two different notes become one, the account's first), as nothing says which empty value was
+  meant (`combineItems` in `SyncRows.kt` and `syncRows.ts`). A device that has no synced
   settings in its base (new, or last synced before settings were in the file) takes the file's
   settings, keeping its own only for names the file doesn't have, so its defaults never overwrite
   the user's choices.

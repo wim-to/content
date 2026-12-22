@@ -109,11 +109,13 @@ export function takeInHighlights(
     // Its note came here through the account already: nothing to send again.
     out[h.id] = { ...link, remoteId: match.remoteId, note: match.note.trim() === h.note.trim() ? h.note : link.note };
   }
-  // Deleted there: deleted here too.
+  // Deleted there: deleted here too. Not one whose note changed here or on another device since: the
+  // changed note is sent as a new highlight, the old one deleted first, so it is gone there without
+  // anyone deleting it. It stays, and is sent (again).
   const gone = new Set(Object.entries(out).flatMap(([id, l]) => (l.remoteId !== null && !byId.has(l.remoteId) ? [id] : [])));
   for (const id of gone) delete out[id];
   const result = highlights
-    .filter((h) => !gone.has(h.id))
+    .filter((h) => !gone.has(h.id) || h.note !== links[h.id].note)
     .map((h) => {
       const link = out[h.id];
       const there = link?.remoteId ? byId.get(link.remoteId) : undefined;
@@ -134,7 +136,8 @@ export function takeInHighlights(
       const h = result[index];
       result[index] = { ...h, note: h.note.trim() ? h.note : r.note.trim() };
       out[h.id] = { remoteId: r.remoteId, note: r.note.trim(), refusedAt: null };
-    } else {
+    } else if (!result.some((h) => out[h.id]?.remoteId && fold(h.quote) === text && h.occurrence === (r.position ?? 0))) {
+      // Not a second copy of one here already (two devices sent it at the same moment): it stays there.
       const id = `${serviceId}-${r.remoteId}`;
       result.push({ id, quote: r.text.trim(), prefix: "", suffix: "", occurrence: r.position ?? 0, note: r.note.trim(), createdAt: r.createdAt ?? 0 });
       out[id] = { remoteId: r.remoteId, note: r.note.trim(), refusedAt: null };
@@ -182,6 +185,19 @@ async function pushHighlights(service: HighlightService, remoteId: string, highl
     throw e;
   }
   return { highlights, links: out, problem: null };
+}
+
+/**
+ * The links of the articles that are still the same bookmark at the service. An article removed there
+ * and saved again is a new one without the old highlights: with the old links they would look deleted
+ * there, and be deleted here. Without them they are sent again.
+ */
+export function linksInStep(
+  links: Record<string, Record<string, HighlightLink>>,
+  before: Record<string, { remoteId: string }>,
+  after: Record<string, { remoteId: string }>,
+): Record<string, Record<string, HighlightLink>> {
+  return Object.fromEntries(Object.entries(links).filter(([key]) => after[key] !== undefined && before[key]?.remoteId === after[key].remoteId));
 }
 
 /**

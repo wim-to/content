@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyLibrary, mergeFeed, addFeed, newFeed, feedFoldersToTags, type Library } from "../src/lib/library";
+import { articleKey, emptyLibrary, mergeFeed, addFeed, newFeed, feedFoldersToTags, type Library } from "../src/lib/library";
 import * as S from "../src/lib/sync";
 import * as SS from "../src/lib/syncSettings";
 import { defaultSettings } from "../src/lib/app";
@@ -82,7 +82,16 @@ describe("merge", () => {
     const remote = { ...S.emptyDocument(), feeds: [feed("a", "Remote"), feed("y")] };
     const merged = S.merge(null, local, remote);
     expect(merged.feeds.map((f) => f.url)).toEqual(["a", "y", "x"]);
-    expect(merged.feeds[0].title).toBe("a");
+    // In both: as the account has it, not as this device had it when it last signed out.
+    expect(merged.feeds[0].title).toBe("Remote");
+  });
+
+  it("the read articles of a feed removed on another device keep their mark", () => {
+    const article = (id: string, read: boolean) => ({ feedUrl: "a", id, title: id, link: null, author: null, html: "", publishedAt: 5, fetchedAt: 5, read, imageUrl: null });
+    const lib = { ...emptyLibrary(), feeds: [{ url: "a", title: "a", siteUrl: null, folderId: null, iconUrl: null, renamed: false }], articles: [article("1", true), article("2", false)] };
+    const applied = S.apply(lib, S.emptyDocument());
+    expect(applied.articles).toEqual([]);
+    expect(applied.readElsewhere).toEqual({ [articleKey(lib.articles[0])]: 5 });
   });
 });
 

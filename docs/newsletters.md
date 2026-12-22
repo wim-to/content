@@ -109,6 +109,9 @@ any article: unread, Mark all as read, the chips' dots, the reader and Search al
   and its address (`DELETE /account/newsletters`). An address whose tag is gone otherwise (merged
   into another tag, or removed while offline) is removed a day after it was made
   (`NewsletterAddresses.orphans`): sooner, its tag may still be on its way from another device. Only right after a sync that worked.
+- **Another address for the same tag** (the account was deleted and made again): the newsletters on
+  the device move to the tag's new feed, as they may be the only copy left
+  (`NewsletterAddresses.reconcile`).
 - **Addresses from before 2026-11-12**, made by name, are no longer listed; the next request for an
   address removes them with their emails.
 

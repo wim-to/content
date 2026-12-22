@@ -7,6 +7,7 @@
 
 import { articleKey, emptyLibrary, type Article, type Feed, type Folder, type Library } from "./library";
 import { itemsOf, sameItem, type Item } from "./items";
+import { mergeItems } from "./syncRows";
 import { ARTICLES, db, ITEMS, SYNC_ROWS } from "./storage";
 import { apply, documentOf, merge } from "./sync";
 import type { ItemRow, ItemSyncState } from "./syncRows";
@@ -163,9 +164,16 @@ export function rebase(base: Library, local: Library, disk: Library): Library {
   return {
     ...lists,
     articles: patch(lists.articles, mine.articles.filter((a) => urls.has(a.feedUrl)), mine.deletedArticles, articleKey),
-    items: patch(lists.items, mine.items, mine.deletedItems, (i) => i.key),
+    items: patch(lists.items, mine.items.map((i) => bothTabs(base, i, disk)), mine.deletedItems, (i) => i.key),
     readElsewhere,
   };
+}
+
+/** An item changed in this tab, with what another tab changed on it since. */
+function bothTabs(base: Library, mine: Item, disk: Library): Item {
+  const was = base.items.find((i) => i.key === mine.key);
+  const theirs = disk.items.find((i) => i.key === mine.key);
+  return was && theirs && JSON.stringify(was) !== JSON.stringify(theirs) ? mergeItems(was, mine, theirs) : mine;
 }
 
 function patch<T>(list: T[], changed: T[], deleted: string[], key: (t: T) => string): T[] {

@@ -165,7 +165,18 @@ export async function syncService(
         rows[item.key] = { ...added, linked: true };
       } else {
         // In step (again): only what differs from what was last seen or sent goes.
-        const want = entryOf(item, have.remoteId);
+        let want = entryOf(item, have.remoteId);
+        if (!isLinked(have)) {
+          // There already but never in step (not imported): the two join first, so its tags, like and
+          // progress there aren't overwritten with this article's empty ones.
+          library = update((lib) => {
+            const own = itemOf(lib, item.key);
+            return own?.readingList ? put(lib, item.key, own, merge(undefined, entryOf(own, have.remoteId), have, progress), have, now) : lib;
+          });
+          const joined = itemOf(library, item.key);
+          if (!joined?.readingList) continue;
+          want = entryOf(joined, have.remoteId);
+        }
         rows[item.key] = { ...(sameCore(have, want, progress) ? have : await service.update(have, want)), linked: true };
       }
     }
@@ -250,9 +261,13 @@ export function takeIn(
     const changedThere = !base || !sameCore(base, remote, progress);
     let link = linked;
     if (saved && linked) {
-      // In step: per field, what changed there comes in.
+      // In step: per field, what changed there comes in. Removed there and saved again it is a new
+      // bookmark, to read from the start: its tags and like weren't taken off, so ours stay.
+      const savedAgain = base.remoteId !== remote.remoteId && changes.deleted.includes(base.remoteId);
+      const own = entryOf(saved, remote.remoteId);
+      const seen = savedAgain ? { ...base, archived: own.archived, progress: own.progress, liked: false, tags: [] } : base;
       const remoteLater = (remote.changedAt ?? 0) > 0 && (remote.changedAt ?? 0) > (editedAt[key] ?? 0);
-      result = put(result, key, saved, merge(base, entryOf(saved, remote.remoteId), remote, progress, remoteLater), remote, now);
+      result = put(result, key, saved, merge(seen, own, remote, progress, remoteLater), remote, now);
     } else if (saved) {
       // The same link in both, not in step yet: it joins.
       result = put(result, key, saved, merge(undefined, entryOf(saved, remote.remoteId), remote, progress), remote, now);
@@ -278,6 +293,8 @@ export function takeIn(
     const key = byRemoteId.get(gone);
     if (!key) continue;
     const base = rows[key];
+    // Saved again there since, under a new id: that one is in step now, not deleted.
+    if (base && base.remoteId !== gone) continue;
     delete rows[key];
     const item = itemOf(result, key);
     if (!base || !isLinked(base) || !item?.readingList) continue;
@@ -333,10 +350,11 @@ export function merge(base: RemoteEntry | undefined, local: RemoteEntry, remote:
     ...local,
     title: pick(base?.title, local.title, remote.title),
     archived: pick(base?.archived, local.archived, remote.archived),
-    liked: pick(base?.liked, local.liked, remote.liked),
+    // Never in step before: a like or progress on either side stays.
+    liked: base ? pick(base.liked, local.liked, remote.liked) : local.liked || remote.liked,
     tags: mergeTags(base?.tags ?? [], local.tags, remote.tags),
     folder,
-    progress: progress ? pick(base?.progress, local.progress, remote.progress) : local.progress,
+    progress: !progress ? local.progress : base ? pick(base.progress, local.progress, remote.progress) : Math.max(local.progress, remote.progress),
   };
   return merged.archived ? { ...merged, folder: null } : merged;
 }
@@ -403,7 +421,8 @@ export async function resendText(service: SavedSyncService, state: ServiceSyncSt
   if (!service.content || !service.replaceContent || !have || have.linked === false) return null;
   try {
     const now = await service.replaceContent(have, content);
-    return { ...state, rows: { ...state.rows, [key]: { ...now, linked: true } } };
+    // Only the text went there. What else the answer shows was changed there: the next sync takes that in.
+    return { ...state, rows: { ...state.rows, [key]: { ...have, remoteId: now.remoteId, linked: true } } };
   } catch {
     return null;
   }

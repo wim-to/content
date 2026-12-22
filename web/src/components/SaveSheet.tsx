@@ -47,7 +47,9 @@ function Sheet({
   onMessage: Message;
 }) {
   const { library } = useApp();
-  const [choice, setChoice] = useState(initial);
+  // What it opened with, also when a sync changes the article meanwhile.
+  const [opened] = useState(initial);
+  const [choice, setChoice] = useState(opened);
   const [address, setAddress] = useState("");
   const [removingNote, setRemovingNote] = useState(false);
   const saved = kind !== "new";
@@ -58,7 +60,7 @@ function Sheet({
     const chosen = withTyped(picked, "", "", savedFolders(library));
     const savedTo = t("savedTo").replace("{place}", name(chosen.place));
     if (saved && itemKey) {
-      if (JSON.stringify(chosen) !== JSON.stringify(initial)) app.organise(itemKey, chosen);
+      if (JSON.stringify(chosen) !== JSON.stringify(opened)) app.organise(itemKey, chosen, opened);
       // Saved by the browser extension a moment ago: the message says where it went.
       if (kind === "justSaved") onMessage(savedTo);
     } else if (link) {

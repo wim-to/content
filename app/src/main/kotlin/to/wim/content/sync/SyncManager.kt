@@ -120,8 +120,10 @@ class SyncManager(
     private var live: LiveUpdates? = null
 
     /** The device key [settle] last saw, once it ran ([settled]). */
+    @Volatile
     private var settled = false
 
+    @Volatile
     private var settledKey: String? = null
 
     /** Starts syncing for this app session (once; later calls do nothing). */
@@ -223,13 +225,19 @@ class SyncManager(
     suspend fun storeText(
         key: String,
         html: String,
-    ): String? = accountKey()?.let { AccountClient(http, it).storeText(key, html) }
+    ): String? = keyInStep()?.let { AccountClient(http, it).storeText(key, html) }
+
+    /**
+     * The account's key once this device is in step with it ([settle]), else null: right after another
+     * account signed in, the library here, and a service sync still running, are the old one's.
+     */
+    private suspend fun keyInStep(): String? = accountKey()?.takeIf { settled && it == settledKey }
 
     /** Replaces saved item [key]'s text with a fuller one loaded with a site's sign-in (#467, #468); true when the account took it. */
     suspend fun replaceText(
         key: String,
         html: String,
-    ): Boolean = accountKey()?.let { AccountClient(http, it).replaceText(key, html) } ?: false
+    ): Boolean = keyInStep()?.let { AccountClient(http, it).replaceText(key, html) } ?: false
 
     /** Signs out of the account on the server (this device only), then here. Instapaper stays connected (#166). */
     suspend fun signOut() {
@@ -359,6 +367,8 @@ class SyncManager(
 
     private suspend fun base(): SyncBase? = baseFrom(baseStore.data.first())
 
+    private suspend fun editInSync(change: (Library) -> Library): Library = library.update(tagsToo = false) { lib -> change(lib).let { it to it } }
+
     private suspend fun syncWith(target: AccountClient) {
         var newFeeds = false
         val next =
@@ -372,7 +382,7 @@ class SyncManager(
                     )
                 // Merged with the library as it is right now, so changes made while the document loaded count.
                 val merged =
-                    library.update { current ->
+                    library.update(tagsToo = false) { current ->
                         val local = SyncMerge.localDocument(current).copy(settings = localSettings)
                         val merged = if (remote == null) local else SyncMerge.merge(base, local, remote)
                         newFeeds = newFeeds || SyncMerge.hasNewFeeds(current, merged)
@@ -395,9 +405,11 @@ class SyncManager(
             library.saveItemSyncState(items, it)
             items = it
         }
-        val nextItems = ItemSync.run(target, items, clock(), keepItems) { change -> library.edit(change) }
+        val nextItems = ItemSync.run(target, items, clock(), keepItems, ::editInSync)
         keepItems(nextItems)
         syncedItemsVersion = nextItems.version
+        // Both are in now: tags only on articles get their place in the list.
+        library.edit { it }
         if (newFeeds) scope.launch { library.refreshAll() }
         // What other Content users shared (#167): into the app's inbox (#246), then out of the account's.
         val inbox = runCatching { target.inbox() }.getOrDefault(emptyList())
@@ -410,7 +422,7 @@ class SyncManager(
             }
             received?.takeIf { it.count > 0 }?.let { _received.tryEmit(it) }
             // Saved in the account first: taken out of the inbox before that, they would be on this device only.
-            val withInbox = ItemSync.run(target, items, clock(), keepItems) { change -> library.edit(change) }
+            val withInbox = ItemSync.run(target, items, clock(), keepItems, ::editInSync)
             keepItems(withInbox)
             syncedItemsVersion = withInbox.version
             runCatching { target.inboxDone(inbox.map { it.id }) }

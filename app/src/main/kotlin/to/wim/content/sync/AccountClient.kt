@@ -180,7 +180,12 @@ class AccountClient(
     }
 
     /** This account's newsletter addresses (docs/newsletters.md). */
-    suspend fun newsletters(): List<NewsletterAddress> = call(request("/account/newsletters").get().build()) { _, text -> NewsletterAddresses.listOf(runCatching { Json.parse(text) }.getOrNull()) }
+    suspend fun newsletters(): List<NewsletterAddress> = call(request("/account/newsletters").get().build()) { _, text ->
+        val body = runCatching { Json.parse(text) }.getOrNull() as? Map<*, *>
+        // An answer that was cut off isn't an empty list: that would remove every newsletter feed here.
+        if (body?.get("addresses") !is List<*>) throw SyncException(SyncProblem.ServerError)
+        NewsletterAddresses.listOf(body)
+    }
 
     /** The newsletter address of tag [tagId] (null: No tag): made the first time, else the one it has. Only a hash of the id is sent. */
     suspend fun createNewsletter(tagId: String?): NewsletterAddress {
