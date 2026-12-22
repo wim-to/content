@@ -1,6 +1,6 @@
 import { SyncError, type ReadAnswer, type WriteAnswer } from "./account";
 import { articleKey, DEFAULT_ICON, READ_MARKS_KEPT_MS, sortTime, type Feed, type Library } from "./library";
-import { INSTAPAPER_TOKEN, joinSettings } from "./syncSettings";
+import { IMPORT_NAMES, INSTAPAPER_TOKEN, joinSettings } from "./syncSettings";
 
 /**
  * The sync file shared with the Android app (docs/sync.md) and the three-way merge, a port of
@@ -145,12 +145,17 @@ export function merge(base: SyncDocument | null, local: SyncDocument, remote: Sy
 /** Per setting: a change in this browser wins, otherwise the other devices' value (or its removal). */
 function mergeSettings(base: Record<string, string>, local: Record<string, string>, remote: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
+  const joined = joinSettings(local, remote);
   for (const k of new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(remote)])) {
     const value = local[k] === base[k] ? remote[k] : local[k];
     // Disconnected here (Instapaper refused the old sign-in) while another device connected again:
     // the new connection counts, else every device would lose it.
     const reconnected = k === INSTAPAPER_TOKEN && local[k] === "" && remote[k] !== base[k] && remote[k];
+    // New to this browser (the app was updated) while another device used it already: what is here is
+    // the default, not a choice.
+    const isNew = base[k] === undefined && local[k] !== undefined && remote[k] !== undefined && k !== INSTAPAPER_TOKEN && !IMPORT_NAMES.includes(k);
     if (reconnected) out[k] = remote[k];
+    else if (isNew) out[k] = joined[k];
     else if (value !== undefined) out[k] = value;
   }
   return out;
@@ -238,6 +243,10 @@ export interface SyncBase {
   text: string;
   /** The account it was synced with (its id); missing in one from an older version. */
   account?: string;
+  /** What this browser was saving on top of it: it can have arrived while the answer got lost. */
+  sending?: string;
+  /** The settings the app knew then; missing in one from an older version. A setting it learned since was never synced here. */
+  names?: string[];
 }
 
 export interface SyncTarget {
@@ -247,6 +256,39 @@ export interface SyncTarget {
 
 /** Saves after another device's save are tried again this often, then given up until next time. */
 const MAX_ATTEMPTS = 4;
+
+/**
+ * The base, now that the account has [now]: where that is what this browser was sending, it arrived.
+ * Another device may have changed something else in it since.
+ */
+function reached(base: SyncDocument | null, sent: SyncDocument, now: SyncDocument): SyncDocument | null {
+  if (encode(sent) === encode(now)) return now;
+  if (!base) return null;
+  const records = <T>(known: T[], mine: T[], there: T[], key: (t: T) => string): T[] => {
+    const [k, s, r] = [known, mine, there].map((list) => new Map(list.map((t) => [key(t), t])));
+    return [...new Set([...k.keys(), ...s.keys()])].flatMap((id) => {
+      const value = same(s.get(id), r.get(id)) ? s.get(id) : k.get(id);
+      return value === undefined ? [] : [value];
+    });
+  };
+  const settings = records(Object.entries(base.settings), Object.entries(sent.settings), Object.entries(now.settings), ([name]) => name);
+  return {
+    folders: records(base.folders, sent.folders, now.folders, (f) => f.id),
+    feeds: records(base.feeds, sent.feeds, now.feeds, (f) => f.url),
+    settings: Object.fromEntries(settings),
+  };
+}
+
+/** The base without the settings this app didn't know when it was stored: carried along then, never this browser's. */
+export function withoutNew(base: SyncBase, known: string[]): SyncBase {
+  const learned = base.names ? known.filter((name) => !base.names!.includes(name)) : [];
+  const doc = decode(base.text);
+  if (!doc || !learned.some((name) => name in doc.settings)) return base;
+  const without = (d: SyncDocument) => encode({ ...d, settings: Object.fromEntries(Object.entries(d.settings).filter(([name]) => !learned.includes(name))) });
+  const sent = base.sending ? decode(base.sending) : null;
+  // Read afresh: the account's document may be the same, but not what it means here.
+  return { ...base, version: -1, text: without(doc), ...(sent ? { sending: without(sent) } : {}) };
+}
 
 /**
  * One sync: reads the account's document, lets mergeIn merge it into this browser's library (it
@@ -261,7 +303,14 @@ export async function syncRound(
   keep: (base: SyncBase) => Promise<void> = async () => undefined,
 ): Promise<SyncBase> {
   let base = saved ? decode(saved.text) : null;
+  const sent = saved?.sending ? decode(saved.sending) : null;
   let answer: ReadAnswer | WriteAnswer = await target.read(saved && base ? saved.version : null);
+  if (answer.kind !== "unchanged" && answer.text !== null) {
+    const now = decode(answer.text);
+    if (now && sent) base = reached(base, sent, now);
+    // Versions only go up: the account was deleted and made again, and nothing was synced with this one.
+    if (saved && answer.version < saved.version) base = null;
+  }
   for (let attempt = 1; ; attempt++) {
     const remote = answer.kind === "unchanged" ? base : answer.text === null ? null : decode(answer.text);
     if (answer.kind !== "unchanged" && answer.text !== null && !remote) throw new SyncError("unreadableFile");
@@ -271,7 +320,7 @@ export async function syncRound(
     if (remote && encode(remote) === text) return { version: answer.version, text };
     // What was merged in is in the library now. Kept as the base before saving, so when the save
     // fails, the next sync doesn't take it for this browser's own change.
-    if (remote) await keep({ version: answer.version, text: encode(remote) });
+    await keep({ version: answer.version, text: remote ? encode(remote) : "", sending: text });
     const result = await target.write(answer.version, text);
     if (result.kind === "saved") return { version: result.version, text };
     if (attempt >= MAX_ATTEMPTS) throw new SyncError("server");

@@ -59,6 +59,9 @@ class SharedNotes(
         private set
     private var dirty = false
     private var lost = false
+
+    /** A save got no answer: whether it arrived shows when the account is read again ([open]). */
+    private var unsure = false
     private var asked = 0L
 
     /** Items the account doesn't take (too large, or changed by a newer version): on this device only. */
@@ -80,7 +83,7 @@ class SharedNotes(
         val turn = target.turn()
         if (!turn.granted) return turn.wait.coerceIn(1_000, MAX_WAIT_MS)
         items.use { state, store ->
-            val now = if (turn.items == state.version) state else ItemSync.readChanges(target, state, clock(), store)
+            val now = if (turn.items == state.version && state.rows.keys.none { it.startsWith(ItemSync.SENDING) }) state else ItemSync.readChanges(target, state, clock(), store)
             notes = notesIn(now.rows, user) ?: ServiceNotes(own)
             // A link too long for the account has no record there: only this device knows it is at Instapaper.
             for ((key, row) in own.rows) if (NOTES.length + key.length > ItemSync.MAX_KEY_LENGTH) notes.rows.getOrPut(key) { row }
@@ -119,7 +122,7 @@ class SharedNotes(
         val all = changes(after, next, synced.rows)
         val byKey = after.items.associateBy { it.key }
         for (batch in grouped(all)) {
-            val conflicts = save(batch, synced)
+            val conflicts = save(batch, synced, before, store)
             if (conflicts != null) {
                 val rows = conflicts.filter { it.key.startsWith(SyncRows.ITEM) }
                 rows.filterNot(ItemSync::readable).mapTo(left) { it.key.removePrefix(SyncRows.ITEM) }
@@ -142,7 +145,7 @@ class SharedNotes(
     }
 
     override suspend fun flush() {
-        if (!dirty || lost) return
+        if (!dirty || lost || unsure) return
         items.use { state, store ->
             val synced = Synced(state)
             for (attempt in 0 until MAX_ATTEMPTS) {
@@ -227,12 +230,26 @@ class SharedNotes(
         for (key in left) notes.rows[key]?.takeIf { it.inStep }?.let { notes.rows[key] = it.copy(linked = false) }
     }
 
-    /** Saves the rows all together; null when they were, else the rows in the way. */
+    /**
+     * Saves the rows all together; null when they were, else the rows in the way. [here] is this device's
+     * library, which gets what is new in them only once they are saved.
+     */
     private suspend fun save(
         batch: List<ItemChange>,
         synced: Synced,
+        here: Library? = null,
+        store: ItemsStore? = null,
     ): List<ItemRow>? {
-        val written = target.writeItems(batch, together = true, quiet = batch.all { it.key.startsWith(NOTES) })
+        val quiet = batch.all { it.key.startsWith(NOTES) }
+        if (here != null && store != null && !quiet) {
+            val items = here.items.associateBy { SyncRows.ITEM + it.key }
+            ItemSync.markSending(synced.rows, batch) { change -> items[change.key]?.let(SyncRows::itemData) }
+            store.keep(synced.state())
+        }
+        unsure = true
+        val written = target.writeItems(batch, together = true, quiet = quiet)
+        unsure = false
+        ItemSync.clearSending(synced.rows, batch.map { it.key })
         if (written.conflicts.isNotEmpty()) {
             for (row in written.conflicts) {
                 if (!row.key.startsWith(NOTES)) continue

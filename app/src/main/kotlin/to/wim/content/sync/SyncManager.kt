@@ -470,25 +470,17 @@ class SyncManager(
         }
         if (old != null) oldBaseStore.updateData { "" }
         val stored = library.syncBase()?.let(::baseFrom) ?: return null
-        val document = SyncDocument.decode(stored.text) ?: return null
-        if (document.settings[SyncSettings.INSTAPAPER_TOKEN] != SharedInstapaper.KEPT_APART) return stored
-        val shared = instapaper.shared()
-        if (shared.isNullOrEmpty()) return stored.copy(version = NO_VERSION)
-        return SyncBase(stored.version, SyncDocument.encode(document.copy(settings = document.settings + (SyncSettings.INSTAPAPER_TOKEN to shared))))
+        return withToken(stored, instapaper.shared())?.withoutNew(SyncSettings.known)
     }
 
     /** [base] as text to store with the library, without the Instapaper sign-in. */
-    private fun storedBase(base: SyncBase): String {
-        val document = SyncDocument.decode(base.text) ?: return baseText(base)
-        if (document.settings[SyncSettings.INSTAPAPER_TOKEN].isNullOrEmpty()) return baseText(base)
-        return baseText(SyncBase(base.version, SyncDocument.encode(document.copy(settings = document.settings + (SyncSettings.INSTAPAPER_TOKEN to SharedInstapaper.KEPT_APART)))))
-    }
+    private fun storedBase(base: SyncBase): String = baseText(withoutToken(base).copy(names = SyncSettings.known))
 
     private suspend fun syncWith(target: AccountClient) {
         var newFeeds = false
         val topicChanges = mutableListOf<Pair<Map<String, String>, Map<String, String>>>()
         val next =
-            SyncRound.run(target, base()) { base, remote, reached ->
+            SyncRound.run(target, base(), keep = { base -> library.updateWithBase(storedBase(base)) { it to Unit } }) { base, remote, reached ->
                 val state = instapaper.loaded()
                 val session = (state as? InstapaperState.SignedIn)?.session
                 val baseToken = base?.settings?.get(SyncSettings.INSTAPAPER_TOKEN)
@@ -708,15 +700,48 @@ class SyncManager(
         /** [inStep] trusts a sync this recent when nothing changed here since. */
         const val IN_STEP_MS = 10_000L
 
-        /** A version the account never has: its document is read again. */
-        const val NO_VERSION = -1L
-
-        /** The stored base: the version, a line break, the document. Anything else (an older file) is no base. */
-        fun baseText(base: SyncBase): String = "${base.version}\n${base.text}"
+        /**
+         * The stored base, a line each (a document is one line): the version, the document, and since 6.19.2
+         * the settings the app knew and what it was saving. Anything else (an older file) is no base.
+         */
+        fun baseText(base: SyncBase): String = listOf(base.version, base.text, base.names?.joinToString(",").orEmpty(), base.sending.orEmpty()).joinToString("\n")
 
         fun baseFrom(text: String): SyncBase? {
-            val version = text.substringBefore('\n', "").toLongOrNull() ?: return null
-            return SyncBase(version, text.substringAfter('\n'))
+            val lines = text.split('\n')
+            val version = lines[0].toLongOrNull()?.takeIf { lines.size > 1 } ?: return null
+            return SyncBase(version, lines[1], lines.getOrNull(3)?.ifEmpty { null }, lines.getOrNull(2)?.ifEmpty { null }?.split(',')?.toSet())
+        }
+
+        /**
+         * [base] to store with the library, without the Instapaper sign-in: that is kept with the sign-in
+         * itself. One that is only being sent isn't there yet, so it is left out.
+         */
+        fun withoutToken(base: SyncBase): SyncBase {
+            val name = SyncSettings.INSTAPAPER_TOKEN
+            val token = SyncDocument.decode(base.text)?.settings?.get(name)
+
+            fun apart(text: String): String {
+                val document = SyncDocument.decode(text) ?: return text
+                val own = document.settings[name]
+                if (own.isNullOrEmpty()) return text
+                return SyncDocument.encode(document.copy(settings = if (own == token) document.settings + (name to SharedInstapaper.KEPT_APART) else document.settings - name))
+            }
+            return base.copy(text = apart(base.text), sending = base.sending?.let(::apart))
+        }
+
+        /** A [stored] base with the Instapaper sign-in back in it; null when there is nothing in it. */
+        fun withToken(
+            stored: SyncBase,
+            shared: String?,
+        ): SyncBase? {
+            val name = SyncSettings.INSTAPAPER_TOKEN
+            val document = SyncDocument.decode(stored.text) ?: return stored.takeIf { it.sending != null }
+            if (document.settings[name] != SharedInstapaper.KEPT_APART) return stored
+            if (shared.isNullOrEmpty()) return stored.copy(version = SyncBase.NO_VERSION)
+
+            fun whole(text: String): String =
+                SyncDocument.decode(text)?.takeIf { it.settings[name] == SharedInstapaper.KEPT_APART }?.let { SyncDocument.encode(it.copy(settings = it.settings + (name to shared))) } ?: text
+            return stored.copy(text = whole(stored.text), sending = stored.sending?.let(::whole))
         }
     }
 }

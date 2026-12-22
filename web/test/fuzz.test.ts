@@ -27,6 +27,8 @@ describe("random actions and faults", () => {
   it("one device", () => seeds("one device", 1, 400, plain), 290_000);
   it("one device that is often offline", () => seeds("offline", 1, 400, { ...plain, cuts: 0.4, kinds: ["offline"], answersLost: false }), 290_000);
   it("one device and few highlights a month", () => seeds("limit", 1, 300, plain, { limit: 3 }), 290_000);
+  it("one device whose saves arrive while the answer gets lost", () => seeds("answers lost", 1, 300, { ...plain, cuts: 0.4 }), 290_000);
+  it("two devices, often offline or closed halfway", () => seeds("two devices, cut off", 1, 200, { ...plain, devices: 2, cuts: 0.3, through: 0.2 }), 290_000);
   it("two devices", () => seeds("two devices", 1, 300, { ...plain, devices: 2 }), 290_000);
   it("a device with an older version among new ones", () => seeds("older version", 1, 200, { ...plain, devices: 3, cuts: 0.3, through: 0.3 }, { old: [1] }), 290_000);
 });

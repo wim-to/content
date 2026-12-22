@@ -430,11 +430,11 @@ export async function sendEmailLink(email: string, key: string | null, doFetch: 
   if (!response.ok) throw new SyncError(response.status === 401 ? "signedOut" : response.status === 503 ? "notSetUp" : "server");
 }
 
-/** Whether the server no longer knows key: signed out, or its account was deleted. False when it couldn't be asked. */
-export async function keyRefused(key: string, doFetch: Fetch = browserFetch, base = PROXY_URL): Promise<boolean> {
+/** Whether the server no longer knows key: signed out, or its account was deleted. Null when it couldn't be asked. */
+export async function keyRefused(key: string, doFetch: Fetch = browserFetch, base = PROXY_URL): Promise<boolean | null> {
   return new AccountClient(key, doFetch, base).readItems(Number.MAX_SAFE_INTEGER).then(
     () => false,
-    (e) => e instanceof SyncError && e.problem === "signedOut",
+    (e) => (e instanceof SyncError && e.problem !== "offline" ? e.problem === "signedOut" : null),
   );
 }
 

@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Turn } from "../src/lib/account";
 import { addToReadingList, changeItem } from "../src/lib/items";
 import { emptyLibrary, type Library } from "../src/lib/library";
-import { emptyServiceSyncState, ServiceSyncError, type RemoteEntry, type ServiceSyncState } from "../src/lib/serviceSync";
+import { emptyServiceSyncState, ServiceSyncError, syncService, type RemoteEntry, type ServiceSyncState } from "../src/lib/serviceSync";
 import { entryIn, NOTES, notesIn, recordChanges, recordOf, SharedNotes } from "../src/lib/sharedNotes";
 import { itemData, type ItemChange, type ItemRow, type ItemSyncState } from "../src/lib/syncRows";
 
@@ -29,6 +29,8 @@ class Account {
   turn: string | null = null;
   /** A row the server finds too large. */
   refuses = "";
+  /** Saves arrive, but their answers don't. */
+  lost = false;
   /** Runs before a save is looked at. */
   before: () => void = () => undefined;
 
@@ -49,6 +51,7 @@ class Account {
         this.version++;
         for (const c of changes) this.rows.set(c.key, { key: c.key, version: this.version, data: c.data });
         this.saves.push({ keys: changes.map((c) => c.key), quiet: how.quiet === true });
+        if (this.lost) throw new Error("connection lost");
         return { version: this.version, saved: Object.fromEntries(changes.map((c) => [c.key, this.version])), conflicts: [], refused };
       },
       turn: async (release = false): Promise<Turn> => {
@@ -60,7 +63,7 @@ class Account {
   }
 }
 
-function device(account: Account, name: string, own: ServiceSyncState = emptyServiceSyncState, user = "1") {
+function device(account: Account, name: string, own: ServiceSyncState = emptyServiceSyncState, user = "1", clock?: () => number) {
   const d = { lib: emptyLibrary(), state: { version: 0, rows: {} } as ItemSyncState, stored: [] as [Library, number][], now: 1_000_000, notes: null as unknown as SharedNotes };
   d.notes = new SharedNotes({
     target: account.target(name),
@@ -73,7 +76,7 @@ function device(account: Account, name: string, own: ServiceSyncState = emptySer
       d.state = { version: state.version, rows: { ...state.rows } };
       d.stored.push([d.lib, state.version]);
     },
-    clock: () => d.now,
+    clock: clock ?? (() => d.now),
   });
   return d;
 }
@@ -310,5 +313,47 @@ describe("what was seen at Instapaper, shared by the account's devices", () => {
     const again = device(account, "a", { cursor: "c", rows: { [long]: entry("7"), [KEY]: entry("1") } });
     await again.notes.open();
     expect(Object.keys(again.notes.notes.rows).map((k) => k.length)).toEqual([long.length]);
+  });
+
+  it("an article whose page never answers goes to Instapaper without its text, and the rest too", async () => {
+    vi.useFakeTimers();
+    try {
+      const account = new Account();
+      const sent: string[] = [];
+      const service = {
+        progress: true,
+        content: true,
+        changes: async (cursor: string | null) => ({ entries: [], deleted: [], cursor: cursor ?? "1" }),
+        add: async (url: string, title: string, tags: string[]) => (sent.push(url), entry(url.split("/").pop()!, { url, title, tags })),
+        update: async (_: RemoteEntry, target: RemoteEntry) => target,
+        remove: async () => undefined,
+      };
+      const a = device(account, "a", undefined, undefined, Date.now);
+      a.lib = [1, 2, 3, 4, 5, 6].reduce(add, a.lib);
+      await a.notes.open();
+      a.notes.note((n) => (n.cursor = "1"));
+      const syncing = syncService(service as never, emptyServiceSyncState, (c) => (a.lib = c(a.lib)), 2, {}, new Set(), () => new Promise(() => undefined), false, a.notes);
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect((await syncing).problem).toBeNull();
+      expect(sent).toHaveLength(6);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("goes on, and gives the turn back, after a save that arrived while its answer got lost", async () => {
+    const account = new Account();
+    const a = device(account, "a");
+    await a.notes.open();
+    account.lost = true;
+    await expect(a.notes.take((lib, notes) => ((notes.rows[KEY] = entry("1")), (notes.cursor = "1"), add(lib, 1)))).rejects.toThrow();
+    await a.notes.close();
+    account.lost = false;
+    expect(account.turn).toBeNull();
+    const again = device(account, "a");
+    again.state = a.state;
+    await again.notes.open();
+    expect(again.lib.items.map((i) => i.key)).toEqual([KEY]);
+    expect(again.notes.notes.rows[KEY]?.remoteId).toBe("1");
   });
 });

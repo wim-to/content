@@ -337,7 +337,7 @@
     <string name="account_link_taken">Esa dirección ya pertenece a otra cuenta de Content.</string>
     <string name="account_link_other">Abre ese enlace donde tengas iniciada la sesión de la cuenta a la que añade la dirección.</string>
     <string name="account_question_title">¿Iniciar sesión como %1$s?</string>
-    <string name="account_question_adds">Los feeds y artículos guardados en este dispositivo se añaden a esa cuenta. Si no pediste este enlace, cancela.</string>
+    <string name="account_question_adds">Lo que hay en este dispositivo (feeds, artículos guardados, un Instapaper conectado y tus ajustes) se añade a esa cuenta. Si no pediste este enlace, cancela.</string>
     <string name="account_question_replaces">Este dispositivo contiene la biblioteca de %1$s. Se elimina aquí, con los cambios que no se hayan sincronizado.</string>
     <string name="account_question_replaces_other">Este dispositivo contiene la biblioteca de otra cuenta. Se elimina aquí, con los cambios que no se hayan sincronizado.</string>
     <string name="account_link_failed">No se pudo iniciar sesión. Inténtalo de nuevo.</string>

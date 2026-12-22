@@ -13,10 +13,11 @@ app. Every fix is on `main`; details and reasons are in `docs/decisions.md`.
 | 5 | A separate second look at sync and accounts: a damaged library on Android no longer empties the account, shared articles leave the inbox only once saved in the account, the Newsletter feeds page and an account change wait for each other | #487 |
 | 6 | A third separate look, by reviewers who had not seen the first two: three serious problems and nine smaller ones, below | #488 |
 | 7 | A fourth and last separate look, also with made-up devices doing random things: two serious problems and about fifteen smaller ones, below | #490 |
-| 8 | A look at the rebuilt sync only (#491), the day it was released: three serious problems and three smaller ones, all from the rebuild, below | this one |
+| 8 | A look at the rebuilt sync only (#491), the day it was released: three serious problems and three smaller ones, all from the rebuild, below | #492 |
+| 9 | Three separate looks at sync, accounts and data loss, with the fixes of round 8: three problems counted as serious (two older, one from the rebuild) and three smaller ones, below | this one |
 
 Serious problems in sync and accounts per look: 4 in the first (round 1), 1 in the second (round 5), 3 in the third
-(round 6), 2 in the fourth (round 7). All are fixed. The fourth look found no way for one account's data to reach another and
+(round 6), 2 in the fourth (round 7), 3 in the fifth (round 8), 3 in the sixth (round 9). All are fixed. The fourth look found no way for one account's data to reach another and
 none that loses a library.
 
 **Why they kept turning up.** The apps work out what you did by comparing now with last time, so something
@@ -25,6 +26,17 @@ Instapaper, while one change travels both through the account and through Instap
 **Solved on 22 December** (#489): what was seen at Instapaper is in the account, shared by all devices, with
 each removal written down before it is sent; one device at a time syncs with Instapaper; and each device
 stores its library and the last synced copy in one step. The made-up devices that failed before now pass.
+
+Round 9:
+
+| What | Severity |
+| --- | --- |
+| When a save arrived but the connection broke before the answer, undoing that change right after was itself undone at the next sync: a restored article was removed again, a removed feed came back | High, rare |
+| Web: one new article whose page never answered used up the whole turn with Instapaper, at every sync: nothing more went to Instapaper, for up to a week | High, rare |
+| A sign-in link sent by someone else signed in without asking when only Instapaper was connected here and nothing was saved: that person's account then got the Instapaper connection | High, rare |
+| After the account was deleted on one device and made again, another device's saved articles could be missing from it | Medium |
+| A device whose app was updated put its default over a setting that was new to it, for every device | Medium |
+| Sending Instapaper a fuller text and losing the connection kept the other devices waiting for up to 90 seconds | Low |
 
 Round 8 (all six came with #491; nothing older was found):
 
@@ -77,13 +89,18 @@ free account's five highlights a month used up, a changed note reaches Instapape
 | C-6: dompurify has two advisories that don't apply to how it is used | Low | Comes with a dependency update |
 | Devices that were signed out by Sign out other devices still receive newsletters by their address | Low | The address belongs to the account's tags, not to a device |
 | A page closed while it asks whether to change accounts asks again | Low | Nothing is lost or mixed |
+| A page closed at the moment a highlight reaches Instapaper, while another device removes that highlight: it comes back once | Low | Removing it again is enough; found by the made-up devices only |
+| Two devices mark the same passage at the same moment and one mark is removed at Instapaper: the wrong one can stay | Low | Very rare; found by the made-up devices only |
+| Devices with version 6.18 or older next to newer ones keep their old small problems with Instapaper | Low | Update them |
+| Web: signing in again leaves the key before it valid until it is signed out elsewhere; two tabs changing a setting at once keep one of the two changes | Low | Nothing is lost or mixed |
+| A share removed right after it arrived can come back once when the connection breaks at that moment | Low | Removing it again is enough |
 | An article of more than 64 KB (thousands of highlights) stays on its device | Low | The account refuses it; the rest syncs |
 | More than 100 newsletters on one address before a device looks: the oldest are gone | Low | The limit keeps strangers from filling an account |
 | C-4, C-5, C-8, C-9, C-10, X1, CV-3 | Low | As in the earlier audit below |
 
 ## How it was checked
 
-Web 517 tests and feed loader 155 tests (410 and 138 at the first audit), 669 Android tests and lint, all passing. Sync was
+Web 557 tests and feed loader 155 tests (410 and 138 at the first audit), 669 Android tests and lint, all passing. Sync was
 also tried on the web app's code with thousands of random runs of made-up devices. The web app
 in a browser at 320, 360, 820, 1280 and 1440 px, light and dark, in English, Dutch, German and French, with made-up feeds: list, article,
 menus, search, Saved, every settings page. Not checked: the Android app on a device or emulator, and screens that need

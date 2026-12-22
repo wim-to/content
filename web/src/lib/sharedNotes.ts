@@ -11,7 +11,7 @@ import type { Turn } from "./account";
 import { rebase } from "./libraryStore";
 import type { Library } from "./library";
 import { isLinked, notesOf, ServiceSyncError, STEP_MS, type HighlightLink, type Keeper, type RemoteEntry, type ServiceNotes, type ServiceSyncState } from "./serviceSync";
-import { batches, ITEM, itemData, MAX_KEY_LENGTH, readable, readChanges, sameRow, takeIn, tooLarge, type ItemChange, type ItemRow, type ItemsTarget, type ItemSyncState, type RowData } from "./syncRows";
+import { batches, clearSending, ITEM, itemData, MAX_KEY_LENGTH, markSending, readable, readChanges, sameRow, SENDING, takeIn, tooLarge, type ItemChange, type ItemRow, type ItemsTarget, type ItemSyncState, type RowData } from "./syncRows";
 import { KEEP_READ_MS } from "./sync";
 
 /** Before an item's key: what was last seen of it at Instapaper. Without a key: the cursor. */
@@ -138,6 +138,8 @@ export class SharedNotes implements Keeper {
   notes: ServiceNotes;
   private dirty = false;
   private lost = false;
+  /** A save got no answer: whether it arrived shows when the account is read again (open). */
+  private unsure = false;
   private asked = 0;
   /** Items the account doesn't take (too large, or changed by a newer version): in this browser only. */
   private readonly left = new Set<string>();
@@ -156,7 +158,7 @@ export class SharedNotes implements Keeper {
     const turn = await this.o.target.turn();
     if (!turn.granted) return Math.min(MAX_WAIT_MS, Math.max(1_000, turn.wait));
     await this.o.items(async (state) => {
-      if (turn.items !== state.version) state.version = await readChanges(this.o.target, state, this.clock(), this.o.update, this.o.keep);
+      if (turn.items !== state.version || Object.keys(state.rows).some((key) => key.startsWith(SENDING))) state.version = await readChanges(this.o.target, state, this.clock(), this.o.update, this.o.keep);
       const own = notesOf(this.o.own);
       this.notes = notesIn(state.rows, this.o.user) ?? own;
       // A link too long for the account has no record there: only this browser knows it is at Instapaper.
@@ -183,7 +185,7 @@ export class SharedNotes implements Keeper {
         const items = new Map(after.items.map((i) => [i.key, i]));
         let ok = true;
         for (const batch of grouped(all)) {
-          const conflicts = await this.save(batch, state);
+          const conflicts = await this.save(batch, state, before);
           if (conflicts) {
             const rows = conflicts.filter((row) => row.key.startsWith(ITEM));
             for (const row of rows) if (!readable(row)) this.left.add(row.key.slice(ITEM.length));
@@ -215,7 +217,7 @@ export class SharedNotes implements Keeper {
   }
 
   async flush() {
-    if (!this.dirty || this.lost) return;
+    if (!this.dirty || this.lost || this.unsure) return;
     await this.o.items(async (state) => {
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
         let again = false;
@@ -288,9 +290,21 @@ export class SharedNotes implements Keeper {
     for (const key of this.left) if (isLinked(notes.rows[key])) notes.rows[key] = { ...notes.rows[key], linked: false };
   }
 
-  /** Saves the rows all together; null when they were, else the rows in the way */
-  private async save(batch: ItemChange[], state: ItemSyncState): Promise<ItemRow[] | null> {
-    const written = await this.o.target.writeItems(batch, { together: true, quiet: batch.every((c) => c.key.startsWith(NOTES)) });
+  /**
+   * Saves the rows all together; null when they were, else the rows in the way. [here] is this browser's
+   * library, which gets what is new in them only once they are saved.
+   */
+  private async save(batch: ItemChange[], state: ItemSyncState, here?: Library): Promise<ItemRow[] | null> {
+    const quiet = batch.every((c) => c.key.startsWith(NOTES));
+    if (here && !quiet) {
+      const items = new Map(here.items.map((i) => [ITEM + i.key, i]));
+      markSending(state.rows, batch, ({ key }) => (items.has(key) ? itemData(items.get(key)!) : null));
+      await this.o.keep(state);
+    }
+    this.unsure = true;
+    const written = await this.o.target.writeItems(batch, { together: true, quiet });
+    this.unsure = false;
+    clearSending(state.rows, batch.map((c) => c.key));
     if (written.conflicts.length > 0) {
       for (const row of written.conflicts) {
         if (!row.key.startsWith(NOTES)) continue;

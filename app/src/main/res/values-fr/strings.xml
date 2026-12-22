@@ -337,7 +337,7 @@
     <string name="account_link_taken">Cette adresse appartient déjà à un autre compte Content.</string>
     <string name="account_link_other">Ouvrez ce lien là où vous êtes connecté au compte auquel il ajoute l’adresse.</string>
     <string name="account_question_title">Se connecter en tant que %1$s ?</string>
-    <string name="account_question_adds">Les flux et les articles enregistrés sur cet appareil sont ajoutés à ce compte. Si vous n’avez pas demandé ce lien, annulez.</string>
+    <string name="account_question_adds">Ce qui se trouve sur cet appareil (flux, articles enregistrés, compte Instapaper connecté et vos paramètres) est ajouté à ce compte. Si vous n’avez pas demandé ce lien, annulez.</string>
     <string name="account_question_replaces">Cet appareil contient la bibliothèque de %1$s. Elle est supprimée ici, avec les modifications non synchronisées.</string>
     <string name="account_question_replaces_other">Cet appareil contient la bibliothèque d’un autre compte. Elle est supprimée ici, avec les modifications non synchronisées.</string>
     <string name="account_link_failed">La connexion n’a pas fonctionné. Réessayez.</string>

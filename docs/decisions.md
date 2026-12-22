@@ -2,6 +2,17 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-22: What is being saved is written down first, on the device
+
+Found in the next check of sync and accounts, fixed in both apps:
+- **Before a save, the device stores what it sends** (`docs/sync.md`, "A save whose answer got lost"). A save
+  that arrived without an answer looked like another device's change, and undid what the user did next.
+  Rejected: asking the server to remember who saved what, as older apps wouldn't send it.
+- **An account whose version went down is a new one**: both sides are combined, instead of skipping what it has.
+- **A setting new to an updated app takes the account's value**, not its own default.
+- **A sign-in link nobody asked for also asks first** when only Instapaper is connected or only personal settings are here.
+- **An article's text is waited for at most 20 seconds** before it goes to Instapaper without it.
+
 ## 2026-12-22: A device that slept through its turn starts over, and Instapaper waits for the account
 
 Found in a check of the shared record of Instapaper (below), fixed in both apps:

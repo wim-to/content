@@ -17,6 +17,7 @@ import to.wim.content.data.LibraryRepository
 import to.wim.content.data.SettingsStore
 import to.wim.content.feed.FeedFetcher
 import to.wim.content.instapaper.InstapaperAccount
+import to.wim.content.instapaper.InstapaperState
 import to.wim.content.push.PushNotifications
 import to.wim.content.data.SiteSignInStore
 import to.wim.content.feed.SignInRenewals
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import to.wim.content.services.ServiceManager
 import to.wim.content.sync.SyncManager
+import to.wim.content.sync.SyncSettings
 import okhttp3.OkHttpClient
 import java.io.File
 
@@ -80,7 +82,12 @@ class RssReaderApp :
 
     /** The user's Content account on this device: an emailed sign-in link, or opened by Instapaper (#166). See docs/account.md. */
     val account: ContentAccount by lazy { 
-        ContentAccount(this, appScope, http, owner = { library.owner() }, hasLibrary = { library.current().let { it.feeds.isNotEmpty() || it.items.isNotEmpty() } })
+        ContentAccount(this, appScope, http, owner = { library.owner() }, hasLibrary = {
+            library.current().let { it.feeds.isNotEmpty() || it.items.isNotEmpty() } ||
+                // Also without articles: a connected Instapaper or hidden words would go along as well.
+                instapaper.loaded() != InstapaperState.SignedOut ||
+                SyncSettings.hasPersonal(SyncSettings.of(settings.settings.filterNotNull().first()))
+        })
     }
 
     /** Sync with the user's Content account. See sync/ and docs/account.md. */

@@ -3,8 +3,29 @@ package to.wim.content.sync
 /** The document as this device last saved or read it, with the account's version of it. */
 data class SyncBase(
     val version: Long,
+    /** "" when the account had no document yet. */
     val text: String,
-)
+    /** What this device was saving on top of it: it can have arrived while the answer got lost. */
+    val sending: String? = null,
+    /** The settings the app knew then; null in one from an older version. A setting it learned since was never synced here. */
+    val names: Set<String>? = null,
+) {
+    /** Without the settings this app didn't know when it was stored: carried along then, never this device's. */
+    fun withoutNew(known: Set<String>): SyncBase {
+        val learned = if (names == null) emptySet() else known - names
+        val document = SyncDocument.decode(text)
+        if (document == null || learned.none { it in document.settings }) return this
+
+        fun without(doc: SyncDocument) = SyncDocument.encode(doc.copy(settings = doc.settings - learned))
+        // Read afresh: the account's document may be the same, but not what it means here.
+        return copy(version = NO_VERSION, text = without(document), sending = sending?.let(SyncDocument::decode)?.let(::without))
+    }
+
+    companion object {
+        /** A version the account never has: its document is read again. */
+        const val NO_VERSION = -1L
+    }
+}
 
 /**
  * One sync with the account, the same as the web app's syncRound (web/src/lib/sync.ts): reads the
@@ -21,10 +42,17 @@ object SyncRound {
     suspend fun run(
         target: SyncTarget,
         saved: SyncBase?,
+        /** Stores the base with what is about to be saved, before it is sent. */
+        keep: suspend (SyncBase) -> Unit = {},
         mergeIn: suspend (base: SyncDocument?, remote: SyncDocument?, reached: SyncBase?) -> SyncDocument,
     ): SyncBase {
         var base = saved?.let { SyncDocument.decode(it.text) }
         var answer: Versioned = target.read(saved?.takeIf { base != null }?.version) ?: Versioned(saved!!.version, saved.text)
+        val sent = saved?.sending?.let(SyncDocument::decode)
+        val now = answer.text?.let(SyncDocument::decode)
+        if (now != null && sent != null) base = reached(base, sent, now)
+        // Versions only go up: the account was deleted and made again, and nothing was synced with this one.
+        if (saved != null && answer.version < saved.version) base = null
         var attempt = 1
         while (true) {
             val remote = answer.text?.let { SyncDocument.decode(it) ?: throw SyncException(SyncProblem.UnreadableFile) }
@@ -33,6 +61,7 @@ object SyncRound {
             val out = mergeIn(if (remote == null) null else base, remote, reached)
             val text = SyncDocument.encode(out)
             if (reached?.text == text) return reached
+            keep(SyncBase(answer.version, reached?.text.orEmpty(), sending = text))
             when (val result = target.write(answer.version, text)) {
                 is WriteResult.Saved -> return SyncBase(result.version, text)
                 is WriteResult.Conflict -> {
@@ -43,5 +72,39 @@ object SyncRound {
                 }
             }
         }
+    }
+
+    /**
+     * The base, now that the account has [now]: where that is what this device was sending, it arrived.
+     * Another device may have changed something else in it since. The Instapaper sign-in is looked at by
+     * itself, as a new one isn't kept in [sent].
+     */
+    private fun reached(
+        base: SyncDocument?,
+        sent: SyncDocument,
+        now: SyncDocument,
+    ): SyncDocument? {
+        val token = SyncSettings.INSTAPAPER_TOKEN
+
+        fun apart(doc: SyncDocument) = SyncDocument.encode(doc.copy(settings = doc.settings - token))
+        val settings = agreed(base?.settings.orEmpty(), sent.settings, now.settings)
+        if (apart(sent) == apart(now)) return now.copy(settings = now.settings - token + settings.filterKeys { it == token })
+        if (base == null) return null
+
+        fun <T : Any> records(
+            list: (SyncDocument) -> List<T>,
+            key: (T) -> String,
+        ) = agreed(list(base).associateBy(key), list(sent).associateBy(key), list(now).associateBy(key)).values.toList()
+        return SyncDocument(records({ it.folders }) { it.id }, records({ it.feeds }) { it.url }, settings)
+    }
+
+    private fun <T : Any> agreed(
+        known: Map<String, T>,
+        sent: Map<String, T>,
+        now: Map<String, T>,
+    ): Map<String, T> {
+        val out = LinkedHashMap<String, T>()
+        for (key in known.keys + sent.keys) (if (sent[key] == now[key]) sent[key] else known[key])?.let { out[key] = it }
+        return out
     }
 }

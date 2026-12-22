@@ -63,7 +63,7 @@ class ContentAccount(
     private val links: EmailLinks = EmailLinks(http),
     /** The id of the account the library here belongs to, which came along with it when it was restored from a backup. */
     private val owner: suspend () -> String? = { null },
-    /** Whether this device holds feeds or saved articles. */
+    /** Whether this device holds something of the user's own: feeds, saved articles, a connected Instapaper, hidden words. */
     private val hasLibrary: suspend () -> Boolean = { false },
 ) {
     private val dataStore = context.applicationContext.accountDataStore
