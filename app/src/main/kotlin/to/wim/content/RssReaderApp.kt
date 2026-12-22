@@ -103,6 +103,7 @@ class RssReaderApp :
             recordImport = { id, record -> settings.setImport(id, record) },
             markNewslettersUnread = { settings.settings.value?.newsletterUnread == true },
             accountReady = { sync.inStep() },
+            sharedNotes = { user, token, own -> sync.sharedNotes(user, token, own) },
             // The one text every device shows for a saved article (data/SharedText.kt), so Instapaper shows it too (#247).
             textOf = { item ->
                 SharedText.resolve(

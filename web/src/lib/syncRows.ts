@@ -45,7 +45,11 @@ export interface ItemsWritten {
 /** The account's items (worker/src/account.ts): AccountClient in the app, a fake in tests. */
 export interface ItemsTarget {
   readItems(since: number): Promise<ItemsPage>;
-  writeItems(rows: ItemChange[]): Promise<ItemsWritten>;
+  /**
+   * With `together`, a conflict on one keeps them all from being saved; `quiet`: nothing an app shows
+   * changed, so the other devices aren't told.
+   */
+  writeItems(rows: ItemChange[], how?: { together?: boolean; quiet?: boolean }): Promise<ItemsWritten>;
 }
 
 /** What this browser last synced of the account's items: the version and every row as synced (the base). */
@@ -146,6 +150,9 @@ function sharedByOf(v: unknown): SharedBy | null {
 export const readData = (time: number): RowData => ({ time });
 
 export const readTimeOf = (data: RowData | null | undefined): number | null => (data ? num(data.time) : null);
+
+/** Whether a key is of a row this browser makes from its library (item and read rows). */
+const ofLibrary = (key: string) => key.startsWith(ITEM) || key.startsWith(READ);
 
 /** This browser's data for a row. A read mark older than keepSince counts as gone; unknown kinds stay as they were (base). */
 export function localRow(lib: Library, key: string, keepSince: number, base: RowData | null, articles?: Map<string, Article>): RowData | null {
@@ -354,7 +361,7 @@ export function tooLarge(change: ItemChange): boolean {
 }
 
 /** Whether this version understands the row's data. */
-const readable = (row: ItemRow): boolean => row.data === null || !row.key.startsWith(ITEM) || itemOfRow(row.key.slice(ITEM.length), row.data, undefined) !== null;
+export const readable = (row: ItemRow): boolean => row.data === null || !row.key.startsWith(ITEM) || itemOfRow(row.key.slice(ITEM.length), row.data, undefined) !== null;
 
 /**
  * The library after merging rows from the account into it; base then holds them as synced. Rows
@@ -395,7 +402,7 @@ export function itemChanges(lib: Library, base: Record<string, ItemRow>, keepSin
   }
   let articles: Map<string, Article> | undefined;
   for (const [key, known] of Object.entries(base)) {
-    if (local.has(key) || !(key.startsWith(ITEM) || key.startsWith(READ))) continue;
+    if (local.has(key) || !ofLibrary(key)) continue;
     if (known.data === null) continue;
     articles ??= new Map(lib.articles.map((a) => [articleKey(a), a]));
     if (key.startsWith(READ) && localRow(lib, key, keepSince, known.data, articles)) continue;
@@ -422,6 +429,23 @@ export function batches(changes: ItemChange[]): ItemChange[][] {
   return out;
 }
 
+/** Reads the rows changed since the state's version and merges them in; its rows then hold them. Gives the version read. */
+export async function readChanges(
+  target: ItemsTarget,
+  state: ItemSyncState,
+  now: number,
+  update: (change: (lib: Library) => Library) => Library,
+  keep: (state: ItemSyncState) => Promise<void>,
+): Promise<number> {
+  for (let { version } = state; ; ) {
+    const page = await target.readItems(version);
+    if (page.rows.length > 0) update((lib) => takeIn(lib, state.rows, page.rows, now - KEEP_READ_MS));
+    version = page.version;
+    if (page.rows.length > 0) await keep({ version, rows: { ...state.rows } });
+    if (!page.more) return version;
+  }
+}
+
 /**
  * One per-item sync: reads the rows changed since the last sync and merges them in, then saves the
  * rows this browser changed; a conflict is merged the same way and saved again. `update` changes
@@ -438,15 +462,8 @@ export async function syncItems(
   keep: (state: ItemSyncState) => Promise<void> = async () => undefined,
 ): Promise<ItemSyncState> {
   const base: Record<string, ItemRow> = { ...state.rows };
-  let version = state.version;
   const keepSince = now - KEEP_READ_MS;
-  for (;;) {
-    const page = await target.readItems(version);
-    if (page.rows.length > 0) update((lib) => takeIn(lib, base, page.rows, keepSince));
-    version = page.version;
-    if (page.rows.length > 0) await keep({ version, rows: { ...base } });
-    if (!page.more) break;
-  }
+  const version = await readChanges(target, { version: state.version, rows: base }, now, update, keep);
   // Rows too large for the account (a very long link, very many highlights) are left out, so the
   // others still sync; they are looked at again next time.
   const refused = new Set<string>();

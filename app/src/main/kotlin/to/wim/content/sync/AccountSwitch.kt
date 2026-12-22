@@ -65,8 +65,9 @@ object AccountSwitch {
         when {
             last != null && !same(last, now) -> Step.Replace
             keyChanged -> Step.Combine
-            // [last] null: from before either was remembered.
-            last != null && (last.id != now.id || owner != now.id) -> Step.Combine
+            // [last] null with an owner: the library was restored on this phone (backups leave [last] out), as
+            // old as that backup. Both null: from before either was remembered.
+            (last != null || owner != null) && (last?.id != now.id || owner != now.id) -> Step.Combine
             else -> Step.Keep
         }
 

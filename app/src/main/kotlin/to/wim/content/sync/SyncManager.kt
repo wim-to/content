@@ -13,6 +13,11 @@ import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
 import to.wim.content.data.Item
+import to.wim.content.services.ServiceException
+import to.wim.content.services.ServiceProblem
+import to.wim.content.services.ServiceState
+import to.wim.content.services.SharedItems
+import to.wim.content.services.SharedNotes
 import to.wim.content.instapaper.InstapaperAccount
 import to.wim.content.instapaper.InstapaperState
 import to.wim.content.data.ChangedBy
@@ -90,8 +95,11 @@ class SyncManager(
     /** A sync with the account worked: what waited for that can go on (ServiceManager.accountSynced). */
     private val onSynced: () -> Unit = {},
 ) {
-    /** The document as this device last saved or read it, and its version: the base for [SyncMerge]. */
-    private val baseStore: DataStore<String> =
+    /**
+     * Where the document as this device last saved or read it was kept before it went into the
+     * library's database ([LibraryRepository.syncBase]); read once, then emptied.
+     */
+    private val oldBaseStore: DataStore<String> =
         DataStoreFactory.create(
             serializer = TextSerializer,
             corruptionHandler = ReplaceFileCorruptionHandler { "" },
@@ -103,6 +111,17 @@ class SyncManager(
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
 
     private val lock = Mutex()
+
+    /**
+     * What was synced of the account's items, and the library with them, changes under this one: a
+     * sync with the account and one with Instapaper ([sharedNotes]) both do. Taken after [lock] and
+     * the ServiceManager's, never before.
+     */
+    private val itemsLock = Mutex()
+
+    /** The device key of the account the synced items belong to ([settle]); null while they don't belong to one. */
+    @Volatile
+    private var itemsKey: String? = null
 
     private var started = false
 
@@ -137,7 +156,7 @@ class SyncManager(
         started = true
         // The first sync comes from whileVisible, which runs as soon as the app is on screen.
         scope.launch {
-            syncedVersion = base()?.version
+            syncedVersion = library.syncBase()?.let(::baseFrom)?.version
             syncedItemsVersion = library.itemSyncState().version
         }
         scope.launch {
@@ -190,19 +209,54 @@ class SyncManager(
     private suspend fun worked(): Boolean = _status.value == SyncStatus.Idle && accountKey() != null
 
     /**
-     * Whether the account has everything of this device, after a sync when needed: only then a
-     * connected service may be told. True without an account, or when it signed this device out.
+     * Makes the account have everything of this device, with a sync when needed: only then a
+     * connected service may be told. Null when it has (or there is no account), else why not.
      */
-    suspend fun inStep(): Boolean {
-        if (accountKey() == null) return true
+    suspend fun inStep(): SyncProblem? {
+        if (accountKey() == null) return null
         return lock.withLock {
             val last = synced
             val fresh = last != null && last.first === library.library.value && clock() - last.second in 0..IN_STEP_MS && _status.value == SyncStatus.Idle
-            if (!fresh) syncLocked()
-            val status = _status.value
-            status !is SyncStatus.Failed || status.problem == SyncProblem.SignedOut
+            if (!fresh || instapaper.toForget()) syncLocked()
+            (_status.value as? SyncStatus.Failed)?.problem
         }
     }
+
+    /**
+     * What was last seen at Instapaper as the account keeps it, for the sign-in [token] of [user];
+     * null without an account: then this device keeps it by itself.
+     */
+    suspend fun sharedNotes(
+        user: String,
+        token: String,
+        own: ServiceState,
+    ): SharedNotes? {
+        val key = accountKey() ?: return null
+        val items =
+            object : SharedItems {
+                override suspend fun current() = library.current()
+
+                override fun tidy(library: Library) = LibraryRepository.tidied(library)
+
+                override suspend fun <T> use(run: suspend (state: ItemSyncState, store: ItemsStore) -> T): T =
+                    itemsLock.withLock {
+                        if (itemsKey != key || accountKey() != key) throw SyncException(SyncProblem.SignedOut)
+                        if (instapaper.session()?.token != token) throw ServiceException(ServiceProblem.Stopped)
+                        val state = library.itemSyncState()
+                        run(state, watched(library.itemsStore(state, ChangedBy.Service, tagsToo = true)))
+                    }
+            }
+        return SharedNotes(AccountClient(http, key), user, own, items, clock)
+    }
+
+    /** [store], with the account's version it reached known, so the live message about it is skipped. */
+    private fun watched(store: ItemsStore) =
+        object : ItemsStore {
+            override suspend fun edit(change: (Library) -> Pair<Library, ItemSyncState?>): Library {
+                var version: Long? = null
+                return store.edit { lib -> change(lib).also { version = it.second?.version } }.also { version?.let { syncedItemsVersion = it } }
+            }
+        }
 
     /** Syncs unless the last sync was only seconds ago (see [SyncTiming.isDue]). */
     suspend fun syncIfDue() {
@@ -335,7 +389,7 @@ class SyncManager(
         val key = session?.key
         val changed = settled && key != settledKey
         if (session == null) {
-            if (changed || (!settled && baseStore.data.first().isNotEmpty())) forgetLocked()
+            if (changed || (!settled && hasBase())) forgetLocked()
         } else {
             val now = AccountRef(AccountSwitch.idOf(session.key), session.email)
             when (AccountSwitch.step(account.lastAccount(), now, changed, library.owner())) {
@@ -356,6 +410,7 @@ class SyncManager(
             account.rememberLast(now)
             library.setOwner(now.id)
         }
+        itemsKey = key
         settled = true
         settledKey = key
     }
@@ -385,8 +440,11 @@ class SyncManager(
     /** Forgets the base and the last sync, so the next account starts by combining this library with its document. */
     private suspend fun forgetLocked() {
         synced = null
-        baseStore.updateData { "" }
-        library.forgetItemSync()
+        itemsLock.withLock {
+            itemsKey = null
+            library.forgetSynced()
+        }
+        oldBaseStore.updateData { "" }
         syncedVersion = null
         syncedItemsVersion = null
         newsletterTags = null
@@ -395,58 +453,102 @@ class SyncManager(
         _status.value = SyncStatus.Idle
     }
 
-    private suspend fun base(): SyncBase? = baseFrom(baseStore.data.first())
+    private suspend fun hasBase() = library.syncBase() != null || oldBaseStore.data.first().isNotEmpty()
 
-    private suspend fun editInSync(change: (Library) -> Library): Library = library.update(tagsToo = false, by = ChangedBy.Account) { lib -> change(lib).let { it to it } }
+    /**
+     * The account's document as last synced. The Instapaper sign-in in it is kept with the sign-in
+     * itself ([InstapaperAccount.shared]): the library is backed up, a sign-in never is. When that
+     * can't be found, the version is one the account never had, so the document is read again.
+     */
+    private suspend fun base(): SyncBase? {
+        val old = baseFrom(oldBaseStore.data.first())
+        if (library.syncBase() == null && old != null) {
+            SyncDocument.decode(old.text)?.let { document ->
+                instapaper.follow(SharedInstapaper.Action.None, document.settings[SyncSettings.INSTAPAPER_TOKEN])
+                library.updateWithBase(storedBase(old)) { it to Unit }
+            }
+        }
+        if (old != null) oldBaseStore.updateData { "" }
+        val stored = library.syncBase()?.let(::baseFrom) ?: return null
+        val document = SyncDocument.decode(stored.text) ?: return null
+        if (document.settings[SyncSettings.INSTAPAPER_TOKEN] != SharedInstapaper.KEPT_APART) return stored
+        val shared = instapaper.shared()
+        if (shared.isNullOrEmpty()) return stored.copy(version = NO_VERSION)
+        return SyncBase(stored.version, SyncDocument.encode(document.copy(settings = document.settings + (SyncSettings.INSTAPAPER_TOKEN to shared))))
+    }
+
+    /** [base] as text to store with the library, without the Instapaper sign-in. */
+    private fun storedBase(base: SyncBase): String {
+        val document = SyncDocument.decode(base.text) ?: return baseText(base)
+        if (document.settings[SyncSettings.INSTAPAPER_TOKEN].isNullOrEmpty()) return baseText(base)
+        return baseText(SyncBase(base.version, SyncDocument.encode(document.copy(settings = document.settings + (SyncSettings.INSTAPAPER_TOKEN to SharedInstapaper.KEPT_APART)))))
+    }
 
     private suspend fun syncWith(target: AccountClient) {
         var newFeeds = false
         val topicChanges = mutableListOf<Pair<Map<String, String>, Map<String, String>>>()
         val next =
-            SyncRound.run(target, base(), keep = { reached -> baseStore.updateData { baseText(reached) } }) { base, remote ->
-                val session = instapaper.session()
-                val localSettings =
-                    SyncSettings.of(
-                        settings.settings.filterNotNull().first(),
-                        base?.settings.orEmpty(),
-                        SharedInstapaper.local(session, base?.settings?.get(SyncSettings.INSTAPAPER_TOKEN)),
-                    )
+            SyncRound.run(target, base()) { base, remote, reached ->
+                val state = instapaper.loaded()
+                val session = (state as? InstapaperState.SignedIn)?.session
+                val baseToken = base?.settings?.get(SyncSettings.INSTAPAPER_TOKEN)
+                // A sign-in that can't be read now isn't a sign-out: the account's stays as it is.
+                val token = if (state == InstapaperState.Unreadable) baseToken else SharedInstapaper.local(session, baseToken)
+                var action: SharedInstapaper.Action = SharedInstapaper.Action.None
+                val mergedSettings =
+                    settings.applySynced { current ->
+                        val local = SyncSettings.of(current, base?.settings.orEmpty(), token)
+                        val merged = if (remote == null) local else SyncMerge.settings(base?.settings.orEmpty(), local, remote.settings)
+                        // Connected or disconnected on another device: the same here (docs/instapaper.md).
+                        action = SharedInstapaper.action(session, SyncSettings.instapaperToken(merged))
+                        merged to (action is SharedInstapaper.Action.SignIn)
+                    }
+                if (state == InstapaperState.Unreadable && action == SharedInstapaper.Action.None) action = SharedInstapaper.Action.SignOut
+                try {
+                    instapaper.follow(action, remote?.settings?.get(SyncSettings.INSTAPAPER_TOKEN))
+                } catch (e: IOException) {
+                    // Its file can't be written now; the rest still syncs, and without the base this is looked at again.
+                    if (state != InstapaperState.Unreadable) throw e
+                }
                 // Merged with the library as it is right now, so changes made while the document loaded count.
                 val merged =
-                    library.update(tagsToo = false, by = ChangedBy.Account) { current ->
-                        val local = SyncMerge.localDocument(current).copy(settings = localSettings)
-                        val merged = if (remote == null) local else SyncMerge.merge(base, local, remote)
+                    library.updateWithBase(reached?.let(::storedBase)) { current ->
+                        val local = SyncMerge.localDocument(current)
+                        val merged = (if (remote == null) local else SyncMerge.merge(base, local, remote)).copy(settings = mergedSettings)
                         newFeeds = newFeeds || SyncMerge.hasNewFeeds(current, merged)
                         val followed = if (base == null) current else current.followTopics(base.folders.names(), merged.folders.names())
                         SyncMerge.apply(followed, merged) to merged
                     }
                 if (base != null) topicChanges += base.folders.names() to merged.folders.names()
-                // Connected or disconnected on another device: the same here (docs/instapaper.md).
-                val action = SharedInstapaper.action(session, SyncSettings.instapaperToken(merged.settings))
-                settings.applySynced(merged.settings, connected = action is SharedInstapaper.Action.SignIn)
-                when (action) {
-                    SharedInstapaper.Action.None -> Unit
-                    SharedInstapaper.Action.SignOut -> instapaper.signOut()
-                    is SharedInstapaper.Action.SignIn -> instapaper.adopt(action.session)
-                }
                 merged
             }
-        baseStore.updateData { baseText(next) }
+        val nextToken = SyncDocument.decode(next.text)?.settings?.get(SyncSettings.INSTAPAPER_TOKEN)
+        if (instapaper.loaded() != InstapaperState.Unreadable) instapaper.follow(SharedInstapaper.Action.None, nextToken)
+        library.updateWithBase(storedBase(next)) { it to Unit }
         syncedVersion = next.version
-        // Then the reading list, Bookmarks and read marks, one row per item (#106).
-        var items = library.itemSyncState()
-        val keepItems: suspend (ItemSyncState) -> Unit = {
-            library.saveItemSyncState(items, it)
-            items = it
+        itemsLock.withLock { syncItems(target, topicChanges) }
+        if (newFeeds) scope.launch { library.refreshAll() }
+        keepNewsletters(target)
+    }
+
+    /** The reading list, Bookmarks and read marks, one row per item (#106), and what others shared. */
+    private suspend fun syncItems(
+        target: AccountClient,
+        topicChanges: List<Pair<Map<String, String>, Map<String, String>>>,
+    ) {
+        val before = library.itemSyncState()
+        val store = watched(library.itemsStore(before, ChangedBy.Account, tagsToo = false))
+        var items = ItemSync.run(target, before, clock(), store)
+        syncedItemsVersion = items.version
+        if (instapaper.toForget()) {
+            items = forgetNotes(target, items)
+            store.keep(items)
+            instapaper.forgotten()
         }
-        val nextItems = ItemSync.run(target, items, clock(), keepItems, ::editInSync)
-        keepItems(nextItems)
-        syncedItemsVersion = nextItems.version
         // Both are in now: tags only on articles get their place in the list.
         // The articles follow the tags removed or renamed elsewhere, also those that got one here since
         // (a tag made again here meanwhile is in the list, and stays).
         library.edit(ChangedBy.Account) { lib -> topicChanges.fold(lib) { l, (before, after) -> l.followTopics(before, after + l.folders.associate { it.id to it.title }) } }
-        if (newFeeds) scope.launch { library.refreshAll() }
         // What other Content users shared (#167): into the app's inbox (#246), then out of the account's.
         val inbox = runCatching { target.inbox() }.getOrDefault(emptyList())
         if (inbox.isNotEmpty()) {
@@ -458,12 +560,20 @@ class SyncManager(
             }
             received?.takeIf { it.count > 0 }?.let { _received.tryEmit(it) }
             // Saved in the account first: taken out of the inbox before that, they would be on this device only.
-            val withInbox = ItemSync.run(target, items, clock(), keepItems, ::editInSync)
-            keepItems(withInbox)
-            syncedItemsVersion = withInbox.version
+            syncedItemsVersion = ItemSync.run(target, items, clock(), store).version
             runCatching { target.inboxDone(inbox.map { it.id }) }
         }
-        keepNewsletters(target)
+    }
+
+    /** Removes from the account what it knew of an Instapaper that was disconnected; what another device writes meanwhile stays. */
+    private suspend fun forgetNotes(
+        target: AccountClient,
+        state: ItemSyncState,
+    ): ItemSyncState {
+        val rows = HashMap(state.rows)
+        val gone = rows.values.filter { it.key.startsWith(SharedNotes.NOTES) && it.data != null }.map { ItemChange(it.key, it.version, null) }
+        for (batch in ItemSync.batches(gone)) target.writeItems(batch, quiet = true).saved.keys.forEach(rows::remove)
+        return ItemSyncState(state.version, rows)
     }
 
     private fun List<SyncFolder>.names(): Map<String, String> = associate { it.id to it.title }
@@ -479,7 +589,8 @@ class SyncManager(
         /** False: now, whatever happened before, as the Newsletter feeds page is open. */
         afterSync: Boolean = true,
     ): List<NewsletterAddress>? {
-        val folders = library.library.filterNotNull().first().folders
+        val current = library.library.filterNotNull().first()
+        val folders = current.folders
         val tags = folders.map { it.id }
         if (afterSync) {
             if (tags == newsletterTags) return null
@@ -489,7 +600,7 @@ class SyncManager(
             var list = target.newsletters()
             // Only right after a sync: before it this device may not have the other devices' tags yet,
             // and an address that goes takes its newsletters along.
-            val orphans = if (afterSync) NewsletterAddresses.orphans(folders, list, clock()) else emptyList()
+            val orphans = if (afterSync) NewsletterAddresses.orphans(current, list, clock()) else emptyList()
             orphans.forEach { target.deleteNewsletter(it.code) }
             val missing = NewsletterAddresses.missing(folders, list)
             missing.forEach { target.createNewsletter(it) }
@@ -596,6 +707,9 @@ class SyncManager(
 
         /** [inStep] trusts a sync this recent when nothing changed here since. */
         const val IN_STEP_MS = 10_000L
+
+        /** A version the account never has: its document is read again. */
+        const val NO_VERSION = -1L
 
         /** The stored base: the version, a line break, the document. Anything else (an older file) is no base. */
         fun baseText(base: SyncBase): String = "${base.version}\n${base.text}"

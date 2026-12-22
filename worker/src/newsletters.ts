@@ -664,6 +664,34 @@ export const isInboxRoute = (route: string) => route.startsWith("nl") && ["nlIni
 const inboxStub = (env: Env, code: string) => env.ACCOUNTS!.get(env.ACCOUNTS!.idFromName(`newsletter:${code}`));
 const wipe = (env: Env, code: string) => inboxStub(env, code).fetch("https://newsletter/nlWipe", { method: "POST", headers: { "X-Code": code } });
 
+/** Where an account keeps the codes whose inboxes are still to be emptied, their addresses being gone already. */
+export const LEFTOVER = "leftover";
+/** An inbox that couldn't be emptied is tried again after this long. */
+const LEFTOVER_MS = 10 * 60 * 1000;
+
+const running = new WeakMap<Storage, Promise<unknown>>();
+
+/** One change of an account's list of addresses at a time: two at once would each write their own version of it. */
+function oneByOne<T>(storage: Storage, run: () => Promise<T>): Promise<T> {
+  const next = (running.get(storage) ?? Promise.resolve()).then(run, run);
+  running.set(storage, next.catch(() => undefined));
+  return next;
+}
+
+/** Empties the inboxes of LEFTOVER; those that can't be now stay in it, and the account's alarm tries again. */
+export async function clearLeftover(storage: Storage, env: Env): Promise<void> {
+  await oneByOne(storage, async () => {
+    const codes = (await storage.get<string[]>(LEFTOVER)) ?? [];
+    if (codes.length === 0) return;
+    // Set first, so it also goes when this is cut off halfway.
+    await storage.setAlarm?.(Date.now() + LEFTOVER_MS);
+    const left: string[] = [];
+    for (const code of codes) if (!(await wipe(env, code).then((r) => r.ok, () => false))) left.push(code);
+    if (left.length > 0) await storage.put(LEFTOVER, left);
+    else await storage.delete(LEFTOVER);
+  });
+}
+
 /** The account's routes for its addresses (signed in, inside the account's Durable Object). */
 export async function addressesAnswer(storage: Storage, env: Env, accountId: string, route: string, request: Request): Promise<Response> {
   const stored = async () => (await storage.get<NewsletterAddress[]>("newsletters")) ?? [];
@@ -700,19 +728,18 @@ export async function addressesAnswer(storage: Storage, env: Env, accountId: str
         const made = await inboxStub(env, code).fetch("https://newsletter/nlInit", { method: "POST", headers: { "X-Code": code }, body: JSON.stringify({ owner: accountId }) });
         if (made.status !== 201) continue;
         // Two devices asking at once: the other request may have made the tag's address meanwhile.
-        const now = (await stored()).filter((a) => !isLegacy(a));
-        // The account was deleted meanwhile: nothing is left behind for it.
-        if (!(await storage.get("devices"))) {
-          await wipe(env, code);
-          return plain(401, "Sign in again");
-        }
-        const theirs = now.find((a) => a.tagHash === tagHash);
-        if (theirs) {
-          await wipe(env, code);
-          return json(await shown(theirs));
-        }
         const address: NewsletterAddress = { code, tagHash, createdAt: Date.now() };
-        await storage.put("newsletters", [...now, address]);
+        const theirs = await oneByOne(storage, async () => {
+          // The account was deleted meanwhile: nothing is left behind for it.
+          if (!(await storage.get("devices"))) return "gone";
+          const now = (await stored()).filter((a) => !isLegacy(a));
+          const same = now.find((a) => a.tagHash === tagHash);
+          if (!same) await storage.put("newsletters", [...now, address]);
+          return same ?? null;
+        });
+        if (theirs !== null) await wipe(env, code);
+        if (theirs === "gone") return plain(401, "Sign in again");
+        if (theirs !== null) return json(await shown(theirs));
         return json(await shown(address), 201);
       }
       return plain(503, "Try again");
@@ -729,32 +756,45 @@ export async function addressesAnswer(storage: Storage, env: Env, accountId: str
         const fresh = newCode();
         const made = await inboxStub(env, fresh).fetch("https://newsletter/nlForward", { method: "POST", headers: { "X-Code": fresh }, body: JSON.stringify({ owner: accountId, inbox: before.code }) });
         if (made.status !== 201) continue;
-        // Read again (another device may have changed it meanwhile), and store without waiting on anything else.
-        const latest = await stored();
-        const address = latest.find((a) => a.code === before.code && !isLegacy(a));
-        if (!address) {
+        const until = now + OLD_ADDRESS_DAYS * DAY_MS;
+        // Read again: another device may have changed or removed it meanwhile.
+        const change = await oneByOne(storage, async () => {
+          const latest = await stored();
+          const address = latest.find((a) => a.code === before.code && !isLegacy(a));
+          if (!address) return null;
+          const previous = receivingOf(address);
+          const working = (address.old ?? []).filter((o) => o.until > now);
+          const stopped = (address.old ?? []).filter((o) => o.until <= now);
+          const renewed: NewsletterAddress = { ...address, receiving: fresh, old: [...working, { code: previous, until }] };
+          await storage.put("newsletters", latest.map((a) => (a === address ? renewed : a)));
+          return { previous, stopped, renewed };
+        });
+        if (!change) {
           await wipe(env, fresh);
           return plain(404, "Not found");
         }
-        const until = now + OLD_ADDRESS_DAYS * DAY_MS;
-        const previous = receivingOf(address);
-        const working = (address.old ?? []).filter((o) => o.until > now);
-        const stopped = (address.old ?? []).filter((o) => o.until <= now);
-        const renewed: NewsletterAddress = { ...address, receiving: fresh, old: [...working, { code: previous, until }] };
-        await storage.put("newsletters", latest.map((a) => (a === address ? renewed : a)));
+        const { previous, stopped, renewed } = change;
         await inboxStub(env, previous).fetch("https://newsletter/nlRetire", { method: "POST", headers: { "X-Code": previous }, body: JSON.stringify({ until }) });
         // Codes that stopped taking mail are forgotten, except the inbox itself, which holds the emails.
-        for (const o of stopped) if (o.code !== address.code) await wipe(env, o.code);
+        for (const o of stopped) if (o.code !== renewed.code) await wipe(env, o.code);
         return json(await shown(renewed));
       }
       return plain(503, "Try again");
     }
     case "nlDelete": {
       const code = new URL(request.url).searchParams.get("code") ?? "";
-      const gone = list.find((a) => a.code === code);
-      if (!gone) return plain(404, "Not found");
-      for (const c of codesOf(gone)) await wipe(env, c);
-      await storage.put("newsletters", (await stored()).filter((a) => a.code !== code));
+      // Out of the list first, with the codes it has by now: one renewed at this moment has another, and
+      // an inbox that can't be emptied now is emptied later.
+      const found = await oneByOne(storage, async () => {
+        const now = await stored();
+        const gone = now.find((a) => a.code === code && !isLegacy(a));
+        if (!gone) return false;
+        const leftover = [...((await storage.get<string[]>(LEFTOVER)) ?? []), ...codesOf(gone)];
+        await Promise.all([storage.put("newsletters", now.filter((a) => a !== gone)), storage.put(LEFTOVER, leftover)]);
+        return true;
+      });
+      if (!found) return plain(404, "Not found");
+      await clearLeftover(storage, env);
       return new Response(null, { status: 204 });
     }
     default:
@@ -763,8 +803,12 @@ export async function addressesAnswer(storage: Storage, env: Env, accountId: str
 }
 
 /** Deletes every address of the account (the account is being deleted). */
-export async function deleteAddresses(storage: Storage, env: Env): Promise<void> {
-  for (const a of (await storage.get<NewsletterAddress[]>("newsletters")) ?? []) for (const c of codesOf(a)) await wipe(env, c);
+export async function deleteAddresses(storage: Storage, env: Env, deleteAccount: (codes: string[]) => Promise<void>): Promise<void> {
+  await oneByOne(storage, async () => {
+    const list = (await storage.get<NewsletterAddress[]>("newsletters")) ?? [];
+    await deleteAccount([...((await storage.get<string[]>(LEFTOVER)) ?? []), ...list.flatMap(codesOf)]);
+  });
+  await clearLeftover(storage, env);
 }
 
 // The Worker's side: email in, feeds out.

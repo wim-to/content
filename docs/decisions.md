@@ -2,6 +2,25 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-22: What was seen at Instapaper is in the account, and one device at a time syncs with it
+
+The lasting fix for the sync problems that kept turning up (#489). Both apps and the feed loader:
+- **One record of Instapaper, shared by all devices**, as rows in the account next to the articles
+  (`docs/sync.md`, "What was seen at Instapaper"), instead of private notes on every device. A
+  change that is about to be sent, a removal too, is written down first, so it is never taken for one
+  made at Instapaper.
+- **One device at a time** syncs with Instapaper; the feed loader hands out the turn for 90 seconds.
+- **The library and the last synced copy are stored in one step** on each device. On Android the copy
+  moved into the library's database; the Instapaper sign-in in it stays in the file that is never backed up.
+- Also: joined tags keep their newsletter address; Android settings changed during a sync stay, and a
+  sign-in file that can't be read isn't a sign-out; the Instapaper page says when it waits for the
+  account; deleting an account leaves nothing behind.
+- **The sync document keeps its version**, so apps not updated yet go on working. They ignore the new rows
+  and keep their own notes, with the old small problems until they are updated.
+- Rejected: a date on every removal in the library itself (old versions would drop it when they save);
+  letting the feed loader sync with Instapaper (it would act while no app is open).
+- **Consequence:** a second device waits a moment for Instapaper while another one syncs with it.
+
 ## 2026-12-22: The account goes before Instapaper, and undoing takes back only what was done here
 
 A fourth, separate look at sync and accounts, this time also with made-up devices that do random

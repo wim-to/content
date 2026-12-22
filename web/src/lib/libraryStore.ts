@@ -113,19 +113,39 @@ export async function loadLibrary(): Promise<Library> {
   return libraryOf({ feeds, folders, articles, items, readElsewhere });
 }
 
-/** Writes what changed, all or nothing; [replace] first empties the stores and drops the old values. */
-export async function writeLibrary(changes: LibraryChanges, replace = false, revision: string = crypto.randomUUID()): Promise<void> {
-  if (!replace && isEmpty(changes)) return;
+/** What is stored in the same step as the library: values by key (undefined removes one), also what only the account [bound] is for may store. */
+export interface Along {
+  values: Map<string, unknown>;
+  bound: Synced | null;
+}
+
+/** What was last synced with the account [key] is of: values, and the item rows that changed (null: gone). */
+export interface Synced {
+  key: string;
+  values: Map<string, unknown>;
+  rows: Map<string, ItemRow | null>;
+}
+
+/**
+ * Writes what changed, all or nothing; [replace] first empties the stores and drops the old values and
+ * what was synced. False when what was synced is for another account than the one signed in by now: that
+ * part is then left out.
+ */
+export async function writeLibrary(changes: LibraryChanges, replace = false, revision: string = crypto.randomUUID(), along: Along = { values: new Map(), bound: null }): Promise<boolean> {
+  const { bound } = along;
+  if (!replace && isEmpty(changes) && along.values.size === 0 && !bound) return true;
   const d = await db();
-  const tx = d.transaction([KV, ARTICLES, ITEMS], "readwrite");
+  const tx = d.transaction([KV, ARTICLES, ITEMS, SYNC_ROWS], "readwrite");
   const kv = tx.objectStore(KV);
   const articles = tx.objectStore(ARTICLES);
   const items = tx.objectStore(ITEMS);
+  const rows = tx.objectStore(SYNC_ROWS);
+  const values = (all: Map<string, unknown>) => all.forEach((value, key) => (value === undefined ? kv.delete(key) : kv.put(value, key)));
   if (replace) {
     articles.clear();
     items.clear();
-    kv.delete("library");
-    kv.delete("saved");
+    rows.clear();
+    for (const key of ["library", "saved", "itemsVersion", "syncBase"]) kv.delete(key);
   }
   if (changes.feeds) kv.put(changes.feeds, "feeds");
   if (changes.folders) kv.put(changes.folders, "folders");
@@ -134,8 +154,20 @@ export async function writeLibrary(changes: LibraryChanges, replace = false, rev
   for (const a of changes.articles) articles.put(a, articleKey(a));
   for (const key of changes.deletedItems) items.delete(key);
   for (const i of changes.items) items.put(i);
-  kv.put(revision, REVISION);
+  if (replace || !isEmpty(changes)) kv.put(revision, REVISION);
+  values(along.values);
+  let same = true;
+  if (bound) {
+    const account = kv.get("account");
+    account.onsuccess = () => {
+      same = (account.result as { key?: unknown } | undefined)?.key === bound.key;
+      if (!same) return;
+      values(bound.values);
+      bound.rows.forEach((row, key) => (row ? rows.put(row) : rows.delete(key)));
+    };
+  }
   await done(tx);
+  return same;
 }
 
 /** The revision of the stored library: another one than this tab last read or wrote means another tab changed it. */
@@ -194,19 +226,21 @@ export async function loadItemSyncState(): Promise<ItemSyncState> {
   return { version: typeof version === "number" ? version : 0, rows: out };
 }
 
-/** Stores the state after a sync that started from previous, writing only the rows that changed; null forgets it all. */
-export async function writeItemSyncState(previous: ItemSyncState, next: ItemSyncState | null): Promise<void> {
+/** What to store after a sync that started from previous: only the rows that changed. */
+export function itemChangesBetween(previous: ItemSyncState, next: ItemSyncState): Map<string, ItemRow | null> {
+  const out = new Map<string, ItemRow | null>();
+  // Deleted rows aren't kept: saving that key again later costs one conflict, which brings the deletion back.
+  for (const key of Object.keys(previous.rows)) if (!next.rows[key]?.data) out.set(key, null);
+  for (const row of Object.values(next.rows)) if (row.data && previous.rows[row.key] !== row) out.set(row.key, row);
+  return out;
+}
+
+/** Forgets what was synced with the account. */
+export async function forgetSynced(): Promise<void> {
   const d = await db();
   const tx = d.transaction([KV, SYNC_ROWS], "readwrite");
-  const rows = tx.objectStore(SYNC_ROWS);
-  if (next === null) {
-    rows.clear();
-    tx.objectStore(KV).delete("itemsVersion");
-  } else {
-    // Deleted rows aren't kept: saving that key again later costs one conflict, which brings the deletion back.
-    for (const key of Object.keys(previous.rows)) if (!next.rows[key]?.data) rows.delete(key);
-    for (const row of Object.values(next.rows)) if (row.data && previous.rows[row.key] !== row) rows.put(row);
-    tx.objectStore(KV).put(next.version, "itemsVersion");
-  }
+  tx.objectStore(SYNC_ROWS).clear();
+  tx.objectStore(KV).delete("itemsVersion");
+  tx.objectStore(KV).delete("syncBase");
   await done(tx);
 }

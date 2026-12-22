@@ -28,8 +28,9 @@ sync that finds nothing new costs one small request (`304 Not Modified`).
 **Instapaper goes after the account.** A change is synced with the account first and only then sent to
 Instapaper, and only when the account was synced: two seconds after a change made here, five after
 one that came from another device, so the device that made it sends it. Offline, or with the account
-refusing, Instapaper waits for the next sync that works (`ServiceManager.sync`, `accountReady`;
-`sync` in `web/src/lib/app.ts`).
+refusing, Instapaper waits for the next sync that works, and its settings page says so
+(`ServiceManager.sync`, `accountReady`; `sync` in `web/src/lib/app.ts`). One device at a time syncs
+with Instapaper, see "What was seen at Instapaper" below.
 
 ## The sync file
 
@@ -118,6 +119,8 @@ and JSON data (`null` once deleted):
 |---|---|
 | `item:<item key>` | A saved item (`data/Items.kt`): `url`, `title`, `imageUrl`, `feedUrl`, `articleId`, `createdAt`, `readingList` (`{"state": "toread" \| "archived", "addedAt"}` or `null`), `folder` (its folder while to read, #119, or `null`), `bookmark` (`{"addedAt", "collection"}` or `null`; from before #119, moved into `folder` by the Android app), `service` (the service it is kept in, `"instapaper"` or `"raindrop"`, #121, or `null`), `liked`, `tags`, `note`, `highlights` (each `{"id", "quote", "prefix", "suffix", "occurrence", "note", "createdAt"}`), `progress` (thousandths, 0 to 1000) and `sharedBy` (who shared it with you, #167: `{"email", "name", "at", "waits", "read"}` or `null`; `waits` is true while it is in the inbox (#246), whether or not it also has `readingList`, and `read` once opened there; the latest share replaces the earlier one; a `message` from before #246 is ignored) and `unread` (`true` for an email from Instapaper not opened yet, else `false`; missing: read. Only an item to read can be unread; both sides changed, read wins) |
 | `read:<feed url> <article id>` | A read feed article: `{"time": <the article's date in ms>}` |
+| `ip:<item key>` | What was last seen of that article at Instapaper, see below |
+| `ip:` | Which Instapaper user that is about, and up to where Instapaper was read: `{"user", "cursor", "at"}` |
 
 - The item key is the link without `http(s)://`, `www.`, a trailing slash, the `#part` and tracking
   parameters (`utm_…`, `fbclid` and the like; other parameters stay in their order), in lower case
@@ -160,9 +163,10 @@ One sync, after the document:
 Articles others shared are taken in after that, saved in the account by a second round of these steps,
 and only then taken out of the account's inbox, so they are never on one device alone.
 
-The base is stored after each step, so **before** each save and again after it: an app or page that is
-closed halfway says nothing. The library then already holds what was merged in, and without its base the next sync would take that for
-this device's own change (and take the absence of a row another device added for a removal). A
+The base is stored **in the same step as the library** (2026-12-22: one transaction, Android
+`LibraryDao.writeWith`, web `storage.ts`), after each round. Stored apart, an app or page closed in
+between would take what was merged in for this device's own change at the next sync, and a row
+another device added for a removal. The same goes for the document and its base. A
 device that can't store the library stops the sync with "couldn't be stored on this device" and
 saves nothing to the account.
 
@@ -173,6 +177,36 @@ other's row at every sync.
 The live connection's message carries both versions (`{"version": n, "items": m}`), so a save by
 another device to either brings a sync. When something was shared with the account it also has
 `"inbox": true`: the inbox has no version, so that brings a sync too.
+
+## What was seen at Instapaper (2026-12-22)
+
+To know what changed at Instapaper, an app compares it with what it saw there last. Until December
+2026 every device kept those notes for itself, so a change could reach a device twice (through the
+account and through Instapaper) and be taken for something else. Now the notes are in the account,
+one row per article, shared by every device (`services/SharedNotes.kt`,
+`web/src/lib/sharedNotes.ts`, the same rules and tests).
+
+| Field of `ip:<item key>` | Meaning |
+|---|---|
+| `id`, `url`, `title`, `addedAt`, `archived`, `liked`, `tags`, `progress` | The article as last seen or sent there (`progress` in thousandths) |
+| `linked` | `false`: known there but not in step with Saved (not imported, or a second copy under another address, key `ip:twin:<id>`) |
+| `want` | What a device is about to send, or `null` for a removal. Written down before it is sent, so a device that goes on after one that stopped halfway knows the change is Content's own, not one made at Instapaper |
+| `highlights` | Which copy there belongs to which highlight: `{"<highlight id>": {"remoteId", "note", "refusedAt"}}` |
+
+- **One at a time.** A device first asks for the turn (`POST /account/turn`); it lasts 90 seconds, is
+  asked for again while the sync runs, and is given back at the end. Another device waits and
+  goes on after it. A device that lost its turn stops at once and writes nothing more.
+- **The account first.** What comes in from Instapaper is saved in the account before it is in the
+  device's own library, an article and its row in one save (`"together": true`: all or none). So no
+  device ever has one without the other.
+- **The `ip:` row goes last**, so a sync that was cut off reads the same changes again.
+- **The first time**, the device that gets the turn puts its own notes in the account. Notes about
+  another Instapaper user aren't used.
+- **Disconnecting** Instapaper removes the rows from the account.
+- **Without an account** a device keeps the notes by itself, as before. Signed in, it also keeps a copy,
+  for after signing out.
+- **Older versions** of the apps leave the rows alone and go on with their own notes, so the old small
+  problems remain until every device is updated; nothing is lost.
 
 ## Merging
 

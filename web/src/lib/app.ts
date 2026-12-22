@@ -17,7 +17,7 @@ import {
   type Session as InstapaperSession,
   instapaperText,
 } from "./instapaper";
-import { applyHighlights, linksInStep, notCopied, syncHighlights, type HighlightLink } from "./highlightCopy";
+import { copyHighlights, notCopied, type HighlightLink } from "./highlightCopy";
 import { INSTAPAPER_ID, InstapaperSync } from "./instapaperSync";
 import { localShared, sameUser, sharedAction, type SharedAction } from "./sharedInstapaper";
 import { progressChanged } from "./readingProgress";
@@ -28,10 +28,11 @@ import { inboxUnreadKeys, markInboxAllRead, markInboxRead, markInboxUnread, remo
 import { markNewsletterRead, markNewslettersRead, undoMarkNewslettersRead, unreadNewsletterKeys } from "./newsletters";
 import { applyChoice, saveNew, undoSave, type SaveChoice, type SaveUndo } from "./saveChoice";
 import * as Saved from "./saved";
-import { emptyServiceSyncState, importService, rekeyed, resendText, syncService, ServiceSyncError, type ServiceSyncState } from "./serviceSync";
+import { emptyServiceSyncState, importService, OwnNotes, rekeyed, resendText, syncService, ServiceSyncError, type Keeper, type ServiceNotes, type ServiceSyncState } from "./serviceSync";
 import type { ServiceImport } from "./serviceImport";
-import { allOf, changesBetween, isEmpty, libraryRevision, loadItemSyncState, loadLibrary, rebase, writeItemSyncState, writeLibrary } from "./libraryStore";
-import { emptyItemSyncState, syncItems, type ItemSyncState } from "./syncRows";
+import { allOf, changesBetween, forgetSynced, isEmpty, itemChangesBetween, libraryRevision, loadItemSyncState, loadLibrary, rebase, writeLibrary, type Along } from "./libraryStore";
+import { NOTES, notesIn, SharedNotes } from "./sharedNotes";
+import { batches, syncItems, type ItemChange, type ItemRow, type ItemSyncState } from "./syncRows";
 import { takeInShared, type InboxMessage, type Received, type SharedArticle } from "./sharing";
 import * as L from "./library";
 import { importOpml, parseOpml, writeOpml } from "./opml";
@@ -140,8 +141,13 @@ const LINK_ASKED_KEY = "signInLinkAsked";
 /** What became of the highlights copied to Instapaper (highlightCopy.ts), by item key and highlight id, in IndexedDB. */
 const INSTAPAPER_HIGHLIGHTS_KEY = "instapaperHighlights";
 
+/** The sign-in, and everything kept of what was synced with it. */
+const INSTAPAPER_KEYS = ["instapaper", INSTAPAPER_SYNC_KEY, INSTAPAPER_HIGHLIGHTS_KEY, "instapaperForget"];
+/** Set after disconnecting Instapaper, until what the account knew of it is removed there too. */
+const INSTAPAPER_FORGET_KEY = "instapaperForget";
+
 /** Whose Instapaper a sign-in is: a new token for the same user is the same (sameUser). */
-const instapaperUserOf = (session: InstapaperSession) => (session.userId != null ? String(session.userId) : `token ${session.token}`);
+const instapaperUserOf = (session: InstapaperSession) => (session.userId != null ? String(session.userId) : `token ${session.token.slice(-6)}`);
 
 export const defaultSettings: Settings = {
   lastSyncedAt: null,
@@ -306,8 +312,7 @@ class AppStore {
 
   /**
    * Another device saved: its change comes in at once, but Instapaper waits until the last of them is
-   * a while ago. That device tells Instapaper itself; both at the same moment would take each other's
-   * news for changes made at Instapaper, and undo or double them.
+   * a while ago. That device tells Instapaper itself, and has the turn until it did.
    */
   private syncTold() {
     void this.sync(false);
@@ -339,8 +344,7 @@ class AppStore {
     // same article become one (#253); every tag has its topic, and a feed's tag follows its topic.
     // Not halfway a sync (tagsToo): the tags came in, the articles with their new names not yet, and a
     // tag renamed or removed elsewhere would be made again from the old name.
-    const joined = joinDuplicateItems(Saved.foldersToTags(change(before)));
-    const library = L.feedFoldersToTags(tagsToo ? topicsForTags(joined) : joined);
+    const library = tidied(change(before), tagsToo);
     if (library === before) return;
     // When the user last changed each saved item here, for "the later change wins" with a service
     // (#145). Not what a sync brought: that is as old as it was there.
@@ -358,6 +362,8 @@ class AppStore {
   /** The library as this tab last read or wrote it, and its revision then (libraryStore.ts). */
   private stored: L.Library = L.emptyLibrary();
   private revision: string | null = null;
+  /** What goes into storage in the same step as the library as it is when this was set (writeLibrary). */
+  private along: Along = { values: new Map(), bound: null };
   /** The write that is running, and the one waiting for it: that one takes in every change until it starts. */
   private writing: Promise<void> = Promise.resolve();
   private nextWrite: Promise<void> | null = null;
@@ -398,16 +404,39 @@ class AppStore {
       this.revision = revision;
       if (library !== local) this.set({ library, selection: L.selectionExists(library, this.state.selection), savedFilter: Saved.shownFilter(library, this.state.savedFilter) });
     }
+    // The library and what goes along are taken at the same moment.
     const library = this.state.library;
+    const along = this.along;
+    this.along = { values: new Map(), bound: null };
     const changes = changesBetween(this.stored, library);
+    const mine = crypto.randomUUID();
+    try {
+      if (!(await writeLibrary(changes, false, mine, along))) this.signedInElsewhere = along.bound!.key;
+    } catch (e) {
+      // It goes along with the next write, but for what was set again since.
+      const { values, bound } = this.along;
+      const old = along.bound && this.accountKey() === along.bound.key && (!bound || bound.key === along.bound.key) ? along.bound : null;
+      this.along = {
+        values: new Map([...along.values, ...values]),
+        bound: old ? { key: old.key, values: new Map([...old.values, ...(bound?.values ?? [])]), rows: new Map([...old.rows, ...(bound?.rows ?? [])]) } : bound,
+      };
+      throw e;
+    }
     if (!isEmpty(changes)) {
-      const mine = crypto.randomUUID();
-      await writeLibrary(changes, false, mine);
       this.revision = mine;
       this.tell("library");
     }
     this.stored = library;
     this.storageRefuses = false;
+  }
+
+  /** The account this tab synced with, once another one turned out to be signed in to by another tab. */
+  private signedInElsewhere: string | null = null;
+
+  /** Stores [values] (undefined removes one) together with the library as it is now. */
+  private storeAlong(values: Record<string, unknown>): Promise<void> {
+    for (const [key, value] of Object.entries(values)) this.along.values.set(key, value);
+    return this.flush();
   }
 
   /** A change to the document's part, the items or read marks is synced soon. */
@@ -441,6 +470,8 @@ class AppStore {
   /** The settings and the Instapaper sign-in as another tab stored them; what this tab lists (unread only) stays its own. */
   private async readShared(): Promise<void> {
     await this.settingsStored.catch(() => undefined);
+    // What this tab couldn't store yet is newer than what is there.
+    await this.flush();
     const before = this.state;
     const [settings, instapaper] = await Promise.all([load<Partial<Settings>>("settings"), load<InstapaperSession>("instapaper")]);
     // Changed here meanwhile: that change is stored after what was just read.
@@ -689,7 +720,7 @@ class AppStore {
       let list = await client.newsletters();
       // Only right after a sync: before it this browser may not have the other devices' tags yet, and
       // an address that goes takes its newsletters along.
-      const gone = afterSync ? orphans(hashes, list, Date.now()) : [];
+      const gone = afterSync ? orphans(this.state.library, hashes, list, Date.now()) : [];
       for (const a of gone) await client.deleteNewsletter(a.code);
       const missing = missingTags(folders, hashes, list);
       for (const id of missing) await client.createNewsletter(id);
@@ -715,7 +746,7 @@ class AppStore {
     this.updateLibrary((lib) => addTopic(lib, id, title, icon));
     return id;
   };
-  /** Renames a topic on its feeds and saved articles; another topic's name joins the two. */
+  /** Renames a topic on its feeds and saved articles; another topic's name changes nothing. */
   updateFolder = (id: string, title: string, icon: string) => this.updateLibrary((lib) => renameTopic(lib, id, title, icon));
   /** Its feeds and saved articles stay, without the topic; its newsletter feed goes with it, and so does its address. */
   removeFolder = (id: string) => {
@@ -1038,6 +1069,7 @@ class AppStore {
       // Stays after signing out: whose library this browser holds (belongsToAnother).
       await save(LAST_ACCOUNT_KEY, lastAccountOf(account)).catch(() => undefined);
     } else await remove("account").catch(() => undefined);
+    this.signedInElsewhere = null;
     this.set({ account });
   }
 
@@ -1053,17 +1085,18 @@ class AppStore {
   private async startEmpty() {
     this.emptied++;
     void turnOffNotifications(null);
-    await this.forgetSynced();
-    await remove(INSTAPAPER_SYNC_KEY).catch(() => undefined);
-    await remove(INSTAPAPER_HIGHLIGHTS_KEY).catch(() => undefined);
-    await this.setInstapaper(null);
+    this.nothingSynced();
     await locked("content-library", async () => {
       const mine = crypto.randomUUID();
-      await writeLibrary(allOf(L.emptyLibrary()), true, mine);
+      // All in one step: an emptied library must never be compared with what was synced before.
+      this.along = { values: new Map(INSTAPAPER_KEYS.map((key) => [key, undefined])), bound: null };
+      await writeLibrary(allOf(L.emptyLibrary()), true, mine, this.along);
+      this.along = { values: new Map(), bound: null };
       this.stored = L.emptyLibrary();
       this.revision = mine;
-      this.set({ library: this.stored, selection: { kind: "all" }, savedFilter: Saved.defaultSavedFilter, sheet: null, senderPage: null });
+      this.set({ library: this.stored, instapaper: null, selection: { kind: "all" }, savedFilter: Saved.defaultSavedFilter, sheet: null, senderPage: null });
     });
+    this.tell("settings");
     this.updateSettings({ imports: {}, recipients: [], hiddenWords: "", newsletterSenders: "" }, false);
     this.names.clear();
     this.lookAt.clear();
@@ -1191,8 +1224,18 @@ class AppStore {
     if (!session) return;
     await this.instapaperSyncing?.catch(() => undefined);
     await locked("content-instapaper", async () => {
-      const next = await resendText(new InstapaperSync(new InstapaperApi(session.token)), await this.instapaperState(session), key, content);
-      if (next && this.state.instapaper?.token === session.token) await this.saveInstapaperState(next, session).catch(() => undefined);
+      const goesOn = () => !this.frozen && this.state.instapaper?.token === session.token;
+      const account = this.accountKey();
+      const own = await this.instapaperState(session);
+      const state = (account && notesIn((await loadItemSyncState()).rows, instapaperUserOf(session))) || own;
+      const next = await resendText(new InstapaperSync(new InstapaperApi(session.token)), state, key, content);
+      const id = next?.rows[key].remoteId;
+      if (id === undefined || id === state.rows[key].remoteId || !goesOn()) return;
+      const notes = this.instapaperNotes(session, own, goesOn);
+      if (notes instanceof SharedNotes && (await notes.open()) !== null) return;
+      notes.note(({ rows }) => rows[key] && (rows[key] = { ...rows[key], remoteId: id }));
+      await notes.flush();
+      if (notes instanceof SharedNotes) await notes.close();
     });
   }
 
@@ -1202,19 +1245,21 @@ class AppStore {
     this.syncSoon();
   }
 
-  /** Takes in the Instapaper sign-in another device connected or disconnected (sharedInstapaper.ts). */
-  private async followSharedInstapaper(action: SharedAction) {
-    if (action.kind === "signOut") {
-      await this.forgetInstapaper();
-    } else if (action.kind === "signIn") {
+  /** Takes in the Instapaper sign-in another device connected or disconnected (sharedInstapaper.ts); stored with the next write. */
+  private followSharedInstapaper(action: SharedAction) {
+    if (action.kind === "signOut") this.dropInstapaper();
+    else if (action.kind === "signIn") {
       // Another Instapaper user: what this browser synced belongs to the old one. The same user's new token keeps it.
       if (!sameUser(this.state.instapaper, action.session)) {
-        await remove(INSTAPAPER_SYNC_KEY).catch(() => undefined);
-        await remove(INSTAPAPER_HIGHLIGHTS_KEY).catch(() => undefined);
+        for (const key of INSTAPAPER_KEYS) this.along.values.set(key, undefined);
         this.set({ instapaperNotCopied: {} });
       }
-      await this.setInstapaper(action.session);
-    }
+      this.along.values.set("instapaper", action.session);
+      this.along.values.set(INSTAPAPER_FORGET_KEY, undefined);
+      this.set({ instapaper: action.session });
+    } else return;
+    // Other tabs read it from storage.
+    void this.store().then(() => this.tell("settings"));
   }
 
   /**
@@ -1235,14 +1280,19 @@ class AppStore {
   }
 
   private async forgetInstapaper() {
-    // Disconnected: what was synced with Instapaper, and its import, are forgotten; Saved stays.
-    await remove(INSTAPAPER_SYNC_KEY).catch(() => undefined);
-    await remove(INSTAPAPER_HIGHLIGHTS_KEY).catch(() => undefined);
-    this.set({ instapaperNotCopied: {} });
+    this.dropInstapaper();
+    await this.store();
+    this.tell("settings");
+  }
+
+  /** Disconnected: what was synced with Instapaper, and its import, are forgotten, also in the account; Saved stays. */
+  private dropInstapaper() {
+    for (const key of INSTAPAPER_KEYS) this.along.values.set(key, undefined);
+    this.along.values.set(INSTAPAPER_FORGET_KEY, true);
     const imports = { ...this.state.settings.imports };
     delete imports[INSTAPAPER_ID];
     this.updateSettings({ imports });
-    await this.setInstapaper(null);
+    this.set({ instapaper: null, instapaperNotCopied: {} });
   }
 
   /** Forgets what was synced, so the next account starts by combining this browser's library with its own. */
@@ -1252,22 +1302,23 @@ class AppStore {
 
   /** The same, but rejects when storage refuses: an emptied library must never be compared with what was synced before. */
   private async forgetSynced() {
+    this.nothingSynced();
+    await locked("content-library", () => forgetSynced());
+  }
+
+  private nothingSynced() {
     if (this.syncTimer) clearTimeout(this.syncTimer);
     this.syncedVersion = null;
     this.syncedItemsVersion = null;
+    this.along.bound = null;
     this.updateSettings({ lastSyncedAt: null }, false);
-    const base = remove("syncBase");
-    const rows = writeItemSyncState(emptyItemSyncState(), null);
-    await Promise.allSettled([base, rows]);
-    await base;
-    await rows;
   }
 
-  private async setInstapaper(session: InstapaperSession | null) {
-    if (session) await save("instapaper", session).catch(() => undefined);
-    else await remove("instapaper").catch(() => undefined);
+  private async setInstapaper(session: InstapaperSession) {
     // Saved stays as it is: it is always the library's items.
+    this.along.values.set("instapaper", session);
     this.set({ instapaper: session });
+    await this.store();
     this.tell("settings");
   }
 
@@ -1405,123 +1456,121 @@ class AppStore {
       const session = this.state.instapaper;
       if (!session) return;
       await this.libraryLoaded;
-      let state = await this.instapaperState(session);
+      const own = await this.instapaperState(session);
       this.set({ instapaperBusy: true });
       const service = new InstapaperSync(new InstapaperApi(session.token));
       // Disconnected, or another account came here, while this waits for an answer: it stops, so
       // nothing goes from one account's library into the other's, or is removed at Instapaper.
       const emptied = this.emptied;
       const goesOn = () => !this.frozen && this.emptied === emptied && this.state.instapaper?.token === session.token;
-      const update = (change: (lib: L.Library) => L.Library) => {
-        if (!goesOn()) throw new ServiceSyncError("stopped");
-        this.updateLibrary(change, "service");
-        return this.state.library;
-      };
-      // Just connected: the user says first whether to import what Instapaper has (#251).
-      if (!this.state.settings.imports[INSTAPAPER_ID] && Object.keys(state.rows).length === 0) {
-        const everything = this.importChoice;
-        this.importChoice = null;
-        if (everything === null) {
-          this.set({ instapaperBusy: false, instapaperImportChoice: true });
-          return;
+      const notes = this.instapaperNotes(session, own, goesOn);
+      try {
+        if (notes instanceof SharedNotes) {
+          const wait = await notes.open();
+          // Another device does it now, and saves what it takes in: this one goes on after it.
+          if (wait !== null) return this.syncAfter(wait);
         }
-        const imported = await importService(service, state, everything, update, Date.now());
-        if (imported.problem || !goesOn()) {
-          this.set({ instapaperBusy: false });
-          if (imported.problem === "auth") await this.disconnectInstapaper();
-          return;
-        }
-        await this.flush();
-        await this.saveInstapaperState(imported.state, session).catch(() => undefined);
-        this.updateSettings({ imports: { ...this.state.settings.imports, [INSTAPAPER_ID]: { at: Date.now(), count: imported.imported ?? 0, everything } } });
-        state = imported.state;
+        const problem = await this.instapaperRound(service, notes, goesOn);
+        if (notes instanceof SharedNotes) await notes.close();
+        if (!goesOn()) return;
+        this.showNotCopied(notes.notes.links);
+        // This browser's own copy, for when it is signed out of the account.
+        await this.storeInstapaperNotes(notes.notes, session).catch(() => undefined);
+        if (problem === "auth") await this.disconnectInstapaper();
+      } finally {
+        this.set({ instapaperBusy: false });
       }
-      const result = await syncService(
-        service,
-        state,
-        update,
-        Date.now(),
-        { ...this.editedAt },
-        new Set(),
-        // The one text every device shows for a saved article (sharedText.ts), so Instapaper shows it too (#247).
-        (item) =>
-          resolveText(
-            true,
-            () => this.storedText(item.key),
-            () => this.articleText(item.url),
-            (own) => (goesOn() ? this.storeText(item.key, own) : Promise.resolve(null)),
-          ),
-        this.state.settings.newsletterUnread,
-        async (now) => {
-          if (!goesOn()) throw new ServiceSyncError("stopped");
-          await this.flush();
-          await this.keepLinksInStep(state, now);
-          if (!goesOn()) throw new ServiceSyncError("stopped");
-          await this.saveInstapaperState(now, session);
-        },
-      )
-        .then(async (result) => {
-          // Highlights always sync too (#164, #251): there is nothing to choose.
-          if (goesOn()) await this.keepLinksInStep(state, result.state).catch(() => undefined);
-          if (!result.problem && goesOn()) {
-            await this.copyHighlights(service, result.state, goesOn).catch(() => undefined);
-          }
-          return result;
-        })
-        .finally(() => this.set({ instapaperBusy: false }));
-      // Signed out meanwhile: what was synced belongs to the old sign-in.
-      if (!goesOn()) return;
-      await this.flush();
-      if (!goesOn()) return;
-      await this.saveInstapaperState(result.state, session).catch(() => undefined);
-      if (result.problem === "auth") await this.disconnectInstapaper();
     }).finally(() => (this.instapaperSyncing = null));
     return this.instapaperSyncing;
   }
 
-  /** Forgets the highlight links of articles that are another bookmark now (linksInStep), also when the sync stopped early. */
-  private async keepLinksInStep(before: ServiceSyncState, after: ServiceSyncState): Promise<void> {
-    const stored = rekeyed((await load<Record<string, Record<string, HighlightLink>>>(INSTAPAPER_HIGHLIGHTS_KEY)) ?? {});
-    const kept = linksInStep(stored, before.rows, after.rows);
-    if (Object.keys(kept).length !== Object.keys(stored).length) await save(INSTAPAPER_HIGHLIGHTS_KEY, kept);
-  }
-
-  /**
-   * Copies the highlights of each article in step with Instapaper there (#164), as the Android app
-   * does. Only articles with something to do cost a call; it stops at the first problem and goes on next time.
-   */
-  private async copyHighlights(service: InstapaperSync, state: ServiceSyncState, goesOn: () => boolean): Promise<void> {
-    const stored = rekeyed((await load<Record<string, Record<string, HighlightLink>>>(INSTAPAPER_HIGHLIGHTS_KEY).catch(() => undefined)) ?? {});
-    const links: Record<string, Record<string, HighlightLink>> = {};
-    for (const [key, byId] of Object.entries(stored)) if (state.rows[key] && state.rows[key].linked !== false) links[key] = byId;
-    const now = Date.now();
-    const items = new Map(this.state.library.items.map((i) => [i.key, i]));
+  /** The import or the sync, and then the highlights; what went wrong, or null. */
+  private async instapaperRound(service: InstapaperSync, notes: Keeper, goesOn: () => boolean): Promise<string | null> {
+    const update = this.instapaperUpdate(goesOn);
+    if (!this.state.settings.imports[INSTAPAPER_ID]) {
+      let count = 0;
+      let everything = true;
+      // Just connected: the user says first whether to import what Instapaper has (#251). Not when
+      // another device of the account did.
+      if (Object.keys(notes.notes.rows).length === 0 && notes.notes.cursor === null) {
+        const choice = this.importChoice;
+        this.importChoice = null;
+        if (choice === null) {
+          this.set({ instapaperImportChoice: true });
+          return null;
+        }
+        everything = choice;
+        const imported = await importService(service, emptyServiceSyncState, everything, update, Date.now(), notes);
+        if (imported.problem || !goesOn()) return imported.problem;
+        count = imported.imported ?? 0;
+      }
+      this.updateSettings({ imports: { ...this.state.settings.imports, [INSTAPAPER_ID]: { at: Date.now(), count, everything } } });
+    }
+    const { problem } = await syncService(
+      service,
+      emptyServiceSyncState,
+      update,
+      Date.now(),
+      { ...this.editedAt },
+      new Set(),
+      // The one text every device shows for a saved article (sharedText.ts), so Instapaper shows it too (#247).
+      (item) =>
+        resolveText(
+          true,
+          () => this.storedText(item.key),
+          () => this.articleText(item.url),
+          (own) => (goesOn() ? this.storeText(item.key, own) : Promise.resolve(null)),
+        ),
+      this.state.settings.newsletterUnread,
+      notes,
+    );
+    if (problem || !goesOn()) return problem;
+    // Highlights always sync too (#164, #251): there is nothing to choose.
     const look = new Set(this.lookAt);
     this.lookAt.clear();
-    try {
-      for (const [key, row] of Object.entries(state.rows)) {
-        if (row.linked === false) continue;
-        const item = items.get(key);
-        if (!item?.readingList) continue;
-        const synced = await syncHighlights(service, INSTAPAPER_ID, row.remoteId, item.highlights, links[key] ?? {}, now, look.has(key));
-        if (!goesOn()) return;
-        if (synced.links !== links[key]) {
-          links[key] = synced.links;
-          // At once: a page closed before the end would copy these again next time.
-          await save(INSTAPAPER_HIGHLIGHTS_KEY, links).catch(() => undefined);
-        }
-        // Highlights made, deleted or changed in Instapaper's own apps come in.
-        if (synced.highlights !== item.highlights) {
-          this.updateLibrary((lib) => changeItem(lib, key, (i) => ({ ...i, highlights: applyHighlights(i.highlights, item.highlights, synced.highlights) })), "service");
-        }
-        if (synced.problem) break;
-      }
-    } finally {
-      if (goesOn()) {
-        await save(INSTAPAPER_HIGHLIGHTS_KEY, links).catch(() => undefined);
-        this.showNotCopied(links);
-      }
-    }
+    return copyHighlights(service, INSTAPAPER_ID, notes, Date.now(), look);
+  }
+
+  private instapaperUpdate = (goesOn: () => boolean) => (change: (lib: L.Library) => L.Library) => {
+    if (!goesOn()) throw new ServiceSyncError("stopped");
+    this.updateLibrary(change, "service");
+    return this.state.library;
+  };
+
+  /** What was last seen at Instapaper: in the account, for all its devices, or without one in this browser. */
+  private instapaperNotes(session: InstapaperSession, own: ServiceSyncState, goesOn: () => boolean): Keeper {
+    const update = this.instapaperUpdate(goesOn);
+    const key = this.accountKey();
+    if (!key) return new OwnNotes(own, update, (notes) => (goesOn() ? this.storeInstapaperNotes(notes, session) : Promise.resolve()));
+    let keep: (state: ItemSyncState) => Promise<void> = async () => undefined;
+    return new SharedNotes({
+      target: new AccountClient(key),
+      user: instapaperUserOf(session),
+      own,
+      update,
+      tidy: (lib) => tidied(lib),
+      items: (run) =>
+        locked("content-sync", async () => {
+          await this.keepSynced(key);
+          const state = await loadItemSyncState();
+          keep = this.itemsKeeper(key, state);
+          return run(state);
+        }),
+      keep: (state) => keep(state),
+    });
+  }
+
+  private storeInstapaperNotes(notes: ServiceNotes, session: InstapaperSession): Promise<void> {
+    return this.storeAlong({
+      [INSTAPAPER_SYNC_KEY]: { cursor: notes.cursor, rows: structuredClone(notes.rows), user: instapaperUserOf(session) },
+      [INSTAPAPER_HIGHLIGHTS_KEY]: structuredClone(notes.links),
+    });
+  }
+
+  /** Syncs again after another device's turn with Instapaper. */
+  private syncAfter(wait: number) {
+    if (this.toldTimer) clearTimeout(this.toldTimer);
+    this.toldTimer = setTimeout(() => void this.sync(), wait);
   }
 
   private showNotCopied(links: Record<string, Record<string, HighlightLink>>) {
@@ -1562,17 +1611,13 @@ class AppStore {
    * count as removed there and leave the library. A state from before it had a user counts as this one's.
    */
   private async instapaperState(session: InstapaperSession): Promise<ServiceSyncState> {
-    const state = (await load<ServiceSyncState & { user?: string }>(INSTAPAPER_SYNC_KEY).catch(() => undefined)) ?? emptyServiceSyncState;
-    if ("user" in state && state.user !== undefined && state.user !== instapaperUserOf(session)) {
-      await remove(INSTAPAPER_HIGHLIGHTS_KEY).catch(() => undefined);
-      return emptyServiceSyncState;
-    }
+    const [state, links] = await Promise.all([
+      load<ServiceSyncState & { user?: string }>(INSTAPAPER_SYNC_KEY).catch(() => undefined),
+      load<Record<string, Record<string, HighlightLink>>>(INSTAPAPER_HIGHLIGHTS_KEY).catch(() => undefined),
+    ]);
+    if (!state || (state.user !== undefined && state.user !== instapaperUserOf(session))) return emptyServiceSyncState;
     // Keys from before #253 follow the items (joinDuplicateItems).
-    return { cursor: state.cursor ?? null, rows: rekeyed(state.rows ?? {}) };
-  }
-
-  private saveInstapaperState(state: ServiceSyncState, session: InstapaperSession): Promise<void> {
-    return save(INSTAPAPER_SYNC_KEY, { ...state, user: instapaperUserOf(session) });
+    return { cursor: state.cursor ?? null, rows: rekeyed(state.rows ?? {}), links: rekeyed(links ?? {}) };
   }
 
   // Sync with the Reader account, the same way as the Android app (docs/sync.md).
@@ -1609,8 +1654,7 @@ class AppStore {
   private instapaperToo = false;
 
   /** Whether the last sync of the account went wrong; signed out by the account is as without one. */
-  private accountFailed(): boolean {
-    const status = this.state.syncStatus;
+  accountFailed(status: SyncStatus = this.state.syncStatus): boolean {
     return this.accountKey() !== null && status.kind === "failed" && status.problem !== "signedOut";
   }
 
@@ -1629,18 +1673,44 @@ class AppStore {
     return locked("content-sync", () => this.syncAccountOnce());
   }
 
-  /** What a sync took in is stored before what it was based on: the other way around, a write that fails looks like a removal here next time. */
-  private async keepSynced(key: string, write: () => Promise<void>) {
+  /**
+   * Stores what a sync took in together with what it was based on: apart, a page closed or a write that
+   * fails in between looks like a change made here next time. Nothing is awaited before both are set.
+   */
+  private async keepSynced(key: string, values: Record<string, unknown> = {}, rows: Map<string, ItemRow | null> = new Map()) {
+    // Signed out, or in to another account, in this tab or another: nothing of this sync is for that one.
+    if (this.accountKey() !== key) throw new SyncError("signedOut");
+    const bound = this.along.bound?.key === key ? this.along.bound : { key, values: new Map<string, unknown>(), rows: new Map<string, ItemRow | null>() };
+    for (const [k, value] of Object.entries(values)) bound.values.set(k, value);
+    rows.forEach((row, k) => bound.rows.set(k, row));
+    this.along.bound = bound;
     try {
       // A save that failed before is tried again: else no sync would work until a setting changes.
       await this.settingsStored.catch(() => (this.settingsStored = save("settings", this.state.settings)));
       await this.flush();
-      // Signed out, or in to another account, in this tab or another: nothing of this sync is for that one.
-      if (this.accountKey() !== key || (await load<AccountSession>("account"))?.key !== key) throw new SyncError("signedOut");
-      await write();
-    } catch (e) {
-      throw e instanceof SyncError ? e : new SyncError("storage");
+    } catch {
+      throw new SyncError("storage");
     }
+    if (this.accountKey() !== key || this.signedInElsewhere === key) throw new SyncError("signedOut");
+  }
+
+  /** Stores what was synced of the items, from [last] on: only the rows that changed. */
+  private itemsKeeper(key: string, last: ItemSyncState): (state: ItemSyncState) => Promise<void> {
+    let previous = { ...last, rows: { ...last.rows } };
+    return (state) => {
+      const rows = itemChangesBetween(previous, state);
+      previous = { ...state, rows: { ...state.rows } };
+      this.syncedItemsVersion = state.version;
+      return this.keepSynced(key, { itemsVersion: state.version }, rows);
+    };
+  }
+
+  /** Removes from the account what it knew of an Instapaper that was disconnected; what another device writes meanwhile stays. */
+  private async forgetNotes(client: AccountClient, state: ItemSyncState): Promise<ItemSyncState> {
+    const rows = { ...state.rows };
+    const gone: ItemChange[] = Object.values(rows).flatMap((row) => (row.key.startsWith(NOTES) && row.data ? [{ key: row.key, baseVersion: row.version, data: null }] : []));
+    for (const batch of batches(gone)) for (const key of Object.keys((await client.writeItems(batch, { quiet: true })).saved)) delete rows[key];
+    return { ...state, rows };
   }
 
   private async syncAccountOnce() {
@@ -1648,7 +1718,8 @@ class AppStore {
     if (!key) return;
     try {
       // What other tabs changed or synced meanwhile.
-      await this.keepSynced(key, () => this.readShared());
+      await this.keepSynced(key);
+      await this.readShared();
       const client = new AccountClient(key);
       const account = lastAccountOf({ key, email: null }).id;
       let saved = await load<S.SyncBase>("syncBase");
@@ -1660,7 +1731,7 @@ class AppStore {
       let newFeeds = false;
       const topicChanges: [L.Folder[], L.Folder[]][] = [];
       let instapaper: SharedAction = { kind: "none" };
-      const keepBase = (base: S.SyncBase) => this.keepSynced(key, () => save("syncBase", { ...base, account }));
+      const keepBase = (base: S.SyncBase) => this.keepSynced(key, { syncBase: { ...base, account } });
       const next = await S.syncRound(
         client,
         typeof saved?.text === "string" ? saved : null,
@@ -1681,38 +1752,37 @@ class AppStore {
           return merged;
         },
         async (base) => {
-          await this.followSharedInstapaper(instapaper);
+          this.followSharedInstapaper(instapaper);
           instapaper = { kind: "none" };
           await keepBase(base);
         },
       );
       if (this.accountKey() !== key) return;
       // Connected or disconnected on another device: the same here (docs/instapaper.md).
-      await this.followSharedInstapaper(instapaper);
+      this.followSharedInstapaper(instapaper);
       await keepBase(next);
       this.syncedVersion = next.version;
       // Then the reading list, Bookmarks and read marks, one row per item (#106).
       let items = await loadItemSyncState();
-      const keepItems = (state: ItemSyncState) =>
-        this.keepSynced(key, async () => {
-          await writeItemSyncState(items, state);
-          items = state;
-        });
+      const keepItems = this.itemsKeeper(key, items);
       const update = (change: (lib: L.Library) => L.Library) => {
         if (this.accountKey() !== key) throw new SyncError("signedOut");
         this.updateLibrary(change, "account", false);
         return this.state.library;
       };
-      const nextItems = await syncItems(client, items, Date.now(), update, keepItems);
-      await keepItems(nextItems);
-      this.syncedItemsVersion = nextItems.version;
+      items = await syncItems(client, items, Date.now(), update, keepItems);
+      await keepItems(items);
+      if (await load(INSTAPAPER_FORGET_KEY)) {
+        items = await this.forgetNotes(client, items);
+        await Promise.all([keepItems(items), this.storeAlong({ [INSTAPAPER_FORGET_KEY]: undefined })]);
+      }
       // Both are in now: tags only on articles get their place in the list.
       // The articles follow the tags removed or renamed elsewhere, also those that got one here since
       // (a tag made again here meanwhile is in the list, and stays).
       this.updateLibrary((lib) => topicChanges.reduce((l, [before, after]) => followTopics(l, before, [...after, ...l.folders]), lib), "account");
       await this.takeInShared(client, async () => {
         items = await syncItems(client, items, Date.now(), update, keepItems);
-        this.syncedItemsVersion = items.version;
+        await keepItems(items);
       });
       await this.keepNewsletters(client);
       this.updateSettings({ lastSyncedAt: Date.now() }, false);
@@ -1725,6 +1795,12 @@ class AppStore {
       this.set({ syncStatus: { kind: "failed", problem } });
     }
   }
+}
+
+/** What holds for every library (updateLibrary). */
+function tidied(lib: L.Library, tagsToo = true): L.Library {
+  const joined = joinDuplicateItems(Saved.foldersToTags(lib));
+  return L.feedFoldersToTags(tagsToo ? topicsForTags(joined) : joined);
 }
 
 /** The settings as stored, with the defaults for what an older version didn't have. */

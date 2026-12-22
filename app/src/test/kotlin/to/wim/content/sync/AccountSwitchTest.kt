@@ -53,6 +53,11 @@ class AccountSwitchTest {
     }
 
     @Test
+    fun `a library restored on another phone is combined, as it is older than what the account has`() {
+        assertEquals(AccountSwitch.Step.Combine, AccountSwitch.step(null, anna, keyChanged = false, owner = "aaa"))
+    }
+
+    @Test
     fun signingInAgainToTheSameAccountCombines() {
         assertEquals(AccountSwitch.Step.Combine, AccountSwitch.step(anna, anna, keyChanged = true, owner = "aaa"))
     }

@@ -133,4 +133,7 @@ private fun ServiceProblem.messageRes(): Int =
         ServiceProblem.Offline -> R.string.problem_offline
         ServiceProblem.Refused -> R.string.problem_server
         ServiceProblem.LimitReached -> R.string.services_problem_limit
+        ServiceProblem.Account -> R.string.services_problem_account
+        // Never shown: another device goes on with it.
+        ServiceProblem.Stopped -> R.string.services_syncs_everything
     }

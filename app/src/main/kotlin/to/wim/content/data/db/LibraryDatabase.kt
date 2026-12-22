@@ -18,6 +18,13 @@ data class TextLength(
     val length: Int,
 )
 
+/** What changed in what this device last synced of the account's items, and their version. */
+data class SyncedRows(
+    val put: List<SyncRowRow>,
+    val delete: List<String>,
+    val version: Long,
+)
+
 /** Everything in the library tables, read in one transaction. */
 data class LibraryTables(
     val folders: List<FolderRow>,
@@ -184,18 +191,39 @@ abstract class LibraryDao {
         if (highlights != null) putMeta(MetaRow("$service-highlights", highlights))
     }
 
-    /** Stores what changed in the synced rows and the items version, all or nothing; [clear] forgets them all first. */
+    /** Forgets everything that was synced with the account. */
+    @Transaction
+    open suspend fun clearSynced() {
+        clearSyncRows()
+        deleteMeta(ITEMS_VERSION)
+        deleteMeta(SYNC_BASE)
+    }
+
+    /** Stores what changed in the synced rows and the items version, all or nothing. */
     @Transaction
     open suspend fun writeSyncRows(
         put: List<SyncRowRow>,
         delete: List<String>,
         version: Long,
-        clear: Boolean = false,
     ) {
-        if (clear) clearSyncRows()
         delete.chunked(CHUNK).forEach { deleteSyncRows(it) }
         put.chunked(CHUNK).forEach { upsertSyncRows(it) }
         putMeta(MetaRow(ITEMS_VERSION, version.toString()))
+    }
+
+    /**
+     * Writes a change to the library with what was synced along with it, all or nothing: apart, an
+     * app that is closed in between would take what came in for its own change next time.
+     */
+    @Transaction
+    open suspend fun writeWith(
+        changes: LibraryChanges,
+        items: SyncedRows?,
+        base: String?,
+    ) {
+        write(changes)
+        if (items != null) writeSyncRows(items.put, items.delete, items.version)
+        if (base != null) putMeta(MetaRow(SYNC_BASE, base))
     }
 
     /** Replaces everything (moving the old files in), and records [name] so it happens once. */
@@ -219,6 +247,9 @@ abstract class LibraryDao {
 
         /** The account's items version this device last synced to. */
         const val ITEMS_VERSION = "items-version"
+
+        /** The account's document as this device last saved or read it, with its version (sync/SyncManager.kt). */
+        const val SYNC_BASE = "sync-base"
 
         /** The id of the account this library belongs to; backed up with it. */
         const val OWNER = "owner"

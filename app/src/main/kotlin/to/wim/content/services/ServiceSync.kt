@@ -14,6 +14,8 @@ import to.wim.content.data.item
 import to.wim.content.data.newItem
 import to.wim.content.data.putItem
 import to.wim.content.sync.Json
+import to.wim.content.sync.SyncException
+import to.wim.content.sync.SyncProblem
 import to.wim.content.sync.SyncRows
 import kotlin.math.abs
 
@@ -46,6 +48,12 @@ data class ServiceSyncResult(
  * after it came in, because each row is what was last seen or sent there. One removed from Reader is
  * removed there. Connecting starts with [import], once. A failed call keeps Reader's data as it is and is tried again on the next
  * sync. Plain Kotlin, tested with a fake service.
+ *
+ * What was last seen or sent (the notes) is kept by a [Keeper]: with a Content account, in the
+ * account itself, one record per article that every device reads and writes in turn ([SharedNotes]);
+ * without one, on this device ([OwnNotes]). Before anything is sent, what is about to be sent is
+ * written down ([RemoteEntry.want]), so whoever goes on after a sync that was cut off knows which of
+ * what it finds there came from Content.
  */
 object ServiceSync {
     /** How recently an item must have been saved for its text to go with it (#247). */
@@ -55,7 +63,7 @@ object ServiceSync {
 
     suspend fun run(
         service: ReadingListService,
-        state: ServiceState,
+        keeper: Keeper,
         /** False for the quick sync after a change here (see [ReadingListService.changes]). */
         full: Boolean = true,
         /** When each item last changed here, by key, for "the later change wins". */
@@ -71,96 +79,173 @@ object ServiceSync {
         now: Long = System.currentTimeMillis(),
         /** Mark incoming newsletters as unread (the setting, Newsletters): off, they come in read. */
         markNewslettersUnread: Boolean = false,
-        /**
-         * Stores the state after each thing done there: a sync that is cut off (the app closed) would
-         * otherwise do it again, or take it for a change made there.
-         */
-        keep: suspend (ServiceState) -> Unit = {},
-        update: suspend ((Library) -> Library) -> Library,
     ): ServiceSyncResult {
-        val rows = HashMap(state.rows)
-        var cursor = state.cursor
+        val progress = ServiceFeature.Progress in service.features
+        if (service.origins.isEmpty()) service.origins = keeper.notes.origins
+        var problem =
+            guarded {
+                val changes = service.changes(keeper.notes.cursor, full)
+                val library =
+                    keeper.take { library, notes ->
+                        val before = HashMap(notes.rows)
+                        // A first look without rows here (another device imported): what isn't in Reader yet stays there.
+                        val adopt = notes.cursor != null
+                        val taken = takeIn(library, notes.rows, changes, progress, adopt, editedAt, elsewhere, markNewslettersUnread)
+                        notes.cursor = changes.cursor
+                        val links = HighlightCopy.linksInStep(notes.links, before, notes.rows)
+                        notes.links.keys.retainAll(links.keys)
+                        if (service.origins.isNotEmpty()) notes.origins = service.origins
+                        joinSeen(taken, notes.rows, progress)
+                    }
+                send(service, library, keeper, now, textOf)
+            }
+        // What got through is kept, also when the rest didn't.
+        val stored =
+            guarded {
+                if (service.origins.isNotEmpty() && service.origins != keeper.notes.origins) keeper.note { it.origins = service.origins }
+                keeper.flush()
+                null
+            }
+        problem = problem ?: stored
+        return ServiceSyncResult(keeper.notes.state(), problem)
+    }
+
+    /** Why a sync stopped early: at the service, or at the Content account that keeps the notes. */
+    fun problemOf(e: SyncException): ServiceProblem = if (e.problem == SyncProblem.Offline) ServiceProblem.Offline else ServiceProblem.Account
+
+    private inline fun guarded(run: () -> ServiceProblem?): ServiceProblem? =
+        try {
+            run()
+        } catch (e: ServiceException) {
+            e.problem
+        } catch (e: SyncException) {
+            problemOf(e)
+        }
+
+    /**
+     * Saved articles the service has but that were never in step (not imported): the two join, so
+     * its tags, like and progress there aren't overwritten with this article's empty ones.
+     */
+    private fun joinSeen(
+        library: Library,
+        rows: MutableMap<String, RemoteEntry>,
+        progress: Boolean,
+    ): Library {
+        var result = library
+        for (item in library.items) {
+            val have = rows[item.key]
+            if (item.readingList == null || have == null || have.linked) continue
+            result = put(result, item.key, item, merge(null, entryOf(item, have.remoteId, have.note != null), have, progress), have)
+            rows[item.key] = have.copy(linked = true)
+        }
+        return result
+    }
+
+    /** Sends what in [library] differs from what was last seen or sent. Gives the problem it stopped at, if any. */
+    private suspend fun send(
+        service: ReadingListService,
+        library: Library,
+        keeper: Keeper,
+        now: Long,
+        textOf: suspend (Item) -> String?,
+    ): ServiceProblem? {
         val progress = ServiceFeature.Progress in service.features
         val notes = ServiceFeature.Notes in service.features
         val content = ServiceFeature.Content in service.features
-        if (service.origins.isEmpty()) service.origins = state.origins
+        val rows = keeper.notes.rows
 
-        // A copy of the rows: what is stored is the difference with the state before, which must not change with this one.
-        fun result(problem: ServiceProblem?) = ServiceSyncResult(ServiceState(cursor, HashMap(rows), service.origins.ifEmpty { state.origins }, HighlightCopy.linksInStep(state.highlights, state.rows, rows)), problem)
-        try {
-            val changes = service.changes(cursor, full)
-            // A first look without an import record here (another device imported): what isn't in
-            // Reader yet stays there, as it would after that import.
-            val adopt = cursor != null
-            update { library -> takeIn(library, rows, changes, progress, adopt, editedAt, elsewhere, markNewslettersUnread) }
-            cursor = changes.cursor
-            keep(result(null).state)
-        } catch (e: ServiceException) {
-            return result(e.problem)
+        fun entry(
+            item: Item,
+            remoteId: String = "",
+        ) = entryOf(item, remoteId, notes)
+        // An article that only exists in Instapaper (a forwarded email, by Instapaper's page) is never
+        // saved there again as a link.
+        val adds = library.items.filter { it.readingList != null && rows[it.key] == null && InstapaperLinks.bookmarkId(it.url) == null }
+        val updates = library.items.filter { it.readingList != null && rows[it.key].inStep && !sameCore(rows[it.key], entry(it), progress) }
+        var gone = rows.filter { (key, row) -> row.linked && library.item(key)?.readingList == null }.keys.toList()
+        // A safety net: a library that lost most of its articles at once is more likely damaged than
+        // the user's wish, so nothing is removed at the service then.
+        val tooMany = gone.size > MAX_SAFE_REMOVALS && gone.size * 2 > rows.values.count { it.linked }
+        if (tooMany) gone = emptyList()
+        if (adds.isNotEmpty() || updates.isNotEmpty() || gone.isNotEmpty()) {
+            keeper.note { n ->
+                for (i in adds) n.rows[i.key] = entry(i).copy(linked = false)
+                for (i in updates) n.rows[i.key] = n.rows.getValue(i.key).let { it.copy(want = Want(entry(i, it.remoteId))) }
+                for (key in gone) n.rows[key] = n.rows.getValue(key).copy(want = Want(null))
+            }
+            keeper.flush()
         }
-        try {
-            var library = update { it }
-            for (item in library.items) {
-                if (item.readingList == null) continue
-                val have = rows[item.key]
-                // An article that only exists in Instapaper (a forwarded email, by Instapaper's page) is
-                // never saved there again as a link.
-                if (have == null && InstapaperLinks.bookmarkId(item.url) != null) continue
-                when {
-                    have == null -> {
-                        val recent = now - item.readingList.addedAt <= CONTENT_DAYS * DAY_MS
-                        val text = if (content && recent) runCatching { textOf(item) }.getOrNull() else null
-                        var added = service.add(item.url, item.title, item.tags, item.archived, Saved.folderOf(item), if (notes) item.note else "", text)
-                        var target = entryOf(item, added.remoteId, notes)
-                        // Saved without a title (its address stands in): the service's title is better.
-                        if (item.title == item.url && added.title.isNotBlank() && added.title != item.url) {
-                            target = target.copy(title = added.title)
-                            library =
-                                update { lib ->
-                                    lib.changeItem(item.key) { i ->
-                                        if (i.title != i.url) i else i.copy(title = added.title, description = i.description.ifBlank { added.description }, imageUrl = i.imageUrl ?: added.imageUrl)
-                                    }
-                                }
-                        }
-                        if (!sameCore(added, target, progress)) added = service.update(added, target)
-                        rows[item.key] = added.copy(linked = true)
-                        keep(result(null).state)
-                    }
-                    else -> {
-                        // In step (again): only what differs from what was last seen or sent goes.
-                        var want = entryOf(item, have.remoteId, notes)
-                        if (!have.linked) {
-                            // There already but never in step (not imported): the two join first, so its tags,
-                            // like and progress there aren't overwritten with this article's empty ones.
-                            library =
-                                update { lib ->
-                                    val own = lib.item(item.key)?.takeIf { it.readingList != null }
-                                    if (own == null) lib else put(lib, item.key, own, merge(null, entryOf(own, have.remoteId, have.note != null), have, progress), have)
-                                }
-                            val joined = library.item(item.key)?.takeIf { it.readingList != null } ?: continue
-                            want = entryOf(joined, have.remoteId, notes)
-                        }
-                        val same = sameCore(have, want, progress)
-                        rows[item.key] = (if (same) have else service.update(have, want)).copy(linked = true)
-                        if (!same) keep(result(null).state)
+
+        // Taken out of Saved, or put back, in the meantime: the next sync sees to it.
+        suspend fun saved(key: String) = keeper.current().item(key)?.readingList != null
+        for (item in adds + updates) {
+            val row = keeper.notes.rows[item.key] ?: continue
+            if (!saved(item.key)) {
+                keeper.note { if (row.adding) it.rows.remove(item.key) else it.rows[item.key] = row.copy(want = null) }
+                continue
+            }
+            if (!row.adding) {
+                keeper.tick()
+                val sent = service.update(row, entry(item, row.remoteId))
+                keeper.note { it.rows[item.key] = sent.copy(linked = true, want = null) }
+                continue
+            }
+            val recent = now - item.readingList!!.addedAt <= CONTENT_DAYS * DAY_MS
+            val text = if (content && recent) runCatching { textOf(item) }.getOrNull() else null
+            keeper.tick()
+            val added = service.add(item.url, item.title, item.tags, item.archived, Saved.folderOf(item), if (notes) item.note else "", text)
+            var target = entry(item, added.remoteId)
+            // Saved without a title (its address stands in): the service's title is better.
+            val titled = item.title == item.url && added.title.isNotBlank() && added.title != item.url
+            if (titled) target = target.copy(title = added.title)
+            val sent = if (sameCore(added, target, progress)) added else service.update(added, target)
+            keeper.note { it.rows[item.key] = sent.copy(linked = true, want = null) }
+            if (titled) {
+                keeper.take { lib, _ ->
+                    lib.changeItem(item.key) { i ->
+                        if (i.title != i.url) i else i.copy(title = added.title, description = i.description.ifBlank { added.description }, imageUrl = i.imageUrl ?: added.imageUrl)
                     }
                 }
             }
-            library = update { it }
-            val gone = rows.filter { (key, row) -> row.linked && library.item(key)?.readingList == null }.keys
-            // A safety net: a library that lost most of its articles at once is more likely damaged
-            // than the user's wish, so nothing is removed at the service then.
-            val linked = rows.values.count { it.linked }
-            if (gone.size > MAX_SAFE_REMOVALS && gone.size * 2 > linked) return result(ServiceProblem.Refused)
-            for (key in gone) {
-                service.remove(rows.getValue(key).remoteId)
-                rows.remove(key)
-                keep(result(null).state)
-            }
-        } catch (e: ServiceException) {
-            return result(e.problem)
         }
-        return result(null)
+        for (key in gone) {
+            val row = keeper.notes.rows[key] ?: continue
+            if (saved(key)) {
+                keeper.note { it.rows[key] = row.copy(want = null) }
+                continue
+            }
+            keeper.tick()
+            service.remove(row.remoteId)
+            keeper.note { it.rows.remove(key) }
+        }
+        return if (tooMany) ServiceProblem.Refused else null
+    }
+
+    /**
+     * What was known of an article there, now that the service shows it as [remote]: of what was
+     * being sent, the part that got there counts as sent.
+     */
+    private fun settle(
+        row: RemoteEntry,
+        remote: RemoteEntry,
+        progress: Boolean,
+    ): RemoteEntry {
+        val known = row.copy(want = null)
+        val want = (if (row.adding) row else row.want?.entry) ?: return known
+        // Just added it has only what its address brought.
+        val base = if (row.adding) remote.copy(archived = false, liked = false, tags = emptyList(), progress = 0f, linked = true, want = null) else known
+
+        fun List<String>.has(tag: String) = any { it.equals(tag, ignoreCase = true) }
+        return base.copy(
+            // Saved without a title (its address stood in): the service's comes in.
+            title = if (remote.title == want.title || (row.adding && want.title == want.url)) want.title else base.title,
+            archived = if (remote.archived == want.archived) want.archived else base.archived,
+            liked = if (remote.liked == want.liked) want.liked else base.liked,
+            folder = if (remote.folder.equals(want.folder, ignoreCase = true)) want.folder else base.folder,
+            note = if (remote.note == want.note) want.note else base.note,
+            progress = if (!progress || abs(remote.progress - want.progress) < PROGRESS_STEP) want.progress else base.progress,
+            tags = base.tags.filter { want.tags.has(it) || remote.tags.has(it) } + want.tags.filter { !base.tags.has(it) && remote.tags.has(it) },
+        )
     }
 
     /**
@@ -172,37 +257,39 @@ object ServiceSync {
      */
     suspend fun import(
         service: ReadingListService,
-        state: ServiceState,
+        keeper: Keeper,
         everything: Boolean,
-        update: suspend ((Library) -> Library) -> Library,
     ): ServiceSyncResult {
-        val rows = HashMap(state.rows)
         val progress = ServiceFeature.Progress in service.features
-        if (service.origins.isEmpty()) service.origins = state.origins
+        if (service.origins.isEmpty()) service.origins = keeper.notes.origins
         var count = 0
-        try {
-            val changes = service.changes(null, full = true)
-            update { library ->
-                var result = library
-                val loose = looseIndex(library, rows)
-                for (remote in changes.entries) {
-                    val key = keyFor(result, rows, loose, remote.url) ?: continue
-                    if (!everything) {
-                        if (rows[key]?.linked != true) rows[key] = remote.copy(linked = false)
-                        continue
+        val problem =
+            guarded {
+                val changes = service.changes(null, full = true)
+                keeper.take { library, notes ->
+                    val rows = notes.rows
+                    count = 0
+                    notes.cursor = changes.cursor
+                    if (service.origins.isNotEmpty()) notes.origins = service.origins
+                    var result = library
+                    val loose = looseIndex(library, rows)
+                    for (remote in changes.entries) {
+                        val key = keyFor(result, rows, loose, remote.url) ?: continue
+                        if (!everything) {
+                            if (!rows[key].inStep) rows[key] = remote.copy(linked = false)
+                            continue
+                        }
+                        val item = result.item(key)
+                        val local = item?.takeIf { it.readingList != null }?.let { entryOf(it, remote.remoteId, remote.note != null) }
+                        result = put(result, key, item, if (local != null) merge(null, local, remote, progress) else remote, remote)
+                        rows[key] = remote.copy(linked = true)
+                        count++
                     }
-                    val item = result.item(key)
-                    val local = item?.takeIf { it.readingList != null }?.let { entryOf(it, remote.remoteId, remote.note != null) }
-                    result = put(result, key, item, if (local != null) merge(null, local, remote, progress) else remote, remote)
-                    rows[key] = remote.copy(linked = true)
-                    count++
+                    result
                 }
-                result
+                null
             }
-            return ServiceSyncResult(ServiceState(changes.cursor, rows, service.origins, state.highlights), null, count)
-        } catch (e: ServiceException) {
-            return ServiceSyncResult(state, e.problem)
-        }
+        return ServiceSyncResult(keeper.notes.state(), problem, if (problem == null) count else 0)
     }
 
     /**
@@ -310,6 +397,8 @@ object ServiceSync {
             val loose = ItemKeys.loose(item.url) ?: continue
             index.putIfAbsent(loose, item.key)
         }
+        // Being added there when that was cut off, and taken out of Saved since.
+        for ((key, row) in rows) if (row.adding) ItemKeys.loose(row.url)?.let { index.putIfAbsent(it, key) }
         return index
     }
 
@@ -349,18 +438,21 @@ object ServiceSync {
         markNewslettersUnread: Boolean = false,
     ): Library {
         var result = library
-        val byRemoteId = rows.entries.associate { (key, entry) -> entry.remoteId to key }
+        val byRemoteId = rows.entries.filter { !it.value.adding }.associate { (key, entry) -> entry.remoteId to key }
         val loose = looseIndex(library, rows)
         // A complete list says what was deleted there: what it had before and hasn't now.
         val listed = changes.entries.mapTo(HashSet()) { it.remoteId }
-        val deleted = if (changes.complete) changes.deleted + rows.values.map { it.remoteId }.filter { it !in listed } else changes.deleted
+        val deleted = if (changes.complete) changes.deleted + rows.values.filter { !it.adding && it.remoteId !in listed }.map { it.remoteId } else changes.deleted
         for (remote in changes.entries) {
             var key = byRemoteId[remote.remoteId] ?: keyFor(result, rows, loose, remote.url) ?: continue
             if (key.startsWith(TWIN)) {
                 // A second copy there: it waits, until it changes while the first is gone.
                 val main = ItemKeys.of(remote.url) ?: continue
                 val twin = rows.getValue(key)
-                if (rows[main]?.linked == true || sameCore(twin, remote, progress)) {
+                val item = result.item(main)?.takeIf { it.readingList != null }
+                if (rows[main].inStep || sameCore(twin, remote, progress)) {
+                    // What changed on it there counts for the article all the same.
+                    if (item != null && rows[main].inStep) result = put(result, main, item, merge(twin, entryOf(item, remote.remoteId, remote.note != null), remote, progress), remote)
                     rows[key] = remote.copy(linked = false)
                     continue
                 }
@@ -368,7 +460,7 @@ object ServiceSync {
                 rows[main] = twin
                 key = main
             }
-            val base = rows[key]
+            val base = rows[key]?.let { settle(it, remote, progress) }
             val item = result.item(key)
             val saved = item?.takeIf { it.readingList != null }
             val linked = base?.linked == true
@@ -386,7 +478,7 @@ object ServiceSync {
                 saved != null && linked -> {
                     val local = entryOf(saved, remote.remoteId, remote.note != null)
                     val remoteLater = remote.changedAt > 0 && remote.changedAt > (editedAt[key] ?: 0L)
-                    val savedAgain = base != null && base.remoteId != remote.remoteId && base.remoteId in deleted
+                    val savedAgain = base.remoteId != remote.remoteId && base.remoteId in deleted
                     val seen = if (savedAgain) base.copy(archived = local.archived, progress = local.progress, liked = false, tags = emptyList(), note = base.note?.let { "" }) else base
                     result = put(result, key, saved, merge(seen, local, remote, progress, remoteLater), remote)
                 }
@@ -424,6 +516,8 @@ object ServiceSync {
             if (!base.linked) continue
             val item = result.item(key) ?: continue
             if (item.readingList == null) continue
+            // Removed there by a sync of ours that was cut off, and saved again here since: it is sent again.
+            if (base.want != null && base.want.entry == null) continue
             // Only one of two copies was removed there: the other takes its place, and it stays in Saved.
             val twin = rows.entries.firstOrNull { (k, row) -> k.startsWith(TWIN) && row.remoteId !in deleted && ItemKeys.of(row.url) == key }
             if (twin != null) {
@@ -439,6 +533,9 @@ object ServiceSync {
             if (key in elsewhere) continue
             result = result.putItem(if (item.bookmark != null) item.copy(readingList = null) else item.copy(readingList = null, liked = false, tags = emptyList()))
         }
+        // What was being sent and doesn't show there never arrived: it is looked at afresh.
+        rows.values.removeAll { it.adding }
+        for (row in rows.entries) if (row.value.want != null) row.setValue(row.value.copy(want = null))
         return result
     }
 
@@ -512,6 +609,12 @@ object ServiceSync {
     }
 }
 
+/** Written down as being added there; whether it got there isn't known yet. */
+val RemoteEntry.adding: Boolean get() = remoteId.isEmpty()
+
+/** In step with an article in Reader. */
+val RemoteEntry?.inStep: Boolean get() = this?.linked == true
+
 /** A service entry as stored text and back (the service_rows table). Plain Kotlin, unit tested. */
 object ServiceRows {
     /** What to store after [previous] for [next]: the rows that are new or changed, and the keys that went. */
@@ -536,8 +639,11 @@ object ServiceRows {
                 "extra" to e.extra,
                 "changedAt" to e.changedAt,
                 "linked" to e.linked,
-            ),
+            ).also { if (e.want != null) it["want"] = e.want.entry?.let(::core) },
         )
+
+    private fun core(e: RemoteEntry) =
+        mapOf("title" to e.title, "archived" to e.archived, "liked" to e.liked, "tags" to e.tags, "progress" to Math.round(e.progress * 1000).toLong(), "folder" to e.folder, "note" to e.note)
 
     /** Where each folder came from at the service ([ServiceState.origins]), as stored. */
     fun encodeOrigins(origins: Map<String, String>): String = Json.write(origins)
@@ -547,22 +653,33 @@ object ServiceRows {
         return m.entries.mapNotNull { (k, v) -> (k as? String)?.let { name -> (v as? String)?.let { name to it } } }.toMap()
     }
 
-    fun decode(text: String): RemoteEntry? {
-        val m = runCatching { Json.parse(text) }.getOrNull() as? Map<*, *> ?: return null
-        return RemoteEntry(
-            remoteId = m["id"] as? String ?: return null,
-            url = m["url"] as? String ?: return null,
+    private fun RemoteEntry.withCore(m: Map<*, *>) =
+        copy(
             title = m["title"] as? String ?: "",
-            addedAt = (m["addedAt"] as? Number)?.toLong() ?: 0L,
             archived = m["archived"] == true,
             liked = m["liked"] == true,
             tags = (m["tags"] as? List<*>).orEmpty().filterIsInstance<String>(),
             progress = (((m["progress"] as? Number)?.toDouble() ?: 0.0) / 1000).toFloat(),
             folder = (m["folder"] as? String)?.ifEmpty { null },
             note = m["note"] as? String,
-            extra = m["extra"] as? String,
-            changedAt = (m["changedAt"] as? Number)?.toLong() ?: 0L,
-            linked = m["linked"] != false,
         )
+
+    fun decode(text: String): RemoteEntry? {
+        val m = runCatching { Json.parse(text) }.getOrNull() as? Map<*, *> ?: return null
+        val entry =
+            RemoteEntry(
+                remoteId = m["id"] as? String ?: return null,
+                url = m["url"] as? String ?: return null,
+                title = "",
+                addedAt = (m["addedAt"] as? Number)?.toLong() ?: 0L,
+                archived = false,
+                liked = false,
+                tags = emptyList(),
+                extra = m["extra"] as? String,
+                changedAt = (m["changedAt"] as? Number)?.toLong() ?: 0L,
+                linked = m["linked"] != false,
+            ).withCore(m)
+        val want = m["want"] as? Map<*, *>
+        return if ("want" in m) entry.copy(want = Want(want?.let { entry.withCore(it) })) else entry
     }
 }

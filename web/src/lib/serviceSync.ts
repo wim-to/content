@@ -6,6 +6,12 @@
  * because the two sides differ, or sent back right after it came in, because each row is what was
  * last seen or sent there. One removed from Reader is removed there. Connecting starts with
  * importService, once. A failed call keeps everything and is tried again.
+ *
+ * What was last seen or sent (the notes) is kept by a Keeper: with a Content account, in the account
+ * itself, one record per article that every device reads and writes in turn (sharedNotes.ts);
+ * without one, in this browser (OwnNotes). Before anything is sent, what is about to be sent is
+ * written down (`want`), so whoever goes on after a sync that was cut off knows which of what it
+ * finds there came from Content.
  */
 
 import { instapaperBookmarkId } from "./instapaperLinks";
@@ -34,7 +40,21 @@ export interface RemoteEntry {
   changedAt?: number;
   /** In a row: false for one seen there but not in step (not imported). */
   linked?: boolean;
+  /**
+   * In a row: what was being sent when this was written down, null for a removal. A row without an
+   * id is an article being added there. Settled by the next look at the service (takeIn).
+   */
+  want?: RemoteEntry | null;
 }
+
+/** What became of one highlight there: its copy with the note it was last seen or sent with, and when (its note) was refused for the plan's limit. */
+export interface HighlightLink {
+  remoteId: string | null;
+  note: string;
+  refusedAt: number | null;
+}
+
+export type HighlightLinks = Record<string, Record<string, HighlightLink>>;
 
 export interface RemoteChanges {
   entries: RemoteEntry[];
@@ -64,10 +84,83 @@ export interface SavedSyncService {
   folderNames(): Promise<string[]>;
 }
 
-/** What this browser last saw at the service: its cursor and each article as it had it, by item key. */
+/** What was last seen at the service: its cursor and each article as it had it, by item key. */
 export interface ServiceSyncState {
   cursor: string | null;
   rows: Record<string, RemoteEntry>;
+  /** What became of each article's highlights there, by item key and highlight id. */
+  links?: HighlightLinks;
+}
+
+export type ServiceNotes = Required<ServiceSyncState>;
+
+export const notesOf = (state: ServiceSyncState): ServiceNotes => ({ cursor: state.cursor, rows: { ...state.rows }, links: { ...state.links } });
+
+/** Keeps the notes of a sync together with the library they belong to. */
+export interface Keeper {
+  readonly notes: ServiceNotes;
+  /** The library as it is right now. */
+  current(): Library;
+  /**
+   * Changes the library and the notes in one step; gives the library with the change. It can run
+   * more than once (another device changed something), each time on both as they are then.
+   */
+  take(change: (lib: Library, notes: ServiceNotes) => Library): Promise<Library>;
+  /** Changes the notes, to be stored before long. */
+  note(change: (notes: ServiceNotes) => void): void;
+  /** Stores what note() changed. */
+  flush(): Promise<void>;
+  /** Before each call to the service: stores now and then, and stops when another device took over. */
+  tick(): Promise<void>;
+}
+
+/** How often a long sync stores how far it got. */
+export const STEP_MS = 30_000;
+
+/** The notes of a browser without a Content account: its own, stored by [store] with the library. */
+export class OwnNotes implements Keeper {
+  notes: ServiceNotes;
+  private dirty = false;
+  private stored: number;
+
+  private readonly update: (change: (lib: Library) => Library) => Library;
+  private readonly store: (notes: ServiceNotes) => Promise<void>;
+  private readonly clock: () => number;
+
+  constructor(state: ServiceSyncState, update: (change: (lib: Library) => Library) => Library, store: (notes: ServiceNotes) => Promise<void> = async () => undefined, clock: () => number = Date.now) {
+    this.notes = notesOf(state);
+    this.update = update;
+    this.store = store;
+    this.clock = clock;
+    this.stored = clock();
+  }
+
+  current = () => this.update((lib) => lib);
+
+  async take(change: (lib: Library, notes: ServiceNotes) => Library): Promise<Library> {
+    const notes = notesOf(this.notes);
+    const lib = this.update((lib) => change(lib, notes));
+    this.notes = notes;
+    this.dirty = true;
+    await this.flush();
+    return lib;
+  }
+
+  note(change: (notes: ServiceNotes) => void) {
+    change(this.notes);
+    this.dirty = true;
+  }
+
+  async flush() {
+    if (!this.dirty) return;
+    await this.store(notesOf(this.notes));
+    this.dirty = false;
+    this.stored = this.clock();
+  }
+
+  async tick() {
+    if (this.clock() - this.stored >= STEP_MS) await this.flush();
+  }
 }
 
 export const emptyServiceSyncState: ServiceSyncState = { cursor: null, rows: {} };
@@ -113,7 +206,12 @@ export interface ServiceSyncResult {
   imported?: number;
 }
 
-const isLinked = (row: RemoteEntry | undefined) => row !== undefined && row.linked !== false;
+export const isLinked = (row: RemoteEntry | undefined) => row !== undefined && row.linked !== false;
+
+/** Written down as being added there; whether it got there isn't known yet. */
+const isAdding = (row: RemoteEntry | undefined) => row !== undefined && row.remoteId === "";
+
+export const problemOf = (e: unknown) => (e instanceof ServiceSyncError ? e.problem : "server");
 
 /**
  * One sync with [service]. [update] applies a change to the library as it is right
@@ -136,75 +234,130 @@ export async function syncService(
   textOf: (item: Item) => Promise<string | null> = async () => null,
   /** Mark incoming newsletters as unread (the setting, newsletters.ts): off, they come in read. */
   markNewslettersUnread = false,
-  /**
-   * Stores the state after each thing done there, with the library it belongs to: a sync that is cut
-   * off (the page closed) would otherwise do it again, or take it for a change made there.
-   */
-  keep: (state: ServiceSyncState) => Promise<void> = async () => undefined,
+  keeper: Keeper = new OwnNotes(state, update),
 ): Promise<ServiceSyncResult> {
-  const rows: Record<string, RemoteEntry> = { ...state.rows };
-  let cursor = state.cursor;
   const progress = service.progress;
-  const kept = () => keep({ cursor, rows: { ...rows } });
-  const problemOf = (e: unknown) => (e instanceof ServiceSyncError ? e.problem : "server");
+  let problem: string | null = null;
   try {
-    const changes = await service.changes(cursor);
-    // A first look without rows here (another device imported): what isn't in Reader yet stays there.
-    const adopt = cursor !== null;
-    update((lib) => takeIn(lib, rows, changes, progress, now, adopt, editedAt, elsewhere, markNewslettersUnread));
-    cursor = changes.cursor;
-    await kept();
+    const changes = await service.changes(keeper.notes.cursor);
+    const library = await keeper.take((lib, notes) => {
+      const before = { ...notes.rows };
+      // A first look without rows here (another device imported): what isn't in Reader yet stays there.
+      const adopt = notes.cursor !== null;
+      const taken = takeIn(lib, notes.rows, changes, progress, now, adopt, editedAt, elsewhere, markNewslettersUnread);
+      notes.cursor = changes.cursor;
+      notes.links = linksInStep(notes.links, before, notes.rows);
+      return joinSeen(taken, notes.rows, progress, now);
+    });
+    problem = await send(service, library, keeper, now, textOf);
   } catch (e) {
-    return { state: { cursor, rows }, problem: problemOf(e) };
+    problem = problemOf(e);
   }
-  try {
-    let library = update((lib) => lib);
-    for (const item of library.items) {
-      if (!item.readingList) continue;
-      const have = rows[item.key];
-      // An article that only exists in Instapaper (a forwarded email, by Instapaper's page) is never
-      // saved there again as a link.
-      if (!have && instapaperBookmarkId(item.url) !== null) continue;
-      if (!have) {
-        const recent = now - item.readingList.addedAt <= CONTENT_DAYS * DAY_MS;
-        const text = service.content && recent ? await textOf(item).catch(() => null) : null;
-        let added = await service.add(item.url, item.title, item.tags, item.readingList.state === "archived", folderOf(item), text);
-        const target = { ...entryOf(item, added.remoteId) };
-        if (!sameCore(added, target, progress)) added = await service.update(added, target);
-        rows[item.key] = { ...added, linked: true };
-        await kept();
-      } else {
-        // In step (again): only what differs from what was last seen or sent goes.
-        let want = entryOf(item, have.remoteId);
-        if (!isLinked(have)) {
-          // There already but never in step (not imported): the two join first, so its tags, like and
-          // progress there aren't overwritten with this article's empty ones.
-          library = update((lib) => {
-            const own = itemOf(lib, item.key);
-            return own?.readingList ? put(lib, item.key, own, merge(undefined, entryOf(own, have.remoteId), have, progress), have, now) : lib;
-          });
-          const joined = itemOf(library, item.key);
-          if (!joined?.readingList) continue;
-          want = entryOf(joined, have.remoteId);
-        }
-        const same = sameCore(have, want, progress);
-        rows[item.key] = { ...(same ? have : await service.update(have, want)), linked: true };
-        if (!same) await kept();
-      }
-    }
-    library = update((lib) => lib);
-    const gone = Object.keys(rows).filter((key) => isLinked(rows[key]) && !itemOf(library, key)?.readingList);
-    const linked = Object.values(rows).filter(isLinked).length;
-    if (gone.length > MAX_SAFE_REMOVALS && gone.length * 2 > linked) return { state: { cursor, rows }, problem: "refused" };
-    for (const key of gone) {
-      await service.remove(rows[key].remoteId);
-      delete rows[key];
-      await kept();
-    }
-  } catch (e) {
-    return { state: { cursor, rows }, problem: problemOf(e) };
+  // What got through is kept, also when the rest didn't.
+  await keeper.flush().catch((e: unknown) => (problem ??= problemOf(e)));
+  return { state: keeper.notes, problem };
+}
+
+/**
+ * Saved articles the service has but that were never in step (not imported): the two join, so its
+ * tags, like and progress there aren't overwritten with this article's empty ones.
+ */
+function joinSeen(lib: Library, rows: Record<string, RemoteEntry>, progress: boolean, now: number): Library {
+  let result = lib;
+  for (const item of lib.items) {
+    const have = rows[item.key];
+    if (!item.readingList || !have || isLinked(have)) continue;
+    result = put(result, item.key, item, merge(undefined, entryOf(item, have.remoteId), have, progress), have, now);
+    rows[item.key] = { ...have, linked: true };
   }
-  return { state: { cursor, rows }, problem: null };
+  return result;
+}
+
+/** Sends what in [library] differs from what was last seen or sent. Gives the problem it stopped at, if any. */
+async function send(service: SavedSyncService, library: Library, keeper: Keeper, now: number, textOf: (item: Item) => Promise<string | null>): Promise<string | null> {
+  const { rows } = keeper.notes;
+  // An article that only exists in Instapaper (a forwarded email, by Instapaper's page) is never
+  // saved there again as a link.
+  const adds = library.items.filter((i) => i.readingList && !rows[i.key] && instapaperBookmarkId(i.url) === null);
+  const updates = library.items.filter((i) => i.readingList && isLinked(rows[i.key]) && !sameCore(rows[i.key], entryOf(i, ""), service.progress));
+  const gone = Object.keys(rows).filter((key) => isLinked(rows[key]) && !itemOf(library, key)?.readingList);
+  const tooMany = gone.length > MAX_SAFE_REMOVALS && gone.length * 2 > Object.values(rows).filter(isLinked).length;
+  if (tooMany) gone.length = 0;
+  if (adds.length + updates.length + gone.length > 0) {
+    keeper.note((notes) => {
+      for (const i of adds) notes.rows[i.key] = { ...entryOf(i, ""), linked: false };
+      for (const i of updates) notes.rows[i.key] = { ...notes.rows[i.key], want: entryOf(i, notes.rows[i.key].remoteId) };
+      for (const key of gone) notes.rows[key] = { ...notes.rows[key], want: null };
+    });
+    await keeper.flush();
+  }
+  // Taken out of Saved, or put back, in the meantime: the next sync sees to it.
+  const saved = (key: string) => !!itemOf(keeper.current(), key)?.readingList;
+  for (const item of [...adds, ...updates]) {
+    const { [item.key]: row } = keeper.notes.rows;
+    const settled = (entry: RemoteEntry | null) =>
+      keeper.note((notes) => {
+        if (entry) notes.rows[item.key] = { ...entry, linked: true, want: undefined };
+        else delete notes.rows[item.key];
+      });
+    if (!saved(item.key)) {
+      settled(isAdding(row) ? null : row);
+      continue;
+    }
+    if (isAdding(row)) {
+      const recent = now - item.readingList!.addedAt <= CONTENT_DAYS * DAY_MS;
+      const text = service.content && recent ? await textOf(item).catch(() => null) : null;
+      await keeper.tick();
+      const added = await service.add(item.url, item.title, item.tags, item.readingList!.state === "archived", folderOf(item), text);
+      const target = entryOf(item, added.remoteId);
+      settled(sameCore(added, target, service.progress) ? added : await service.update(added, target));
+    } else {
+      await keeper.tick();
+      settled(await service.update(row, entryOf(item, row.remoteId)));
+    }
+  }
+  for (const key of gone) {
+    if (saved(key)) {
+      keeper.note((notes) => void (notes.rows[key] = { ...notes.rows[key], want: undefined }));
+      continue;
+    }
+    await keeper.tick();
+    await service.remove(keeper.notes.rows[key].remoteId);
+    keeper.note((notes) => void delete notes.rows[key]);
+  }
+  return tooMany ? "refused" : null;
+}
+
+/**
+ * What was known of an article there, now that the service shows it as [remote]: of what was being
+ * sent, the part that got there counts as sent.
+ */
+function settle(row: RemoteEntry, remote: RemoteEntry, progress: boolean): RemoteEntry {
+  const adding = isAdding(row);
+  const want = adding ? row : row.want;
+  const { want: _, ...known } = row;
+  if (!want) return known;
+  // Just added it has only what its address brought.
+  const base = adding ? { ...remote, archived: false, liked: false, tags: [], progress: 0, linked: true } : known;
+  const has = (list: string[], tag: string) => list.some((t) => t.toLowerCase() === tag.toLowerCase());
+  return {
+    ...base,
+    title: remote.title === want.title ? want.title : base.title,
+    archived: remote.archived === want.archived ? want.archived : base.archived,
+    liked: remote.liked === want.liked ? want.liked : base.liked,
+    folder: sameName(remote.folder, want.folder) ? want.folder : base.folder,
+    progress: !progress || Math.abs(remote.progress - want.progress) < PROGRESS_STEP ? want.progress : base.progress,
+    tags: [...base.tags.filter((t) => has(want.tags, t) || has(remote.tags, t)), ...want.tags.filter((t) => !has(base.tags, t) && has(remote.tags, t))],
+  };
+}
+
+/**
+ * The links of the articles that are still the same bookmark at the service. An article removed there
+ * and saved again is a new one without the old highlights: with the old links they would look deleted
+ * there, and be deleted here. Without them they are sent again.
+ */
+export function linksInStep(links: HighlightLinks, before: Record<string, { remoteId: string }>, after: Record<string, { remoteId: string }>): HighlightLinks {
+  return Object.fromEntries(Object.entries(links).filter(([key]) => after[key] !== undefined && before[key]?.remoteId === after[key].remoteId));
 }
 
 /**
@@ -219,12 +372,15 @@ export async function importService(
   everything: boolean,
   update: (change: (lib: Library) => Library) => Library,
   now: number,
+  keeper: Keeper = new OwnNotes(state, update),
 ): Promise<ServiceSyncResult> {
-  const rows: Record<string, RemoteEntry> = { ...state.rows };
   let count = 0;
   try {
     const changes = await service.changes(null);
-    update((lib) => {
+    await keeper.take((lib, notes) => {
+      const { rows } = notes;
+      count = 0;
+      notes.cursor = changes.cursor;
       let result = lib;
       const loose = looseIndex(lib, rows);
       for (const remote of changes.entries) {
@@ -242,9 +398,9 @@ export async function importService(
       }
       return result;
     });
-    return { state: { cursor: changes.cursor, rows }, problem: null, imported: count };
+    return { state: keeper.notes, problem: null, imported: count };
   } catch (e) {
-    return { state, problem: e instanceof ServiceSyncError ? e.problem : "server" };
+    return { state: keeper.notes, problem: problemOf(e) };
   }
 }
 
@@ -262,7 +418,7 @@ export function takeIn(
   markNewslettersUnread = false,
 ): Library {
   let result = lib;
-  const byRemoteId = new Map(Object.entries(rows).map(([key, e]) => [e.remoteId, key]));
+  const byRemoteId = new Map(Object.entries(rows).flatMap(([key, e]) => (isAdding(e) ? [] : [[e.remoteId, key] as const])));
   const loose = looseIndex(lib, rows);
   for (const remote of changes.entries) {
     let key = byRemoteId.get(remote.remoteId) ?? keyFor(result, rows, loose, remote.url);
@@ -272,7 +428,10 @@ export function takeIn(
       const main = keyOfLink(remote.url);
       if (!main) continue;
       const twin = rows[key];
+      const item = itemOf(result, main);
       if (isLinked(rows[main]) || sameCore(twin, remote, progress)) {
+        // What changed on it there counts for the article all the same.
+        if (item?.readingList && isLinked(rows[main])) result = put(result, main, item, merge(twin, entryOf(item, remote.remoteId), remote, progress), remote, now);
         rows[key] = { ...remote, linked: false };
         continue;
       }
@@ -280,7 +439,7 @@ export function takeIn(
       rows[main] = twin;
       key = main;
     }
-    const base = rows[key];
+    const base = rows[key] && settle(rows[key], remote, progress);
     const item = itemOf(result, key);
     const saved = item?.readingList ? item : undefined;
     const linked = isLinked(base);
@@ -330,6 +489,8 @@ export function takeIn(
     delete rows[key];
     const item = itemOf(result, key);
     if (!base || !isLinked(base) || !item?.readingList) continue;
+    // Removed there by a sync of ours that was cut off, and saved again here since: it is sent again.
+    if (base.want === null) continue;
     // Only one of two copies was removed there: the other takes its place, and it stays in Saved.
     const twin = Object.keys(rows).find((k) => k.startsWith(TWIN) && !changes.deleted.includes(rows[k].remoteId) && keyOfLink(rows[k].url) === key);
     if (twin) {
@@ -344,6 +505,14 @@ export function takeIn(
     // Another service keeps it in step: it stays in Saved.
     if (elsewhere.has(key)) continue;
     result = putItem(result, { ...item, readingList: null, folder: null, liked: false, tags: [] });
+  }
+  // What was being sent and doesn't show there never arrived: it is looked at afresh.
+  for (const [key, row] of Object.entries(rows)) {
+    if (isAdding(row)) delete rows[key];
+    else if (row.want !== undefined) {
+      const { want: _, ...known } = row;
+      rows[key] = known;
+    }
   }
   return result;
 }
@@ -364,6 +533,11 @@ export function looseIndex(lib: Library, rows: Record<string, RemoteEntry>): Map
     if (!item.readingList || isLinked(rows[item.key])) continue;
     const loose = looseKeyOfLink(item.url);
     if (loose && !index.has(loose)) index.set(loose, item.key);
+  }
+  // Being added there when that was cut off, and taken out of Saved since.
+  for (const [key, row] of Object.entries(rows)) {
+    const loose = isAdding(row) ? looseKeyOfLink(row.url) : null;
+    if (loose && !index.has(loose)) index.set(loose, key);
   }
   return index;
 }

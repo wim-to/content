@@ -10,8 +10,9 @@ data class SyncBase(
  * One sync with the account, the same as the web app's syncRound (web/src/lib/sync.ts): reads the
  * document, lets mergeIn merge it into this device's library (it gets the base and the remote
  * document, applies the result and returns it), and saves the result when it differs. When another
- * device saved in between, it merges again with that device's document. `keep` stores the base in
- * between, before each save.
+ * device saved in between, it merges again with that device's document. What was merged in is the
+ * base from then on (`reached`), which mergeIn stores in the same step as the library: apart, a sync
+ * that stops in between would take it for this device's own change next time.
  */
 object SyncRound {
     /** Saves after another device's save are tried again this often, then given up until next time. */
@@ -20,8 +21,7 @@ object SyncRound {
     suspend fun run(
         target: SyncTarget,
         saved: SyncBase?,
-        keep: suspend (SyncBase) -> Unit = {},
-        mergeIn: suspend (base: SyncDocument?, remote: SyncDocument?) -> SyncDocument,
+        mergeIn: suspend (base: SyncDocument?, remote: SyncDocument?, reached: SyncBase?) -> SyncDocument,
     ): SyncBase {
         var base = saved?.let { SyncDocument.decode(it.text) }
         var answer: Versioned = target.read(saved?.takeIf { base != null }?.version) ?: Versioned(saved!!.version, saved.text)
@@ -29,12 +29,10 @@ object SyncRound {
         while (true) {
             val remote = answer.text?.let { SyncDocument.decode(it) ?: throw SyncException(SyncProblem.UnreadableFile) }
             // Without a document there is nothing to merge with: this device's library becomes it.
-            val out = mergeIn(if (remote == null) null else base, remote)
+            val reached = remote?.let { SyncBase(answer.version, SyncDocument.encode(it)) }
+            val out = mergeIn(if (remote == null) null else base, remote, reached)
             val text = SyncDocument.encode(out)
-            if (remote != null && SyncDocument.encode(remote) == text) return SyncBase(answer.version, text)
-            // What was merged in is in the library now. Kept as the base before saving, so when the save
-            // fails, the next sync doesn't take it for this device's own change.
-            if (remote != null) keep(SyncBase(answer.version, SyncDocument.encode(remote)))
+            if (reached?.text == text) return reached
             when (val result = target.write(answer.version, text)) {
                 is WriteResult.Saved -> return SyncBase(result.version, text)
                 is WriteResult.Conflict -> {

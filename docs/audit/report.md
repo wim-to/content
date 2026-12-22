@@ -20,9 +20,10 @@ none that loses a library.
 
 **Why they kept turning up.** The apps work out what you did by comparing now with last time, so something
 that is missing can mean "removed" or "not known here yet". Every device also keeps its own record of
-Instapaper, while one change travels both through the account and through Instapaper, in any order. The
-proposal to end this (removals recorded as such, one shared record of Instapaper, one store per
-device) changes what is synced and is a project of its own: #489.
+Instapaper, while one change travels both through the account and through Instapaper, in any order.
+**Solved on 22 December** (#489): what was seen at Instapaper is in the account, shared by all devices, with
+each removal written down before it is sent; one device at a time syncs with Instapaper; and each device
+stores its library and the last synced copy in one step. The made-up devices that failed before now pass.
 
 Round 7:
 
@@ -53,7 +54,8 @@ Round 6:
 
 ## Still open
 
-The small problems the fourth look left are in #489. From before:
+The small problems the fourth look left (#489) are fixed, except one limit of Instapaper itself: with a
+free account's five highlights a month used up, a changed note reaches Instapaper later (the old one stays there). From before:
 
 | What | Severity | Why |
 | --- | --- | --- |
@@ -61,8 +63,6 @@ The small problems the fourth look left are in #489. From before:
 | C-6: dompurify has two advisories that don't apply to how it is used | Low | Comes with a dependency update |
 | Devices that were signed out by Sign out other devices still receive newsletters by their address | Low | The address belongs to the account's tags, not to a device |
 | A page closed while it asks whether to change accounts asks again | Low | Nothing is lost or mixed |
-| Two tags with the same name become one, and the other's newsletter address stops after a day | Low | What arrived before stays. Newsletters sent to it later bounce |
-| An account deleted on one device while another adds a newsletter address or signs out can leave an empty shell | Low | Holds no articles or emails of yours |
 | An article of more than 64 KB (thousands of highlights) stays on its device | Low | The account refuses it; the rest syncs |
 | More than 100 newsletters on one address before a device looks: the oldest are gone | Low | The limit keeps strangers from filling an account |
 | C-4, C-5, C-8, C-9, C-10, X1, CV-3 | Low | As in the earlier audit below |

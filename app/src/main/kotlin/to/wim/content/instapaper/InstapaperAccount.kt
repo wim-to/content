@@ -2,23 +2,27 @@ package to.wim.content.instapaper
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.retry
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import okhttp3.OkHttpClient
+import to.wim.content.sync.SharedInstapaper
 import java.io.IOException
 
 /**
@@ -26,13 +30,22 @@ import java.io.IOException
  * transfers. Signed in to a Content account, it is also kept in the account's synced settings, so
  * every device of the account is connected at once (sync/SharedInstapaper.kt).
  */
-private val Context.instapaperDataStore: DataStore<Preferences> by preferencesDataStore(name = "instapaper")
+private val Context.instapaperDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "instapaper",
+    corruptionHandler = ReplaceFileCorruptionHandler { preferencesOf(UNREADABLE to true) },
+)
+
+/** Set when Android found the file damaged: that is no sign-out, and mustn't disconnect the account's other devices. */
+private val UNREADABLE = booleanPreferencesKey("unreadable")
 
 sealed interface InstapaperState {
     /** Not read from storage yet. */
     data object Loading : InstapaperState
 
     data object SignedOut : InstapaperState
+
+    /** The file with the sign-in can't be read (now): not known whether there is one. The account's sign-in repairs it. */
+    data object Unreadable : InstapaperState
 
     data class SignedIn(
         val session: InstapaperSession,
@@ -55,9 +68,15 @@ class InstapaperAccount(
 
     val state: StateFlow<InstapaperState> =
         dataStore.data
-            .retry(3) { it is IOException }
-            .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
             .map { prefs -> stateOf(prefs) }
+            .retryWhen { error, attempt ->
+                if (error !is IOException) return@retryWhen false
+                if (attempt >= 3) {
+                    emit(InstapaperState.Unreadable)
+                    delay(RETRY_MS)
+                }
+                true
+            }
             .distinctUntilChanged()
             .stateIn(scope, SharingStarted.Eagerly, InstapaperState.Loading)
 
@@ -93,17 +112,82 @@ class InstapaperAccount(
             }
     }
 
-    /** Keeps [session] as this device's sign-in: from Instapaper's sign-in page, or from another device through the Content account. */
-    suspend fun adopt(session: InstapaperSession) {
+    /** Keeps [session], from Instapaper's sign-in page, as this device's sign-in. */
+    private suspend fun adopt(session: InstapaperSession) {
+        dataStore.edit { it.signIn(session) }
+    }
+
+    private fun MutablePreferences.signIn(session: InstapaperSession) {
+        this[TOKEN] = session.token
+        this[USERNAME] = session.username
+        if (session.userId != null) this[USER_ID] = session.userId else remove(USER_ID)
+        remove(UNREADABLE)
+    }
+
+    private fun MutablePreferences.signOut() {
+        remove(TOKEN)
+        remove(USER_ID)
+        remove(USERNAME)
+        remove(UNREADABLE)
+    }
+
+    /**
+     * Does what a sync with the Content account asks ([action]), and remembers in the same step
+     * what the account had then ([shared], null when nothing): the base for the next sync.
+     */
+    suspend fun follow(
+        action: SharedInstapaper.Action,
+        shared: String?,
+    ) {
+        val now = dataStore.data.first()
+        if (action == SharedInstapaper.Action.None && now[SHARED] == shared) return
         dataStore.edit { prefs ->
-            prefs[TOKEN] = session.token
-            prefs[USERNAME] = session.username
-            if (session.userId != null) prefs[USER_ID] = session.userId else prefs.remove(USER_ID)
+            when (action) {
+                SharedInstapaper.Action.None -> Unit
+                SharedInstapaper.Action.SignOut -> prefs.signOut()
+                is SharedInstapaper.Action.SignIn -> {
+                    prefs.signIn(action.session)
+                    prefs.remove(FORGET)
+                }
+            }
+            if (shared != null) prefs[SHARED] = shared else prefs.remove(SHARED)
         }
     }
 
+    /** The sign-in the Content account had at the last sync, as [follow] kept it; null when there is none or it can't be read. */
+    suspend fun shared(): String? =
+        try {
+            dataStore.data.first()[SHARED]
+        } catch (_: IOException) {
+            null
+        }
+
+    /** Whether the Content account still has to forget what was seen at the Instapaper that was disconnected here. */
+    suspend fun toForget(): Boolean =
+        try {
+            dataStore.data.first()[FORGET] == true
+        } catch (_: IOException) {
+            false
+        }
+
+    suspend fun forgotten() {
+        dataStore.edit { it.remove(FORGET) }
+    }
+
+    /** The state once read from storage. */
+    suspend fun loaded(): InstapaperState = state.first { it != InstapaperState.Loading }
+
     /** The signed-in account once read from storage, or null. */
-    suspend fun session(): InstapaperSession? = (state.first { it != InstapaperState.Loading } as? InstapaperState.SignedIn)?.session
+    suspend fun session(): InstapaperSession? = (loaded() as? InstapaperState.SignedIn)?.session
+
+    /** Another Content account takes this device: the connection goes here only. */
+    suspend fun leave() {
+        dataStore.edit {
+            it.signOut()
+            it.remove(SHARED)
+            it.remove(FORGET)
+        }
+    }
 
     /** Disconnects Instapaper on this device, and through the next sync on the account's others. The Content account stays signed in (#166). */
     suspend fun signOut() = signOut(only = null)
@@ -114,18 +198,17 @@ class InstapaperAccount(
     private suspend fun signOut(only: String?) {
         dataStore.edit { prefs ->
             if (only != null && prefs[TOKEN] != only) return@edit
-            prefs.remove(TOKEN)
-            prefs.remove(USER_ID)
-            prefs.remove(USERNAME)
+            prefs.signOut()
+            prefs[FORGET] = true
         }
     }
 
     private fun stateOf(prefs: Preferences): InstapaperState {
         val token = prefs[TOKEN]
-        return if (token.isNullOrEmpty()) {
-            InstapaperState.SignedOut
-        } else {
-            InstapaperState.SignedIn(InstapaperSession(token, prefs[USER_ID], prefs[USERNAME].orEmpty()))
+        return when {
+            !token.isNullOrEmpty() -> InstapaperState.SignedIn(InstapaperSession(token, prefs[USER_ID], prefs[USERNAME].orEmpty()))
+            prefs[UNREADABLE] == true -> InstapaperState.Unreadable
+            else -> InstapaperState.SignedOut
         }
     }
 
@@ -134,5 +217,12 @@ class InstapaperAccount(
         val USERNAME = stringPreferencesKey("username")
         val USER_ID = longPreferencesKey("user_id")
         val PENDING_STATE = stringPreferencesKey("pending_state")
+
+        /** The Content account's sign-in at the last sync. Here and not with the library, which Android backs up. */
+        val SHARED = stringPreferencesKey("shared")
+        val FORGET = booleanPreferencesKey("forget")
+
+        /** A file that can't be read is tried again this often. */
+        const val RETRY_MS = 30_000L
     }
 }

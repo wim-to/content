@@ -127,16 +127,28 @@ export function missingTags(folders: Folder[], hashes: Map<string, string>, addr
   return [...folders.map((f) => f.id), null].filter((id) => !forTag(addresses, hashes, id));
 }
 
-/** The addresses whose tag is gone (merged into another, or removed while offline): removed from the account once older than ORPHAN_GRACE_MS. */
-export function orphans(hashes: Map<string, string>, addresses: NewsletterAddress[], now: number): NewsletterAddress[] {
+/**
+ * The feeds of addresses whose tag became part of another one: two devices gave a tag the same name.
+ * The feed went along to that tag, and newsletters are still sent to its address, so both stay. A
+ * tag that is removed takes its feed along, so such an address has no feed under a tag.
+ */
+function joined(lib: Library, hashes: Map<string, string>, addresses: NewsletterAddress[]): Set<string> {
   const known = new Set(hashes.values());
-  return addresses.filter((a) => a.tagHash !== null && !known.has(a.tagHash) && now - a.createdAt > ORPHAN_GRACE_MS);
+  const under = new Set(lib.feeds.filter((f) => f.folderId !== null && lib.folders.some((t) => t.id === f.folderId)).map((f) => f.url));
+  return new Set(addresses.filter((a) => a.tagHash !== null && !known.has(a.tagHash) && under.has(a.feedUrl)).map((a) => a.feedUrl));
+}
+
+/** The addresses whose tag is gone (removed while offline; not one that is joined): removed from the account once older than ORPHAN_GRACE_MS. */
+export function orphans(lib: Library, hashes: Map<string, string>, addresses: NewsletterAddress[], now: number): NewsletterAddress[] {
+  const known = new Set(hashes.values());
+  const kept = joined(lib, hashes, addresses);
+  return addresses.filter((a) => a.tagHash !== null && !known.has(a.tagHash) && !kept.has(a.feedUrl) && now - a.createdAt > ORPHAN_GRACE_MS);
 }
 
 /**
  * The library with one newsletter feed per address whose tag is here, under that tag and called
  * `title` (Newsletters, in the app's language, when it is added); the newsletter feeds of any other
- * address are removed, and one that ended up under another tag goes back. `addresses` must be the
+ * address are removed (not those of a tag that became part of another), and one that ended up under another tag goes back. `addresses` must be the
  * account's whole list, just read; `hashes` the library's tags'.
  */
 export function reconcile(lib: Library, hashes: Map<string, string>, addresses: NewsletterAddress[], title: string): Library {
@@ -145,9 +157,10 @@ export function reconcile(lib: Library, hashes: Map<string, string>, addresses: 
     const address = forTag(addresses, hashes, id);
     if (address) tagOf.set(address.feedUrl, id);
   }
+  const kept = joined(lib, hashes, addresses);
   let result = lib;
   for (const feed of lib.feeds) {
-    if (!isNewsletterFeed(feed.url)) continue;
+    if (!isNewsletterFeed(feed.url) || kept.has(feed.url)) continue;
     if (!tagOf.has(feed.url)) {
       // Another address for the same tag now (the account was deleted and made again): the newsletters
       // here may be the only copy left, so they move along.

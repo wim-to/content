@@ -74,7 +74,9 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   the first of your devices that opens it, so every device shows the same text and your
   highlights line up. If you connected Instapaper, it also holds your Instapaper access token and
   user name (with your settings), so your other devices are connected too without signing in to
-  Instapaper again; disconnecting on any device removes it. It never holds the text of articles you
+  Instapaper again; disconnecting on any device removes it. While Instapaper is connected it also keeps, for each of
+  those articles, what was last seen of it at Instapaper (its number, address, title, tags, like, archive, progress and
+  the numbers of its highlights and their notes), so your devices don't undo each other's changes there; disconnecting removes that too. It never holds the text of articles you
   only read in a feed or your Instapaper password. Your settings are kept per app: the web app's
   and the Android app's, each the same on every device of that kind; the Android app's include the
   words you hide feed articles with (Settings › Feed), if you typed any. While the app

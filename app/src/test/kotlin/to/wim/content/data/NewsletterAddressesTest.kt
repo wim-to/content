@@ -93,7 +93,23 @@ class NewsletterAddressesTest {
     fun `an address whose tag is gone is removed after a day, never the one without a tag`() {
         val day = NewsletterAddresses.ORPHAN_GRACE_MS
         val list = listOf(address("aaaaaaaaaaaa", "gone", createdAt = 0), address("bbbbbbbbbbbb", "new", createdAt = 2 * day), address("cccccccccccc", null), address("dddddddddddd", "1"))
-        assertEquals(listOf("aaaaaaaaaaaa"), NewsletterAddresses.orphans(listOf(tech), list, now = 2 * day + 1).map { it.code })
+        assertEquals(listOf("aaaaaaaaaaaa"), NewsletterAddresses.orphans(Library(folders = listOf(tech)), list, now = 2 * day + 1).map { it.code })
+    }
+
+    @Test
+    fun `the address of a tag that became part of another stays, with its feed there`() {
+        // Two devices called a tag Tech: topicsForTags made them one, the feeds of both under it.
+        val (a, b) = address("aaaaaaaaaaaa", "1") to address("bbbbbbbbbbbb", "2")
+        val feeds = listOf(Feed(a.feedUrl, "Newsletters", folderId = "1", renamed = true), Feed(b.feedUrl, "Newsletters", folderId = "2", renamed = true))
+        val both = Library(feeds = feeds, folders = listOf(tech, tech.copy(id = "2"))).topicsForTags()
+        assertEquals(listOf(tech), both.folders)
+        val day = NewsletterAddresses.ORPHAN_GRACE_MS
+        assertTrue(NewsletterAddresses.orphans(both, listOf(a, b), 2 * day).isEmpty())
+        assertEquals(listOf(a.feedUrl to "1", b.feedUrl to "1"), NewsletterAddresses.reconcile(both, listOf(a, b), "Newsletters").feeds.map { it.url to it.folderId })
+        // Removing the tag removes both.
+        val without = both.removeTopic("1")
+        assertTrue(without.feeds.isEmpty())
+        assertEquals(listOf(a.code, b.code), NewsletterAddresses.orphans(without, listOf(a, b), 2 * day).map { it.code })
     }
 
     @Test

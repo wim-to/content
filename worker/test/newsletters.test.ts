@@ -662,6 +662,63 @@ describe("newsletter addresses, from sign-in to feed", () => {
   });
 });
 
+describe("addresses that are removed (#489)", () => {
+  const make = async (env: Env, key: string) => (await (await call(env, "POST", "/account/newsletters", key, { tagHash: TECH })).json()) as { code: string; address: string };
+  const list = async (env: Env, key: string) => ((await (await call(env, "GET", "/account/newsletters", key)).json()) as { addresses: { code: string }[] }).addresses;
+  /** The inbox [code] doesn't answer until the returned function is called. */
+  const broken = (objects: ReturnType<typeof accounts>["objects"], code: string) => {
+    const inbox = objects.get(`newsletter:${code}`)!.account;
+    const { fetch } = inbox;
+    inbox.fetch = async () => {
+      throw new Error("not now");
+    };
+    return () => (inbox.fetch = fetch);
+  };
+
+  it("deletes the account first, and an inbox that couldn't be emptied later", async () => {
+    const { env, objects } = accounts();
+    const key = await signIn(env);
+    const { code } = await make(env, key);
+    const repair = broken(objects, code);
+    expect((await call(env, "DELETE", "/account", key)).status).toBe(204);
+    const { account, storage } = objects.get(key.slice(0, 32))!;
+    expect((await call(env, "GET", "/account/sync", key)).status).toBe(401);
+    expect((await account.fetch(new Request("https://account/holds", { method: "POST", headers: { "X-Account": key.slice(0, 32) } }))).status).toBe(404);
+    repair();
+    await account.alarm();
+    expect(objects.get(`newsletter:${code}`)!.storage.map.size).toBe(0);
+    expect(storage.map.size).toBe(0);
+  });
+
+  it("an address that is renewed while it is removed leaves no inbox behind", async () => {
+    for (let wait = 0; wait < 30; wait++) {
+      const { env, objects } = accounts();
+      const key = await signIn(env);
+      const { code } = await make(env, key);
+      const renewing = call(env, "POST", "/account/newsletters/new", key, { code });
+      for (let i = 0; i < wait; i++) await Promise.resolve();
+      await call(env, "DELETE", `/account/newsletters?code=${code}`, key);
+      await renewing;
+      expect(await list(env, key)).toEqual([]);
+      for (const [name, { storage }] of objects) if (name.startsWith("newsletter:")) expect([wait, storage.map.size]).toEqual([wait, 0]);
+    }
+  });
+
+  it("an address made while its tag's other one is removed is in the list or gone", async () => {
+    for (let wait = 0; wait < 30; wait++) {
+      const { env, objects } = accounts();
+      const key = await signIn(env);
+      const { code } = await make(env, key);
+      const making = make(env, key);
+      for (let i = 0; i < wait; i++) await Promise.resolve();
+      await call(env, "DELETE", `/account/newsletters?code=${code}`, key);
+      await making;
+      const kept = new Set((await list(env, key)).map((a) => a.code));
+      for (const [name, { storage }] of objects) if (name.startsWith("newsletter:") && !kept.has(name.slice(11))) expect([wait, storage.map.size]).toEqual([wait, 0]);
+    }
+  });
+});
+
 describe("a feed that always arrives (2026-12-21)", () => {
   const read = async (env: Env, url: string) => (await handle(new Request(url), env, async () => new Response("unused", { status: 500 }))).text();
   const titles = (xml: string) => [...xml.matchAll(/<title>(Issue[^<]*)<\/title>/g)].map((m) => m[1]);

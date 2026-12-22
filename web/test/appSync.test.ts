@@ -590,4 +590,109 @@ describe("other devices", () => {
     await settle();
     expect((acc.rows.get(KEY1)?.data as { note?: string } | null)?.note).toBe("Long thoughts");
   });
+
+  /** Instapaper with [bookmarks], also for other devices; what it was told. */
+  const instapaperWith = (bookmarks: { id: number; url: string }[]) => {
+    const account = server.fetch;
+    const told: string[] = [];
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+      const path = new URL(input).pathname;
+      if (!path.startsWith("/instapaper/api")) return account(input, init);
+      const at = path.slice("/instapaper/api".length);
+      told.push(`${init.method ?? "GET"} ${at}`);
+      if (at === "/tags") return new Response(JSON.stringify({ tags: [] }));
+      if (at !== "/bookmarks" || (init.method ?? "GET") !== "GET") return new Response("{}", { status: 500 });
+      return new Response(JSON.stringify({ bookmarks: bookmarks.map((b) => ({ title: "T", description: "", time: 1, archived: false, liked: false, tags: [], progress: null, ...b })), deleted_ids: [] }));
+    });
+    return told;
+  };
+
+  it("what was seen at Instapaper is the account's: the next device isn't asked, and disconnecting removes it", async () => {
+    signedIn();
+    storage.stores.kv.set("instapaper", { token: "t", userId: 1, username: "a" });
+    instapaperWith([{ id: 7, url: "https://a.example/7" }]);
+    const one = await openTab();
+    await one.sync();
+    expect(one.get().instapaperImportChoice).toBe(true);
+    one.chooseInstapaperImport(true);
+    await one.sync();
+    await settle();
+    const rows = server.account("a").rows;
+    expect(rows.get("ip:a.example/7")?.data).toMatchObject({ id: "7" });
+    expect(rows.get("item:a.example/7")?.data).toBeTruthy();
+    // Another browser, with the same account: connected through it.
+    Channel.open = [];
+    for (const store of Object.values(storage.stores)) store.clear();
+    signedIn();
+    const two = await openTab();
+    await two.sync();
+    await settle();
+    expect(two.get().instapaper?.token).toBe("t");
+    expect(two.get().instapaperImportChoice).toBe(false);
+    expect(two.get().settings.imports.instapaper).toBeTruthy();
+    expect(two.get().library.items.map((i) => i.url)).toEqual(["https://a.example/7"]);
+    await two.disconnectInstapaper();
+    await two.sync();
+    await settle();
+    expect([...rows.values()].filter((r) => r.key.startsWith("ip:") && r.data)).toEqual([]);
+    expect(rows.get("item:a.example/7")?.data).toBeTruthy();
+    expect(two.get().library.items).toHaveLength(1);
+    expect(storage.stores.kv.has("instapaperForget")).toBe(false);
+    expect([...storage.stores.syncRows.keys()]).toEqual(["item:a.example/7"]);
+  });
+
+  it("waits while another device has the turn with Instapaper", async () => {
+    signedIn();
+    storage.stores.kv.set("instapaper", { token: "t", userId: 1, username: "a" });
+    server.account("a").turn = { key: "a.other", until: Date.now() + 60_000 };
+    const told = instapaperWith([]);
+    const one = await openTab();
+    await one.sync();
+    await settle();
+    expect(told).toEqual([]);
+    expect(one.get().instapaperBusy).toBe(false);
+    expect(one.get().syncStatus.kind).toBe("idle");
+  });
+
+  it("stores what a sync took in and what it was based on in one step", async () => {
+    signedIn();
+    const one = await openTab();
+    await one.sync();
+    await settle();
+    const account = server.account("a");
+    account.itemsVersion++;
+    const data = { url: "https://a.example/1", title: "T", imageUrl: null, feedUrl: null, articleId: null, createdAt: 1, readingList: { state: "toread", addedAt: 1 }, folder: null, service: null, bookmark: null, liked: false, tags: [], note: "", highlights: [], progress: 0, sharedBy: null, unread: false };
+    account.rows.set("item:a.example/1", { key: "item:a.example/1", version: account.itemsVersion, data });
+    // At every moment storage has both or neither.
+    const seen = new Set<string>();
+    const put = storage.stores.items.set.bind(storage.stores.items);
+    storage.stores.items.set = (key, value) => (setTimeout(() => seen.add(`${storage.stores.items.size} ${storage.stores.syncRows.size} ${storage.stores.kv.get("itemsVersion") as number}`)), put(key, value));
+    await one.sync();
+    await settle();
+    expect([...seen][0]).toBe(`1 1 ${account.itemsVersion}`);
+  });
+
+  it("a sign-in to Instapaper that couldn't be stored isn't taken for signing out", async () => {
+    signedIn();
+    instapaperWith([]);
+    const one = await openTab();
+    await one.sync();
+    const account = server.account("a");
+    const data = account.document.data as { settings: Record<string, string> };
+    const other = JSON.stringify({ token: "new", userId: 1, username: "a" });
+    account.document = { version: account.document.version + 1, data: { ...data, settings: { ...data.settings, "services.instapaper.token": other } } };
+    storage.full = true;
+    await one.sync();
+    await settle();
+    expect(storage.stores.kv.get("instapaper")).toBeUndefined();
+    expect((storage.stores.kv.get("syncBase") as { version: number }).version).toBeLessThan(account.document.version);
+    // The page closes; storage has room again.
+    storage.full = false;
+    Channel.open = [];
+    const two = await openTab();
+    await two.sync();
+    await settle();
+    expect(two.get().instapaper?.token).toBe("new");
+    expect(JSON.stringify((account.document.data as { settings: object }).settings)).toContain("new");
+  });
 });

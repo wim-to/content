@@ -37,9 +37,12 @@ export class FakeStorage {
   private transaction() {
     const tx = { error: null as Error | null, oncomplete: null as (() => void) | null, onerror: null as (() => void) | null, onabort: null as (() => void) | null, objectStore: (name: string) => store(name) };
     const pending: (() => void)[] = [];
+    let asked = 0;
     const answer = (read: () => unknown) => {
       const request = { result: undefined as unknown, error: null as Error | null, onsuccess: null as (() => void) | null, onerror: null as (() => void) | null };
+      asked++;
       setTimeout(() => {
+        asked--;
         if (this.unreadable) {
           request.error = new Error("unreadable");
           return request.onerror?.();
@@ -56,14 +59,17 @@ export class FakeStorage {
       delete: (key: string) => pending.push(() => this.stores[name].delete(key)),
       clear: () => pending.push(() => this.stores[name].clear()),
     });
-    setTimeout(() => {
+    // Done once every answer has come, with what was written after it.
+    const finish = () => {
+      if (asked > 0) return void setTimeout(finish);
       if (this.full && pending.length > 0) {
         tx.error = new Error("full");
         return tx.onabort?.();
       }
       pending.forEach((run) => run());
       tx.oncomplete?.();
-    });
+    };
+    setTimeout(finish);
     return tx;
   }
 }
@@ -73,6 +79,8 @@ interface Account {
   itemsVersion: number;
   rows: Map<string, { key: string; version: number; data: unknown }>;
   inbox: unknown[];
+  /** Who syncs with Instapaper now. */
+  turn: { key: string; until: number } | null;
 }
 
 export class FakeServer {
@@ -86,7 +94,7 @@ export class FakeServer {
   before: (method: string, path: string) => void | Promise<void> = () => undefined;
 
   account(id: string): Account {
-    if (!this.accounts.has(id)) this.accounts.set(id, { document: { version: 0, data: null }, itemsVersion: 0, rows: new Map(), inbox: [] });
+    if (!this.accounts.has(id)) this.accounts.set(id, { document: { version: 0, data: null }, itemsVersion: 0, rows: new Map(), inbox: [], turn: null });
     return this.accounts.get(id)!;
   }
 
@@ -121,17 +129,21 @@ export class FakeServer {
         return json(200, { version: account.itemsVersion, rows: [...account.rows.values()].filter((r) => r.version > Number(url.searchParams.get("since"))), more: false });
       case "POST /account/items": {
         const saved = [];
-        const conflicts = [];
-        for (const row of body.rows) {
-          const now = account.rows.get(row.key);
-          if ((now?.version ?? 0) !== row.baseVersion) conflicts.push(now);
-          else {
+        const stale = (row: { key: string; baseVersion: number }) => (account.rows.get(row.key)?.version ?? 0) !== row.baseVersion;
+        const conflicts = body.rows.filter(stale).map((row: { key: string }) => account.rows.get(row.key) ?? { key: row.key, version: 0, data: null });
+        if (!(body.together && conflicts.length > 0)) {
+          for (const row of body.rows.filter((r: { key: string; baseVersion: number }) => !stale(r))) {
             account.rows.set(row.key, { key: row.key, version: account.itemsVersion + 1, data: row.data });
             saved.push({ key: row.key, version: account.itemsVersion + 1 });
           }
         }
         if (saved.length > 0) account.itemsVersion++;
         return json(200, { version: account.itemsVersion, saved, conflicts });
+      }
+      case "POST /account/turn": {
+        const taken = account.turn && account.turn.key !== key && account.turn.until > Date.now();
+        if (!taken) account.turn = body?.release ? null : { key, until: Date.now() + 90_000 };
+        return json(200, { granted: !taken, wait: taken ? account.turn!.until - Date.now() : 0, items: account.itemsVersion });
       }
       case "GET /account/inbox":
         return json(200, { messages: account.inbox });

@@ -58,7 +58,8 @@ small storage: the device keys, one sync document and the item rows (`docs/sync.
 | `GET /account/items?since=n` | The item rows changed after items version n: `{"version": m, "rows": [{"key", "version", "data"}], "more": bool}`, at most 500 rows per page; ask again with `since=m` while `more` |
 | `GET /account/texts?key=…` | The stored text of a saved item (`{"html"}`), or `404` when none is stored |
 | `POST /account/texts` | `{"key", "html"}` (HTML up to 1 MB): stored when the item has no text yet (`201`); one already stored wins and comes back (`200`). With `"replace": true` (a device that loaded the article with a site's sign-in, #467, #468) it replaces the stored text when it has clearly more text (`isFuller`: a fifth more and 200 characters) (`201`) |
-| `POST /account/items` | `{"rows": [{"key", "baseVersion", "data"}]}` (at most 500): each row is saved when its stored version is still `baseVersion` (0 for new), all with one new items version; the others come back in `conflicts` with what is stored now: `{"version", "saved": [{"key", "version"}], "conflicts": [...], "refused": [key, ...]}`; `refused` names rows that are too large (key over 2,048 characters, data over 64 KB), which are not saved |
+| `POST /account/items` | `{"rows": [{"key", "baseVersion", "data"}]}` (at most 500): each row is saved when its stored version is still `baseVersion` (0 for new), all with one new items version; the others come back in `conflicts` with what is stored now: `{"version", "saved": [{"key", "version"}], "conflicts": [...], "refused": [key, ...]}`; `refused` names rows that are too large (key over 2,048 characters, data over 64 KB), which are not saved. With `"together": true` all rows are saved or, when one conflicts, none; with `"quiet": true` the other devices aren't told at once (rows about Instapaper only) |
+| `POST /account/turn` | This device's turn to sync with Instapaper, for 90 seconds (`docs/sync.md`): `{"granted", "wait", "items"}`, `wait` the milliseconds another device can still have it, `items` the items version; `{"release": true}` gives it back |
 | `GET /account/live?key=…` | A WebSocket that sends `{"version": n, "items": m}` whenever a device saves (and once right after connecting), with `"inbox": true` when something was shared with the account. Closed with code 4401 when the device is signed out |
 | `POST /account/share/check` | `{"email"}`: `{"exists"}`, whether that address has a Content account (#167) |
 | `POST /account/share` | `{"to", "from": {"email", "name"}, "items": [...], "message"?}`: into that account's inbox (your own too: every device of it is notified); one article at a time since #251 (no more tags); the apps send no `message` since #246; `429` when that inbox is full (4 MB; from one sender 50 articles or 1 MB), `404` without an account there, `403` when `from` isn't this account's address |
@@ -146,7 +147,8 @@ End-to-end encryption (a passphrase on every device) was considered and not chos
   address). A device that drops off the list of 50 loses its address too.
 - **An address whose account was deleted has no account**: sharing with it answers 404 until it
   signs in again, and a link to add it to an account that was deleted since no longer works.
-- **Delete synced data** (Settings › Account) deletes the document, the item rows and every device key. Every
+- **Delete synced data** (Settings › Account) deletes the document, the item rows and every device key in
+  one step, and then empties its newsletter inboxes; one that can't be emptied then is tried again every ten minutes. Every
   device is signed out of sync; the library stays on each device. Signing in again starts a new
   document from that device's library.
 

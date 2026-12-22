@@ -41,7 +41,7 @@ class AccountSyncTest {
         runBlocking {
             val account = FakeAccount()
             val next =
-                SyncRound.run(account, null) { _, remote ->
+                SyncRound.run(account, null) { _, remote, _ ->
                     assertNull(remote)
                     doc("f a")
                 }
@@ -54,7 +54,7 @@ class AccountSyncTest {
         runBlocking {
             val text = SyncDocument.encode(doc("f a"))
             val account = FakeAccount(4, text)
-            val next = SyncRound.run(account, SyncBase(4, text)) { base, remote -> remote ?: base!! }
+            val next = SyncRound.run(account, SyncBase(4, text)) { base, remote, _ -> remote ?: base!! }
             assertEquals(SyncBase(4, text), next)
             assertEquals(0, account.writes)
         }
@@ -73,7 +73,7 @@ class AccountSyncTest {
             }
             var merges = 0
             val next =
-                SyncRound.run(account, null) { base, remote ->
+                SyncRound.run(account, null) { base, remote, _ ->
                     merges++
                     library = if (remote == null) library else SyncMerge.merge(base, library, remote)
                     library
@@ -86,7 +86,7 @@ class AccountSyncTest {
     @Test
     fun `a document from a newer version is left alone`() {
         val account = FakeAccount(1, """{"format":"rss-reader-sync","version":99}""")
-        val e = assertThrows(SyncException::class.java) { runBlocking { SyncRound.run(account, null) { _, _ -> doc() } } }
+        val e = assertThrows(SyncException::class.java) { runBlocking { SyncRound.run(account, null) { _, _, _ -> doc() } } }
         assertEquals(SyncProblem.UnreadableFile, e.problem)
     }
 
@@ -130,7 +130,12 @@ class AccountSyncTest {
             val account = FakeAccount(3, SyncDocument.encode(doc("f a")))
             account.beforeWrite = { throw SyncException(SyncProblem.Offline) }
             var kept: SyncBase? = null
-            runCatching { SyncRound.run(account, null, keep = { kept = it }) { _, remote -> SyncMerge.merge(null, doc("f b"), remote!!) } }
+            runCatching {
+                SyncRound.run(account, null) { _, remote, reached ->
+                    kept = reached
+                    SyncMerge.merge(null, doc("f b"), remote!!)
+                }
+            }
             assertEquals(3L, kept?.version)
             assertEquals(setOf("f a"), urls(kept?.text))
         }

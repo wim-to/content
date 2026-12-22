@@ -426,7 +426,8 @@ class ServiceSyncTest {
         service.failAfter = 3
         assertEquals(ServiceProblem.RateLimited, sync())
         assertEquals(2, library.items.size)
-        assertEquals(1, state.rows.size)
+        // The other one was asked for, and whether it got there isn't known.
+        assertEquals(1, state.rows.values.count { it.remoteId.isNotEmpty() })
         service.failAfter = Int.MAX_VALUE
         assertNull(sync())
         assertEquals(2, state.rows.size)
@@ -726,16 +727,24 @@ class ServiceSyncTest {
             val service = FakeService()
             var lib = Library().addToReadingList("https://a.example/1", "One", 1).first.addToReadingList("https://a.example/2", "Two", 1).first
             var kept = ServiceState("0")
-            // The first article went; then the app closed.
-            val cut =
-                runCatching {
-                    ServiceSync.run(service, kept, keep = {
-                        kept = it
-                        if (it.rows.isNotEmpty()) error("closed")
-                    }) { change -> change(lib).also { lib = it } }
+            // The first article went; then the app closed, before that was written down.
+            val closing =
+                object : ReadingListService by service {
+                    override suspend fun add(
+                        url: String,
+                        title: String,
+                        tags: List<String>,
+                        archived: Boolean,
+                        folder: String?,
+                        note: String,
+                        content: String?,
+                    ): RemoteEntry {
+                        if (service.entries.isNotEmpty()) error("closed")
+                        return service.add(url, title, tags, archived, folder, note, content)
+                    }
                 }
-            assertTrue(cut.isFailure)
-            assertEquals(1, kept.rows.size)
+            assertTrue(runCatching { ServiceSync.run(closing, kept, keep = { kept = it }) { change -> change(lib).also { lib = it } } }.isFailure)
+            assertEquals(1, service.entries.size)
             val next = ServiceSync.run(service, kept) { change -> change(lib).also { lib = it } }
             assertNull(next.problem)
             assertEquals(2, service.entries.size)

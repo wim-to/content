@@ -25,6 +25,12 @@ export class SyncError extends Error {
 export type ReadAnswer = { kind: "unchanged"; version: number } | { kind: "document"; version: number; text: string | null };
 export type WriteAnswer = { kind: "saved"; version: number } | { kind: "conflict"; version: number; text: string | null };
 
+export interface Turn {
+  granted: boolean;
+  wait: number;
+  items: number;
+}
+
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 /** A connection that hangs would otherwise hold every later sync back. Long enough for a big library on a slow line. */
 const TIMEOUT_MS = 120_000;
@@ -69,8 +75,8 @@ export class AccountClient {
   }
 
   /** Saves item rows; those another device changed first come back as conflicts. */
-  async writeItems(rows: ItemChange[]): Promise<ItemsWritten> {
-    const response = await this.call("/account/items", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rows }) });
+  async writeItems(rows: ItemChange[], how: { together?: boolean; quiet?: boolean } = {}): Promise<ItemsWritten> {
+    const response = await this.call("/account/items", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rows, ...how }) });
     const body = (await response.json().catch(() => null)) as { version?: unknown; saved?: unknown; conflicts?: unknown; refused?: unknown } | null;
     if (!body || typeof body.version !== "number") throw new SyncError("server");
     const saved: Record<string, number> = {};
@@ -79,6 +85,18 @@ export class AccountClient {
     }
     const refused = Array.isArray(body.refused) ? body.refused.filter((key): key is string => typeof key === "string") : [];
     return { version: body.version, saved, conflicts: rowsOf(body.conflicts), refused };
+  }
+
+  /**
+   * Asks for the turn to sync with Instapaper: one device at a time does. It lasts a minute and a
+   * half, and longer when asked again; `release` gives it back. `wait` is how long another device
+   * has it at most, `items` the items version.
+   */
+  async turn(release = false): Promise<Turn> {
+    const response = await this.call("/account/turn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(release ? { release } : {}) });
+    const body = (await response.json().catch(() => null)) as { granted?: unknown; wait?: unknown; items?: unknown } | null;
+    if (typeof body?.granted !== "boolean" || typeof body.items !== "number") throw new SyncError("server");
+    return { granted: body.granted, wait: typeof body.wait === "number" ? body.wait : 0, items: body.items };
   }
 
   /** The name on email's Gravatar profile (#234), which the feed loader looks up; "" when there is none. */

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { applyHighlights, linksInStep, notCopied, pendingCopy, RETRY_MS, syncHighlights, type HighlightLink, type HighlightService, type RemoteHighlight } from "../src/lib/highlightCopy";
+import { copyHighlights, linksInStep, notCopied, pendingCopy, RETRY_MS, syncHighlights, type HighlightLink, type HighlightService, type RemoteHighlight } from "../src/lib/highlightCopy";
 import { InstapaperError } from "../src/lib/instapaper";
 import { InstapaperSync } from "../src/lib/instapaperSync";
-import type { Highlight } from "../src/lib/items";
-import { ServiceSyncError } from "../src/lib/serviceSync";
+import { addToReadingList, changeItem, type Highlight } from "../src/lib/items";
+import { emptyLibrary } from "../src/lib/library";
+import { OwnNotes, ServiceSyncError } from "../src/lib/serviceSync";
 
 /** Highlights at a service in memory, with a limit on how many it makes. */
 class Fake implements HighlightService {
@@ -158,11 +159,29 @@ describe("syncing highlights with a service (#164)", () => {
     expect(pendingCopy([h("a", "One")], synced.links, 0)).toBe(true);
   });
 
-  it("lands what a sync changed on the highlights as they are now", () => {
-    const before = [h("a", "One"), h("b", "Two", "old")];
-    const after = [h("b", "Two", "theirs"), h("instapaper-r9", "New")];
-    expect(applyHighlights([...before, h("c", "Three")], before, after)).toEqual([h("b", "Two", "theirs"), h("c", "Three"), h("instapaper-r9", "New")]);
-    expect(applyHighlights([h("a", "One"), h("b", "Two", "mine")], before, after).find((x) => x.id === "b")?.note).toBe("mine");
+  it("lands what a sync changed on the highlights as they are now", async () => {
+    const service = new Fake();
+    service.have.set("r1", { remoteId: "r1", text: "One", note: "" });
+    service.have.set("r2", { remoteId: "r2", text: "Two", note: "old" });
+    const links = { a: { remoteId: "r1", note: "", refusedAt: null }, b: { remoteId: "r2", note: "old", refusedAt: null } };
+    let lib = addToReadingList(emptyLibrary(), "https://a.example/1", "T", 1)[0];
+    const [{ key }] = lib.items;
+    const set = (highlights: Highlight[]) => (lib = changeItem(lib, key, (i) => ({ ...i, highlights })));
+    set([h("a", "One"), h("b", "Two", "old")]);
+    // Deleted and added there; here one is added and a note changed while Instapaper answers.
+    service.have.delete("r1");
+    service.have.set("r9", { remoteId: "r9", text: "New", note: "" });
+    const answer = service.highlights.bind(service);
+    service.highlights = async () => {
+      const all = await answer();
+      set([h("a", "One"), h("b", "Two", "mine"), h("c", "Three")]);
+      return all;
+    };
+    const row = { remoteId: "1", url: "https://a.example/1", title: "T", description: "", imageUrl: null, addedAt: 1, archived: false, liked: false, tags: [], folder: null, progress: 0, linked: true };
+    const keeper = new OwnNotes({ cursor: "c", rows: { [key]: row }, links: { [key]: links } }, (change) => (lib = change(lib)));
+    expect(await copyHighlights(service, "instapaper", keeper, 0, new Set([key]))).toBeNull();
+    expect(lib.items[0].highlights.map((x) => [x.quote, x.note])).toEqual([["Two", "mine"], ["Three", ""], ["New", ""]]);
+    expect([...service.have.values()].map((r) => [r.text, r.note]).sort()).toEqual([["New", ""], ["Three", ""], ["Two", "mine"]]);
   });
 
   it("names Instapaper's refusal the limit", async () => {
