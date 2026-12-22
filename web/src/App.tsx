@@ -174,6 +174,8 @@ export default function App() {
   // Keyboard: j/k next and previous, m read/unread, o open on the website, r refresh.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // The Escape that just closed a dialog (Aa) isn't one for the article under it.
+      if (e.defaultPrevented) return;
       if (dialog || manageFeeds || manageTopics || state.sheet || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest("input, textarea, select")) return;
       // Nothing behind an open dialog or menu (Aa, Remove, a feed's or folder's dialog).
       if (document.querySelector('[role="dialog"], [role="menu"]')) return;

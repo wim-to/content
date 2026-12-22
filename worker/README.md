@@ -30,6 +30,11 @@ Once, in the Cloudflare dashboard (free plan):
 
 Every push to `main` then deploys the new version.
 
+Check it on GitHub: the newest commit of `main` has the checks **Workers Builds: content-worker** and
+**Workers Builds: content-web**. When they are missing (this happened after the repository moved to
+another owner), connect the repository again for both: Cloudflare dashboard › the Worker › Settings ›
+Builds. Then run a build on `main`.
+
 ## Developing
 
 ```sh

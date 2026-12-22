@@ -86,7 +86,7 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
         >
           <PageHost.Provider value={host}>
             <div className={cn("flex min-h-0 flex-1 flex-col", top && "hidden")}>
-              <div className="flex items-start gap-2 px-6 pt-5 pb-3">
+              <div className="flex items-start gap-2 px-4 sm:px-6 pt-5 pb-3">
                 <div className="min-w-0 flex-1">
                   <D.Title className="text-xl font-bold tracking-tight">{title}</D.Title>
                   {description ? <D.Description className="mt-1 text-sm text-muted-foreground">{description}</D.Description> : <D.Description className="sr-only">{title}</D.Description>}
@@ -97,11 +97,11 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
                 </D.Close>
               </div>
               {/* pt-1: the first field's focus ring isn't cut off by the scrolling body. */}
-              <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-4">{children}</div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6 pt-1 pb-4">{children}</div>
               {/* shadcn/ui's dialog footer: everything at the right, Cancel (outline) before the main
                   button; Done (changes are kept at once) is the main button. */}
               {footer || cancel || done ? (
-                <div className="flex flex-wrap items-center justify-end gap-2 px-6 pt-2 pb-5">
+                <div className="flex flex-wrap items-center justify-end gap-2 px-4 sm:px-6 pt-2 pb-5">
                   {cancel ? (
                     <D.Close asChild>
                       <Button variant="outline">{cancel}</Button>
@@ -158,8 +158,8 @@ function DialogPage({ host, open, onOpenChange, title, description, children, fo
         </div>
         {headerAction ? <div className="-mr-2 shrink-0">{headerAction}</div> : null}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-4">{children}</div>
-      {footer ? <div className="flex flex-wrap items-center justify-end gap-2 px-6 pt-2 pb-5">{footer}</div> : null}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6 pt-1 pb-4">{children}</div>
+      {footer ? <div className="flex flex-wrap items-center justify-end gap-2 px-4 sm:px-6 pt-2 pb-5">{footer}</div> : null}
     </div>,
     host.slot,
   );

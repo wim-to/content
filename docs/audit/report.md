@@ -1,3 +1,37 @@
+# Audit of 2026-12-21 and 22
+
+Areas: security, bugs, missing functions (server, sync, apps), sync and account safety, and the look and use of the web
+app. Every fix is on `main`; details and reasons are in `docs/decisions.md`.
+
+| Round | What was fixed | Pull request |
+| --- | --- | --- |
+| 1 | Sync no longer takes a failed read, a full disk or a cut-off save for a change; nothing of one account can reach another; a sign-in link never joins accounts unasked | #483 |
+| 2 | Newsletters past the first page, limits on sharing (C-3), shares arriving at once, Sign out other devices | #484 |
+| 3 | Android: reading place kept when turning or folding, hidden words and Mark all as read, sites that hang, charsets and addresses, sign-in browser | #485 |
+| 4 | Web: covered pictures and titles, cut-off controls, Escape, contrast (CV-4) | #486 |
+| - | The web app and the feed loader had not been deployed since 5 December: Cloudflare followed the old repository. Reconnected | none (Cloudflare setting) |
+
+## Still open
+
+| What | Severity | Why |
+| --- | --- | --- |
+| C-7: the Android app can load a feed on your home network | Low | Your call: blocking it also stops such feeds |
+| C-6: dompurify has two advisories that don't apply to how it is used | Low | Comes with a dependency update |
+| Devices that were signed out by Sign out other devices still receive newsletters by their address | Low | The address belongs to the account's tags, not to a device |
+| A page closed while it asks whether to change accounts asks again | Low | Nothing is lost or mixed |
+| C-4, C-5, C-8, C-9, C-10, X1, CV-3 | Low | As in the earlier audit below |
+
+## How it was checked
+
+Web 459 tests and feed loader 155 tests (410 and 138 at the first audit), Android tests and lint, all passing. The web app
+in a browser at 320, 360, 820, 1280 and 1440 px, light and dark, in English, Dutch, German and French, with made-up feeds: list, article,
+menus, search, Saved, every settings page. Not checked: the Android app on a device or emulator, and screens that need
+a real account.
+
+---
+
+# Audit of 2026-12-04
+
 Full audit of Content, 2026-12-04. Areas: functional bugs, visual bugs, architecture, account and data security.
 
 # Counts

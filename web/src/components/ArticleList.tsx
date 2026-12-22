@@ -943,7 +943,7 @@ function NoteCardButton({ note, feed, open, onOpen, label }: { note: NoteContent
       <div className="flex flex-col gap-2 px-4 py-3">
         {label ? <span className="text-xs font-medium text-muted-foreground">{label}</span> : null}
         {/* An unread newsletter: bold, with a dot, as unread articles in Feeds and the Inbox. */}
-        <h3 className={cn("line-clamp-3 font-serif leading-snug break-words", note.unread ? "font-bold" : "font-medium")}>
+        <h3 className={cn("line-clamp-3 font-serif leading-snug break-words", note.unread ? "font-bold" : "font-medium", !image && "[@media(hover:none)]:pr-9")}>
           {note.unread ? <span role="img" className="mr-2 mb-0.5 inline-block size-2 rounded-full bg-unread align-middle" aria-label={t("unread")} /> : null}
           {note.title}
         </h3>
@@ -1093,7 +1093,8 @@ function RowButton({
       {view === "large" && image ? <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" className="aspect-video w-full bg-muted object-cover" onError={hide} /> : null}
       <div className={cn("min-w-0 flex-1", view === "large" && "px-3 pb-3", view === "large" && !image && "pt-3")}>
         {feed || label || source || saved ? (
-          <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          // On a touch screen the row's buttons always show: the name and a label stop before them.
+          <div className={cn("mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground", !image && "[@media(hover:none)]:pr-24")}>
             {source ? (
               <span className="flex min-w-0 items-center gap-1.5">{source}</span>
             ) : feed && onFeedClick ? (
@@ -1148,7 +1149,7 @@ function RowButton({
         {text && view !== "small" ? <p className={cn("mt-1 text-sm text-muted-foreground", view === "large" ? "line-clamp-3" : "line-clamp-2")}>{text}</p> : null}
       </div>
       {view === "medium" && image ? (
-        <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-18 shrink-0 rounded-lg bg-muted object-cover" onError={hide} />
+        <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-18 shrink-0 rounded-lg bg-muted object-cover [@media(hover:none)]:mt-10" onError={hide} />
       ) : null}
     </button>
   );
