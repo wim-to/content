@@ -38,6 +38,9 @@ class SharedNotesTest {
         val saves = mutableListOf<Save>()
         var turn: String? = null
 
+        /** A row the server finds too large. */
+        var refuses = ""
+
         /** Runs before a save is looked at. */
         var before: () -> Unit = {}
 
@@ -63,9 +66,10 @@ class SharedNotesTest {
                     val conflicts = rows.filter { (all[it.key]?.version ?: 0L) != it.baseVersion }.map { all[it.key] ?: ItemRow(it.key, 0, null) }
                     if (conflicts.isNotEmpty()) return ItemsWritten(version, emptyMap(), conflicts, emptySet())
                     version++
-                    for (c in rows) all[c.key] = ItemRow(c.key, version, c.data)
-                    saves += Save(rows.map { it.key }, quiet)
-                    return ItemsWritten(version, rows.associate { it.key to version }, emptyList(), emptySet())
+                    val (refused, taken) = rows.partition { it.key == refuses }
+                    for (c in taken) all[c.key] = ItemRow(c.key, version, c.data)
+                    saves += Save(taken.map { it.key }, quiet)
+                    return ItemsWritten(version, taken.associate { it.key to version }, emptyList(), refused.map { it.key }.toSet())
                 }
 
                 override suspend fun turn(release: Boolean): Turn {
@@ -332,6 +336,83 @@ class SharedNotesTest {
             }
             assertEquals(SharedNotes.NOTES, account.saves.last().keys.last())
             assertEquals(700, a.library.items.size)
+        }
+
+    @Test
+    fun `every save is within what the server takes, wherever an article falls in it`() =
+        runBlocking {
+            val account = Account()
+            val a = Device(account, "a")
+            a.notes.open()
+            // Two are in the account already: only their records go, so an article falls on the last place of
+            // the first save and a record on that of the second.
+            a.notes.take { library, _ -> add(add(library, 1), 400) }
+            account.saves.clear()
+            a.notes.take { library, notes ->
+                for (n in 1..900) notes.rows["a.example/$n"] = entry(n.toString())
+                (1..900).filter { it != 1 && it != 400 }.fold(library, ::add)
+            }
+            assertTrue(account.saves.size > 2)
+            for ((keys) in account.saves) {
+                assertTrue(keys.size <= 500)
+                for (k in keys.filter { it.startsWith(SyncRows.ITEM) }) assertTrue(SharedNotes.NOTES + k.removePrefix(SyncRows.ITEM) in keys)
+            }
+        }
+
+    @Test
+    fun `an article too large for the account that is added at Instapaper isn't in step for the other devices`() =
+        runBlocking {
+            val account = Account()
+            val a = Device(account, "a")
+            a.library = change(add(a.library, 1)) { it.copy(note = "x".repeat(600_000)) }
+            a.notes.open()
+            a.notes.take { library, _ -> library }
+            // Added there, and written down.
+            a.notes.note { it.rows[key] = entry("1") }
+            a.notes.close()
+            assertFalse(item in account.rows)
+            assertEquals("1", account.rows[record]?.data?.get("id"))
+            assertEquals(false, account.rows[record]?.data?.get("linked"))
+        }
+
+    @Test
+    fun `an article the server finds too large isn't in step for the other devices either`() =
+        runBlocking {
+            val account = Account()
+            account.refuses = item
+            val a = Device(account, "a")
+            a.notes.open()
+            a.notes.take { library, notes -> add(library, 1).also { notes.rows[key] = entry("1") } }
+            a.notes.close()
+            assertEquals(1, a.library.items.size)
+            assertEquals(false, account.rows[record]?.data?.get("linked"))
+        }
+
+    @Test
+    fun `it stops after a pause longer than its turn, as another device may have gone on`() {
+        val account = Account()
+        val a = Device(account, "a")
+        runBlocking { a.notes.open() }
+        a.now += 10 * 60_000
+        val e = assertThrows(ServiceException::class.java) { runBlocking { a.notes.tick() } }
+        assertEquals(ServiceProblem.Stopped, e.problem)
+        a.notes.note { it.rows[key] = entry("1") }
+        runBlocking { a.notes.close() }
+        assertTrue(account.saves.isEmpty())
+    }
+
+    @Test
+    fun `it knows from this device what is at Instapaper of an article whose link is too long for the account`() =
+        runBlocking {
+            val account = Account()
+            val long = "a.example/" + "x".repeat(3000)
+            val a = Device(account, "a")
+            a.notes.open()
+            a.notes.take { library, notes -> library.also { notes.rows[long] = entry("7") } }
+            a.notes.close()
+            val again = Device(account, "a", ServiceState("c", mapOf(long to entry("7"), key to entry("1"))))
+            again.notes.open()
+            assertEquals(setOf(long), again.notes.notes.rows.keys.toSet())
         }
 
     @Test

@@ -2,6 +2,16 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-22: A device that slept through its turn starts over, and Instapaper waits for the account
+
+Found in a check of the shared record of Instapaper (below), fixed in both apps:
+- **Paused for longer than the turn (90 seconds), a sync stops**, also when no other device has the turn
+  now, and starts again 20 seconds later. Asking for the turn again wasn't enough: another device could have
+  had it and given it back meanwhile.
+- **An article only one device has** never counts as in step for the others, also right after it was sent.
+- **Signed out by the account, Instapaper waits** and its page says so; the web app now does as Android
+  does. Rejected: going on with this browser's own record, as that brings back two records of Instapaper.
+
 ## 2026-12-22: What was seen at Instapaper is in the account, and one device at a time syncs with it
 
 The lasting fix for the sync problems that kept turning up (#489). Both apps and the feed loader:

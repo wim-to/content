@@ -28,7 +28,7 @@ sync that finds nothing new costs one small request (`304 Not Modified`).
 **Instapaper goes after the account.** A change is synced with the account first and only then sent to
 Instapaper, and only when the account was synced: two seconds after a change made here, five after
 one that came from another device, so the device that made it sends it. Offline, or with the account
-refusing, Instapaper waits for the next sync that works, and its settings page says so
+refusing (also when it signed this device out), Instapaper waits for the next sync that works, and its settings page says so
 (`ServiceManager.sync`, `accountReady`; `sync` in `web/src/lib/app.ts`). One device at a time syncs
 with Instapaper, see "What was seen at Instapaper" below.
 
@@ -195,10 +195,16 @@ one row per article, shared by every device (`services/SharedNotes.kt`,
 
 - **One at a time.** A device first asks for the turn (`POST /account/turn`); it lasts 90 seconds, is
   asked for again while the sync runs, and is given back at the end. Another device waits and
-  goes on after it. A device that lost its turn stops at once and writes nothing more.
+  goes on after it. A device that lost its turn stops at once and writes nothing more; so does one
+  that was paused for longer than a turn (the computer slept, Android froze the app). It goes on
+  about 20 seconds later, after reading what the others did.
 - **The account first.** What comes in from Instapaper is saved in the account before it is in the
   device's own library, an article and its row in one save (`"together": true`: all or none). So no
   device ever has one without the other.
+- **An article only one device has** (too large for the account) is saved there as `linked: false`,
+  also right after that device added it at Instapaper: else the others would take it for removed
+  from Saved, and remove it at Instapaper. One whose link is too long for a row is remembered on the
+  device itself.
 - **The `ip:` row goes last**, so a sync that was cut off reads the same changes again.
 - **The first time**, the device that gets the turn puts its own notes in the account. Notes about
   another Instapaper user aren't used.

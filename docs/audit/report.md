@@ -12,7 +12,8 @@ app. Every fix is on `main`; details and reasons are in `docs/decisions.md`.
 | - | The web app and the feed loader had not been deployed since 5 December: Cloudflare followed the old repository. Reconnected | none (Cloudflare setting) |
 | 5 | A separate second look at sync and accounts: a damaged library on Android no longer empties the account, shared articles leave the inbox only once saved in the account, the Newsletter feeds page and an account change wait for each other | #487 |
 | 6 | A third separate look, by reviewers who had not seen the first two: three serious problems and nine smaller ones, below | #488 |
-| 7 | A fourth and last separate look, also with made-up devices doing random things: two serious problems and about fifteen smaller ones, below | this one |
+| 7 | A fourth and last separate look, also with made-up devices doing random things: two serious problems and about fifteen smaller ones, below | #490 |
+| 8 | A look at the rebuilt sync only (#491), the day it was released: three serious problems and three smaller ones, all from the rebuild, below | this one |
 
 Serious problems in sync and accounts per look: 4 in the first (round 1), 1 in the second (round 5), 3 in the third
 (round 6), 2 in the fourth (round 7). All are fixed. The fourth look found no way for one account's data to reach another and
@@ -24,6 +25,19 @@ Instapaper, while one change travels both through the account and through Instap
 **Solved on 22 December** (#489): what was seen at Instapaper is in the account, shared by all devices, with
 each removal written down before it is sent; one device at a time syncs with Instapaper; and each device
 stores its library and the last synced copy in one step. The made-up devices that failed before now pass.
+
+Round 8 (all six came with #491; nothing older was found):
+
+| What | Severity |
+| --- | --- |
+| With roughly 500 or more articles to write down at once, a save could hold 501 rows; the server takes 500, so the sync with Instapaper failed the same way each time | High |
+| An article too large for the account, added at Instapaper from one device, counted as removed on the others: they would remove it at Instapaper, and it then left Saved | High, rare |
+| A device that slept halfway a sync went on with its old list, also when another device had synced since: it could remove an article saved again meanwhile | High, rare |
+| Web: when the account had signed the browser out, Instapaper stopped without a word. The page now says it waits, as on Android | Medium |
+| An article with a link too long for the account was sent to Instapaper again at every sync | Low |
+| Web: a sync that broke off unexpectedly kept the other devices waiting for up to 90 seconds | Low |
+
+Made-up devices with older versions next to new ones (three devices, dropped connections) found no problem.
 
 Round 7:
 

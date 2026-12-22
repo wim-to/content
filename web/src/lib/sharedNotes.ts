@@ -11,7 +11,7 @@ import type { Turn } from "./account";
 import { rebase } from "./libraryStore";
 import type { Library } from "./library";
 import { isLinked, notesOf, ServiceSyncError, STEP_MS, type HighlightLink, type Keeper, type RemoteEntry, type ServiceNotes, type ServiceSyncState } from "./serviceSync";
-import { batches, ITEM, itemData, readable, readChanges, sameRow, takeIn, tooLarge, type ItemChange, type ItemRow, type ItemsTarget, type ItemSyncState, type RowData } from "./syncRows";
+import { batches, ITEM, itemData, MAX_KEY_LENGTH, readable, readChanges, sameRow, takeIn, tooLarge, type ItemChange, type ItemRow, type ItemsTarget, type ItemSyncState, type RowData } from "./syncRows";
 import { KEEP_READ_MS } from "./sync";
 
 /** Before an item's key: what was last seen of it at Instapaper. Without a key: the cursor. */
@@ -20,7 +20,9 @@ export const NOTES = "ip:";
 const HOUR_MS = 60 * 60 * 1000;
 const MAX_ATTEMPTS = 6;
 /** Asked again after at most this long while another device has the turn: it may be done long before. */
-const MAX_WAIT_MS = 20_000;
+export const MAX_WAIT_MS = 20_000;
+/** How long a turn lasts at the account (TURN_MS in worker/src/account.ts). */
+const TURN_MS = 90_000;
 
 export interface NotesTarget extends ItemsTarget {
   turn(release?: boolean): Promise<Turn>;
@@ -155,7 +157,10 @@ export class SharedNotes implements Keeper {
     if (!turn.granted) return Math.min(MAX_WAIT_MS, Math.max(1_000, turn.wait));
     await this.o.items(async (state) => {
       if (turn.items !== state.version) state.version = await readChanges(this.o.target, state, this.clock(), this.o.update, this.o.keep);
-      this.notes = notesIn(state.rows, this.o.user) ?? notesOf(this.o.own);
+      const own = notesOf(this.o.own);
+      this.notes = notesIn(state.rows, this.o.user) ?? own;
+      // A link too long for the account has no record there: only this browser knows it is at Instapaper.
+      for (const [key, row] of Object.entries(own.rows)) if (NOTES.length + key.length > MAX_KEY_LENGTH) this.notes.rows[key] ??= row;
     });
     return null;
   }
@@ -214,6 +219,7 @@ export class SharedNotes implements Keeper {
     await this.o.items(async (state) => {
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
         let again = false;
+        this.setApart(this.notes);
         for (const batch of batches(recordChanges(this.notes, state.rows, this.o.user, this.clock()))) again = (await this.save(batch, state)) !== null || again;
         await this.o.keep(state);
         if (!again) break;
@@ -224,7 +230,11 @@ export class SharedNotes implements Keeper {
 
   async tick() {
     if (this.lost) throw new ServiceSyncError("stopped");
-    if (this.clock() - this.asked < STEP_MS) return;
+    const since = this.clock() - this.asked;
+    if (since < STEP_MS) return;
+    // Paused for longer than the turn lasts (the computer slept): another device may have gone on, also
+    // when it is done by now, so what this one still wanted to do may be out of date.
+    if (since >= TURN_MS) this.stop();
     this.asked = this.clock();
     if (!(await this.o.target.turn()).granted) this.stop();
     await this.flush();
@@ -258,8 +268,7 @@ export class SharedNotes implements Keeper {
       const key = row.key.startsWith(ITEM) ? row.key.slice(ITEM.length) : null;
       if (key !== null && row.data && !have.has(key) && !this.left.has(key)) items.set(key, { key: row.key, baseVersion: row.version, data: null });
     }
-    // The other devices don't have such an item: for them it isn't in step, so none of them removes it there.
-    for (const key of this.left) if (isLinked(notes.rows[key])) notes.rows[key] = { ...notes.rows[key], linked: false };
+    this.setApart(notes);
     const records = recordChanges(notes, rows, this.o.user, this.clock());
     const out: ItemChange[] = [];
     for (const record of records) {
@@ -274,7 +283,12 @@ export class SharedNotes implements Keeper {
     return records.length > 0 ? out : [...items.values()];
   }
 
-  /** Saves the rows all together; null when they were, else the rows in the way. */
+  /** The other devices don't have an item that is only here: for them it isn't in step, so none of them removes it there. */
+  private setApart(notes: ServiceNotes) {
+    for (const key of this.left) if (isLinked(notes.rows[key])) notes.rows[key] = { ...notes.rows[key], linked: false };
+  }
+
+  /** Saves the rows all together; null when they were, else the rows in the way */
   private async save(batch: ItemChange[], state: ItemSyncState): Promise<ItemRow[] | null> {
     const written = await this.o.target.writeItems(batch, { together: true, quiet: batch.every((c) => c.key.startsWith(NOTES)) });
     if (written.conflicts.length > 0) {
@@ -294,17 +308,15 @@ export class SharedNotes implements Keeper {
     }
     // Nothing came in between: no need to read this browser's own rows back.
     if (written.version === state.version + 1) state.version = written.version;
+    // The server found an item too large after all: its record, saved already, is put right by the next flush.
+    for (const key of written.refused ?? []) {
+      if (!key.startsWith(ITEM)) continue;
+      this.left.add(key.slice(ITEM.length));
+      this.dirty = true;
+    }
     return null;
   }
 }
 
 /** The changes in saves the account accepts, an item and its record never in two of them. */
-function grouped(changes: ItemChange[]): ItemChange[][] {
-  const out = batches(changes);
-  for (let i = 0; i + 1 < out.length; i++) {
-    const last = out[i][out[i].length - 1];
-    if (last.key.startsWith(ITEM) && out[i + 1][0].key === NOTES + last.key.slice(ITEM.length)) out[i + 1].unshift(out[i].pop()!);
-  }
-  return out;
-}
-
+const grouped = (changes: ItemChange[]) => batches(changes, (item, record) => item.key.startsWith(ITEM) && record.key === NOTES + item.key.slice(ITEM.length));

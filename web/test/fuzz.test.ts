@@ -28,6 +28,7 @@ describe("random actions and faults", () => {
   it("one device that is often offline", () => seeds("offline", 1, 400, { ...plain, cuts: 0.4, kinds: ["offline"], answersLost: false }), 290_000);
   it("one device and few highlights a month", () => seeds("limit", 1, 300, plain, { limit: 3 }), 290_000);
   it("two devices", () => seeds("two devices", 1, 300, { ...plain, devices: 2 }), 290_000);
+  it("a device with an older version among new ones", () => seeds("older version", 1, 200, { ...plain, devices: 3, cuts: 0.3, through: 0.3 }, { old: [1] }), 290_000);
 });
 
 const user = (d: number, op: UserOp, x = 1, dt = 1_000, k = 1) => ({ t: "user" as const, d, op, k, x, dt });

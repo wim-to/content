@@ -311,6 +311,8 @@ class ServiceManager(
         } finally {
             withContext(NonCancellable) { shared?.close() }
         }
+        // Another device went on, or may have: the rest goes after it.
+        if (shared != null && problem == ServiceProblem.Stopped && services[id] === service) syncAfter(SharedNotes.MAX_WAIT_MS)
         // This device's own copy, for when it is signed out of the account.
         if (problem != ServiceProblem.Stopped && !asks) keep(keeper.notes.state())
         val status =

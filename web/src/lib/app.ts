@@ -31,7 +31,7 @@ import * as Saved from "./saved";
 import { emptyServiceSyncState, importService, OwnNotes, rekeyed, resendText, syncService, ServiceSyncError, type Keeper, type ServiceNotes, type ServiceSyncState } from "./serviceSync";
 import type { ServiceImport } from "./serviceImport";
 import { allOf, changesBetween, forgetSynced, isEmpty, itemChangesBetween, libraryRevision, loadItemSyncState, loadLibrary, rebase, writeLibrary, type Along } from "./libraryStore";
-import { NOTES, notesIn, SharedNotes } from "./sharedNotes";
+import { MAX_WAIT_MS, NOTES, notesIn, SharedNotes } from "./sharedNotes";
 import { batches, syncItems, type ItemChange, type ItemRow, type ItemSyncState } from "./syncRows";
 import { takeInShared, type InboxMessage, type Received, type SharedArticle } from "./sharing";
 import * as L from "./library";
@@ -1470,9 +1470,15 @@ class AppStore {
           // Another device does it now, and saves what it takes in: this one goes on after it.
           if (wait !== null) return this.syncAfter(wait);
         }
-        const problem = await this.instapaperRound(service, notes, goesOn);
-        if (notes instanceof SharedNotes) await notes.close();
+        let problem: string | null;
+        try {
+          problem = await this.instapaperRound(service, notes, goesOn);
+        } finally {
+          if (notes instanceof SharedNotes) await notes.close();
+        }
         if (!goesOn()) return;
+        // Another device went on, or may have: the rest goes after it.
+        if (problem === "stopped") return this.syncAfter(MAX_WAIT_MS);
         this.showNotCopied(notes.notes.links);
         // This browser's own copy, for when it is signed out of the account.
         await this.storeInstapaperNotes(notes.notes, session).catch(() => undefined);
@@ -1653,9 +1659,12 @@ class AppStore {
 
   private instapaperToo = false;
 
-  /** Whether the last sync of the account went wrong; signed out by the account is as without one. */
+  /**
+   * Whether the last sync of the account went wrong. Also when the account signed this browser out: what
+   * was seen at Instapaper is in the account, so Instapaper waits until it is signed in (or out) again.
+   */
   accountFailed(status: SyncStatus = this.state.syncStatus): boolean {
-    return this.accountKey() !== null && status.kind === "failed" && status.problem !== "signedOut";
+    return this.accountKey() !== null && status.kind === "failed";
   }
 
   /** The account's part of a sync (#269): starts one if none runs, and ends without waiting for Instapaper. */
