@@ -379,11 +379,19 @@ object ServiceSync {
                 return null
             }
         // Only the text went there. What else the answer shows was changed there: the next sync takes that in.
-        // Removed there meanwhile, it is a new one without the highlights: with the old links they would look
-        // deleted there, and be deleted here. Without them they are sent again.
-        val highlights = if (now.remoteId == have.remoteId) state.highlights else state.highlights - key
-        return state.copy(rows = state.rows + (key to have.copy(remoteId = now.remoteId, linked = true)), highlights = highlights)
+        if (now.remoteId == have.remoteId) return state.copy(rows = state.rows + (key to have.copy(linked = true)))
+        return state.copy(rows = state.rows + (key to madeAgain(have, now.remoteId)), highlights = state.highlights - key)
     }
+
+    /**
+     * What is known of [have] once sending its text made a new one there, [remoteId], as it was removed
+     * there meanwhile. That one has no tags, like, progress or highlights: with those of the old one they would
+     * look taken off there, and go here too. Now they are sent again.
+     */
+    fun madeAgain(
+        have: RemoteEntry,
+        remoteId: String,
+    ) = have.copy(remoteId = remoteId, linked = true, liked = false, tags = emptyList(), progress = 0f)
 
     /** A saved item as a service entry (the core only; its note when the service keeps notes). */
     fun entryOf(

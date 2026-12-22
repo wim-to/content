@@ -180,4 +180,18 @@ class SharingTest {
         assertEquals(read, again)
         assertEquals(0, got.count)
     }
+
+    @Test
+    fun `of two shares taken in on two devices the newest wins`() {
+        fun from(
+            name: String,
+            at: Long,
+        ) = InboxMessage(name, ann.copy(email = "$name@example.com"), listOf(SharedArticle("https://a.example/1", "One")), at = at)
+        val base = Sharing.takeIn(Library(), listOf(from("a", 50)), 100).first
+        val phone = Sharing.takeIn(base, listOf(from("b", 60)), 100).first.items.single()
+        val pc = Sharing.takeIn(base, listOf(from("b", 60), from("c", 70)), 100).first.items.single()
+        val was = base.items.single()
+        assertEquals("c@example.com", to.wim.content.sync.SyncRows.mergeItems(was, phone, pc).sharedBy!!.email)
+        assertEquals("c@example.com", to.wim.content.sync.SyncRows.mergeItems(was, pc, phone).sharedBy!!.email)
+    }
 }

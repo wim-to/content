@@ -1035,12 +1035,12 @@ describe("other devices", () => {
     expect(set()).toEqual(before);
   });
 
-  it("a fuller text sent for an article removed at Instapaper keeps its highlights", async () => {
+  it("a fuller text sent for an article removed at Instapaper keeps its highlights, tags and like", async () => {
     signedIn();
     storage.stores.kv.set("instapaper", { token: "t", userId: 1, username: "a" });
     // A small Instapaper: a bookmark that is removed and saved again is a new one, without highlights.
     let next = 8;
-    let bookmarks = [{ id: 7, url: "https://a.example/7", title: "T", description: "", time: 1, archived: false, liked: false, tags: [], progress: null }];
+    let bookmarks = [{ id: 7, url: "https://a.example/7", title: "T", description: "", time: 1, archived: false, liked: true, tags: [{ id: 1, name: "keep" }] as { id: number; name: string }[], progress: null }];
     let deleted: number[] = [];
     const marks = new Map<number, { id: number; text: string; note: string; position: number; time: number }[]>([[7, []]]);
     vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
@@ -1094,5 +1094,6 @@ describe("other devices", () => {
     await one.sync();
     await settle();
     expect(one.get().library.items[0].highlights.map((h) => h.note)).toEqual(["my note"]);
+    expect(one.get().library.items[0]).toMatchObject({ liked: true, tags: ["keep"] });
   });
 });
