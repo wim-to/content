@@ -91,7 +91,7 @@ class FullArticles(
             try {
                 val page = fetch(link)
                 withSignIn = page.signedIn
-                extract(withContext(Dispatchers.Default) { ArticleExtractor.decode(page.bytes) }, page.url)
+                extract(withContext(Dispatchers.Default) { page.text() }, page.url)
             } catch (e: FetchException) {
                 offline = e.error == FetchError.Offline
                 null

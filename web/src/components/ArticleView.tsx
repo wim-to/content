@@ -321,14 +321,20 @@ export function ArticleView({
             </div>
           ) : null}
           {showHero ? (
-            <img
-              src={article.imageUrl!}
-              alt=""
-              referrerPolicy="no-referrer"
-              className="mt-6 w-full cursor-zoom-in rounded-lg bg-muted object-cover"
+            <button
+              type="button"
+              aria-label={t("viewImage")}
+              className="mt-6 block w-full cursor-zoom-in overflow-hidden rounded-lg"
               onClick={() => setViewing({ src: article.imageUrl!, alt: "" })}
-              onError={(e) => (e.currentTarget.style.display = "none")}
-            />
+            >
+              <img
+                src={article.imageUrl!}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="w-full bg-muted object-cover"
+                onError={(e) => (e.currentTarget.parentElement!.style.display = "none")}
+              />
+            </button>
           ) : null}
           {useFull && !loaded ? <p className="mt-6 text-sm text-muted-foreground">{t("loadingFull")}</p> : null}
           {useFull && loaded && !loaded.html ? (

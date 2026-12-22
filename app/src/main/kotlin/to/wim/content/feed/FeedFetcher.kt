@@ -5,7 +5,6 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URI
 import java.net.URL
 
 /**
@@ -79,7 +78,7 @@ class FeedFetcher(
 
                         code !in 200..299 -> throw FetchException(FetchError.ServerError)
 
-                        else -> return@withContext Fetched(current, readLimited(connection), signedIn)
+                        else -> return@withContext Fetched(current, readLimited(connection), signedIn, ArticleExtractor.charsetOf(connection.contentType))
                     }
                 } catch (e: IOException) {
                     throw FetchException(FetchError.Offline, e)
@@ -93,7 +92,7 @@ class FeedFetcher(
     private fun redirectTarget(
         from: String,
         location: String,
-    ): String? = runCatching { URI(from).resolve(URI(location.trim())).toString() }.getOrNull()?.let(FeedDiscovery::normalizeUrl)
+    ): String? = FeedDiscovery.resolve(from, location)?.let(FeedDiscovery::normalizeUrl)
 
     private fun readLimited(connection: HttpURLConnection): ByteArray {
         if (connection.contentLengthLong > MAX_BYTES) throw FetchException(FetchError.TooLarge)

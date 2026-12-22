@@ -111,6 +111,8 @@
     <string name="site_sign_ins_none">Betaal je voor een site? Open een van haar artikels, dan ⋮ › Aanmelden bij deze site. De aanmelding blijft op deze telefoon en gaat alleen naar die site.</string>
     <string name="site_sign_ins_hint">Hun aanmeldingen blijven op deze telefoon en gaan alleen naar die site, zodat artikels waarvoor je betaalt volledig laden.</string>
     <string name="site_sign_in_remove">Verwijderen</string>
+    <string name="site_sign_in_remove_title">Inloggegevens van %1$s verwijderen?</string>
+    <string name="site_sign_in_remove_confirm">Om de artikels weer volledig te laden, moet je daar opnieuw inloggen.</string>
     <string name="report_menu">Probleem met dit artikel melden</string>
     <string name="report_title">Wat is er mis met dit artikel?</string>
     <string name="report_text_missing">Er ontbreekt tekst</string>

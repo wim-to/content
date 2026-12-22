@@ -1,5 +1,6 @@
 package to.wim.content.feed
 
+import java.net.IDN
 import java.net.URI
 
 /** Turns what the user typed into a feed address, and finds feeds linked from web pages. */
@@ -24,11 +25,54 @@ object FeedDiscovery {
                 text.startsWith("feed:", ignoreCase = true) -> text.substring(5).removePrefix("//").let(::withScheme)
                 else -> withScheme(text)
             }
-        val uri = runCatching { URI(text) }.getOrNull() ?: return null
-        val host = uri.host ?: return null
-        if (uri.scheme?.lowercase() != "https" || !host.contains('.') && host != "localhost") return null
-        return uri.toString()
+        val parts = address.matchEntire(text) ?: return null
+        val (user, name, port, rest) = parts.destructured
+        // A domain in another script goes as browsers send it (bücher.example is xn--bcher-kva.example).
+        if (name.any { it in MAPPED_AWAY }) return null
+        val host = runCatching { IDN.toASCII(name, IDN.ALLOW_UNASSIGNED) }.getOrNull()?.takeIf { hostName.matches(it) } ?: return null
+        if (!host.contains('.') && host != "localhost") return null
+        val uri = "https://$user$host$port${escape(rest)}"
+        return uri.takeIf { runCatching { URI(it) }.isSuccess }
     }
+
+    private val address = Regex("""https://([^/?#@\\\s]*@)?([^/?#@:\\\s]+)(:\d{1,5})?([/?#].*)?""")
+
+    /**
+     * Java's older rules turn these into another name ("ß" into "ss"), which can be someone else's
+     * site; a browser keeps them. Such a name can be added in its xn-- form.
+     */
+    private const val MAPPED_AWAY = "\u00DF\u1E9E\u03C2\u200C\u200D"
+
+    /** Underscores aren't allowed in host names, but some sites have them, and browsers open those. */
+    private val hostName = Regex("""[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*\.?""")
+
+    /** Characters an address can't hold, as browsers send them: "é" and "|" become %C3%A9 and %7C; what is encoded stays, and so do [ and ] after the "?". */
+    internal fun escape(text: String): String =
+        buildString {
+            var i = 0
+            var fragment = false
+            var query = false
+            while (i < text.length) {
+                val code = text.codePointAt(i)
+                val size = Character.charCount(code)
+                val c = text[i]
+                val encoded = c == '%' && i + 2 < text.length && text[i + 1].isHexDigit() && text[i + 2].isHexDigit()
+                if (encoded || (size == 1 && (c.isAsciiLetterOrDigit() || c in ALLOWED || (query && c in "[]") || (c == '#' && !fragment)))) {
+                    if (c == '#') fragment = true
+                    if (c == '?') query = true
+                    append(c)
+                } else {
+                    for (byte in text.substring(i, i + size).toByteArray()) append("%%%02X".format(java.util.Locale.ROOT, byte.toInt() and 0xFF))
+                }
+                i += size
+            }
+        }
+
+    private fun Char.isHexDigit() = this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
+
+    private fun Char.isAsciiLetterOrDigit() = this in '0'..'9' || this in 'a'..'z' || this in 'A'..'Z'
+
+    private const val ALLOWED = "-._~:/?@!\$&'()*+,;="
 
     private val SUBSTACK_NAME = Regex("^[a-z0-9-]+$")
 
@@ -97,5 +141,10 @@ object FeedDiscovery {
     internal fun resolve(
         base: String,
         href: String,
-    ): String? = runCatching { URI(base).resolve(URI(href)).toString() }.getOrNull()
+    ): String? =
+        runCatching {
+            val target = escape(href.trim())
+            // "?page=2" keeps the page's own path; URI.resolve drops its last part.
+            if (target.startsWith("?")) base.substringBefore('#').substringBefore('?') + target else URI(base).resolve(URI(target)).toString()
+        }.getOrNull()
 }

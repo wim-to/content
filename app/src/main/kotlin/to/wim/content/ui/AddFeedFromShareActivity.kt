@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalResources
@@ -19,6 +20,7 @@ import to.wim.content.ui.home.AddFeedDialog
 import to.wim.content.ui.home.errorRes
 import to.wim.content.ui.theme.RssReaderAppTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -47,7 +49,7 @@ class AddFeedFromShareActivity : ComponentActivity() {
             RssReaderAppTheme {
                 val app = rssReaderApp
                 val resources = LocalResources.current
-                var busy by rememberSaveable { mutableStateOf(false) }
+                var adding by remember { mutableStateOf<Job?>(null) }
                 var error by rememberSaveable { mutableStateOf<String?>(null) }
                 var added by rememberSaveable { mutableStateOf<String?>(null) }
                 added?.let { text ->
@@ -55,23 +57,25 @@ class AddFeedFromShareActivity : ComponentActivity() {
                     return@RssReaderAppTheme
                 }
                 AddFeedDialog(
-                    busy = busy,
+                    busy = adding != null,
                     error = error,
                     initialAddress = link.url,
                     onAdd = { address ->
-                        busy = true
                         error = null
                         // In the app's scope, so the feed is added even if this screen goes first.
-                        app.appScope.launch(Dispatchers.Main) {
+                        adding = app.appScope.launch(Dispatchers.Main) {
                             val result = app.library.addFeed(address, null)
-                            busy = false
+                            adding = null
                             error = result.errorRes()?.let(resources::getString)
                             if (error == null && result is AddFeedResult.Added) {
                                 added = resources.getString(R.string.add_feed_added, result.feed.title)
                             }
                         }
                     },
-                    onDismiss = { if (!busy) finish() },
+                    onDismiss = {
+                        adding?.cancel()
+                        finish()
+                    },
                 )
             }
         }

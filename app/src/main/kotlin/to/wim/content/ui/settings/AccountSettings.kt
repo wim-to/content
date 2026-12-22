@@ -258,7 +258,8 @@ fun EmailLinkFields(
     modifier: Modifier = Modifier,
 ) {
     var email by rememberSaveable { mutableStateOf("") }
-    var sending by rememberSaveable { mutableStateOf(false) }
+    // Not kept: the answer goes to the screen that asked, so a new one would wait forever.
+    var sending by remember { mutableStateOf(false) }
     var sentTo by rememberSaveable { mutableStateOf<String?>(null) }
     var failed by rememberSaveable { mutableStateOf(false) }
     val valid = EMAIL.matches(email.trim())

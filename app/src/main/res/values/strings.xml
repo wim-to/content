@@ -113,6 +113,8 @@
     <string name="site_sign_ins_none">Paying for a site? Open one of its articles, then ⋮ › Sign in to this site. Its sign-in stays on this phone and only goes to that site.</string>
     <string name="site_sign_ins_hint">Their sign-ins stay on this phone and only go to that site, so the articles you pay for load in full.</string>
     <string name="site_sign_in_remove">Remove</string>
+    <string name="site_sign_in_remove_title">Remove the sign-in for %1$s?</string>
+    <string name="site_sign_in_remove_confirm">To load its articles in full again, you need to sign in there again.</string>
     <string name="report_menu">Report a problem with this article</string>
     <string name="report_title">What\'s wrong with this article?</string>
     <string name="report_text_missing">Text is missing</string>

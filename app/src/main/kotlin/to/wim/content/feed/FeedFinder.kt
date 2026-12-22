@@ -8,7 +8,12 @@ class Fetched(
     val url: String,
     val bytes: ByteArray,
     val signedIn: Boolean = false,
-)
+    /** The charset the server names for it, if any. */
+    val charset: String? = null,
+) {
+    /** The page as text, in the charset it is written in. */
+    fun text(): String = ArticleExtractor.decode(bytes, charset)
+}
 
 /** Why a download failed. */
 enum class FetchError { Offline, NotFound, ServerError, TooLarge }
@@ -51,7 +56,7 @@ class FeedFinder(
             }
         parseOrNull(page)?.let { return it }
 
-        val html = String(page.bytes, Charsets.UTF_8)
+        val html = page.text()
         val linked = FeedDiscovery.findFeedLinks(html, page.url)
         val candidates = (linked + FeedDiscovery.commonFeedUrls(page.url)).distinct().filter { it != page.url }
         for (candidate in candidates.take(MAX_CANDIDATES)) {

@@ -58,4 +58,16 @@ class ArticleExtractorTest {
         // Links elsewhere don't make a long text a summary.
         assertFalse(needsFullText("<p>${"word ".repeat(400)}</p><p><a href=\"https://example.com/other\">More</a></p>", link))
     }
+
+    @Test
+    fun `the charset the server names decides, unless the page starts with a UTF-8 mark`() {
+        assertEquals("windows-1252", ArticleExtractor.charsetOf("text/html; charset=windows-1252"))
+        assertEquals("utf-8", ArticleExtractor.charsetOf("text/html;Charset=\"utf-8\""))
+        assertEquals(null, ArticleExtractor.charsetOf("text/html"))
+        val latin = "<p>Café</p>".toByteArray(Charsets.ISO_8859_1)
+        assertEquals("<p>Café</p>", ArticleExtractor.decode(latin, "iso-8859-1"))
+        assertEquals("<p>Café</p>", ArticleExtractor.decode("\uFEFF<p>Café</p>".toByteArray(), "iso-8859-1"))
+        // One nobody knows: as if none was named.
+        assertEquals("<p>Café</p>", ArticleExtractor.decode("<p>Café</p>".toByteArray(), "x-nonsense"))
+    }
 }

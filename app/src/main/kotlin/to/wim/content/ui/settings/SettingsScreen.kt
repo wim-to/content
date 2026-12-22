@@ -395,11 +395,28 @@ private fun SiteSignInsSection(
     sites: List<String>,
     actions: SettingsActions,
 ) {
+    var removing by rememberSaveable { mutableStateOf<String?>(null) }
+    removing?.let { site ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(stringResource(R.string.site_sign_in_remove_title, site)) },
+            text = { Text(stringResource(R.string.site_sign_in_remove_confirm)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        removing = null
+                        actions.onRemoveSiteSignIn(site)
+                    },
+                ) { Text(stringResource(R.string.site_sign_in_remove)) }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
     SettingsSection(title = stringResource(R.string.site_sign_ins_title)) {
         for (site in sites) {
             TileItem(
                 title = site,
-                trailing = { TextButton(onClick = { actions.onRemoveSiteSignIn(site) }) { Text(stringResource(R.string.site_sign_in_remove)) } },
+                trailing = { TextButton(onClick = { removing = site }) { Text(stringResource(R.string.site_sign_in_remove)) } },
             )
         }
         SettingsBlock {

@@ -59,4 +59,32 @@ class FeedDiscoveryTest {
         assertNull(FeedDiscovery.substackPublication("https://example.com/@someone"))
         assertNull(FeedDiscovery.substackPublication("https://notsubstack.com/@someone"))
     }
+
+    @Test
+    fun `addresses browsers open work here too`() {
+        assertEquals("https://xn--bcher-kva.example/feed", FeedDiscovery.normalizeUrl("bücher.example/feed"))
+        assertEquals("https://my_blog.example.com/rss", FeedDiscovery.normalizeUrl("my_blog.example.com/rss"))
+        assertEquals("https://example.com/caf%C3%A9?q=a%7Cb&c=[1]", FeedDiscovery.normalizeUrl("https://example.com/café?q=a|b&c=[1]"))
+        // What is encoded stays; a loose % becomes one.
+        assertEquals("https://example.com/%C3%A9/100%25", FeedDiscovery.normalizeUrl("https://example.com/%C3%A9/100%"))
+        assertEquals("https://me:pw@example.com:8443/feed#a%23b", FeedDiscovery.normalizeUrl("https://me:pw@example.com:8443/feed#a#b"))
+        assertEquals("https://example.com/%F0%9F%93%B0", FeedDiscovery.normalizeUrl("example.com/📰"))
+    }
+
+    @Test
+    fun `an address that hides another host is refused`() {
+        assertNull(FeedDiscovery.normalizeUrl("https://example.com\\@evil.example/"))
+        assertNull(FeedDiscovery.normalizeUrl("https://exa mple.com/"))
+        assertNull(FeedDiscovery.normalizeUrl("https://[::1]/feed"))
+        // Java would make this strasse.example, another site than the browser opens.
+        assertNull(FeedDiscovery.normalizeUrl("https://stra\u00DFe.example/feed"))
+        assertNull(FeedDiscovery.normalizeUrl("https:///feed"))
+    }
+
+    @Test
+    fun `links are followed as browsers do`() {
+        assertEquals("https://example.com/blog/feed?page=2", FeedDiscovery.resolve("https://example.com/blog/feed?page=1", "?page=2"))
+        assertEquals("https://example.com/my%20feed.xml", FeedDiscovery.resolve("https://example.com/blog", "/my feed.xml"))
+        assertEquals("https://my_blog.example.com/feed", FeedDiscovery.resolve("https://my_blog.example.com/a/b", "/feed"))
+    }
 }

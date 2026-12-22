@@ -17,11 +17,14 @@ import to.wim.content.ui.reader.ShareSheet
 import to.wim.content.ui.reader.messageRes
 import to.wim.content.ui.settings.InstapaperImportDialog
 import to.wim.content.ui.settings.InstapaperSettingsState
+import to.wim.content.data.FailedFeeds
 import to.wim.content.data.Feed
 import to.wim.content.data.Inbox
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.SnackbarDuration
@@ -117,6 +120,7 @@ import to.wim.content.ui.home.LocalNewsletterSenders
 import to.wim.content.ui.home.SenderActions
 import to.wim.content.ui.home.SenderPage
 import to.wim.content.data.SearchFilters
+import to.wim.content.data.SearchHit
 import to.wim.content.data.SearchResults
 import to.wim.content.ui.home.MainTab
 import to.wim.content.data.SearchFilter
@@ -467,9 +471,15 @@ fun RssReaderNavigation(
                 app.sync.sync()
                 val failed = repository.refreshAll()
                 if (failed > 0) {
-                    // Name them, so it's clear which feeds to look at (Settings, RSS feeds marks them too).
-                    val names = repository.library.value?.feedTitles(repository.problems.value.keys).orEmpty().joinToString(", ")
-                    showMessage(resources.getQuantityString(R.plurals.refresh_failed, failed, failed, names))
+                    val problems = repository.problems.value
+                    val feeds = repository.library.value?.feeds.orEmpty()
+                    if (FailedFeeds.offline(problems, feeds.size)) {
+                        showMessage(resources.getString(R.string.problem_offline))
+                    } else {
+                        // Name them, so it's clear which feeds to look at (Settings, RSS feeds marks them too).
+                        val names = FailedFeeds.names(repository.library.value?.feedTitles(problems.keys).orEmpty())
+                        showMessage(resources.getQuantityString(R.plurals.refresh_failed, failed, failed, names))
+                    }
                 }
             } finally {
                 refreshRunning = false
@@ -876,7 +886,9 @@ fun RssReaderNavigation(
     CompositionLocalProvider(LocalMessageArea provides messageArea, LocalNewsletterSenders provides senders) {
         AnimatedContent(
             targetState = backStack.size to backStack.last(),
-            modifier = Modifier.closesMessageOnTap(messageArea) { messages.cancel() },
+            // Behind screens that fade into each other. The window's own color stays as the app was opened,
+            // while the theme can change to dark in the meantime.
+            modifier = Modifier.background(MaterialTheme.colorScheme.background).closesMessageOnTap(messageArea) { messages.cancel() },
             transitionSpec = { Motion.sharedAxisX(forward = targetState.first > initialState.first, offsetPx = axisOffset) },
             contentKey = { it.second },
             label = "screen",
@@ -1036,8 +1048,10 @@ fun RssReaderNavigation(
                                         // Done with the section: nothing read stays in the Unread list (#157).
                                         readThisVisit = emptySet()
                                         app.appScope.launch {
-                                            val keys = repository.markAllRead(shownSelection)
+                                            // What the list shows: not the articles the hidden words leave out.
+                                            val keys = listed.unreadKeys(shownSelection)
                                             if (keys.isEmpty()) return@launch
+                                            repository.setRead(keys, true)
                                             showMessage(resources.getQuantityString(R.plurals.marked_read, keys.size, keys.size), resources.getString(R.string.action_undo)) {
                                                 app.appScope.launch { repository.setRead(keys, false) }
                                             }
@@ -1292,12 +1306,15 @@ fun RssReaderNavigation(
                         // Preparing every article's text takes a moment with many feeds: off the main thread.
                         val search by produceState<ArticleSearch?>(null, library) { value = withContext(Dispatchers.Default) { ArticleSearch(library) } }
                         // Without words typed, the list is everything the filters let through (#171).
-                        val feedMatches = remember(search, searchQuery) { if (searchQuery.isBlank()) emptyList() else search?.search(searchQuery) }
-                        val itemMatches = remember(library.items, searchQuery) { ItemSearch.search(library.items.filter { it.readingList != null }, searchQuery) }
-                        val results =
-                            remember(library, feedMatches, itemMatches, searchQuery, searchFilters) {
-                                feedMatches?.let { SearchResults.of(searchQuery, library, it, itemMatches, searchFilters) }
-                            }
+                        // So is searching itself, or typing stutters; the results before stay until the new ones are there.
+                        val results by produceState<List<SearchHit>?>(null, search, library, searchQuery, searchFilters) {
+                            value =
+                                withContext(Dispatchers.Default) {
+                                    val feedMatches = if (searchQuery.isBlank()) emptyList() else search?.search(searchQuery)
+                                    val itemMatches = ItemSearch.search(library.items.filter { it.readingList != null }, searchQuery)
+                                    feedMatches?.let { SearchResults.of(searchQuery, library, it, itemMatches, searchFilters) }
+                                }
+                        }
                         SearchScreen(
                             state =
                                 SearchState(
