@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyHighlights, notCopied, pendingCopy, RETRY_MS, syncHighlights, type HighlightLink, type HighlightService, type RemoteHighlight } from "../src/lib/highlightCopy";
+import { applyHighlights, linksInStep, notCopied, pendingCopy, RETRY_MS, syncHighlights, type HighlightLink, type HighlightService, type RemoteHighlight } from "../src/lib/highlightCopy";
 import { InstapaperError } from "../src/lib/instapaper";
 import { InstapaperSync } from "../src/lib/instapaperSync";
 import type { Highlight } from "../src/lib/items";
@@ -172,5 +172,36 @@ describe("syncing highlights with a service (#164)", () => {
       },
     } as unknown as ConstructorParameters<typeof InstapaperSync>[0];
     await expect(new InstapaperSync(api).addHighlight("1", "One", "", 0)).rejects.toMatchObject({ problem: "limit" });
+  });
+
+  it("keeps a highlight whose changed note could not be sent, here and on another device", async () => {
+    const service = new Fake(1);
+    const { links } = await service.sync([h("a", "One")], {});
+    // The old one is deleted there first, then the month's limit is reached.
+    const changed = [h("a", "One", "new")];
+    const failed = await service.sync(changed, links);
+    expect(failed.highlights).toEqual(changed);
+    for (const known of [failed.links, links]) {
+      expect((await service.sync(changed, known, RETRY_MS * 2, true)).highlights).toEqual(changed);
+    }
+    service.limit = 9;
+    await service.sync(changed, links, RETRY_MS * 2, true);
+    expect([...service.have.values()].map((r) => r.note)).toEqual(["new"]);
+  });
+
+  it("forgets the links of an article that is another bookmark now", () => {
+    const link = { a: { remoteId: "r1", note: "", refusedAt: null } };
+    const links = { same: link, again: link, gone: link };
+    const before = { same: { remoteId: "1" }, again: { remoteId: "2" }, gone: { remoteId: "3" } };
+    expect(linksInStep(links, before, { same: { remoteId: "1" }, again: { remoteId: "9" } })).toEqual({ same: link });
+  });
+
+  it("doesn't take in a second copy of a highlight it has", async () => {
+    const service = new Fake();
+    const { links } = await service.sync([h("a", "One")], {});
+    service.have.set("other", { remoteId: "other", text: "One", note: "", position: 0 });
+    const synced = await service.sync([h("a", "One")], links, 0, true);
+    expect(synced.highlights.map((x) => x.id)).toEqual(["a"]);
+    expect(service.have.size).toBe(2);
   });
 });

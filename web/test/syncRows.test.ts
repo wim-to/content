@@ -409,4 +409,48 @@ describe("per-item sync (#106)", () => {
     expect(calls[1].path).toBe("https://w/account/items");
     expect(JSON.parse(calls[1].init.body as string)).toEqual({ rows: [{ key: "read:f 1", baseVersion: 0, data: { time: 1 } }] });
   });
+
+  describe("the same article without a common past", () => {
+    const worked = (lib: Library) => changeItem(setTags(setLiked(lib, KEY, true), KEY, ["Work"]), KEY, (i) => ({ ...i, note: "Mine", progress: 0.6 }));
+    const mine = { note: "Mine", liked: true, tags: ["Work"], progress: 0.6 };
+
+    it("saved on two devices, the second one empties nothing", async () => {
+      const account = new FakeItems();
+      const phone = new Device(worked(saved(libraryWith())));
+      const web = new Device(saved(libraryWith()));
+      await phone.sync(account);
+      await web.sync(account);
+      await phone.sync(account);
+      for (const device of [phone, web]) expect(itemOf(device.library, KEY)).toMatchObject(mine);
+    });
+
+    it("signing out and in again puts nothing back to how it was here", async () => {
+      const account = new FakeItems();
+      const phone = new Device(saved(libraryWith()));
+      const web = new Device(libraryWith());
+      await phone.sync(account);
+      await web.sync(account);
+      // Signed out: the library stays here, what was synced is forgotten. Meanwhile work on the web.
+      phone.state = emptyItemSyncState();
+      web.library = setReadingState(worked(web.library), KEY, "archived");
+      await web.sync(account);
+      await phone.sync(account);
+      await web.sync(account);
+      for (const device of [phone, web]) expect(itemOf(device.library, KEY)).toMatchObject({ ...mine, readingList: { state: "archived" } });
+    });
+
+    it("two different notes both stay, once", async () => {
+      const account = new FakeItems();
+      const noted = (note: string) => changeItem(saved(libraryWith()), KEY, (i) => ({ ...i, note }));
+      const phone = new Device(noted("One"));
+      const web = new Device(noted("Two"));
+      await phone.sync(account);
+      await web.sync(account);
+      await phone.sync(account);
+      expect(itemOf(phone.library, KEY)!.note).toBe("One\n\nTwo");
+      web.state = emptyItemSyncState();
+      await web.sync(account);
+      expect(itemOf(web.library, KEY)!.note).toBe("One\n\nTwo");
+    });
+  });
 });

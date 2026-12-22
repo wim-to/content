@@ -1,5 +1,5 @@
 import { SyncError, type ReadAnswer, type WriteAnswer } from "./account";
-import { articleKey, DEFAULT_ICON, READ_MARKS_KEPT_MS, type Feed, type Library } from "./library";
+import { articleKey, DEFAULT_ICON, READ_MARKS_KEPT_MS, sortTime, type Feed, type Library } from "./library";
 import { INSTAPAPER_TOKEN } from "./syncSettings";
 
 /**
@@ -127,9 +127,12 @@ export function decode(text: string): SyncDocument | null {
 
 export function merge(base: SyncDocument | null, local: SyncDocument, remote: SyncDocument): SyncDocument {
   const b = base ?? emptyDocument();
-  const folders = mergeRecords(b.folders, local.folders, remote.folders, (f) => f.id);
+  // Without a base (just signed in) nothing says who changed what: both sides' feeds and tags stay,
+  // and one that is in both is as the account has it, not as this device had it long ago.
+  const own = base ? local : { ...local, folders: underAccount(local.folders, remote.folders, (f) => f.id), feeds: underAccount(local.feeds, remote.feeds, (f) => f.url) };
+  const folders = mergeRecords(b.folders, own.folders, remote.folders, (f) => f.id);
   const folderIds = new Set(folders.map((f) => f.id));
-  const feeds = mergeRecords(b.feeds, local.feeds, remote.feeds, (f) => f.url).map((f) =>
+  const feeds = mergeRecords(b.feeds, own.feeds, remote.feeds, (f) => f.url).map((f) =>
     f.folderId && !folderIds.has(f.folderId) ? { ...f, folderId: null } : f,
   );
   // A device without synced settings yet takes the file's, so its defaults don't overwrite them.
@@ -149,6 +152,12 @@ function mergeSettings(base: Record<string, string>, local: Record<string, strin
     else if (value !== undefined) out[k] = value;
   }
   return out;
+}
+
+/** This device's records, each as the account has it when it has it too. */
+function underAccount<T>(local: T[], remote: T[], key: (t: T) => string): T[] {
+  const there = new Map(remote.map((t) => [key(t), t]));
+  return local.map((t) => there.get(key(t)) ?? t);
 }
 
 function same<T>(a: T | undefined, b: T | undefined): boolean {
@@ -200,13 +209,16 @@ export function apply(lib: Library, merged: SyncDocument): Library {
   const urls = new Set(feeds.map((f) => f.url));
   const articles = lib.articles.filter((a) => urls.has(a.feedUrl));
   const have = new Set(articles.map(articleKey));
+  // The read articles of a feed removed on another device keep their mark, as in removeFeed (#157):
+  // without it this device would tell the account they are unread.
+  const marks = lib.articles.filter((a) => a.read && !urls.has(a.feedUrl)).map((a) => [articleKey(a), sortTime(a)] as const);
   const legacy = Object.entries(merged.legacyRead ?? {}).filter(([k]) => !have.has(k) && !(k in lib.readElsewhere));
   return {
     ...lib,
     feeds,
     articles: articles.length === lib.articles.length ? lib.articles : articles,
     folders: merged.folders.map((f) => ({ ...f })),
-    readElsewhere: legacy.length === 0 ? lib.readElsewhere : { ...lib.readElsewhere, ...Object.fromEntries(legacy) },
+    readElsewhere: legacy.length + marks.length === 0 ? lib.readElsewhere : { ...lib.readElsewhere, ...Object.fromEntries(legacy), ...Object.fromEntries(marks) },
   };
 }
 

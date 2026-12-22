@@ -148,7 +148,13 @@ export function reconcile(lib: Library, hashes: Map<string, string>, addresses: 
   let result = lib;
   for (const feed of lib.feeds) {
     if (!isNewsletterFeed(feed.url)) continue;
-    if (!tagOf.has(feed.url)) result = removeFeed(result, feed.url);
+    if (!tagOf.has(feed.url)) {
+      // Another address for the same tag now (the account was deleted and made again): the newsletters
+      // here may be the only copy left, so they move along.
+      const next = [...tagOf].find(([, id]) => id === feed.folderId)?.[0];
+      if (next) result = moveArticles(result, feed.url, next);
+      result = removeFeed(result, feed.url);
+    }
     else if (feed.folderId !== tagOf.get(feed.url)) result = moveFeed(result, feed.url, tagOf.get(feed.url)!);
   }
   for (const [url, folderId] of tagOf) {
@@ -158,6 +164,16 @@ export function reconcile(lib: Library, hashes: Map<string, string>, addresses: 
     }
   }
   return result === lib ? lib : feedFoldersToTags(result);
+}
+
+/** The articles of feed `from` as those of `to`; one `to` has already stays as it is there. */
+function moveArticles(lib: Library, from: string, to: string): Library {
+  const there = new Set(lib.articles.filter((a) => a.feedUrl === to).map((a) => a.id));
+  return {
+    ...lib,
+    articles: lib.articles.filter((a) => a.feedUrl !== from || !there.has(a.id)).map((a) => (a.feedUrl === from ? { ...a, feedUrl: to } : a)),
+    items: lib.items.map((i) => (i.feedUrl === from ? { ...i, feedUrl: to } : i)),
+  };
 }
 
 /** One tag (null: No tag) and its address. */

@@ -1,5 +1,7 @@
 package to.wim.content.data
 
+import to.wim.content.sync.SyncRows
+
 /** Where the save sheet puts an article (#143): To read, one folder, or the Archive. */
 sealed interface Place {
     data object ToRead : Place
@@ -202,14 +204,18 @@ object SaveChoices {
     /**
      * Writes what the sheet says about an item already saved (the reader, a card's menu, Organise): its
      * place, like, tags and note. Nothing else changes, and an unchanged choice changes nothing.
+     * With [opened] (what the sheet opened with) only what was changed in it is written: another
+     * device's change that came in meanwhile stays.
      */
     fun apply(
         library: Library,
         key: String,
-        choice: SaveChoice,
+        picked: SaveChoice,
+        opened: SaveChoice? = null,
     ): Library {
         val item = library.item(key) ?: return library
         if (item.readingList == null) return library
+        val choice = if (opened == null) picked else sinceOpened(opened, picked, of(item))
         val placed =
             when (val place = choice.place) {
                 Place.Archive -> if (item.archived) library else library.setReadingState(key, ReadingState.Archived)
@@ -222,4 +228,16 @@ object SaveChoices {
             if (it.liked == choice.liked && it.tags == tags && it.note == note) it else it.copy(liked = choice.liked, tags = tags, note = note)
         }
     }
+
+    private fun sinceOpened(
+        opened: SaveChoice,
+        picked: SaveChoice,
+        now: SaveChoice,
+    ): SaveChoice =
+        picked.copy(
+            place = if (picked.place == opened.place) now.place else picked.place,
+            liked = if (picked.liked == opened.liked) now.liked else picked.liked,
+            tags = SyncRows.mergeTags(opened.tags, picked.tags, now.tags),
+            note = if (picked.note == opened.note) now.note else picked.note,
+        )
 }

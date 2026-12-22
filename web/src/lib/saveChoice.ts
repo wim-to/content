@@ -4,6 +4,7 @@
  */
 
 import { changeItem, cleanTags, itemOf, putItem, type Item } from "./items";
+import { mergeTags } from "./syncRows";
 import type { Library } from "./library";
 import { archiveItem, fileItem, folderOf, removeSaved, saveLink } from "./saved";
 
@@ -133,11 +134,13 @@ export function newFolder(name: string, folders: string[]): Place | null {
 
 /**
  * Writes what the sheet says about an item already saved (the reader, Organise): its place, like,
- * tags and note. An unchanged choice changes nothing.
+ * tags and note. An unchanged choice changes nothing, and with `opened` (what the sheet opened with)
+ * only what was changed in it is written: another device's change that came in meanwhile stays.
  */
-export function applyChoice(lib: Library, key: string, choice: SaveChoice): Library {
+export function applyChoice(lib: Library, key: string, picked: SaveChoice, opened?: SaveChoice): Library {
   const item = itemOf(lib, key);
   if (!item?.readingList) return lib;
+  const choice = opened ? sinceOpened(opened, picked, choiceOf(item)) : picked;
   const archived = item.readingList.state === "archived";
   const place = choice.place;
   let out = lib;
@@ -151,6 +154,16 @@ export function applyChoice(lib: Library, key: string, choice: SaveChoice): Libr
   const tags = cleanTags(choice.tags);
   const note = choice.note.trim();
   return changeItem(out, key, (i) => (i.liked === choice.liked && JSON.stringify(i.tags) === JSON.stringify(tags) && i.note === note ? i : { ...i, liked: choice.liked, tags, note }));
+}
+
+function sinceOpened(opened: SaveChoice, picked: SaveChoice, now: SaveChoice): SaveChoice {
+  return {
+    ...picked,
+    place: JSON.stringify(picked.place) === JSON.stringify(opened.place) ? now.place : picked.place,
+    liked: picked.liked === opened.liked ? now.liked : picked.liked,
+    tags: mergeTags(opened.tags, picked.tags, now.tags),
+    note: picked.note === opened.note ? now.note : picked.note,
+  };
 }
 
 /**

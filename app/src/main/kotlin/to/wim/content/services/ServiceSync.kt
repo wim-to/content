@@ -79,7 +79,7 @@ object ServiceSync {
         val notes = ServiceFeature.Notes in service.features
         val content = ServiceFeature.Content in service.features
         if (service.origins.isEmpty()) service.origins = state.origins
-        fun result(problem: ServiceProblem?) = ServiceSyncResult(ServiceState(cursor, rows, service.origins.ifEmpty { state.origins }, state.highlights), problem)
+        fun result(problem: ServiceProblem?) = ServiceSyncResult(ServiceState(cursor, rows, service.origins.ifEmpty { state.origins }, HighlightCopy.linksInStep(state.highlights, state.rows, rows)), problem)
         try {
             val changes = service.changes(cursor, full)
             // A first look without an import record here (another device imported): what isn't in
@@ -119,7 +119,18 @@ object ServiceSync {
                     }
                     else -> {
                         // In step (again): only what differs from what was last seen or sent goes.
-                        val want = entryOf(item, have.remoteId, notes)
+                        var want = entryOf(item, have.remoteId, notes)
+                        if (!have.linked) {
+                            // There already but never in step (not imported): the two join first, so its tags,
+                            // like and progress there aren't overwritten with this article's empty ones.
+                            library =
+                                update { lib ->
+                                    val own = lib.item(item.key)?.takeIf { it.readingList != null }
+                                    if (own == null) lib else put(lib, item.key, own, merge(null, entryOf(own, have.remoteId, have.note != null), have, progress), have)
+                                }
+                            val joined = library.item(item.key)?.takeIf { it.readingList != null } ?: continue
+                            want = entryOf(joined, have.remoteId, notes)
+                        }
                         rows[item.key] = (if (sameCore(have, want, progress)) have else service.update(have, want)).copy(linked = true)
                     }
                 }
@@ -222,7 +233,8 @@ object ServiceSync {
             } catch (_: ServiceException) {
                 return null
             }
-        return state.copy(rows = state.rows + (key to now.copy(linked = true)))
+        // Only the text went there. What else the answer shows was changed there: the next sync takes that in.
+        return state.copy(rows = state.rows + (key to have.copy(remoteId = now.remoteId, linked = true)))
     }
 
     /** A saved item as a service entry (the core only; its note when the service keeps notes). */
@@ -336,11 +348,14 @@ object ServiceSync {
             val changedThere = base == null || !sameCore(base, remote, progress)
             var link = linked
             when {
-                // In step: per field, what changed there comes in.
+                // In step: per field, what changed there comes in. Removed there and saved again it is a new
+                // bookmark, to read from the start: its tags, like and note weren't taken off, so ours stay.
                 saved != null && linked -> {
                     val local = entryOf(saved, remote.remoteId, remote.note != null)
                     val remoteLater = remote.changedAt > 0 && remote.changedAt > (editedAt[key] ?: 0L)
-                    result = put(result, key, saved, merge(base, local, remote, progress, remoteLater), remote)
+                    val savedAgain = base != null && base.remoteId != remote.remoteId && base.remoteId in deleted
+                    val seen = if (savedAgain) base.copy(archived = local.archived, progress = local.progress, liked = false, tags = emptyList(), note = base.note?.let { "" }) else base
+                    result = put(result, key, saved, merge(seen, local, remote, progress, remoteLater), remote)
                 }
                 // The same link in both, not in step yet: it joins.
                 saved != null -> {
@@ -370,6 +385,8 @@ object ServiceSync {
         }
         for (gone in deleted.distinct()) {
             val key = byRemoteId[gone] ?: continue
+            // Saved again there since, under a new id: that one is in step now, not deleted.
+            if (rows[key]?.remoteId != gone) continue
             val base = rows.remove(key) ?: continue
             if (!base.linked) continue
             val item = result.item(key) ?: continue
@@ -415,11 +432,17 @@ object ServiceSync {
         return local.copy(
             title = pick(base?.title, local.title, remote.title),
             archived = pick(base?.archived, local.archived, remote.archived),
-            liked = pick(base?.liked, local.liked, remote.liked),
+            // Never in step before: a like or progress on either side stays.
+            liked = if (base == null) local.liked || remote.liked else pick(base.liked, local.liked, remote.liked),
             tags = SyncRows.mergeTags(base?.tags.orEmpty(), local.tags, remote.tags),
             folder = folder,
             note = if (local.note == null || remote.note == null) local.note else pick(base?.note, local.note, remote.note),
-            progress = if (progress) pick(base?.progress, local.progress, remote.progress) else local.progress,
+            progress =
+                when {
+                    !progress -> local.progress
+                    base == null -> maxOf(local.progress, remote.progress)
+                    else -> pick(base.progress, local.progress, remote.progress)
+                },
         ).let { if (it.archived) it.copy(folder = null) else it }
     }
 

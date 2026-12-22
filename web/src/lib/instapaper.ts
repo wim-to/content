@@ -260,7 +260,9 @@ export class InstapaperApi {
   /** A bookmark's highlights (#164), bare or wrapped as {"highlights": [...]}. */
   async highlights(bookmarkId: number): Promise<InstapaperHighlight[]> {
     const answer = await this.call<InstapaperHighlight[] | { highlights?: InstapaperHighlight[] }>("GET", `/bookmarks/${bookmarkId}/highlights`);
-    const list = Array.isArray(answer) ? answer : (answer?.highlights ?? []);
+    const list = Array.isArray(answer) ? answer : answer?.highlights;
+    // Not an empty list: that would mean every highlight was deleted there.
+    if (!Array.isArray(list)) throw new InstapaperError("server");
     return list.filter((h) => typeof h?.id === "number" && h.text?.trim());
   }
 

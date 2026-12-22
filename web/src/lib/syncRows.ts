@@ -7,7 +7,7 @@
  */
 
 import { SyncError } from "./account";
-import { cleanTags, isWebLink, itemOf as itemByKey, putItem, type Highlight, type Item, type SharedBy } from "./items";
+import { cleanTags, isWebLink, itemOf as itemByKey, joinItems, putItem, type Highlight, type Item, type SharedBy } from "./items";
 import { articleKey, setRead, sortTime, type Article, type Library } from "./library";
 import { KEEP_READ_MS } from "./sync";
 
@@ -196,7 +196,7 @@ export function sameRow(key: string, a: RowData | null, b: RowData | null): bool
 /**
  * Three-way merge of one row: whatever differs from base on one side is a change on that side and
  * wins; both changed, this browser wins, except that an edit beats a removal. Items merge per field,
- * tags as a set and highlights per highlight.
+ * tags as a set and highlights per highlight. Items without a base are combined (combineItems).
  */
 export function mergeRow(key: string, base: RowData | null, local: RowData | null, remote: RowData | null): RowData | null {
   if (sameRow(key, local, base)) return remote;
@@ -214,8 +214,35 @@ export function mergeRow(key: string, base: RowData | null, local: RowData | nul
 
 const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Both notes as one: the longer when it holds the other, else both, the account's first. */
+function bothNotes(account: string, own: string): string {
+  if (account.includes(own.trim())) return account;
+  if (own.includes(account.trim())) return own;
+  return `${account}\n\n${own}`;
+}
+
+/**
+ * The same article here and in the account, never synced with each other (the first sync after
+ * signing in, or saved on two devices at once). Nothing says which side changed what, so an empty
+ * value here is no change and never wins: everything of the user's on either stays, and where both
+ * have something else (the title, archived or not), the account's counts.
+ */
+export function combineItems(l: Item, r: Item): Item {
+  const own = new Map(l.highlights.map((h) => [h.id, h]));
+  const sameShare = l.sharedBy && r.sharedBy && l.sharedBy.at === r.sharedBy.at && l.sharedBy.email === r.sharedBy.email;
+  const joined = joinItems(r, l);
+  return {
+    ...joined,
+    note: bothNotes(r.note, l.note),
+    highlights: joined.highlights.map((h) => ({ ...h, note: bothNotes(h.note, own.get(h.id)?.note ?? "") })),
+    sharedBy: sameShare ? mergeShared(null, l.sharedBy!, r.sharedBy!) : joined.sharedBy,
+    unread: l.unread === true && r.unread === true,
+  };
+}
+
 export function mergeItems(b: Item | null, l: Item, r: Item): Item {
-  const pick = <K extends keyof Item>(field: K): Item[K] => (eq(l[field], b?.[field]) ? r[field] : l[field]);
+  if (!b) return combineItems(l, r);
+  const pick = <K extends keyof Item>(field: K): Item[K] => (eq(l[field], b[field]) ? r[field] : l[field]);
   return {
     ...l,
     url: pick("url"),
@@ -230,12 +257,12 @@ export function mergeItems(b: Item | null, l: Item, r: Item): Item {
     service: pick("service") ?? l.service ?? r.service,
     bookmark: pick("bookmark"),
     liked: pick("liked"),
-    tags: mergeTags(b?.tags ?? [], l.tags, r.tags),
+    tags: mergeTags(b.tags, l.tags, r.tags),
     note: pick("note"),
-    highlights: mergeHighlights(b?.highlights ?? [], l.highlights, r.highlights),
+    highlights: mergeHighlights(b.highlights, l.highlights, r.highlights),
     progress: pick("progress"),
     // Who shared it: once known it stays; the latest share, read and in the inbox follow the side that changed it.
-    sharedBy: l.sharedBy && r.sharedBy ? mergeShared(b?.sharedBy ?? null, l.sharedBy, r.sharedBy) : (l.sharedBy ?? r.sharedBy ?? null),
+    sharedBy: l.sharedBy && r.sharedBy ? mergeShared(b.sharedBy ?? null, l.sharedBy, r.sharedBy) : (l.sharedBy ?? r.sharedBy ?? null),
     // Read on either device is read: nothing makes a newsletter unread again.
     unread: l.unread === true && r.unread === true,
   };

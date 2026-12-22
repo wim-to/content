@@ -116,7 +116,10 @@ export class AccountClient {
 
   /** This account's newsletter addresses (docs/newsletters.md). */
   async newsletters(): Promise<NewsletterAddress[]> {
-    return addressesOf(await (await this.call("/account/newsletters", {})).json().catch(() => null));
+    const body: unknown = await (await this.call("/account/newsletters", {})).json().catch(() => null);
+    // An answer that was cut off isn't an empty list: that would remove every newsletter feed here.
+    if (!Array.isArray((body as { addresses?: unknown } | null)?.addresses)) throw new SyncError("server");
+    return addressesOf(body);
   }
 
   /** The newsletter address of tag `tagId` (null: No tag): made the first time, else the one it has. Only a hash of the id is sent. */

@@ -198,11 +198,15 @@ Both ways, with the same rules and tests on Android (`services/HighlightCopy.kt`
   reader (its highlights in Instapaper are looked up then, so ones made there come in).
 - **Instapaper → Content:** a highlight made in Instapaper's own apps becomes a Content highlight
   (id `instapaper-<id>`), placed by its passage and which occurrence it is. One deleted there is
-  deleted here. A note changed there comes in, unless it changed here too (then Content's wins).
+  deleted here, unless its note changed here or on another device since: then it is being sent
+  again, and stays. A note changed there comes in, unless it changed here too (then Content's wins).
 - **Content → Instapaper:** new ones are made there; a changed note deletes the copy and makes it
   again (Instapaper can't edit one); one deleted in Content is deleted there.
 - **No doubles:** a highlight with the same passage on both sides (typographic differences ignored)
-  is the same one, so two devices with the switch on don't make it twice.
+  is the same one, so two devices with the switch on don't make it twice. A second copy there of
+  one that is here already is left alone.
+- **Another bookmark now:** an article removed in Instapaper and saved there again is a new bookmark,
+  to read from the start. It keeps its tags, like and highlights from Content (`linksInStep`).
 - **The limit:** Instapaper answers 403 when the month's highlights are used up. The highlight stays
   in Content, its list shows "Not in Instapaper yet", and it is tried again a day later.
 - Which copy belongs to which highlight is kept per device (`<service>-highlights` in the database's

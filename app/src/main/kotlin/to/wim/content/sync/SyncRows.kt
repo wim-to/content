@@ -12,6 +12,7 @@ import to.wim.content.data.ReadingState
 import to.wim.content.data.SharedBy
 import to.wim.content.data.cleanTags
 import to.wim.content.data.item
+import to.wim.content.data.joinItems
 import to.wim.content.data.putItem
 
 /**
@@ -186,35 +187,69 @@ object SyncRows {
         return itemData(mergeItems(b, l, r))
     }
 
+    /**
+     * The same article here and in the account, never synced with each other (the first sync after
+     * signing in, or saved on two devices at once). Nothing says which side changed what, so an
+     * empty value here is no change and never wins: everything of the user's on either stays, and
+     * where both have something else (the title, archived or not), the account's counts.
+     */
+    fun combineItems(
+        l: Item,
+        r: Item,
+    ): Item {
+        val own = l.highlights.associateBy { it.id }
+        val joined = joinItems(r, l)
+        val sameShare = l.sharedBy != null && r.sharedBy != null && l.sharedBy.at == r.sharedBy.at && l.sharedBy.email == r.sharedBy.email
+        return joined.copy(
+            note = bothNotes(r.note, l.note),
+            highlights = joined.highlights.map { h -> h.copy(note = bothNotes(h.note, own[h.id]?.note.orEmpty())) },
+            sharedBy = if (sameShare) mergeShared(null, l.sharedBy!!, r.sharedBy!!) else joined.sharedBy,
+            unread = l.unread && r.unread,
+        )
+    }
+
+    /** Both notes as one: the longer when it holds the other, else both, the account's first. */
+    private fun bothNotes(
+        account: String,
+        own: String,
+    ): String =
+        when {
+            own.trim() in account -> account
+            account.trim() in own -> own
+            else -> "$account\n\n$own"
+        }
+
     fun mergeItems(
         b: Item?,
         l: Item,
         r: Item,
     ): Item {
+        if (b == null) return combineItems(l, r)
+
         fun <T> pick(
             base: T?,
             local: T,
             remote: T,
         ): T = if (local == base) remote else local
         return l.copy(
-            url = pick(b?.url, l.url, r.url),
-            title = pick(b?.title, l.title, r.title),
-            imageUrl = pick(b?.imageUrl, l.imageUrl, r.imageUrl),
-            feedUrl = pick(b?.feedUrl, l.feedUrl, r.feedUrl),
-            articleId = pick(b?.articleId, l.articleId, r.articleId),
+            url = pick(b.url, l.url, r.url),
+            title = pick(b.title, l.title, r.title),
+            imageUrl = pick(b.imageUrl, l.imageUrl, r.imageUrl),
+            feedUrl = pick(b.feedUrl, l.feedUrl, r.feedUrl),
+            articleId = pick(b.articleId, l.articleId, r.articleId),
             createdAt = minOf(l.createdAt, r.createdAt),
-            readingList = pick(b?.readingList, l.readingList, r.readingList),
-            folder = pick(b?.folder, l.folder, r.folder),
+            readingList = pick(b.readingList, l.readingList, r.readingList),
+            folder = pick(b.folder, l.folder, r.folder),
             // Once kept in a service it stays there: a device that set it wins over one that didn't.
-            service = pick(b?.service, l.service, r.service) ?: l.service ?: r.service,
-            bookmark = pick(b?.bookmark, l.bookmark, r.bookmark),
-            liked = pick(b?.liked, l.liked, r.liked),
-            tags = mergeTags(b?.tags.orEmpty(), l.tags, r.tags),
-            note = pick(b?.note, l.note, r.note),
-            highlights = mergeHighlights(b?.highlights.orEmpty(), l.highlights, r.highlights),
-            progress = pick(b?.progress, l.progress, r.progress),
+            service = pick(b.service, l.service, r.service) ?: l.service ?: r.service,
+            bookmark = pick(b.bookmark, l.bookmark, r.bookmark),
+            liked = pick(b.liked, l.liked, r.liked),
+            tags = mergeTags(b.tags, l.tags, r.tags),
+            note = pick(b.note, l.note, r.note),
+            highlights = mergeHighlights(b.highlights, l.highlights, r.highlights),
+            progress = pick(b.progress, l.progress, r.progress),
             // Who shared it: once known it stays; the latest share, read and in the inbox follow the side that changed it.
-            sharedBy = if (l.sharedBy == null || r.sharedBy == null) l.sharedBy ?: r.sharedBy else mergeShared(b?.sharedBy, l.sharedBy, r.sharedBy),
+            sharedBy = if (l.sharedBy == null || r.sharedBy == null) l.sharedBy ?: r.sharedBy else mergeShared(b.sharedBy, l.sharedBy, r.sharedBy),
             // Read on either device is read: nothing makes a newsletter unread again.
             unread = l.unread && r.unread,
         )

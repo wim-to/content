@@ -109,11 +109,13 @@ object HighlightCopy {
             // Its note came here through the account already: nothing to send again.
             out[h.id] = link.copy(remoteId = match.remoteId, note = if (match.note.trim() == h.note.trim()) h.note else link.note)
         }
-        // Deleted there: deleted here too.
+        // Deleted there: deleted here too. Not one whose note changed here or on another device since:
+        // the changed note is sent as a new highlight, the old one deleted first, so it is gone there
+        // without anyone deleting it. It stays, and is sent (again).
         val gone = out.filterValues { it.remoteId != null && it.remoteId !in byId }.keys
         gone.forEach(out::remove)
         val result =
-            highlights.filter { it.id !in gone }.mapTo(ArrayList()) { h ->
+            highlights.filter { it.id !in gone || it.note != links[it.id]?.note }.mapTo(ArrayList()) { h ->
                 val link = out[h.id]
                 val there = link?.remoteId?.let(byId::get)
                 // A note changed there and not here comes in.
@@ -135,7 +137,8 @@ object HighlightCopy {
                 val note = h.note.ifBlank { r.note.trim() }
                 result[index] = h.copy(note = note)
                 out[h.id] = HighlightLink(r.remoteId, r.note.trim())
-            } else {
+            } else if (result.none { h -> out[h.id]?.remoteId != null && Anchors.fold(h.quote) == text && h.occurrence == r.position }) {
+                // Not a second copy of one here already (two devices sent it at the same moment): it stays there.
                 val made = Highlight(id = idFor(serviceId, r.remoteId), quote = r.text.trim(), occurrence = r.position, note = r.note.trim(), createdAt = r.createdAt)
                 result += made
                 out[made.id] = HighlightLink(r.remoteId, made.note)
@@ -190,6 +193,17 @@ object HighlightCopy {
         }
         return Synced(highlights, out, null)
     }
+
+    /**
+     * The links of the articles that are still the same bookmark at the service. An article removed
+     * there and saved again is a new one without the old highlights: with the old links they would
+     * look deleted there, and be deleted here. Without them they are sent again.
+     */
+    fun linksInStep(
+        links: Map<String, Map<String, HighlightLink>>,
+        before: Map<String, RemoteEntry>,
+        after: Map<String, RemoteEntry>,
+    ): Map<String, Map<String, HighlightLink>> = links.filterKeys { key -> after[key]?.let { it.remoteId == before[key]?.remoteId } == true }
 
     /**
      * [current] (the item's highlights now) with what a sync changed from [before] to [after]: added,

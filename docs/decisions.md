@@ -2,6 +2,24 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-22: Without a common past nothing empty wins, and no work goes on for another account
+
+A third, separate look at sync and accounts, fixed in both apps unless it says otherwise:
+- An article here and in the account that never synced with each other (signing in again, saved on two
+  devices) is combined: notes, highlights, tags, like and the furthest progress of either stay. Before,
+  this device's empty note or missing like counted as a change and emptied the account's. A feed or tag
+  in both is as the account has it. Rejected: the newest side wins, as nothing records when a field changed.
+- A highlight that is gone at Instapaper stays when its note had changed: Content deletes the old copy
+  before making the new one, and when that second step failed the highlight was deleted everywhere.
+- **Web:** an Instapaper sync stops when another account signs in meanwhile. Android waits for it to
+  end before the account changes, so it had this problem only when choosing an import.
+- An article removed at Instapaper and saved there again stays, and is to read. One left out of the
+  import and saved in Content later joins what Instapaper has, instead of overwriting it.
+- Newsletters on a device move to the tag's new address when the account was deleted and made again.
+- The tags and note sheets write only what was changed in them.
+- **Web only** (Android has no tabs): one article changed in two tabs keeps both changes.
+- **Known limit:** a note changed on both sides between signing out and in again holds both versions.
+
 ## 2026-12-22: A lost library is never taken for removals
 
 A second, separate look at sync and accounts:

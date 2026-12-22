@@ -172,4 +172,9 @@ describe("belongsToAnother", () => {
     expect(belongsToAnother(null, undefined, b)).toBe(false);
     expect(belongsToAnother(null, null, b)).toBe(false);
   });
+
+  it("takes a cut-off list of newsletter addresses for an error, not for an empty list", async () => {
+    await expect(server(() => new Response('{"addresses":[{"co')).client.newsletters()).rejects.toThrow(SyncError);
+    expect(await server(() => json({ addresses: [] })).client.newsletters()).toEqual([]);
+  });
 });

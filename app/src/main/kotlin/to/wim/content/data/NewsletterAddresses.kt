@@ -155,6 +155,9 @@ object NewsletterAddresses {
         for (feed in library.feeds) {
             if (!isNewsletterFeed(feed.url)) continue
             if (feed.url !in tagOf) {
+                // Another address for the same tag now (the account was deleted and made again): the
+                // newsletters here may be the only copy left, so they move along.
+                tagOf.entries.firstOrNull { it.value == feed.folderId }?.let { (next, _) -> result = result.moveArticles(feed.url, next) }
                 result = result.removeFeed(feed.url)
             } else if (feed.folderId != tagOf[feed.url]) {
                 result = result.moveFeed(feed.url, tagOf[feed.url])
@@ -164,6 +167,18 @@ object NewsletterAddresses {
             if (result.feed(url) == null) result = result.addFeed(Feed(url = url, title = title, folderId = tagId, renamed = true))
         }
         return if (result == library) library else result.feedFoldersToTags()
+    }
+
+    /** The articles of feed [from] as those of [to]; one [to] has already stays as it is there. */
+    private fun Library.moveArticles(
+        from: String,
+        to: String,
+    ): Library {
+        val there = articles.filter { it.feedUrl == to }.mapTo(HashSet()) { it.id }
+        return copy(
+            articles = articles.filter { it.feedUrl != from || it.id !in there }.map { if (it.feedUrl == from) it.copy(feedUrl = to) else it },
+            items = items.map { if (it.feedUrl == from) it.copy(feedUrl = to) else it },
+        )
     }
 
     /** How the page stores a pick of No tag (a tag's id is never empty). */

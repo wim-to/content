@@ -117,7 +117,11 @@ class LibraryRepository(
      * Changes the stored library in one step and returns a value computed with it, for sync:
      * nothing else can change the library in between. Only what changed is written.
      */
-    suspend fun <T> update(change: (Library) -> Pair<Library, T>): T {
+    suspend fun <T> update(
+        /** False halfway a sync: the tags came in, the articles with their new names not yet, and a tag renamed or removed elsewhere would be made again from the old name. */
+        tagsToo: Boolean = true,
+        change: (Library) -> Pair<Library, T>,
+    ): T {
         // Read from storage first: that takes the lock too.
         current()
         return writeLock.withLock {
@@ -125,7 +129,7 @@ class LibraryRepository(
             val (changed, value) = change(old)
             // A folder (filed here or synced in) becomes a tag (#187); items of the same article become
             // one (#253); every tag has its topic, and a feed's tag follows its topic.
-            val updated = Saved.foldersToTags(changed).joinDuplicateItems().topicsForTags().feedFoldersToTags()
+            val updated = Saved.foldersToTags(changed).joinDuplicateItems().let { if (tagsToo) it.topicsForTags() else it }.feedFoldersToTags()
             if (updated !== old) {
                 val changes = LibraryChanges.between(old, updated)
                 if (!changes.isEmpty) dao.write(changes)

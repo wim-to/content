@@ -229,4 +229,31 @@ class HighlightCopyTest {
             assertEquals("r2", synced.links["a"]?.remoteId)
             assertEquals(setOf("r2"), service.have.keys.toSet())
         }
+
+    @Test
+    fun `a highlight whose changed note could not be sent stays, here and on another device`() =
+        runBlocking {
+            val service = FakeHighlights(limit = 1)
+            val links = service.sync(listOf(h("a", "One")), emptyMap()).links
+            // The old one is deleted there first, then the month's limit is reached.
+            val changed = listOf(h("a", "One", "new"))
+            val failed = service.sync(changed, links)
+            assertEquals(changed, failed.highlights)
+            val later = 1_000L * 24 * 60 * 60 * 1000
+            for (known in listOf(failed.links, links)) assertEquals(changed, service.sync(changed, known, now = later, look = true).highlights)
+            service.limit = 9
+            service.sync(changed, links, now = later, look = true)
+            assertEquals(listOf("new"), service.have.values.map { it.note })
+        }
+
+    @Test
+    fun `a second copy of a highlight here isn't taken in`() =
+        runBlocking {
+            val service = FakeHighlights()
+            val links = service.sync(listOf(h("a", "One")), emptyMap()).links
+            service.have["other"] = RemoteHighlight("other", "One", "", 0)
+            val synced = service.sync(listOf(h("a", "One")), links, look = true)
+            assertEquals(listOf("a"), synced.highlights.map { it.id })
+            assertEquals(2, service.have.size)
+        }
 }

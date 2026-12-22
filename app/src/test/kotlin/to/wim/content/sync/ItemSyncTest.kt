@@ -483,4 +483,63 @@ class ItemSyncTest {
         assertNotNull(keptBefore?.rows?.get("item:news.example/3"))
         assertNull(keptBefore?.rows?.get("item:news.example/4"))
     }
+
+    private val shared = "news.example/2"
+
+    private fun savedHere() = libraryWith().addToReadingList("https://news.example/2", null, now).first
+
+    private fun Library.worked() = setLiked(shared, true).setTags(shared, listOf("Work")).changeItem(shared) { it.copy(note = "Mine", progress = 0.6f) }
+
+    private fun assertWorked(device: Device) {
+        val item = device.library.item(shared)!!
+        assertEquals("Mine", item.note)
+        assertTrue(item.liked)
+        assertEquals(listOf("Work"), item.tags)
+        assertEquals(0.6f, item.progress, 0.001f)
+    }
+
+    @Test
+    fun `an article saved on two devices, the second one empties nothing`() {
+        val account = FakeItems()
+        val phone = Device(savedHere().worked())
+        val tablet = Device(savedHere())
+        phone.sync(account)
+        tablet.sync(account)
+        phone.sync(account)
+        assertWorked(phone)
+        assertWorked(tablet)
+    }
+
+    @Test
+    fun `signing out and in again puts nothing back to how it was here`() {
+        val account = FakeItems()
+        val phone = Device(savedHere())
+        val tablet = Device(libraryWith())
+        phone.sync(account)
+        tablet.sync(account)
+        // Signed out: the library stays here, what was synced is forgotten. Meanwhile work on the tablet.
+        phone.state = ItemSyncState()
+        tablet.library = tablet.library.worked().setReadingState(shared, ReadingState.Archived)
+        tablet.sync(account)
+        phone.sync(account)
+        tablet.sync(account)
+        for (device in listOf(phone, tablet)) {
+            assertWorked(device)
+            assertEquals(ReadingState.Archived, device.library.item(shared)!!.readingList!!.state)
+        }
+    }
+
+    @Test
+    fun `two different notes without a common past both stay, once`() {
+        val account = FakeItems()
+        val phone = Device(savedHere().changeItem(shared) { it.copy(note = "One") })
+        val tablet = Device(savedHere().changeItem(shared) { it.copy(note = "Two") })
+        phone.sync(account)
+        tablet.sync(account)
+        phone.sync(account)
+        assertEquals("One\n\nTwo", phone.library.item(shared)!!.note)
+        tablet.state = ItemSyncState()
+        tablet.sync(account)
+        assertEquals("One\n\nTwo", tablet.library.item(shared)!!.note)
+    }
 }

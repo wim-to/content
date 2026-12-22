@@ -176,4 +176,16 @@ class SaveChoicesTest {
         assertEquals(listOf("News"), SaveChoices.withoutTopic(choice, "TECH").tags)
         assertSame(choice, SaveChoices.withoutTopic(choice, "Recipes"))
     }
+
+    @Test
+    fun `only what was changed in the sheet is written, another device's change meanwhile stays`() {
+        val key = "a.example/9"
+        val library = Library().addToReadingList("https://a.example/9", null, 1).first
+        val opened = SaveChoices.of(library.item(key)!!)
+        val meanwhile = SaveChoices.apply(library, key, opened.copy(liked = true, tags = listOf("there"), note = "Theirs"))
+        val item = SaveChoices.apply(meanwhile, key, opened.copy(tags = listOf("here")), opened).item(key)!!
+        assertEquals(true, item.liked)
+        assertEquals("Theirs", item.note)
+        assertEquals(setOf("here", "there"), item.tags.toSet())
+    }
 }

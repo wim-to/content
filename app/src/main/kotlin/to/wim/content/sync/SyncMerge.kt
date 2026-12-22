@@ -17,16 +17,30 @@ object SyncMerge {
         remote: SyncDocument,
     ): SyncDocument {
         val b = base ?: SyncDocument()
-        val folders = mergeRecords(b.folders, local.folders, remote.folders) { it.id }
+        // Without a base (just signed in) nothing says who changed what: both sides' feeds and tags stay,
+        // and one that is in both is as the account has it, not as this device had it long ago.
+        val ownFolders = if (base == null) underAccount(local.folders, remote.folders) { it.id } else local.folders
+        val ownFeeds = if (base == null) underAccount(local.feeds, remote.feeds) { it.url } else local.feeds
+        val folders = mergeRecords(b.folders, ownFolders, remote.folders) { it.id }
         val folderIds = folders.mapTo(HashSet()) { it.id }
         val feeds =
-            mergeRecords(b.feeds, local.feeds, remote.feeds) { it.url }
+            mergeRecords(b.feeds, ownFeeds, remote.feeds) { it.url }
                 .map { if (it.folderId != null && it.folderId !in folderIds) it.copy(folderId = null) else it }
         // A device that has no synced settings yet (it never synced, or synced before settings
         // were in the file) takes the file's, so its defaults don't overwrite the user's choices.
         val settings =
             if (b.settings.isEmpty()) local.settings + remote.settings else mergeSettings(b.settings, local.settings, remote.settings)
         return SyncDocument(folders, feeds, settings, legacyRead = remote.legacyRead)
+    }
+
+    /** This device's records, each as the account has it when it has it too. */
+    private fun <T> underAccount(
+        local: List<T>,
+        remote: List<T>,
+        key: (T) -> String,
+    ): List<T> {
+        val there = remote.associateBy(key)
+        return local.map { there[key(it)] ?: it }
     }
 
     /** Per setting: a change on this device wins, otherwise the other devices' value (or its removal). */
@@ -101,12 +115,15 @@ object SyncMerge {
         val urls = feeds.mapTo(HashSet()) { it.url }
         val articles = library.articles.filter { it.feedUrl in urls }
         val have = articles.mapTo(HashSet()) { it.key }
+        // The read articles of a feed removed on another device keep their mark, as in removeFeed (#157):
+        // without it this device would tell the account they are unread.
+        val marks = library.articles.filter { it.read && it.feedUrl !in urls }.associate { it.key to it.sortTime }
         val legacy = merged.legacyRead.filterKeys { it !in have && it !in library.readElsewhere }
         return library.copy(
             feeds = feeds,
             articles = if (articles.size == library.articles.size) library.articles else articles,
             folders = merged.folders.map { Folder(it.id, it.title, it.icon) },
-            readElsewhere = if (legacy.isEmpty()) library.readElsewhere else library.readElsewhere + legacy,
+            readElsewhere = if (legacy.isEmpty() && marks.isEmpty()) library.readElsewhere else library.readElsewhere + legacy + marks,
         )
     }
 

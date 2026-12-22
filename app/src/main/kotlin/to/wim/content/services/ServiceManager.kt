@@ -273,6 +273,8 @@ class ServiceManager(
         val service = services[id] ?: return
         var failed = false
         lock.withLock {
+            // Disconnected, or another account came here, while this waited: its articles don't belong here.
+            if (services[id] !== service) return@withLock
             val state = library.serviceState(id)
             if (importOf(id) != null || state.rows.isNotEmpty()) return@withLock
             _statuses.update { it + (id to ServiceStatus.Syncing) }

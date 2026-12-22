@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { choiceOf, emptyChoice, type SaveChoice } from "../src/lib/saveChoice";
 import { FakeServer, FakeStorage } from "./fakeBrowser";
 
 const KEY = "a.secret";
@@ -407,5 +408,120 @@ describe("other devices", () => {
     expect(app.get().account?.key).toBe(KEY);
     server.before = () => { throw new TypeError("offline"); };
     expect(await app.signOutOtherDevices()).toBe(false);
+  });
+
+  it("a like in one tab and tags in another on the same article both stay", async () => {
+    const one = await openTab();
+    one.saveArticle("https://x.example/1", "One", false);
+    await settle();
+    const two = await openTab();
+    // Neither tab hears the other.
+    Channel.open = [];
+    const open = (app: App, change: Partial<SaveChoice>) => {
+      const item = app.get().library.items[0];
+      const was = choiceOf(item);
+      app.organise(item.key, { ...was, ...change }, was);
+    };
+    open(one, { liked: true });
+    await settle();
+    open(two, { tags: ["Work"] });
+    await settle();
+    expect((await openTab()).get().library.items[0]).toMatchObject({ liked: true, tags: ["Work"] });
+  });
+
+  it("a tag removed on another device doesn't come back", async () => {
+    signedIn();
+    const one = await openTab();
+    one.saveArticle("https://x.example/1", "One", false);
+    await settle();
+    one.organise(one.get().library.items[0].key, { ...emptyChoice, tags: ["Old"] });
+    await settle();
+    await one.sync();
+    const account = server.account("a");
+    const data = () => account.document.data as { folders: { title: string }[] };
+    expect(data().folders.map((f) => f.title)).toEqual(["Old"]);
+    // The other device's list of tags comes in first, then its articles.
+    account.document = { version: account.document.version + 1, data: { ...data(), folders: [] } };
+    account.itemsVersion++;
+    for (const row of account.rows.values()) {
+      row.data = JSON.parse(JSON.stringify(row.data).replaceAll('"Old"', ""));
+      row.version = account.itemsVersion;
+    }
+    await one.sync();
+    await one.sync();
+    expect(data().folders).toEqual([]);
+    expect(one.get().library.folders).toEqual([]);
+    expect(one.get().library.items[0].tags).toEqual([]);
+  });
+
+  it("another account signing in while Instapaper answers gets nothing of the first one", async () => {
+    signedIn();
+    const one = await openTab();
+    one.saveArticle("https://a-only.example/7", "Seven", false);
+    await settle();
+    Channel.open = [];
+    storage.stores.kv.set("instapaper", { token: "insta-a", userId: 1, username: "a" });
+    // Article 7 is in step for the first account; the second one doesn't have it.
+    const row = { remoteId: "7", url: "https://a-only.example/7", title: "Seven", description: "", imageUrl: null, addedAt: 1, archived: false, liked: false, tags: [], folder: null, progress: 0, linked: true };
+    storage.stores.kv.set("instapaperSync", { cursor: "p2:1", rows: { "a-only.example/7": row } });
+    storage.stores.kv.set("settings", { ...(storage.stores.kv.get("settings") as object), imports: { instapaper: { everything: true, at: 1, count: 0 } } });
+    const told: string[] = [];
+    let answer = () => {};
+    const waiting = new Promise<void>((resolve) => (answer = resolve));
+    const account = server.fetch;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+      const path = new URL(input).pathname;
+      if (!path.startsWith("/instapaper/api")) return account(input, init);
+      const at = path.slice("/instapaper/api".length);
+      told.push(`${init.method ?? "GET"} ${at}`);
+      if (at === "/tags") return new Response(JSON.stringify({ tags: [] }));
+      if (at !== "/bookmarks" || (init.method ?? "GET") !== "GET") return new Response("{}", { status: 500 });
+      await waiting;
+      const bookmark = { id: 8, url: "https://a-only.example/8", title: "Eight", description: "", time: 1, archived: false, liked: false, tags: [], progress: null };
+      return new Response(JSON.stringify({ bookmarks: [bookmark], deleted_ids: [] }));
+    });
+    server.account("b");
+    server.links.set("link", { key: "b.secret", email: "you@example.com" });
+    const opening = openTab("/signin#token=link");
+    await settle();
+    const { app: two } = await import("../src/lib/app");
+    void two.sync();
+    await settle();
+    await settle();
+    expect(told).toContain("GET /bookmarks");
+    two.confirmSignIn(true);
+    await opening;
+    expect(two.get().account?.key).toBe("b.secret");
+    const before = told.length;
+    answer();
+    await settle();
+    await two.sync();
+    await settle();
+    expect(two.get().library.items).toEqual([]);
+    expect([...server.account("b").rows.keys()]).toEqual([]);
+    expect(told.slice(before).filter((c) => !c.startsWith("GET"))).toEqual([]);
+    expect(storage.stores.kv.get("instapaperSync")).toBeUndefined();
+  });
+
+  it("a change that comes in while the tags sheet is open isn't undone by Save", async () => {
+    const one = await openTab();
+    one.saveArticle("https://x.example/1", "One", false);
+    await settle();
+    const { createElement, act } = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { SaveSheet } = await import("../src/components/SaveSheet");
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    const key = one.get().library.items[0].key;
+    await act(async () => {
+      root.render(createElement(SaveSheet, { onMessage: () => undefined }));
+      one.openTopics(key);
+    });
+    await act(async () => one.organise(key, { ...emptyChoice, tags: ["Phone"], note: "From the phone" }));
+    const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "Save")!;
+    await act(async () => save.click());
+    expect(one.get().sheet).toBeNull();
+    expect(one.get().library.items[0]).toMatchObject({ tags: ["Phone"], note: "From the phone" });
+    await act(async () => root.unmount());
   });
 });

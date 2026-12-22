@@ -212,4 +212,14 @@ describe("the envelope badge", () => {
     expect(hasEnvelopeBadge(blog, blog)).toBe(false);
     expect(hasEnvelopeBadge(undefined, undefined)).toBe(false);
   });
+
+  it("a new address for the same tag takes the newsletters of the old one along", async () => {
+    const next = await address("bbbbbbbbbbbb", "1");
+    const old = feedOf("aaaaaaaaaaaa");
+    const mail = (feedUrl: string, id: string): Article => ({ feedUrl, id, title: id, link: null, author: null, html: "text", publishedAt: 1, fetchedAt: 1, read: false, imageUrl: null });
+    const start = { ...lib([feed(old, "Newsletters", "1", true)], [tech]), articles: [mail(old, "1"), mail(old, "2")] };
+    const result = reconcile(start, await tagHashes([tech]), [next], "Newsletters");
+    expect(result.feeds.map((f) => f.url)).toEqual([next.feedUrl]);
+    expect(result.articles.map((a) => [a.feedUrl, a.id])).toEqual([[next.feedUrl, "1"], [next.feedUrl, "2"]]);
+  });
 });

@@ -638,4 +638,85 @@ class ServiceSyncTest {
         assertEquals(loose("https://a.example/x"), loose("https://a.example/x?utm_campaign=y"))
         assertTrue(loose("https://a.example/x?id=2") != loose("https://a.example/x?id=3"))
     }
+
+    @Test
+    fun `an article removed there and saved again stays, with its tags and like`() {
+        service.put(remote("1", "https://a.example/1", liked = true, tags = listOf("ai")))
+        sync()
+        service.delete("1")
+        service.put(remote("2", "https://a.example/1"))
+        assertNull(sync())
+        val item = library.item("a.example/1")!!
+        assertTrue(item.liked)
+        assertEquals(listOf("ai"), item.tags)
+        assertEquals("2", state.rows.getValue("a.example/1").remoteId)
+        sync()
+        assertTrue(service.entries.getValue("2").liked)
+        assertEquals(listOf("ai"), service.entries.getValue("2").tags)
+    }
+
+    @Test
+    fun `an article not imported that is saved here later joins what the service has`() =
+        runBlocking {
+            service.put(remote("1", "https://a.example/1", liked = true, tags = listOf("ai")).copy(progress = 0.7f))
+            state = ServiceSync.import(service, state, everything = false) { change -> change(library).also { library = it } }.state
+            library = library.addToReadingList("https://a.example/1", null, 10).first
+            state = ServiceSync.run(service, state) { change -> change(library).also { library = it } }.state
+            val there = service.entries.getValue("1")
+            assertTrue(there.liked)
+            assertEquals(listOf("ai"), there.tags)
+            assertEquals(0.7f, there.progress, 0.001f)
+            assertTrue(library.item("a.example/1")!!.liked)
+            assertEquals(listOf("ai"), library.item("a.example/1")!!.tags)
+            assertTrue(state.rows.getValue("a.example/1").linked)
+        }
+
+    @Test
+    fun `sending a fuller text hides no change made there meanwhile`() =
+        runBlocking {
+            val texts = FakeService(features = setOf(ServiceFeature.Progress, ServiceFeature.Content))
+            texts.put(remote("1", "https://a.example/1"))
+            var known = sync(texts, ServiceState())
+            texts.put(remote("1", "https://a.example/1", liked = true))
+            known = ServiceSync.resendText(texts, known, "a.example/1", "<p>Full</p>")!!
+            sync(texts, known)
+            assertTrue(library.item("a.example/1")!!.liked)
+        }
+
+    @Test
+    fun `the highlight links of an article that is another bookmark now are forgotten`() {
+        service.put(remote("1", "https://a.example/1"))
+        service.put(remote("5", "https://a.example/5"))
+        sync()
+        val link = mapOf("h" to HighlightLink("r1"))
+        state = state.copy(highlights = mapOf("a.example/1" to link, "a.example/5" to link))
+        service.delete("1")
+        service.put(remote("2", "https://a.example/1"))
+        sync()
+        assertEquals(setOf("a.example/5"), state.highlights.keys)
+    }
+
+    @Test
+    fun `an archived article removed there and saved again to read is to read`() {
+        service.put(remote("1", "https://a.example/1", archived = true, tags = listOf("ai")).copy(progress = 1f))
+        sync()
+        service.delete("1")
+        service.put(remote("2", "https://a.example/1"))
+        sync()
+        val item = library.item("a.example/1")!!
+        assertEquals(ReadingState.ToRead, item.readingList!!.state)
+        assertEquals(0f, item.progress, 0.001f)
+        assertEquals(listOf("ai"), item.tags)
+        assertFalse(service.entries.getValue("2").archived)
+    }
+
+    @Test
+    fun `a tag taken off here stays off when the service has the article twice`() {
+        service.put(remote("1", "https://a.example/1", tags = listOf("x")))
+        sync()
+        library = library.setTags("a.example/1", emptyList())
+        service.put(remote("2", "https://a.example/1", tags = listOf("x")))
+        sync()
+        assertEquals(emptyList<String>(), library.item("a.example/1")!!.tags)
+    }
 }

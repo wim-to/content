@@ -129,4 +129,12 @@ describe("topics edited in the sheet (#314)", () => {
     expect(withoutTopic(choice, "TECH").tags).toEqual(["News"]);
     expect(withoutTopic(choice, "Recipes")).toBe(choice);
   });
+
+  it("writes only what was changed in the sheet: another device's change meanwhile stays", () => {
+    const opened = choiceOf(itemOf(sample(), "a.example/1")!);
+    const meanwhile = applyChoice(sample(), "a.example/1", { ...opened, liked: true, tags: ["there"], note: "Theirs" });
+    const item = itemOf(applyChoice(meanwhile, "a.example/1", { ...opened, tags: ["here"] }, opened), "a.example/1")!;
+    expect(item).toMatchObject({ liked: true, note: "Theirs" });
+    expect([...item.tags].sort()).toEqual(["here", "there"]);
+  });
 });

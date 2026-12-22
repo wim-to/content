@@ -228,4 +228,15 @@ class NewsletterAddressesTest {
         assertFalse(NewsletterAddresses.hasEnvelopeBadge(blog, blog))
         assertFalse(NewsletterAddresses.hasEnvelopeBadge(null, null))
     }
+
+    @Test
+    fun `a new address for the same tag takes the newsletters of the old one along`() {
+        val next = address("bbbbbbbbbbbb", "1")
+        val old = feedOf("aaaaaaaaaaaa")
+        val mails = listOf("1", "2").map { Article(old, it, it, null, null, "text", 1, 1, false) }
+        val library = Library(feeds = listOf(Feed(old, "Newsletters", folderId = "1", renamed = true)), folders = listOf(tech), articles = mails)
+        val result = NewsletterAddresses.reconcile(library, listOf(next), "Newsletters")
+        assertEquals(listOf(next.feedUrl), result.feeds.map { it.url })
+        assertEquals(listOf(next.feedUrl to "1", next.feedUrl to "2"), result.articles.map { it.feedUrl to it.id })
+    }
 }
