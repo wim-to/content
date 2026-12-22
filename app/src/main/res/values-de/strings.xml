@@ -111,6 +111,8 @@
     <string name="site_sign_ins_none">Du bezahlst für eine Website? Öffne einen ihrer Artikel, dann ⋮ › Bei dieser Website anmelden. Die Anmeldung bleibt auf diesem Telefon und geht nur an diese Website.</string>
     <string name="site_sign_ins_hint">Ihre Anmeldungen bleiben auf diesem Telefon und gehen nur an diese Website, damit Artikel, für die du bezahlst, vollständig laden.</string>
     <string name="site_sign_in_remove">Entfernen</string>
+    <string name="site_sign_in_remove_title">Anmeldung bei %1$s entfernen?</string>
+    <string name="site_sign_in_remove_confirm">Um die Artikel wieder vollständig zu laden, musst du dich dort erneut anmelden.</string>
     <string name="report_menu">Problem mit diesem Artikel melden</string>
     <string name="report_title">Was stimmt mit diesem Artikel nicht?</string>
     <string name="report_text_missing">Text fehlt</string>

@@ -113,6 +113,8 @@
     <string name="site_sign_ins_none">¿Pagas un sitio? Abre uno de sus artículos y luego ⋮ › Iniciar sesión en este sitio. La sesión se queda en este teléfono y solo va a ese sitio.</string>
     <string name="site_sign_ins_hint">Sus sesiones se quedan en este teléfono y solo van a ese sitio, para que los artículos que pagas se carguen completos.</string>
     <string name="site_sign_in_remove">Quitar</string>
+    <string name="site_sign_in_remove_title">¿Quitar el inicio de sesión de %1$s?</string>
+    <string name="site_sign_in_remove_confirm">Para volver a cargar sus artículos completos, tendrás que iniciar sesión allí de nuevo.</string>
     <string name="report_menu">Informar de un problema con este artículo</string>
     <string name="report_title">¿Qué le pasa a este artículo?</string>
     <string name="report_text_missing">Falta texto</string>

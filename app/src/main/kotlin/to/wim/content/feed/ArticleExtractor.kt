@@ -23,11 +23,24 @@ object ArticleExtractor {
     fun result(json: String?): String? =
         runCatching { Json.parse(json ?: "null") as? String }.getOrNull()?.takeIf { it.isNotBlank() }
 
-    /** The text of a downloaded page, using the charset its <meta> declares (UTF-8 otherwise). */
-    fun decode(bytes: ByteArray): String {
+    /** The charset in a Content-Type header, or null. */
+    fun charsetOf(contentType: String?): String? =
+        contentType?.let { Regex("""charset\s*=\s*["']?([A-Za-z0-9._:-]+)""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1) }
+
+    /**
+     * The text of a downloaded page, as browsers read it: a UTF-8 mark at its start decides, then the
+     * charset the server names, then the one its <meta> declares; UTF-8 otherwise.
+     */
+    fun decode(
+        bytes: ByteArray,
+        served: String? = null,
+    ): String {
+        if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) {
+            return String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
+        }
         val head = String(bytes, 0, minOf(bytes.size, 4096), Charsets.ISO_8859_1)
-        val name = Regex("""<meta[^>]+charset\s*=\s*["']?([A-Za-z0-9._-]+)""", RegexOption.IGNORE_CASE).find(head)?.groupValues?.get(1)
-        val charset = runCatching { charset(name ?: "UTF-8") }.getOrDefault(Charsets.UTF_8)
+        val declared = Regex("""<meta[^>]+charset\s*=\s*["']?([A-Za-z0-9._-]+)""", RegexOption.IGNORE_CASE).find(head)?.groupValues?.get(1)
+        val charset = listOfNotNull(served, declared).firstNotNullOfOrNull { runCatching { charset(it) }.getOrNull() } ?: Charsets.UTF_8
         return String(bytes, charset)
     }
 }

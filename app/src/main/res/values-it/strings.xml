@@ -113,6 +113,8 @@
     <string name="site_sign_ins_none">Paghi un sito? Apri uno dei suoi articoli, poi ⋮ › Accedi a questo sito. L’accesso resta su questo telefono e va solo a quel sito.</string>
     <string name="site_sign_ins_hint">I loro accessi restano su questo telefono e vanno solo a quel sito, così gli articoli che paghi si caricano interi.</string>
     <string name="site_sign_in_remove">Rimuovi</string>
+    <string name="site_sign_in_remove_title">Rimuovere l’accesso a %1$s?</string>
+    <string name="site_sign_in_remove_confirm">Per caricare di nuovo gli articoli completi dovrai accedere di nuovo.</string>
     <string name="report_menu">Segnala un problema con questo articolo</string>
     <string name="report_title">Cosa non va in questo articolo?</string>
     <string name="report_text_missing">Manca del testo</string>

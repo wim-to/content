@@ -3,6 +3,7 @@ package to.wim.content.feed
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -12,6 +13,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /**
@@ -27,10 +29,12 @@ class WebArticleExtractor(
     private val main = Handler(Looper.getMainLooper())
     private var view: WebView? = null
     private val release =
-        Runnable {
-            view?.destroy()
-            view = null
-        }
+        Runnable { letGo() }
+
+    private fun letGo() {
+        view?.destroy()
+        view = null
+    }
 
     /** The article of [html] (downloaded from [pageUrl]) as simple HTML, or null when none is found. */
     suspend fun extract(
@@ -41,8 +45,15 @@ class WebArticleExtractor(
             withContext(Dispatchers.Main) {
                 main.removeCallbacks(release)
                 try {
-                    val webView = view ?: start().also { view = it }
-                    ArticleExtractor.result(evaluate(webView, ArticleExtractor.script(html, pageUrl)))
+                    val result =
+                        withTimeoutOrNull(TIMEOUT_MILLIS) {
+                            val webView = view ?: start().also { view = it }
+                            // "null" when no article is found, so null only means it took too long.
+                            evaluate(webView, ArticleExtractor.script(html, pageUrl)) ?: "null"
+                        }
+                    // Stuck on this page, or its process died: the next article starts with a new one.
+                    if (result == null) letGo()
+                    ArticleExtractor.result(result)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -79,12 +90,22 @@ class WebArticleExtractor(
                             view: WebView,
                             request: WebResourceRequest,
                         ) = true
+
+                        // Without this, Android closes the whole app when the page's process dies (low memory).
+                        override fun onRenderProcessGone(
+                            view: WebView,
+                            detail: RenderProcessGoneDetail,
+                        ): Boolean {
+                            if (this@WebArticleExtractor.view === view) letGo()
+                            return true
+                        }
                     }
                 webView.loadDataWithBaseURL(null, "<!DOCTYPE html><html><body></body></html>", "text/html", "utf-8", null)
             }
             evaluate(webView, script)
             return webView
         } catch (e: Exception) {
+            // Also when it took too long (a cancellation).
             webView.destroy()
             throw e
         }
@@ -100,5 +121,8 @@ class WebArticleExtractor(
 
     private companion object {
         const val IDLE_MILLIS = 60_000L
+
+        /** An ordinary article takes well under a second; after this the page is given up. */
+        const val TIMEOUT_MILLIS = 20_000L
     }
 }

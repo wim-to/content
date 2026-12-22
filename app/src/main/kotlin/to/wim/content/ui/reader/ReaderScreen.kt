@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -92,6 +93,8 @@ import to.wim.content.feed.ArticleBlock
 import to.wim.content.feed.ArticleBlocks
 import to.wim.content.feed.EmailCleanup
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.snapshots.Snapshot
 import to.wim.content.data.ReadingPosition
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
@@ -665,15 +668,24 @@ private fun ReadingProgress(
     onProgress: (Float) -> Unit,
 ) {
     val report by rememberUpdatedState(onProgress)
-    var restored by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(ready) {
-        if (restored || !ready) return@LaunchedEffect
-        val max = snapshotFlow { scrollState.maxValue }.debounce(ReadingPosition.SETTLE_MS).first { it > 0 }
+    // Not kept when Android closes the screen and brings it back: the page is then short again until its
+    // text has loaded, and leaving it before the position is found would store the top as the progress.
+    var restored by remember { mutableStateOf(false) }
+    fun position(): Float? = if (restored) ReadingPosition.of(scrollState.value, scrollState.maxValue) else null
+    // Rotated or folded: the same text has another height, so the place is found again from the part read.
+    val width = LocalConfiguration.current.screenWidthDp
+    val from = remember(width) { Snapshot.withoutReadObservation { position() } } ?: start
+    LaunchedEffect(ready, width) {
+        restored = false
+        if (!ready) return@LaunchedEffect
         // Scrolled by hand meanwhile: that is where the reader is.
-        if (scrollState.value == 0) ReadingPosition.scrollFor(start, max)?.let { scrollState.scrollTo(it) }
+        var byHand = false
+        val watch = launch { byHand = snapshotFlow { scrollState.isScrollInProgress }.first { it } }
+        val max = snapshotFlow { scrollState.maxValue }.debounce(ReadingPosition.SETTLE_MS).first { it > 0 }
+        watch.cancel()
+        if (!byHand) ReadingPosition.scrollFor(from, max)?.let { scrollState.scrollTo(it) }
         restored = true
     }
-    fun position(): Float? = if (restored) ReadingPosition.of(scrollState.value, scrollState.maxValue) else null
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { position()?.let(report) }
     DisposableEffect(Unit) { onDispose { position()?.let(report) } }
 }

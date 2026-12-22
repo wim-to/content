@@ -30,10 +30,13 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.RssReader">
+        <!-- Rotating, folding and night mode keep the screen as it is, with what was typed or being
+             loaded; Compose lays it out again by itself. -->
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -101,6 +104,7 @@
             android:exported="true"
             android:excludeFromRecents="true"
             android:label="@string/feeds_add"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
             android:theme="@style/Theme.RssReader.Translucent">
             <intent-filter android:priority="1">
                 <action android:name="android.intent.action.SEND" />

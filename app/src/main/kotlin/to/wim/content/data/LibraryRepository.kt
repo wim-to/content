@@ -25,6 +25,7 @@ import to.wim.content.services.ServiceSync
 import to.wim.content.sync.ItemRow
 import to.wim.content.sync.ItemSyncState
 import to.wim.content.sync.Json
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -149,7 +150,7 @@ class LibraryRepository(
         val info =
             try {
                 val page = fetch(item.url)
-                PageInfo.parse(page.bytes.decodeToString(), page.url)
+                PageInfo.parse(page.text(), page.url)
             } catch (_: FetchException) {
                 return
             }
@@ -298,8 +299,10 @@ class LibraryRepository(
         val home = SiteIcon.homePage(feed.siteUrl, feed.url) ?: return null
         return try {
             val page = fetch(home)
-            SiteIcon.fromPage(page.bytes.decodeToString(), page.url) ?: SiteIcon.fallback(page.url)
-        } catch (_: FetchException) {
+            SiteIcon.fromPage(page.text(), page.url) ?: SiteIcon.fallback(page.url)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             null
         }
     }
@@ -314,7 +317,10 @@ class LibraryRepository(
             Result.success(NewsletterPages.readOn(url, load(url), current().articles.filter { it.feedUrl == url }.mapTo(HashSet()) { it.id }, load))
         } catch (e: FetchException) {
             Result.failure(ProblemException(e.error.toProblem()))
-        } catch (_: NotAFeedException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Also a feed that trips the reader in a way nobody foresaw: that feed fails, not the refresh of all.
             Result.failure(ProblemException(FeedProblem.NotAFeed))
         }
 
@@ -444,15 +450,6 @@ class LibraryRepository(
     }
 
     /** Marks the selection as read and returns what was unread, for Undo. */
-    suspend fun markAllRead(selection: FeedSelection): Set<String> {
-        var keys: Set<String> = emptySet()
-        edit { library ->
-            keys = library.unreadKeys(selection)
-            library.setRead(keys, true)
-        }
-        return keys
-    }
-
     suspend fun setRead(
         keys: Set<String>,
         read: Boolean,

@@ -119,8 +119,7 @@ fun AddFeedDialog(
             }
         },
         dismissButton = {
-            // While it looks for the feed, Cancel can't stop it: shown as off rather than doing nothing.
-            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }

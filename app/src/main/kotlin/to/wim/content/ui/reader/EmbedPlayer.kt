@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -64,6 +65,7 @@ fun EmbedPlayer(
             }
         }
     }
+    var gone by remember(embed) { mutableStateOf(false) }
     // An audio player (Spotify, SoundCloud, …) draws its own card, on a see-through view.
     val seeThrough = remember(embed) { Embeds.seeThrough(embed) }
     Box(
@@ -81,7 +83,7 @@ fun EmbedPlayer(
             }
         // While the screen still slides and fades in (or out), only the player's box: a WebView inside
         // the fading screen draws black, so an article with players flashed black as it opened.
-        if (!LocalScreenSettled.current) {
+        if (!LocalScreenSettled.current || gone) {
             Box(if (seeThrough) sized else sized.background(Color.Black))
             return@Box
         }
@@ -111,6 +113,15 @@ fun EmbedPlayer(
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webViewClient =
                         object : WebViewClient() {
+                            // The player's process died (low memory): its box stays empty, the app stays open.
+                            override fun onRenderProcessGone(
+                                view: WebView,
+                                detail: RenderProcessGoneDetail,
+                            ): Boolean {
+                                gone = true
+                                return true
+                            }
+
                             override fun onPageCommitVisible(
                                 view: WebView,
                                 url: String?,

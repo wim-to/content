@@ -113,6 +113,8 @@
     <string name="site_sign_ins_none">Vous payez un site ? Ouvrez un de ses articles, puis ⋮ › Se connecter à ce site. La connexion reste sur ce téléphone et ne va qu’à ce site.</string>
     <string name="site_sign_ins_hint">Leurs connexions restent sur ce téléphone et ne vont qu’à ce site, pour que les articles que vous payez se chargent en entier.</string>
     <string name="site_sign_in_remove">Supprimer</string>
+    <string name="site_sign_in_remove_title">Supprimer la connexion à %1$s ?</string>
+    <string name="site_sign_in_remove_confirm">Pour charger à nouveau ses articles en entier, vous devrez vous y reconnecter.</string>
     <string name="report_menu">Signaler un problème avec cet article</string>
     <string name="report_title">Qu’est-ce qui ne va pas avec cet article ?</string>
     <string name="report_text_missing">Du texte manque</string>

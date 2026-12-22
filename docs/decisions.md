@@ -2,6 +2,22 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-22: The Android app keeps its screens when the phone turns, and gives up on what hangs
+
+Third round of the audit, almost all of it in the Android app only (the web app has no such problem):
+- Turning or folding the phone, or night mode starting, no longer starts the screens over
+  (`configChanges` in the manifest). An open article finds your place again by the part you had read,
+  also after Android closed the app in the background; before, it could store the top as your progress.
+- Hidden words: **Mark all as read** leaves the hidden articles alone, as on the web.
+- A page the article reader hangs on is given up after 20 seconds, and a page whose process dies no
+  longer closes the app.
+- Pages in another charset than UTF-8, and addresses with é, | or an underscore, work as in a browser.
+- Without a connection a refresh says so once, instead of naming every feed; else it names at most three.
+- Removing a site's sign-in asks first. Done in the sign-in browser never keeps the cookies of the
+  service you signed in through. Rejected: asking before forgetting a person you share with, as typing
+  the address brings them back.
+- On the web, the picture above an article can be opened with the keyboard.
+
 ## 2026-12-21: Newsletters come in pages, and other devices can be signed out
 
 Second round of the audit, in both apps and the feed loader:

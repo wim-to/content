@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -116,7 +117,8 @@ fun ManagePeopleSheet(
     val recipients = LocalShareRecipients.current
     val scope = rememberCoroutineScope()
     var address by rememberSaveable { mutableStateOf("") }
-    var checking by rememberSaveable { mutableStateOf(false) }
+    // Not kept: the check stops with this screen.
+    var checking by remember { mutableStateOf(false) }
     var problem by rememberSaveable { mutableStateOf<ShareResult?>(null) }
     val typed = address.trim()
     val canAdd = SendTo.isEmail(typed) && !checking

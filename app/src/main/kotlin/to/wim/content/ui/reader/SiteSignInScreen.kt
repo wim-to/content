@@ -2,15 +2,21 @@ package to.wim.content.ui.reader
 
 import android.graphics.Bitmap
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +49,12 @@ fun SiteSignInScreen(
 ) {
     val site = remember(url) { SiteSignIns.siteOf(url) ?: url }
     var current by remember { mutableStateOf(url) }
+    var view by remember { mutableStateOf<WebView?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var gone by remember { mutableStateOf(false) }
+    // Back goes to the page before, as in a browser; the arrow at the top leaves.
+    BackHandler(enabled = canGoBack) { view?.goBack() }
     // Every page the view opened, redirects included, in order: where signing in left the site and came back.
     val visited = remember { mutableListOf<String>() }
 
@@ -60,16 +72,18 @@ fun SiteSignInScreen(
                     TextButton(onClick = {
                         val cookies = CookieManager.getInstance()
                         cookies.flush()
-                        onDone(site, cookies.getCookie(current)?.takeIf { it.isNotBlank() } ?: cookies.getCookie(url), visited.toList())
+                        // Done while still on the page of a sign-in service: that service's cookies aren't the site's.
+                        val here = current.takeIf { SiteSignIns.isOn(it, site) }?.let(cookies::getCookie)
+                        onDone(site, here?.takeIf { it.isNotBlank() } ?: cookies.getCookie(url), visited.toList())
                     }) { Text(stringResource(R.string.site_sign_in_done)) }
                 },
             )
         },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            AndroidView(
+        Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()) {
+            if (!gone) AndroidView(
                 factory = { context ->
-                    WebView(context).apply {
+                    WebView(context).also { view = it }.apply {
                         // Signing in needs the site's own scripts; this view shows only that site's pages.
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
@@ -90,6 +104,25 @@ fun SiteSignInScreen(
                                     favicon: Bitmap?,
                                 ) {
                                     visit(page)
+                                    loading = true
+                                }
+
+                                override fun doUpdateVisitedHistory(
+                                    view: WebView,
+                                    page: String,
+                                    isReload: Boolean,
+                                ) {
+                                    canGoBack = view.canGoBack()
+                                }
+
+                                // The page's process died (low memory): back to the article instead of closing the app.
+                                override fun onRenderProcessGone(
+                                    view: WebView,
+                                    detail: RenderProcessGoneDetail,
+                                ): Boolean {
+                                    gone = true
+                                    onBack()
+                                    return true
                                 }
 
                                 override fun onPageFinished(
@@ -97,13 +130,20 @@ fun SiteSignInScreen(
                                     page: String,
                                 ) {
                                     current = page
+                                    loading = false
+                                    canGoBack = view.canGoBack()
                                 }
                             }
                         loadUrl(url)
                     }
                 },
+                onRelease = {
+                    view = null
+                    it.destroy()
+                },
                 modifier = Modifier.fillMaxSize(),
             )
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
     }
     DisposableEffect(Unit) { onDispose { CookieManager.getInstance().flush() } }

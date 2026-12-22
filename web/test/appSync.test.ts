@@ -43,7 +43,16 @@ function signedIn(key = KEY, email = ME) {
   storage.stores.kv.set("lastAccount", { id: key.split(".")[0], email });
 }
 
+/** What the test's tabs still had planned: a tab left open would sync into the next test's server. */
+let timers: ReturnType<typeof setTimeout>[] = [];
+const realSetTimeout = globalThis.setTimeout;
+const realSetInterval = globalThis.setInterval;
+
 beforeEach(() => {
+  timers = [];
+  const remember = <T extends ReturnType<typeof setTimeout>>(id: T) => (timers.push(id), id);
+  vi.stubGlobal("setTimeout", (run: () => void, ms?: number) => remember(realSetTimeout(run, ms)));
+  vi.stubGlobal("setInterval", (run: () => void, ms?: number) => remember(realSetInterval(run, ms)));
   storage = new FakeStorage();
   server = new FakeServer();
   Channel.open = [];
@@ -60,6 +69,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  timers.forEach((id) => clearTimeout(id));
   vi.unstubAllGlobals();
   vi.doUnmock("../src/lib/storage");
 });
