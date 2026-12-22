@@ -1,62 +1,62 @@
 package to.wim.content.ui.settings
 
-import androidx.core.content.ContextCompat
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.remember
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.ui.graphics.Color
-import to.wim.content.ui.theme.SettingItem
-import to.wim.content.ui.theme.SwitchSetting
-import to.wim.content.ui.theme.Tile
-import to.wim.content.ui.theme.TileItem
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.compose.rememberLauncherForActivityResult
-import android.content.pm.PackageManager
 import android.Manifest
+import android.content.pm.PackageManager
 import android.text.format.DateUtils
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import coil3.compose.AsyncImage
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import coil3.compose.SubcomposeAsyncImage
 import to.wim.content.R
-import to.wim.content.ui.home.rememberFolderIconPainter
-import to.wim.content.ui.ExternalApps
 import to.wim.content.sync.AccountState
 import to.wim.content.sync.Gravatar
 import to.wim.content.sync.SignInQuestion
 import to.wim.content.sync.SyncProblem
 import to.wim.content.sync.SyncStatus
+import to.wim.content.ui.ExternalApps
+import to.wim.content.ui.home.rememberFolderIconPainter
+import to.wim.content.ui.theme.SettingItem
 import to.wim.content.ui.theme.SettingsBlock
 import to.wim.content.ui.theme.SettingsSection
+import to.wim.content.ui.theme.SwitchSetting
+import to.wim.content.ui.theme.Tile
+import to.wim.content.ui.theme.TileItem
 
 /**
  * The Content account (#166, docs/account.md): sign in with an emailed link; it syncs feeds, read
@@ -122,17 +122,17 @@ fun AccountSection(
             },
             leadingContent = {
                 // The Gravatar picture of the address, if it has one; else the cloud.
-                val icon = painterResource(R.drawable.ic_cloud_sync)
+                val cloud: @Composable () -> Unit = { Icon(painterResource(R.drawable.ic_cloud_sync), contentDescription = null) }
                 if (email != null && showImages) {
-                    AsyncImage(
+                    SubcomposeAsyncImage(
                         model = Gravatar.url(email),
                         contentDescription = null,
-                        placeholder = icon,
-                        error = icon,
+                        loading = { cloud() },
+                        error = { cloud() },
                         modifier = Modifier.size(40.dp).clip(CircleShape),
                     )
                 } else {
-                    Icon(icon, contentDescription = null)
+                    cloud()
                 }
             },
         )

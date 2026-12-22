@@ -319,7 +319,7 @@
     <string name="saved_remove">Rimuovi da Salvati</string>
     <string name="saved_remove_body">Rimuovere questo elemento, con nota, tag ed evidenziazioni? Archiviarlo lo lascia trovabile.</string>
     <string name="saved_removed">Rimosso da Salvati</string>
-    <string name="saved_empty_body">Scorri a sinistra un articolo di un feed, tocca Salva in un articolo, condividi un link con Content o aggiungine uno qui.</string>
+    <string name="saved_empty_body">Tieni premuto un articolo di un feed, tocca Salva in un articolo, condividi un link con Content o aggiungine uno qui.</string>
     <string name="account_title">Account Content</string>
     <string name="account_email">Indirizzo email</string>
     <string name="account_email_send">Inviami un link di accesso</string>

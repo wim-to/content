@@ -7,6 +7,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -18,8 +19,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import to.wim.content.R
@@ -40,6 +44,9 @@ class FabRoom {
 
 /** The space Material 3's Scaffold keeps between the FAB and the navigation bar. */
 private val FabSpacing = 16.dp
+
+/** What the button needs besides its words: its icon and padding, and the margins to the screen's edges. */
+private val WordsRoom = 96.dp
 
 /**
  * Mark all as read is the screen's FAB in Feeds and the Inbox (2026-11-07, owner's choice from
@@ -62,12 +69,17 @@ fun MarkAllReadFab(
     ) {
         // Its height while it is on screen (fading out too); none once it is gone.
         DisposableEffect(room) { onDispose { room?.height = 0 } }
+        val label = stringResource(R.string.action_mark_all_read)
+        // With very large text the words don't fit beside the icon on a phone: then the icon alone.
+        val words = rememberTextMeasurer().measure(label, MaterialTheme.typography.titleMedium, softWrap = false).size.width
+        val fits = with(LocalDensity.current) { words.toDp() } + WordsRoom <= with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
         ExtendedFloatingActionButton(
             modifier = Modifier.onSizeChanged { room?.height = it.height },
             onClick = onMarkAllRead,
-            expanded = expanded,
-            icon = { Icon(painterResource(R.drawable.ic_done_all), contentDescription = null) },
-            text = { Text(stringResource(R.string.action_mark_all_read)) },
+            expanded = expanded && fits,
+            // The button hides its words from TalkBack: the icon says them.
+            icon = { Icon(painterResource(R.drawable.ic_done_all), contentDescription = label) },
+            text = { Text(label, maxLines = 1) },
         )
     }
 }

@@ -308,7 +308,7 @@
     <string name="saved_remove">Verwijderen uit Bewaard</string>
     <string name="saved_remove_body">Dit item verwijderen, met de notitie, tags en markeringen? Archiveren houdt het doorzoekbaar.</string>
     <string name="saved_removed">Verwijderd uit Bewaard</string>
-    <string name="saved_empty_body">Veeg een artikel uit een feed naar links, tik op Opslaan in een artikel, deel een link met Content of voeg er hier een toe.</string>
+    <string name="saved_empty_body">Houd een artikel uit een feed ingedrukt, tik op Opslaan in een artikel, deel een link met Content of voeg er hier een toe.</string>
     <string name="account_title">Content-account</string>
     <string name="account_email">E-mailadres</string>
     <string name="account_email_send">Mail me een aanmeldlink</string>
