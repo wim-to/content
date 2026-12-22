@@ -172,6 +172,8 @@ class HighlightCopyTest {
             val synced = service.sync(all, emptyMap(), now = 1000)
             assertNull(synced.problem)
             assertEquals(setOf("b", "c"), HighlightCopy.notCopied(synced.links))
+            // Refused on a device whose clock is months ahead: it doesn't wait until then.
+            assertTrue(HighlightCopy.pending(all, synced.links, 1000 - 90 * HighlightCopy.RETRY_MS))
             assertFalse(HighlightCopy.pending(all, synced.links, 1000 + HighlightCopy.RETRY_MS - 1))
             assertTrue(HighlightCopy.pending(all, synced.links, 1000 + HighlightCopy.RETRY_MS))
             service.limit = 3

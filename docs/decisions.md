@@ -2,6 +2,17 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-22: A new bookmark for an article starts without its highlight links
+
+Found in the next check of sync and accounts:
+- **When a fuller text makes a new bookmark at Instapaper** (the article was just removed there), the links to
+  the old copies of its highlights are dropped and the highlights are sent again (both apps). With the old
+  links they looked deleted there, and were deleted here.
+- **A device stops when it finds newer Instapaper records than its own**, also when no save would conflict (both apps).
+- **Android forgets what it last synced before it empties the library for another account**, so stopping
+  halfway and going back can't empty the old account. The web app does it all in one step already.
+- **An older share of an article never replaces a newer one** (both apps).
+
 ## 2026-12-22: Instapaper's changes are read by the server's clock
 
 Found in the next check of sync and accounts, in both apps:

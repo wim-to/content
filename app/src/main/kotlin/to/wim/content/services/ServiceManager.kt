@@ -410,7 +410,13 @@ class ServiceManager(
         // Another device has the turn: its next look at the service finds the new id by the address.
         try {
             if (shared.open() != null) return
-            shared.note { notes -> notes.rows[key]?.let { notes.rows[key] = it.copy(remoteId = sent) } }
+            shared.note { notes ->
+                notes.rows[key]?.takeIf { it.remoteId != sent }?.let {
+                    notes.rows[key] = it.copy(remoteId = sent)
+                    // Another bookmark now, without the highlights: see ServiceSync.resendText.
+                    notes.links.remove(key)
+                }
+            }
         } finally {
             shared.close()
         }

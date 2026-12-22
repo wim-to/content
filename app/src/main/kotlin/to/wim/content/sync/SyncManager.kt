@@ -397,9 +397,11 @@ class SyncManager(
                 AccountSwitch.Step.Combine -> forgetLocked()
                 AccountSwitch.Step.Replace -> {
                     onReplace()
+                    // First: an empty library next to what was synced of the old account would empty that
+                    // account, should this stop halfway and the user go back to it.
+                    forgetLocked()
                     library.edit(ChangedBy.Account) { Library() }
                     settings.forgetPersonal()
-                    forgetLocked()
                     // The old account forgets this device (and where its notifications went), as on signing out.
                     settledKey?.takeIf { AccountSwitch.switches(it, key) }?.let { old ->
                         account.signOutOnServerLater(old)

@@ -17,10 +17,11 @@ app. Every fix is on `main`; details and reasons are in `docs/decisions.md`.
 | 9 | Three separate looks at sync, accounts and data loss, with the fixes of round 8: three problems counted as serious (two older, one from the rebuild) and three smaller ones, below | #493 |
 | 10 | Three new separate looks, with the fixes of round 9: one problem counted as serious (caused by the rebuild) and six smaller ones, below | #494 |
 | 11 | Three new separate looks, with the fixes of round 10: one serious problem (rare, from the rebuild) and nine smaller ones, below | #495 |
-| 12 | Three new separate looks, with the fixes of round 11: one serious problem (rare, from the rebuild) and seven smaller ones, below | this one |
+| 12 | Three new separate looks, with the fixes of round 11: one serious problem (rare, from the rebuild) and seven smaller ones, below | #496 |
+| 13 | Three new separate looks, with the fixes of round 12: no serious problem; three medium and four small ones, below | this one |
 
 Serious problems in sync and accounts per look: 4 in the first (round 1), 1 in the second (round 5), 3 in the third
-(round 6), 2 in the fourth (round 7), 3 in the fifth (round 8), 3 in the sixth (round 9), 1 in the seventh (round 10), 1 in the eighth (round 11), 1 in the ninth (round 12). All are fixed. The fourth look found no way for one account's data to reach another and
+(round 6), 2 in the fourth (round 7), 3 in the fifth (round 8), 3 in the sixth (round 9), 1 in the seventh (round 10), 1 in the eighth (round 11), 1 in the ninth (round 12), none in the tenth (round 13). All are fixed. The fourth look found no way for one account's data to reach another and
 none that loses a library.
 
 **Why they kept turning up.** The apps work out what you did by comparing now with last time, so something
@@ -29,6 +30,16 @@ Instapaper, while one change travels both through the account and through Instap
 **Solved on 22 December** (#489): what was seen at Instapaper is in the account, shared by all devices, with
 each removal written down before it is sent; one device at a time syncs with Instapaper; and each device
 stores its library and the last synced copy in one step. The made-up devices that failed before now pass.
+
+Round 13:
+- Both: when a fuller text of an article went to Instapaper just after the article was removed there, the highlights in it, notes included, were deleted in Content (medium, rare).
+- Both: a device that was frozen for longer than its turn could still write its old records of Instapaper over newer ones, once its ordinary sync had read those (medium; mostly repaired itself).
+- Android: storage failing halfway a switch to another account, also after a restart, and then going back to the old account could empty that account (medium, very rare).
+- Both: an article two people shared turned unread again while the server hadn't heard it was taken in.
+- Both: a highlight Instapaper refused on a device whose clock was far ahead waited until that date.
+- Web: a failed read at the start of a sync with Instapaper kept other devices waiting for up to 90 seconds.
+- Android: a damaged file of website sign-ins never worked again.
+- Left as they are: the order of feeds after a save whose answer got lost while another device also reordered; more than 20 removals at once, over half of the list, still don't go to Instapaper, and hold up the highlights until they are put back.
 
 Round 12:
 

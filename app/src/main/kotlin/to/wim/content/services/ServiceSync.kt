@@ -379,7 +379,10 @@ object ServiceSync {
                 return null
             }
         // Only the text went there. What else the answer shows was changed there: the next sync takes that in.
-        return state.copy(rows = state.rows + (key to have.copy(remoteId = now.remoteId, linked = true)))
+        // Removed there meanwhile, it is a new one without the highlights: with the old links they would look
+        // deleted there, and be deleted here. Without them they are sent again.
+        val highlights = if (now.remoteId == have.remoteId) state.highlights else state.highlights - key
+        return state.copy(rows = state.rows + (key to have.copy(remoteId = now.remoteId, linked = true)), highlights = highlights)
     }
 
     /** A saved item as a service entry (the core only; its note when the service keeps notes). */

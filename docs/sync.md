@@ -208,7 +208,8 @@ one row per article, shared by every device (`services/SharedNotes.kt`,
 - **One at a time.** A device first asks for the turn (`POST /account/turn`); it lasts 90 seconds, is
   asked for again while the sync runs, and is given back at the end. Another device waits and
   goes on after it. A device that lost its turn stops at once and writes nothing more; so does one
-  that was paused for longer than a turn (the computer slept, Android froze the app). It goes on
+  that was paused for longer than a turn (the computer slept, Android froze the app), or that finds records of another device among those it
+  already read. It goes on
   about 20 seconds later, after reading what the others did.
 - **The account first.** What comes in from Instapaper is saved in the account before it is in the
   device's own library, an article and its row in one save (`"together": true`: all or none). So no

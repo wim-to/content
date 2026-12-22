@@ -1034,4 +1034,65 @@ describe("other devices", () => {
     expect(server.feeds("a")).toEqual([A]);
     expect(set()).toEqual(before);
   });
+
+  it("a fuller text sent for an article removed at Instapaper keeps its highlights", async () => {
+    signedIn();
+    storage.stores.kv.set("instapaper", { token: "t", userId: 1, username: "a" });
+    // A small Instapaper: a bookmark that is removed and saved again is a new one, without highlights.
+    let next = 8;
+    let bookmarks = [{ id: 7, url: "https://a.example/7", title: "T", description: "", time: 1, archived: false, liked: false, tags: [], progress: null }];
+    let deleted: number[] = [];
+    const marks = new Map<number, { id: number; text: string; note: string; position: number; time: number }[]>([[7, []]]);
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+      const path = new URL(input).pathname;
+      if (!path.startsWith("/instapaper/api")) return server.fetch(input, init);
+      const at = path.slice("/instapaper/api".length);
+      const method = init.method ?? "GET";
+      const ok = (v: unknown) => new Response(JSON.stringify(v));
+      if (at === "/tags") return ok({ tags: [] });
+      const of = /^\/bookmarks\/(\d+)\/highlights$/.exec(at);
+      if (of) {
+        const list = marks.get(Number(of[1]));
+        if (!list) return new Response("{}", { status: 404 });
+        if (method === "GET") return ok(list);
+        const b = JSON.parse(String(init.body));
+        const made = { id: 900 + next++, text: b.text, note: b.note ?? "", position: b.position ?? 0, time: 1 };
+        list.push(made);
+        return ok(made);
+      }
+      if (at === "/bookmarks" && method === "POST") {
+        const { url } = JSON.parse(String(init.body));
+        let b = bookmarks.find((x) => x.url === url);
+        if (!b) {
+          b = { id: next++, url, title: "T", description: "", time: 2, archived: false, liked: false, tags: [], progress: null };
+          bookmarks.push(b);
+          marks.set(b.id, []);
+        }
+        return ok(b);
+      }
+      if (at === "/bookmarks") return ok({ bookmarks, deleted_ids: deleted });
+      return new Response("{}", { status: 500 });
+    });
+    const one = await openTab();
+    await one.sync();
+    one.chooseInstapaperImport(true);
+    await one.sync();
+    await settle();
+    one.addHighlight("https://a.example/7", "T", { id: "h", quote: "q", prefix: "", suffix: "", occurrence: 0, note: "my note", createdAt: 5 });
+    await settle();
+    await one.sync();
+    await settle();
+    expect(marks.get(7)).toHaveLength(1);
+    // Removed at Instapaper; before the next round, the open article's text is replaced by a fuller one.
+    bookmarks = [];
+    deleted = [7];
+    marks.delete(7);
+    await (one as unknown as { resendInstapaperText(k: string, c: string): Promise<void> }).resendInstapaperText("a.example/7", "<p>q and more</p>");
+    one.lookAtHighlights("a.example/7");
+    await one.sync();
+    await settle();
+    await one.sync();
+    await settle();
+    expect(one.get().library.items[0].highlights.map((h) => h.note)).toEqual(["my note"]);
+  });
 });

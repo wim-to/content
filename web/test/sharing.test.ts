@@ -120,4 +120,12 @@ describe("sharing with other Content users (#167) and the inbox (#246)", () => {
     expect(again.library).toEqual(read);
     expect(again.received.count).toBe(0);
   });
+
+  it("an article two people shared stays read when the server didn't hear it was taken in", () => {
+    const inbox = [{ ...share("m1", ann, "https://a.example/1"), at: 50 }, { ...share("m2", { email: "bob@example.com", name: "Bob" }, "https://a.example/1"), at: 60 }];
+    const read = markInboxRead(takeInShared(emptyLibrary(), inbox, 100).library, "a.example/1");
+    const again = takeInShared(read, inbox, 200);
+    expect(again.library).toEqual(read);
+    expect(again.received.count).toBe(0);
+  });
 });

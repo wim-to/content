@@ -169,4 +169,15 @@ class SharingTest {
         assertEquals(read, again)
         assertEquals(0, got.count)
     }
+
+    @Test
+    fun `an article two people shared stays read when the server didn't hear it was taken in`() {
+        val article = listOf(SharedArticle("https://a.example/1", "One"))
+        val inbox = listOf(InboxMessage("m1", ann, article, at = 50), InboxMessage("m2", ann.copy(email = "bob@example.com"), article, at = 60))
+        val lib = Sharing.takeIn(Library(), inbox, 100).first
+        val read = Inbox.markRead(lib, lib.items.single().key)
+        val (again, got) = Sharing.takeIn(read, inbox, 200)
+        assertEquals(read, again)
+        assertEquals(0, got.count)
+    }
 }

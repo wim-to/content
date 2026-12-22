@@ -734,6 +734,25 @@ class ServiceSyncTest {
         }
 
     @Test
+    fun `a fuller text that makes a new bookmark there forgets the highlight links of the old one`() =
+        runBlocking {
+            val texts = FakeService(features = setOf(ServiceFeature.Progress, ServiceFeature.Content))
+            texts.put(remote("1", "https://a.example/1"))
+            val known = sync(texts, ServiceState()).copy(highlights = mapOf("a.example/1" to mapOf("h" to HighlightLink("r1"))))
+            assertEquals(known.highlights, ServiceSync.resendText(texts, known, "a.example/1", "<p>Full</p>")!!.highlights)
+            val moved =
+                object : ReadingListService by texts {
+                    override suspend fun replaceContent(
+                        have: RemoteEntry,
+                        content: String,
+                    ) = have.copy(remoteId = "9")
+                }
+            val next = ServiceSync.resendText(moved, known, "a.example/1", "<p>Full</p>")!!
+            assertEquals("9", next.rows.getValue("a.example/1").remoteId)
+            assertTrue(next.highlights.isEmpty())
+        }
+
+    @Test
     fun `sending a fuller text hides no change made there meanwhile`() =
         runBlocking {
             val texts = FakeService(features = setOf(ServiceFeature.Progress, ServiceFeature.Content))

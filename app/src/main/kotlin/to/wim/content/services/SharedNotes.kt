@@ -65,6 +65,9 @@ class SharedNotes(
     private var unsure = false
     private var asked = 0L
 
+    /** The newest record this device read or saved; another one since is another device's. */
+    private var seen: Long? = null
+
     /** Items the account doesn't take (too large, or changed by a newer version): on this device only. */
     private val left = HashSet<String>()
 
@@ -88,6 +91,7 @@ class SharedNotes(
             notes = notesIn(now.rows, user) ?: ServiceNotes(own)
             // A link too long for the account has no record there: only this device knows it is at Instapaper.
             for ((key, row) in own.rows) if (NOTES.length + key.length > ItemSync.MAX_KEY_LENGTH) notes.rows.getOrPut(key) { row }
+            seen = newestRecord(now.rows)
         }
         return null
     }
@@ -99,6 +103,7 @@ class SharedNotes(
 
     override suspend fun take(change: (Library, ServiceNotes) -> Library): Library =
         items.use { state, store ->
+            checkMine(state)
             val synced = Synced(state)
             repeat(MAX_ATTEMPTS) { attemptTake(change, synced, store)?.let { return@use it } }
             throw ServiceException(ServiceProblem.Refused)
@@ -148,6 +153,7 @@ class SharedNotes(
     override suspend fun flush() {
         if (!dirty || lost || unsure) return
         items.use { state, store ->
+            checkMine(state)
             val synced = Synced(state)
             for (attempt in 0 until MAX_ATTEMPTS) {
                 var again = false
@@ -188,6 +194,14 @@ class SharedNotes(
         } catch (_: ServiceException) {
             // The same.
         }
+    }
+
+    /**
+     * This device was frozen, another one had the turn, and the account's own sync already read what that
+     * one wrote: no save would conflict any more, and the old notes would go over the newer ones.
+     */
+    private fun checkMine(state: ItemSyncState) {
+        if (seen != null && newestRecord(state.rows) != seen) stop()
     }
 
     /** Another device goes on: what this one still knows is older than what that one writes. */
@@ -258,12 +272,14 @@ class SharedNotes(
                 // removed since: Instapaper was disconnected elsewhere, and nothing of that connection comes back.
                 if (row.data == null && synced.rows[row.key]?.data == null) synced.rows[row.key] = row else stop()
             }
+            seen = newestRecord(synced.rows)
             return written.conflicts
         }
         for (change in batch) {
             val version = written.saved[change.key] ?: continue
             if (change.data == null) synced.rows.remove(change.key) else synced.rows[change.key] = ItemRow(change.key, version, change.data)
         }
+        seen = newestRecord(synced.rows)
         // Nothing came in between: no need to read this device's own rows back.
         if (written.version == synced.version + 1) synced.version = written.version
         // The server found an item too large after all: its record, saved already, is put right by the next flush.
@@ -287,6 +303,9 @@ class SharedNotes(
 
         /** How long a turn lasts at the account (TURN_MS in worker/src/account.ts). */
         private const val TURN_MS = 90_000L
+
+        /** The version of the newest of Instapaper's records in [rows]; 0 without any. */
+        private fun newestRecord(rows: Map<String, ItemRow>): Long = rows.values.maxOfOrNull { if (it.key.startsWith(NOTES)) it.version else 0L } ?: 0L
 
         /** Whose Instapaper a sign-in is, the same in both apps. Never the whole token: this is stored where backups see it. */
         fun userOf(

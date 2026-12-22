@@ -2,6 +2,7 @@ package to.wim.content.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
@@ -22,7 +23,11 @@ import java.io.IOException
  * The sites signed in to (#180), in their own file, which data_extraction_rules.xml keeps out of
  * backups and phone transfers: sign-in cookies are secrets. Never synced.
  */
-private val Context.siteSignInDataStore: DataStore<Preferences> by preferencesDataStore(name = "site_signins")
+private val Context.siteSignInDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "site_signins",
+    // A damaged file never reads again: signed out of the sites, and signing in works.
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 class SiteSignInStore(
     context: Context,
