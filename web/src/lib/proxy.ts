@@ -3,8 +3,8 @@
 import { PROXY_URL } from "./config";
 import { extensionPresent, fetchViaExtension } from "./extension";
 
-/** "blocked": the site refuses the feed loader (a bot check or a block of data centers). */
-export type FetchProblem = "offline" | "notFound" | "server" | "tooLarge" | "blocked";
+/** "blocked": the site refuses the feed loader (a bot check or a block of data centers). "busy": the feed loader itself takes no more for a moment. */
+export type FetchProblem = "offline" | "notFound" | "server" | "tooLarge" | "blocked" | "busy";
 
 export class FetchError extends Error {
   readonly kind: FetchProblem;
@@ -24,8 +24,10 @@ export interface Fetched {
  * Loads `url`; `page` asks for an article page as a browser would. With the browser extension
  * installed (#168), an article page comes from the user's own browser (their sign-ins included),
  * and a feed the feed loader is refused comes that way too; otherwise through the Worker.
+ * An http address is loaded over https, as on Android: the feed loader only takes those.
  */
-export async function fetchViaProxy(url: string, page = false): Promise<Fetched> {
+export async function fetchViaProxy(address: string, page = false): Promise<Fetched> {
+  const url = address.trim().replace(/^http:\/\//i, "https://");
   if (page && extensionPresent()) {
     const own = await fromExtension(url);
     if (own) return own;
@@ -62,6 +64,7 @@ async function fromWorker(url: string, page: boolean): Promise<Fetched> {
   if (response.status === 404) throw new FetchError("notFound");
   if (response.status === 403) throw new FetchError("blocked");
   if (response.status === 413) throw new FetchError("tooLarge");
+  if (response.status === 429) throw new FetchError("busy");
   if (!response.ok) throw new FetchError("server");
   const bytes = new Uint8Array(await response.arrayBuffer());
   return { text: decodeText(bytes, response.headers.get("Content-Type") ?? ""), url: response.headers.get("X-Final-Url") ?? url };

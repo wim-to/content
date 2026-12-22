@@ -16,6 +16,7 @@ import { sharedByLabel } from "@/lib/sharing";
 import { app, useApp } from "./lib/app";
 import { pickFor } from "./lib/newsletterAddresses";
 import { plural, t } from "./lib/i18n";
+import { inboxItems } from "./lib/inbox";
 import { articleKey, articlesFor, type Article } from "./lib/library";
 import { useListedLibrary } from "./components/useListed";
 import { websiteFor } from "./lib/articleOpening";
@@ -167,10 +168,13 @@ export default function App() {
 
   // The feed lists without the articles the hidden words leave out (#277), for j and k.
   const listed = useListedLibrary();
-  const visible = useMemo(
-    () => (selection.kind === "saved" ? savedItems(library, savedFilter).map((i) => itemArticle(i, library)) : articlesFor(listed, selection, settings.unreadOnly, readThisVisit)),
-    [library, listed, selection, settings.unreadOnly, readThisVisit, savedFilter],
+  const [foundArticles, setFoundArticles] = useState<Article[]>([]);
+  const steps = useMemo(
+    () => (inboxOpen ? inboxItems(library).map((i) => itemArticle(i, library)) : selection.kind === "saved" ? savedItems(library, savedFilter).map((i) => itemArticle(i, library)) : articlesFor(listed, selection, settings.unreadOnly, readThisVisit)),
+    [library, listed, inboxOpen, selection, settings.unreadOnly, readThisVisit, savedFilter],
   );
+  // j and k go through the list that is shown: the search results while searching.
+  const visible = searching ? foundArticles : steps;
 
   // Keyboard: j/k next and previous, m read/unread, o open on the website, r refresh.
   useEffect(() => {
@@ -259,12 +263,12 @@ export default function App() {
       <SignInQuestionDialog />
       {/* A wide window: the places and the filters at the side (the navigation bar and the chips on a phone). */}
       <aside className="hidden w-72 shrink-0 border-r lg:block">
-        <Sidebar onSettings={() => setDialog("settings")} />
+        <Sidebar onSettings={() => setDialog("settings")} searching={searching} onNavigate={() => setSearching(false)} />
       </aside>
       <main className={`min-w-0 flex-1 flex-col border-r lg:max-w-md ${openArticle ? "hidden lg:flex" : "flex"}`}>
         <div className="min-h-0 flex-1">
           {searching ? (
-            <SearchPanel openKey={openArticle ? articleKey(openArticle) : null} onOpen={openClicked} onClose={() => setSearching(false)} />
+            <SearchPanel openKey={openArticle ? articleKey(openArticle) : null} onOpen={openClicked} onClose={() => setSearching(false)} onListed={setFoundArticles} />
           ) : (
             <ArticleList
               openKey={openArticle ? articleKey(openArticle) : null}

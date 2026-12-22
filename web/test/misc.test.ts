@@ -693,3 +693,15 @@ describe("hostile feed markup", () => {
     expect(html).not.toContain("fallback");
   });
 });
+
+describe("details of other people's files", () => {
+  it("reads an OPML entry with an empty title by its text", () => {
+    const [feed] = parseOpml('<opml><body><outline title="" text="Tech"><outline title="" text="Blog" xmlUrl="https://a.example/feed"/></outline></body></opml>');
+    expect(feed).toMatchObject({ title: "Blog", folder: "Tech" });
+  });
+
+  it("keeps a YouTube playlist and the code of an unlisted Vimeo video", () => {
+    expect(embedOf("https://www.youtube.com/embed/videoseries?list=PLabc").player).toContain("list=PLabc");
+    expect(embedOf("https://player.vimeo.com/video/123456?h=abcdef").player).toContain("h=abcdef");
+  });
+});

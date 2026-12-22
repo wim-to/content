@@ -108,7 +108,7 @@ function Sheet({
         {kind !== "topics" && kind !== "note" && choice.keep ? (
           <>
         {/* To read or Archive, above the topics: a tabs list, the web's look. */}
-        <div role="radiogroup" aria-label={t("saveArticle")} className="grid h-9 grid-cols-2 rounded-lg bg-muted p-[3px] text-muted-foreground">
+        <div role="radiogroup" aria-label={t("saveArticle")} className="grid h-9 grid-cols-2 rounded-lg pointer-coarse:h-auto bg-muted p-[3px] text-muted-foreground">
           {[false, true].map((archive) => {
             const on = isArchived(choice) === archive;
             return (
@@ -129,9 +129,7 @@ function Sheet({
         <Section title={t("tags")}>
           <Topics choice={choice} setChoice={setChoice} withLike />
         </Section>
-        <Section title={t("note")}>
-          <NoteField choice={choice} setChoice={setChoice} />
-        </Section>
+        <NoteField choice={choice} setChoice={setChoice} />
           </>
         ) : null}
       </div>
@@ -183,8 +181,8 @@ function Topics({ choice, setChoice, withLike }: ChoiceProps & { withLike: boole
 /** The note, a few lines to start with. */
 function NoteField({ choice, setChoice, autoFocus }: ChoiceProps & { autoFocus?: boolean }) {
   return (
-    <label className="block space-y-1 text-sm">
-      <span className="font-medium">{t("note")}</span>
+    <label className="block space-y-2 text-sm">
+      <span className="font-semibold">{t("note")}</span>
       <textarea
         autoFocus={autoFocus}
         value={choice.note}

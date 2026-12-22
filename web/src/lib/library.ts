@@ -298,6 +298,9 @@ export function keptBeyondCap(lib: Library, feedUrl: string): (a: Article) => bo
  * doesn't make them unread elsewhere. Marks older than READ_MARKS_KEPT_MS go, and articles that old
  * the feed lists are read (#317).
  */
+/** A date in the future counts as now, and stays the moment it was first seen, or the article would be the newest again at every refresh. */
+const noLaterThan = (published: number, before: number | null, now: number): number => (published <= now ? published : Math.min(before ?? now, now));
+
 export function mergeFeed(lib: Library, feedUrl: string, parsed: ParsedFeed, now: number): Library {
   const feed = lib.feeds.find((f) => f.url === feedUrl);
   if (!feed) return lib;
@@ -317,7 +320,7 @@ export function mergeFeed(lib: Library, feedUrl: string, parsed: ParsedFeed, now
       link: item.link,
       author: item.author,
       html: item.html.slice(0, MAX_HTML_LENGTH),
-      publishedAt: published === null ? null : Math.min(published, now),
+      publishedAt: published === null ? null : noLaterThan(published, old?.publishedAt ?? null, now),
       fetchedAt: old?.fetchedAt ?? now,
       // Too old to have a read mark (#317): read, or it would come back unread on every new device;
       // one that already came back is read at the next refresh.

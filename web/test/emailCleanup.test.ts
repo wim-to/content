@@ -134,3 +134,10 @@ describe("sanitizeArticle for newsletters and pixels", () => {
     expect(sanitizeArticle('<img src="https://a.example/photo.jpg">', base)).toContain("<img");
   });
 });
+
+it("cleans a hostile email in a moment", () => {
+  const start = performance.now();
+  for (const [piece, times] of [["<a>", 66_000], ["<style>", 28_000], ["<!--", 50_000], ['<p style="display:none">', 8_300], ["<", 200_000]] as const) cleanEmail(piece.repeat(times));
+  // Each took from ten seconds to minutes before.
+  expect(performance.now() - start).toBeLessThan(5000);
+});

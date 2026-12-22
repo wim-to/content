@@ -978,7 +978,7 @@ function TagChips({
         return (
           <FilterChip key={tag} selected={on} onClick={() => onSelect(on ? null : tag)}>
             {icons.has(tag.trim().toLowerCase()) ? <FolderIcon name={icons.get(tag.trim().toLowerCase())!} className="size-4" /> : null}
-            {tag}
+            <span className="max-w-48 truncate">{tag}</span>
             {dotted(tag) ? <NewDot label={t("unread")} /> : null}
           </FilterChip>
         );

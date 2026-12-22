@@ -29,12 +29,16 @@ import { FeedViewSwitch, SavedViewSwitch } from "./ViewSwitch";
  * Settings at the bottom. On a phone-sized window there is no sidebar: the navigation bar at the
  * bottom and the chips do this.
  */
-export function Sidebar({ onSettings }: { onSettings: () => void }) {
+export function Sidebar({ onSettings, searching, onNavigate }: { onSettings: () => void; /** Search is in the list's place: no place is the current one. */ searching: boolean; /** A place or a filter was chosen (Search closes). */ onNavigate: () => void }) {
   const { selection, savedFilter, inboxOpen, account, settings } = useApp();
   // Counts and chips without the articles the hidden words leave out.
   const library = useListedLibrary();
   const counts = unreadByFeed(library);
   const total = library.feeds.reduce((n, f) => n + (counts.get(f.url) ?? 0), 0);
+  const go = (to: () => void) => () => {
+    to();
+    onNavigate();
+  };
   const inSaved = !inboxOpen && selection.kind === "saved";
   const inFeeds = !inboxOpen && !inSaved;
   // The newsletters' dot: on Saved and its Newsletters row while one waits unread (Mark incoming newsletters as unread on).
@@ -54,14 +58,14 @@ export function Sidebar({ onSettings }: { onSettings: () => void }) {
       </div>
 
       <div className="space-y-0.5 px-2">
-        <Row selected={inFeeds} onClick={() => app.showSection(false)} icon={<Rss />} label={t("feedTab")} count={total} strong />
-        <Row selected={inSaved} onClick={() => app.showSection(true)} icon={<BookOpen />} label={t("saved")} count={toReadCount(library)} strong dot={newsletterUnread} />
-        {account ? <Row selected={inboxOpen} onClick={() => app.showInbox(true)} icon={<Bell />} label={t("inboxTitle")} count={inboxUnread(library)} strong /> : null}
+        <Row selected={!searching && inFeeds} onClick={go(() => app.showSection(false))} icon={<Rss />} label={t("feedTab")} count={total} strong />
+        <Row selected={!searching && inSaved} onClick={go(() => app.showSection(true))} icon={<BookOpen />} label={t("saved")} count={toReadCount(library)} strong dot={newsletterUnread} />
+        {account ? <Row selected={!searching && inboxOpen} onClick={go(() => app.showInbox(true))} icon={<Bell />} label={t("inboxTitle")} count={inboxUnread(library)} strong /> : null}
       </div>
 
       <div className="mx-4 my-3 border-t" />
-      {inFeeds && library.feeds.length > 0 ? <FeedViewSwitch className="mx-4 mb-3" /> : null}
-      {inSaved ? <SavedViewSwitch className="mx-4 mb-3" /> : null}
+      {inFeeds && library.feeds.length > 0 ? <FeedViewSwitch onPick={onNavigate} className="mx-4 mb-3" /> : null}
+      {inSaved ? <SavedViewSwitch onPick={onNavigate} className="mx-4 mb-3" /> : null}
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {inFeeds ? feedFilters() : null}
         {inSaved ? savedFilters() : null}
@@ -86,7 +90,7 @@ export function Sidebar({ onSettings }: { onSettings: () => void }) {
           <div key={`${sender.feedUrl} ${sender.key}`}>
             <Row
               selected={selection.kind === "sender" && selection.feedUrl === sender.feedUrl && selection.key === sender.key}
-              onClick={() => app.select(senderSelection(sender))}
+              onClick={go(() => app.select(senderSelection(sender)))}
               icon={<FeedIcon feed={senderFeed(sender, library.feeds.find((f) => f.url === feedUrl))} />}
               label={sender.name}
               count={sender.unread}
@@ -98,7 +102,7 @@ export function Sidebar({ onSettings }: { onSettings: () => void }) {
         {sendersIn(feed.url).length === 0 || (selection.kind === "feed" && selection.feedUrl === feed.url) ? (
         <Row
           selected={selection.kind === "feed" && selection.feedUrl === feed.url}
-          onClick={() => app.select({ kind: "feed", feedUrl: feed.url })}
+          onClick={go(() => app.select({ kind: "feed", feedUrl: feed.url }))}
           icon={<FeedIcon feed={feed} />}
           label={feed.title}
           count={counts.get(feed.url) ?? 0}
@@ -109,7 +113,7 @@ export function Sidebar({ onSettings }: { onSettings: () => void }) {
     );
     return (
       <div className="space-y-0.5" role="group" aria-label={t("filter")}>
-        <Row selected={selection.kind === "all"} onClick={() => app.select({ kind: "all" })} icon={<Rss />} label={t("allFeeds")} count={total} />
+        <Row selected={selection.kind === "all"} onClick={go(() => app.select({ kind: "all" }))} icon={<Rss />} label={t("allFeeds")} count={total} />
         {topics.map(({ folder, feeds }) => {
             const count = library.feeds.filter((f) => f.folderId === folder.id).reduce((n, f) => n + (counts.get(f.url) ?? 0), 0);
             const open = choosesFolder(selection, folder) || ((selection.kind === "feed" || selection.kind === "sender") && feeds.some((f) => f.url === selection.feedUrl));
@@ -117,7 +121,7 @@ export function Sidebar({ onSettings }: { onSettings: () => void }) {
               <div key={folder.id}>
                 <Row
                   selected={choosesFolder(selection, folder)}
-                  onClick={() => app.select({ kind: "folder", folderId: folder.id })}
+                  onClick={go(() => app.select({ kind: "folder", folderId: folder.id }))}
                   icon={<FolderIcon name={folder.icon} />}
                   label={folder.title}
                   count={count}
@@ -143,14 +147,14 @@ export function Sidebar({ onSettings }: { onSettings: () => void }) {
     const plain = isPlainFilter(filter);
     return (
       <div className="space-y-0.5" role="group" aria-label={t("filter")}>
-        <Row selected={plain} onClick={() => app.showSaved(withoutChips(filter))} icon={<BookOpen />} label={t("allArticles")} />
+        <Row selected={plain} onClick={go(() => app.showSaved(withoutChips(filter)))} icon={<BookOpen />} label={t("allArticles")} />
         {showsLiked(library, filter) ? (
-          <Row selected={filter.likedOnly} onClick={() => app.showSaved({ ...withoutChips(filter), likedOnly: !filter.likedOnly })} icon={<Heart />} label={t("liked")} />
+          <Row selected={filter.likedOnly} onClick={go(() => app.showSaved({ ...withoutChips(filter), likedOnly: !filter.likedOnly }))} icon={<Heart />} label={t("liked")} />
         ) : null}
         {showsNewsletters(library, filter) ? (
           <Row
             selected={filter.newslettersOnly === true}
-            onClick={() => app.showSaved({ ...withoutChips(filter), newslettersOnly: !filter.newslettersOnly })}
+            onClick={go(() => app.showSaved({ ...withoutChips(filter), newslettersOnly: !filter.newslettersOnly }))}
             icon={<Mail />}
             label={t("savedChipInstapaper")}
             dot={newsletterUnread}
@@ -163,7 +167,7 @@ export function Sidebar({ onSettings }: { onSettings: () => void }) {
             <Row
               key={tag}
               selected={on}
-              onClick={() => app.showSaved({ ...withoutChips(filter), tags: on ? [] : [tag] })}
+              onClick={go(() => app.showSaved({ ...withoutChips(filter), tags: on ? [] : [tag] }))}
               icon={icon ? <FolderIcon name={icon} /> : <FolderIcon name="label" />}
               label={tag}
             />

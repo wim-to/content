@@ -26,6 +26,7 @@ import { cn } from "./ui/cn";
 import { Alert } from "./ui/alert";
 import { Dialog } from "./ui/dialog";
 import { Group } from "./ui/group";
+import { giveFocusBack, menuKeys } from "./ui/focus";
 import { useEscape } from "./ui/useEscape";
 import { kindOf } from "@/lib/feedKinds";
 import { hasEnvelopeBadge, isNewsletterEmail } from "@/lib/newsletterAddresses";
@@ -124,6 +125,15 @@ export function ArticleView({
   // Remove from Saved, from ⋮: asks first; once removed, the reader closes.
   const [removing, setRemoving] = useState(false);
   useEscape(menuOpen, () => setMenuOpen(false));
+  // Its first entry takes the focus; closed, the button that opened it has it again.
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    return () => {
+      if (!document.activeElement || document.activeElement === document.body) giveFocusBack(null);
+    };
+  }, [menuOpen]);
   const [reportOpen, setReportOpen] = useState(false);
   // Highlights (#102): those of the article's item; one open, a new one waiting for its note, the list.
   const highlights = found?.highlights ?? NO_HIGHLIGHTS;
@@ -189,7 +199,7 @@ export function ArticleView({
         {/* The article in your library and Share, then this reading (#139): Aa and ⋮. */}
         <LibraryBar
           item={saved}
-          onSave={article.link && !fromSaved ? saveArticle : null}
+          onSave={article.link && !saved ? saveArticle : null}
           onShare={article.link ? () => share(article.title, article.link!, found) : null}
           // A saved article shows its highlights under the title; the toolbar only for one not saved.
           highlightCount={saved ? 0 : highlights.length}
@@ -209,7 +219,7 @@ export function ArticleView({
           {menuOpen ? (
             <>
               <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} aria-hidden="true" />
-              <div role="menu" className="absolute right-0 z-30 mt-1 w-60 rounded-md border bg-card p-1 shadow-md">
+              <div role="menu" ref={menu} onKeyDown={menuKeys} className="absolute right-0 z-30 mt-1 w-60 max-w-[calc(100vw-1rem)] rounded-md border bg-card p-1 shadow-md">
                 {/* What it offers follows readerMenu: a saved article's menu as soon as it is saved. */}
                 {readerMenu({ feedArticle: !fromSaved, saved: !!saved, hasLink: !!article.link, canLoad, newsletter: newsletter || isNewsletterEmail(article.link), canUnsubscribe: canUnsubscribe(current) && !!sender }).map((entry) => {
                   const close = () => setMenuOpen(false);
@@ -228,7 +238,7 @@ export function ArticleView({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={close}
-                          className="flex w-full items-center gap-3 px-3 py-2 text-sm hover:bg-muted [&_svg]:size-4 [&_svg]:text-muted-foreground"
+                          className="flex w-full items-center gap-3 px-3 py-2 text-sm hover:bg-muted [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
                         >
                           <ExternalLink />
                           {entry === "originalEmail" ? t("showOriginalEmail") : t("openWebsite")}
@@ -288,9 +298,9 @@ export function ArticleView({
               </>
             )}
             <span aria-hidden="true">·</span>
-            <time dateTime={new Date(sortTime(article)).toISOString()}>{formatDateTime(sortTime(article))}</time>
+            <time className="shrink-0" dateTime={new Date(sortTime(article)).toISOString()}>{formatDateTime(sortTime(article))}</time>
           </div>
-          <h1 className={cn("text-3xl leading-tight font-bold", style.font === "serif" ? "font-serif" : "font-sans")}>
+          <h1 className={cn("text-3xl leading-tight font-bold wrap-anywhere", style.font === "serif" ? "font-serif" : "font-sans")}>
             {/* The title opens the article on its website, as on Android. */}
             {article.link ? (
               <a href={article.link} target="_blank" rel="noopener noreferrer" title={t("readOnWebsite")} className="hover:underline">
@@ -320,7 +330,7 @@ export function ArticleView({
                 ) : null}
               </div>
               {saved.note.trim() ? (
-                <button type="button" onClick={() => app.openNote(saved.key)} className="block w-full cursor-pointer rounded-lg bg-muted px-4 py-3 text-left text-sm whitespace-pre-line hover:bg-muted/80">
+                <button type="button" onClick={() => app.openNote(saved.key)} className="block w-full cursor-pointer rounded-lg bg-muted px-4 py-3 text-left text-sm wrap-anywhere whitespace-pre-line hover:bg-muted/80">
                   {saved.note}
                 </button>
               ) : null}
@@ -425,7 +435,7 @@ function MenuItem({ icon, label, onClick, close }: { icon: React.ReactNode; labe
         close();
         onClick();
       }}
-      className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted [&_svg]:size-4 [&_svg]:text-muted-foreground"
+      className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
     >
       {icon}
       {label}

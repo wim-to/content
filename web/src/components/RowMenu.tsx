@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { giveFocusBack, menuKeys } from "./ui/focus";
 
 /** One entry of a row's menu (#221). */
 export interface RowMenuItem {
@@ -22,6 +23,17 @@ export function WithRowMenu({ items, children }: { items: RowMenuItem[]; childre
     const close = (e: KeyboardEvent) => e.key === "Escape" && setAt(null);
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
+  }, [at]);
+  const menu = useRef<HTMLDivElement>(null);
+  // Kept inside the window, whatever its size (long labels, larger text).
+  useLayoutEffect(() => {
+    const el = menu.current;
+    if (!at || !el) return;
+    el.style.left = `${Math.max(8, Math.min(at.x, window.innerWidth - el.offsetWidth - 8))}px`;
+    el.style.top = `${Math.max(8, Math.min(at.y, window.innerHeight - el.offsetHeight - 8))}px`;
+    return () => {
+      if (!document.activeElement || document.activeElement === document.body || el.contains(document.activeElement)) giveFocusBack(el);
+    };
   }, [at]);
   if (items.length === 0) return <>{children}</>;
   const cancel = () => {
@@ -61,8 +73,9 @@ export function WithRowMenu({ items, children }: { items: RowMenuItem[]; childre
           <div className="fixed inset-0 z-40" onClick={() => setAt(null)} onContextMenu={(e) => (e.preventDefault(), setAt(null))} aria-hidden="true" />
           <div
             role="menu"
-            className="fixed z-50 min-w-48 rounded-md border bg-card p-1 shadow-md"
-            style={{ left: Math.min(at.x, window.innerWidth - 208), top: Math.min(at.y, window.innerHeight - 48 * items.length - 16) }}
+            ref={menu}
+            onKeyDown={menuKeys}
+            className="fixed z-50 max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] min-w-48 overflow-y-auto rounded-md border bg-card p-1 shadow-md"
           >
             {items.map((item) => (
               <button
@@ -74,7 +87,7 @@ export function WithRowMenu({ items, children }: { items: RowMenuItem[]; childre
                   setAt(null);
                   item.onClick();
                 }}
-                className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none [&_svg]:size-4 [&_svg]:text-muted-foreground"
+                className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
               >
                 {item.icon}
                 {item.label}

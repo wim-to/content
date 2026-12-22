@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { t } from "@/lib/i18n";
 import { Button } from "./button";
 import { cn } from "./cn";
+import { giveFocusBack } from "./focus";
 
 type Props = {
   open: boolean;
@@ -58,6 +59,12 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
   const remove = useCallback((id: string) => setPages((list) => list.filter((p) => p.id !== id)), []);
   const host: Host = { slot, top: top?.id ?? null, add, remove };
   const content = useRef<HTMLDivElement>(null);
+  // A page that closed took the focus with it: back to what opened it.
+  const hadPages = useRef(0);
+  useEffect(() => {
+    if (pages.length < hadPages.current && (!document.activeElement || document.activeElement === document.body)) giveFocusBack(null);
+    hadPages.current = pages.length;
+  }, [pages.length]);
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
@@ -77,6 +84,10 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
               active.blur();
             }
           }}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            giveFocusBack(content.current);
+          }}
           // Escape on a page goes back to the dialog under it; on the dialog itself it closes.
           onEscapeKeyDown={(e) => {
             if (!top) return;
@@ -88,7 +99,7 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
             <div className={cn("flex min-h-0 flex-1 flex-col", top && "hidden")}>
               <div className="flex items-start gap-2 px-4 sm:px-6 pt-5 pb-3">
                 <div className="min-w-0 flex-1">
-                  <D.Title className="text-xl font-bold tracking-tight">{title}</D.Title>
+                  <D.Title className="text-xl font-bold tracking-tight wrap-break-word">{title}</D.Title>
                   {description ? <D.Description className="mt-1 text-sm text-muted-foreground">{description}</D.Description> : <D.Description className="sr-only">{title}</D.Description>}
                 </div>
                 {headerAction ? <div className="-mt-1 -mr-2 shrink-0">{headerAction}</div> : null}
@@ -153,7 +164,7 @@ function DialogPage({ host, open, onOpenChange, title, description, children, fo
           <ArrowLeft className="size-4" />
         </button>
         <div className="min-w-0 flex-1 pt-0.5">
-          <h2 className="text-xl font-bold tracking-tight">{title}</h2>
+          <h2 className="text-xl font-bold tracking-tight wrap-break-word">{title}</h2>
           {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
         </div>
         {headerAction ? <div className="-mr-2 shrink-0">{headerAction}</div> : null}

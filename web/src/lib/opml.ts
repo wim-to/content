@@ -15,7 +15,7 @@ export interface OpmlEntry {
  */
 export const xmlText = (text: string) => text.replace(/[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu, "");
 
-/** Reads the feeds of an OPML file, with the folder (outer outline) each is in. */
+/** Reads the feeds of an OPML file, with the folder (the nearest outline around it that isn't a feed, as on Android) each is in. */
 export function parseOpml(text: string): OpmlEntry[] {
   const doc = new DOMParser().parseFromString(xmlText(text), "application/xml");
   if (doc.getElementsByTagName("parsererror").length > 0 || doc.documentElement.localName !== "opml") return [];
@@ -27,10 +27,10 @@ export function parseOpml(text: string): OpmlEntry[] {
       const written = outline.getAttribute("xmlUrl")?.trim();
       // As when adding a feed: only https loads (http:// and feed:// addresses become it).
       const url = written ? normalizeUrl(written) : null;
-      const title = outline.getAttribute("title") ?? outline.getAttribute("text") ?? "";
-      if (url) entries.push({ url, title: title.trim(), folder });
+      const title = (outline.getAttribute("title")?.trim() || outline.getAttribute("text")?.trim()) ?? "";
+      if (url) entries.push({ url, title, folder });
       // Feeds can also be inside another feed's outline: they are in the folder that one is in.
-      walk(outline, written ? folder : (folder ?? (title.trim() || null)));
+      walk(outline, written ? folder : title || null);
     }
   };
   walk(body, null);

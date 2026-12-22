@@ -5,13 +5,14 @@
  * The same rules as the Android app's `EmailCleanup.kt`.
  */
 
-const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>/g;
-const ANCHOR = /<a\b[^>]*>([\s\S]*?)<\/a\s*>/gi;
-const IMAGE = /<img\b[^>]*>/gi;
+// These stop at the next "<" or the next "<a", so an email that repeats an unclosed tag thousands of
+// times can't make them start over from every one (which froze the page).
+const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^<>]*)>/g;
+const ANCHOR = /<a\b[^<>]*>((?:(?!<a\b)[\s\S])*?)<\/a\s*>/gi;
+const IMAGE = /<img\b[^<>]*>/gi;
 const STYLE_ATTR = /\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
 const SRC_ATTR = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
-const SKIPPED = /<head\b[\s\S]*?<\/head\s*>|<style\b[\s\S]*?<\/style\s*>|<!--[\s\S]*?-->/gi;
-const ANY_TAG = /<[^>]*>/g;
+const ANY_TAG = /<[^<>]*>/g;
 const RICH_INNER = /<(?:img|a|table)\b/i;
 const SPACES = /\s+/g;
 const INVISIBLE = /[\u200B-\u200D\u00A0\u2060]/g;
@@ -157,14 +158,42 @@ function linkText(inner: string): string {
   return text.substring(a, b).toLowerCase();
 }
 
+/** `html` with head, styles and comments blanked out, at the same length. One without an end stays. */
+function blankSkipped(html: string): string {
+  const lower = html.toLowerCase();
+  const start = /<head\b|<style\b|<!--/g;
+  const without = new Set<string>();
+  let out = "";
+  let copied = 0;
+  for (let m = start.exec(lower); m; m = start.exec(lower)) {
+    const end = m[0] === "<!--" ? "-->" : `</${m[0].slice(1)}`;
+    if (without.has(end)) continue;
+    let at = lower.indexOf(end, m.index + m[0].length);
+    if (at >= 0 && end !== "-->") at = lower.indexOf(">", at);
+    if (at < 0) {
+      without.add(end);
+      continue;
+    }
+    const after = at + (end === "-->" ? end.length : 1);
+    out += html.substring(copied, m.index) + " ".repeat(after - m.index);
+    copied = after;
+    start.lastIndex = after;
+  }
+  return out + html.substring(copied);
+}
+
 /** A "View in browser" link (and "Having trouble viewing this email?" right before it) near the top. */
 export function removeViewInBrowser(html: string): string {
   // The same text with head, styles and comments blanked out, to measure how far down a link is.
-  const scan = html.replace(SKIPPED, (m) => " ".repeat(m.length));
-  const found = Array.from(scan.matchAll(ANCHOR)).filter((m) => {
+  const scan = blankSkipped(html);
+  const found: RegExpExecArray[] = [];
+  for (const m of scan.matchAll(ANCHOR)) {
     const label = linkText(m[1]);
-    return label.length <= LINK_MAX && VIEW_ONLINE.test(label) && textLength(scan.substring(0, m.index!)) <= TOP_TEXT;
-  });
+    if (label.length > LINK_MAX || !VIEW_ONLINE.test(label)) continue;
+    // The links after this one are even further down.
+    if (textLength(scan.substring(0, m.index)) > TOP_TEXT) break;
+    found.push(m);
+  }
   if (found.length === 0) return html;
   let out = "";
   let copied = 0;

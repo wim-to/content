@@ -36,7 +36,8 @@ import { batches, syncItems, type ItemChange, type ItemRow, type ItemSyncState }
 import { takeInShared, type InboxMessage, type Received, type SharedArticle } from "./sharing";
 import * as L from "./library";
 import { importOpml, parseOpml, writeOpml } from "./opml";
-import { decodeText, fetchViaProxy, FetchError } from "./proxy";
+import { describedBy, needsDescription, parsePageInfo } from "./pageInfo";
+import { decodeText, fetchViaProxy, FetchError, type FetchProblem } from "./proxy";
 import { extensionPresent, fetchViaExtension } from "./extension";
 import { resolveText, upgradeText } from "./sharedText";
 import { cached, forgetAll as forgetFullArticles } from "./fullArticleStore";
@@ -169,6 +170,26 @@ export const defaultSettings: Settings = {
 /** How long a tab waits for the account change another tab announced before it loads again anyway. */
 const LEAVING_MS = 10_000;
 const PARALLEL = 4;
+
+/** The feed loader takes so many addresses a minute (worker/wrangler.toml): how long to wait when it is full, and how often. */
+const BUSY_WAIT_MS = 15_000;
+const BUSY_ROUNDS = 40;
+
+const isBusy = (e: unknown) => e instanceof FetchError && e.kind === "busy";
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** `load`, tried again a few times while the feed loader takes no more. */
+async function whenFree<T>(load: () => Promise<T>, tries: number): Promise<T> {
+  for (; tries > 1; tries--) {
+    try {
+      return await load();
+    } catch (e) {
+      if (!isBusy(e)) throw e;
+      await wait(BUSY_WAIT_MS);
+    }
+  }
+  return load();
+}
 /** How long after a failure the newsletter addresses are tried again (unless the tags change). */
 const NEWSLETTER_RETRY_MS = 10 * 60 * 1000;
 
@@ -269,7 +290,7 @@ class AppStore {
     if (toSave && /^https?:\/\//.test(toSave)) {
       const title = new URLSearchParams(location.search).get("title") ?? "";
       history.replaceState(null, "", "/");
-      this.saveArticle(toSave, title.trim() || toSave);
+      this.saveArticle(toSave, title.trim() || null);
     }
     this.syncWhileVisible();
     // Fresh articles on every page load (#269), as Android does on start: the refresh syncs first.
@@ -625,37 +646,64 @@ class AppStore {
   async refresh(byYou = true) {
     if (this.state.refreshing) return;
     this.set(byYou ? { refreshing: true, readThisVisit: new Set() } : { refreshing: true });
-    // Read marks and feeds from other devices first, so they apply to the new articles. Instapaper
-    // goes on meanwhile: the feeds don't wait for it (#269).
-    await this.syncAccount();
-    const feeds = [...this.state.library.feeds];
-    const results = new Map<string, ReturnType<typeof parseFeed>>();
-    const problems = new Map<string, FetchError["kind"] | "notAFeed">();
-    let next = 0;
-    const worker = async () => {
-      while (next < feeds.length) {
-        const feed = feeds[next++];
-        try {
-          const load = async (url: string) => {
-            const fetched = await this.fetch(url);
-            return parseFeed(fetched.text, fetched.url);
-          };
-          const known = new Set(this.state.library.articles.filter((a) => a.feedUrl === feed.url).map((a) => a.id));
-          results.set(feed.url, await readOn(feed.url, await load(feed.url), known, load));
-        } catch (e) {
-          problems.set(feed.url, e instanceof FetchError ? e.kind : "notAFeed");
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: PARALLEL }, worker));
-    const now = Date.now();
-    this.updateLibrary((lib) => {
-      let out = lib;
-      for (const [url, parsed] of results) out = L.mergeFeed(out, url, parsed, now);
-      return out;
-    });
-    this.set({ refreshing: false, problems });
+    try {
+      // Read marks and feeds from other devices first, so they apply to the new articles. Instapaper
+      // goes on meanwhile: the feeds don't wait for it (#269).
+      await this.syncAccount();
+      await this.loadFeeds();
+    } finally {
+      this.set({ refreshing: false });
+    }
     void this.findIcons();
+  }
+
+  /**
+   * Loads every feed, those that come meanwhile (an import, another device) included. What the feed
+   * loader has no room for now is loaded after a wait, with the others' articles shown already.
+   */
+  private async loadFeeds() {
+    const problems = new Map<string, FetchProblem | "notAFeed">();
+    const tried = new Set<string>();
+    let busy: string[] = [];
+    const load = async (url: string) => {
+      const fetched = await this.fetch(url);
+      return parseFeed(fetched.text, fetched.url);
+    };
+    for (let round = 0; ; round++) {
+      const again = new Set(busy);
+      const urls = this.state.library.feeds.map((f) => f.url).filter((url) => again.has(url) || !tried.has(url));
+      if (urls.length === 0) break;
+      const results = new Map<string, ReturnType<typeof parseFeed>>();
+      busy = [];
+      let next = 0;
+      const worker = async () => {
+        while (next < urls.length) {
+          const url = urls[next++];
+          tried.add(url);
+          // Full: the others would be refused too.
+          if (busy.length > 0 && round < BUSY_ROUNDS) {
+            busy.push(url);
+            continue;
+          }
+          try {
+            const known = new Set(this.state.library.articles.filter((a) => a.feedUrl === url).map((a) => a.id));
+            results.set(url, await readOn(url, await load(url), known, load));
+          } catch (e) {
+            if (isBusy(e) && round < BUSY_ROUNDS) busy.push(url);
+            else problems.set(url, e instanceof FetchError ? e.kind : "notAFeed");
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: PARALLEL }, worker));
+      const now = Date.now();
+      this.updateLibrary((lib) => {
+        let out = lib;
+        for (const [url, parsed] of results) out = L.mergeFeed(out, url, parsed, now);
+        return out;
+      });
+      this.set({ problems: new Map(problems) });
+      if (busy.length > 0) await wait(BUSY_WAIT_MS);
+    }
   }
 
   /** Website icons: the icon the home page names, else /favicon.ico (loaded by the browser). */
@@ -1197,7 +1245,7 @@ class AppStore {
     }
     const known = await cached(url);
     if (known) return known;
-    const page = await fetchViaProxy(url, true);
+    const page = await whenFree(() => fetchViaProxy(url, true), 3);
     return extractArticle(page.text, page.url);
   };
 
@@ -1372,7 +1420,7 @@ class AppStore {
    * tap (2026-11-02), with a message (Undo in the reader, Open from a row). Returns the item's key and
    * what Undo needs, or null.
    */
-  saveArticle = (url: string, title: string, withSheet = true): { key: string; undo: SaveUndo } | null => {
+  saveArticle = (url: string, title: string | null, withSheet = true): { key: string; undo: SaveUndo } | null => {
     let key: string | null = null;
     this.updateLibrary((lib) => {
       const [saved, item] = Saved.saveLink(lib, url, title, Date.now());
@@ -1385,6 +1433,7 @@ class AppStore {
     if (withSheet) this.set({ sheet: key ? { kind: "justSaved", key } : null });
     // With the extension (#467): the whole article, loaded with the user's sign-ins, for every device and Instapaper.
     if (key) void this.upgradeWithSignIns(key, url);
+    if (key) void this.describe(key);
     return key ? { key, undo: this.lastSave } : null;
   };
 
@@ -1413,8 +1462,23 @@ class AppStore {
       key = item?.key ?? null;
       return item ? tagWithFeedTopic(out, item.key) : out;
     });
+    if (key) void this.describe(key);
     return key;
   };
+
+  /**
+   * Fills in what a saved link lacks, as on Android: the page's title, description and picture, read
+   * from the page itself. Leaves the item alone when the page can't be read.
+   */
+  private async describe(key: string) {
+    const item = itemOf(this.state.library, key);
+    // Instapaper's page for an email needs its sign-in: nothing to read there.
+    if (!item || !needsDescription(item) || instapaperBookmarkId(item.url) !== null) return;
+    const page = await fetchViaProxy(item.url, true).catch(() => null);
+    if (!page) return;
+    const info = parsePageInfo(page.text, page.url);
+    this.updateLibrary((lib) => changeItem(lib, key, (i) => describedBy(i, info)));
+  }
 
   /** Writes what the sheet says about a saved item. */
   organise = (key: string, choice: SaveChoice, opened?: SaveChoice) => this.updateLibrary((lib) => applyChoice(lib, key, choice, opened));
