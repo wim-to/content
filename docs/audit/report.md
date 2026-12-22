@@ -11,7 +11,7 @@ app. Every fix is on `main`; details and reasons are in `docs/decisions.md`.
 | 4 | Web: covered pictures and titles, cut-off controls, Escape, contrast (CV-4) | #486 |
 | - | The web app and the feed loader had not been deployed since 5 December: Cloudflare followed the old repository. Reconnected | none (Cloudflare setting) |
 | 5 | A separate second look at sync and accounts: a damaged library on Android no longer empties the account, shared articles leave the inbox only once saved in the account, the Newsletter feeds page and an account change wait for each other | #487 |
-| 6 | A third separate look, by reviewers who had not seen the first two: three serious problems and nine smaller ones, below | the pull request of this entry |
+| 6 | A third separate look, by reviewers who had not seen the first two: three serious problems and nine smaller ones, below | #488 |
 
 Serious problems in sync and accounts per look: 4 in the first (round 1), 1 in the second (round 5), 3 in the third
 (round 6). All are fixed. Round 6:
