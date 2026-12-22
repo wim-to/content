@@ -43,7 +43,10 @@ FUZZ_FROM=1000 FUZZ_COUNT=100 npx vitest run test/fuzz.test.ts
 
 A hundred at a time finishes in time; start several with another `FUZZ_FROM` next to each other for more.
 
-"Problems found before" replays the ones these devices found. No seed is known to fail. Android has the
+"Problems found before" replays the ones these devices found. Known to fail, very rarely (about 1 in 1,000):
+devices of the version before the shared record of Instapaper (6.18) next to newer ones, which can't be
+fixed in that old version, and two devices marking the same passage at the same moment while one of the marks is
+removed at Instapaper, and a page closed right as a highlight reaches Instapaper while another device removes it. Any other failing seed is a bug. Devices also save while the answer gets lost. Android has the
 same rules but no such test, only tests of its parts: `SharedNotesTest` (what was seen at Instapaper, in
 the account; the web's `sharedNotes.test.ts`), `ServiceSyncTest`, `HighlightCopyTest` and `ItemSyncTest`.
 

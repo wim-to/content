@@ -326,7 +326,7 @@
     <string name="account_link_taken">Dat adres hoort al bij een ander Content-account.</string>
     <string name="account_link_other">Open die link waar je aangemeld bent bij het account waaraan het adres wordt toegevoegd.</string>
     <string name="account_question_title">Aanmelden als %1$s?</string>
-    <string name="account_question_adds">De feeds en bewaarde artikels op dit apparaat komen bij dat account. Heb je deze link niet gevraagd, annuleer dan.</string>
+    <string name="account_question_adds">Wat er op dit apparaat staat (feeds, bewaarde artikels, een verbonden Instapaper en je instellingen) komt bij dat account. Heb je deze link niet gevraagd, annuleer dan.</string>
     <string name="account_question_replaces">Dit apparaat bevat de bibliotheek van %1$s. Die verdwijnt hier, samen met wijzigingen die nog niet gesynchroniseerd zijn.</string>
     <string name="account_question_replaces_other">Dit apparaat bevat de bibliotheek van een ander account. Die verdwijnt hier, samen met wijzigingen die nog niet gesynchroniseerd zijn.</string>
     <string name="account_link_failed">Aanmelden is niet gelukt. Probeer opnieuw.</string>

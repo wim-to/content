@@ -31,7 +31,8 @@ no account.
    have the link sent to someone else, who by opening it would from then on sign in to the sender's
    account.
 6. **A link nobody asked for here** (it was asked for on another device, or by someone else) asks
-   first when this device has a library that would go along: "Sign in as …?". Signing in to another
+   first when this device has something that would go along (feeds, saved articles, a connected Instapaper,
+   hidden words, people shared with): "Sign in as …?". Signing in to another
    account than the one here always asks, as it replaces the library on this device
    (`AccountSwitch.question`, web `SignInQuestion.tsx`). Cancel signs in nowhere.
 

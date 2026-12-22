@@ -922,7 +922,9 @@ class AppStore {
     const { feeds, items } = this.state.library;
     // A link someone else sent would otherwise take this library into their account.
     const unexpected = asked !== result.email.trim().toLowerCase() && !(before && !replaces);
-    if ((feeds.length > 0 || items.length > 0) && (replaces || unexpected)) {
+    // Also without articles: a connected Instapaper or hidden words would go along as well.
+    const personal = SS.hasPersonal(SS.syncedSettings(this.state.settings, {}, this.state.instapaper?.token ?? ""));
+    if ((feeds.length > 0 || items.length > 0 || personal) && (replaces || unexpected)) {
       const yes = await new Promise<boolean>((resolve) => {
         this.answerSignIn = resolve;
         this.set({ signInQuestion: { email: result.email, replaces: replaces ? (this.state.account?.email ?? last?.email ?? "") : null } });
@@ -935,7 +937,8 @@ class AppStore {
     }
     await remove(LINK_ASKED_KEY).catch(() => undefined);
     // Deleted on another device and made again: what was synced with the old one says nothing about this one.
-    const again = !replaces && before !== null && before !== session.key && (await keyRefused(before));
+    // Not known: then so too, as both sides stay when they are combined.
+    const again = !replaces && before !== null && before !== session.key && (await keyRefused(before)) !== false;
     const old = this.state.account;
     // A sync that is running stops, and other tabs do too, before anything of the old account is cleared.
     this.set({ account: null });
@@ -1232,10 +1235,13 @@ class AppStore {
       const id = next?.rows[key].remoteId;
       if (id === undefined || id === state.rows[key].remoteId || !goesOn()) return;
       const notes = this.instapaperNotes(session, own, goesOn);
-      if (notes instanceof SharedNotes && (await notes.open()) !== null) return;
-      notes.note(({ rows }) => rows[key] && (rows[key] = { ...rows[key], remoteId: id }));
-      await notes.flush();
-      if (notes instanceof SharedNotes) await notes.close();
+      try {
+        if (notes instanceof SharedNotes && (await notes.open()) !== null) return;
+        notes.note(({ rows }) => rows[key] && (rows[key] = { ...rows[key], remoteId: id }));
+        await notes.flush();
+      } finally {
+        if (notes instanceof SharedNotes) await notes.close();
+      }
     });
   }
 
@@ -1737,10 +1743,11 @@ class AppStore {
         await this.forgetSynced();
         saved = undefined;
       }
+      if (typeof saved?.text === "string") saved = S.withoutNew(saved, SS.KNOWN_NAMES);
       let newFeeds = false;
       const topicChanges: [L.Folder[], L.Folder[]][] = [];
       let instapaper: SharedAction = { kind: "none" };
-      const keepBase = (base: S.SyncBase) => this.keepSynced(key, { syncBase: { ...base, account } });
+      const keepBase = (base: S.SyncBase) => this.keepSynced(key, { syncBase: { ...base, account, names: SS.KNOWN_NAMES } });
       const next = await S.syncRound(
         client,
         typeof saved?.text === "string" ? saved : null,

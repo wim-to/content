@@ -63,7 +63,13 @@ export const INSTAPAPER_TOKEN = "services.instapaper.token";
 export const SERVICES = ["instapaper"];
 export const importName = (service: string) => `services.${service}.imported`;
 
+/** The import records (services.<id>.imported). */
+export const IMPORT_NAMES = SERVICES.map(importName);
+
 const KNOWN = new Set([THEME, READER_FONT, READER_TEXT_SIZE, READER_SPACING, READER_BACKGROUND, READER_AUTO_DARK, FULL_ARTICLES, SHOW_IMAGES, MARK_READ_ON_SCROLL, ALWAYS_OPEN_WEBSITE, LIST_VIEW, HIDDEN_WORDS, RECIPIENTS, NEWSLETTER_UNREAD, NEWSLETTER_SENDERS]);
+
+/** The settings every sync of this version writes. */
+export const KNOWN_NAMES = [...KNOWN];
 
 /** Names earlier versions wrote; dropped from the file when this browser saves it. */
 const dropped = (name: string) =>
@@ -118,6 +124,9 @@ export function syncedSettings(settings: Settings, base: Record<string, string> 
 
 /** Synced settings that hold what the user wrote or connected, where empty can just mean "never used here". */
 const PERSONAL = new Set([HIDDEN_WORDS, NEWSLETTER_SENDERS, RECIPIENTS, INSTAPAPER_TOKEN]);
+
+/** Whether [local] holds something of the user's own: words, senders, people shared with, a connected Instapaper. */
+export const hasPersonal = (local: Record<string, string>): boolean => [...PERSONAL].some((name) => local[name] && local[name] !== "[]");
 
 /**
  * The settings of a device that joins an account (never synced with it): the account's, so the

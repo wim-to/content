@@ -326,7 +326,7 @@
     <string name="account_link_taken">Diese Adresse gehört schon zu einem anderen Content-Konto.</string>
     <string name="account_link_other">Öffne diesen Link dort, wo du bei dem Konto angemeldet bist, zu dem er die Adresse hinzufügt.</string>
     <string name="account_question_title">Als %1$s anmelden?</string>
-    <string name="account_question_adds">Die Feeds und gespeicherten Artikel auf diesem Gerät kommen in dieses Konto. Hast du diesen Link nicht angefordert, brich ab.</string>
+    <string name="account_question_adds">Was auf diesem Gerät ist (Feeds, gespeicherte Artikel, ein verbundenes Instapaper und deine Einstellungen), kommt in dieses Konto. Hast du diesen Link nicht angefordert, brich ab.</string>
     <string name="account_question_replaces">Dieses Gerät enthält die Bibliothek von %1$s. Sie wird hier entfernt, samt nicht synchronisierter Änderungen.</string>
     <string name="account_question_replaces_other">Dieses Gerät enthält die Bibliothek eines anderen Kontos. Sie wird hier entfernt, samt nicht synchronisierter Änderungen.</string>
     <string name="account_link_failed">Die Anmeldung hat nicht geklappt. Versuche es noch einmal.</string>

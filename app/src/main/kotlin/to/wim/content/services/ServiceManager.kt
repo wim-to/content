@@ -399,9 +399,12 @@ class ServiceManager(
         if (sent == state.rows[key]?.remoteId) return
         if (shared == null) return library.saveServiceState(id, state, next)
         // Another device has the turn: its next look at the service finds the new id by the address.
-        if (shared.open() != null) return
-        shared.note { notes -> notes.rows[key]?.let { notes.rows[key] = it.copy(remoteId = sent) } }
-        shared.close()
+        try {
+            if (shared.open() != null) return
+            shared.note { notes -> notes.rows[key]?.let { notes.rows[key] = it.copy(remoteId = sent) } }
+        } finally {
+            shared.close()
+        }
     }
 
     /**

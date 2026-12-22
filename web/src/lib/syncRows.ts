@@ -345,6 +345,62 @@ export function applyReads(lib: Library, reads: Map<string, number | null>, keep
   return elsewhereChanged ? { ...result, readElsewhere: elsewhere } : result;
 }
 
+/**
+ * Before a row's key: what this browser is saving of it, stored with the base before it is sent. A save
+ * can arrive while its answer gets lost; the next sync then finds its own row in the account. Without
+ * this it would take that for another device's change, and undo what the user did here since.
+ */
+export const SENDING = "sending:";
+
+/**
+ * Notes what is about to be sent (only what the library makes: item and read rows). [here] is what this
+ * browser has of a row, where a sync with Instapaper sends more than that.
+ */
+export function markSending(base: Record<string, ItemRow>, changes: ItemChange[], here: (change: ItemChange) => RowData | null = (change) => change.data) {
+  for (const change of changes) {
+    if (!ofLibrary(change.key)) continue;
+    const key = SENDING + change.key;
+    base[key] = { key, version: 0, data: { row: here(change) } };
+  }
+}
+
+/** The answer came, or a full read showed what arrived. Whether there was anything to forget. */
+export function clearSending(base: Record<string, ItemRow>, keys: string[] = Object.keys(base)): boolean {
+  let any = false;
+  for (const k of keys) {
+    const key = k.startsWith(SENDING) ? k : SENDING + k;
+    if (key in base) any = delete base[key];
+  }
+  return any;
+}
+
+/**
+ * What a row was last synced as, now that the account has [remote]: where that is what this browser was
+ * sending, it arrived. Another device may have changed more of it since, so items are looked at per
+ * field, and tags and highlights one by one.
+ */
+function reached(key: string, known: RowData | null, sending: ItemRow | undefined, remote: RowData | null): RowData | null {
+  if (!sending) return known;
+  const sent = (sending.data?.row ?? null) as RowData | null;
+  if (sameRow(key, sent, remote)) return remote;
+  // Without a base they are combined: another device may have saved the same article by itself.
+  if (!key.startsWith(ITEM) || !sent || !remote || !known) return known;
+  const list = (row: RowData, field: string) => (Array.isArray(row[field]) ? (row[field] as unknown[]) : []);
+  const agreed = (field: string, id: (value: unknown) => string) => {
+    const of = (row: RowData) => new Map(list(row, field).map((v) => [id(v), v]));
+    const [k, s, r] = [of(known), of(sent), of(remote)];
+    return [...new Set([...k.keys(), ...s.keys()])].flatMap((x) => {
+      const value = eq(s.get(x), r.get(x)) ? s.get(x) : k.get(x);
+      return value === undefined ? [] : [value];
+    });
+  };
+  const out: RowData = { ...known };
+  for (const field of Object.keys(sent)) if (eq(sent[field], remote[field])) out[field] = sent[field];
+  out.tags = agreed("tags", (t) => String(t).toLowerCase());
+  out.highlights = agreed("highlights", (h) => String(obj(h)?.id));
+  return out;
+}
+
 /** Saves after other devices' changes are tried again this often, then given up until next time. */
 const MAX_ATTEMPTS = 4;
 /** At most this many rows per save (the account's limit). */
@@ -380,8 +436,10 @@ export function takeIn(lib: Library, base: Record<string, ItemRow>, rows: ItemRo
     if (known && known.version >= row.version) continue;
     // Data this version can't read is left alone: neither applied nor taken as the base.
     if (!readable(row)) continue;
-    const local = localRow(result, row.key, keepSince, known?.data ?? null, articles);
-    const merged = mergeRow(row.key, known?.data ?? null, local, row.data);
+    const was = reached(row.key, known?.data ?? null, base[SENDING + row.key], row.data);
+    clearSending(base, [row.key]);
+    const local = localRow(result, row.key, keepSince, was, articles);
+    const merged = mergeRow(row.key, was, local, row.data);
     if (!sameRow(row.key, merged, local)) {
       if (row.key.startsWith(READ)) reads.set(row.key.slice(READ.length), readTimeOf(merged));
       else result = applyRow(result, row.key, merged, keepSince);
@@ -448,9 +506,17 @@ export async function readChanges(
 ): Promise<number> {
   for (let { version } = state; ; ) {
     const page = await target.readItems(version);
+    if (page.version < version) {
+      // Versions only go up: the account was deleted and made again, and nothing was synced with this one.
+      for (const key of Object.keys(state.rows)) delete state.rows[key];
+      version = 0;
+      continue;
+    }
     if (page.rows.length > 0) update((lib) => takeIn(lib, state.rows, page.rows, now - KEEP_READ_MS));
     version = page.version;
-    if (page.rows.length > 0) await keep({ version, rows: { ...state.rows } });
+    // Everything is read: what isn't there by now never arrived.
+    const settled = !page.more && clearSending(state.rows);
+    if (page.rows.length > 0 || settled) await keep({ version, rows: { ...state.rows } });
     if (!page.more) return version;
   }
 }
@@ -485,7 +551,10 @@ export async function syncItems(
     if (changes.length === 0) break;
     if (attempt >= MAX_ATTEMPTS) throw new SyncError("server");
     for (const batch of batches(changes)) {
+      markSending(base, batch);
+      await keep({ version, rows: { ...base } });
       const written = await target.writeItems(batch);
+      clearSending(base, batch.map((change) => change.key));
       for (const key of written.refused ?? []) refused.add(key);
       for (const change of batch) {
         const saved = written.saved[change.key];

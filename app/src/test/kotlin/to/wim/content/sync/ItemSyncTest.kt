@@ -46,6 +46,9 @@ class ItemSyncTest {
         /** Keys this account refuses for their size, as the Worker does. */
         val refuse = mutableSetOf<String>()
 
+        /** Saves arrive, but the connection is lost before the answer. */
+        var lost = false
+
         override suspend fun writeItems(rows: List<ItemChange>, together: Boolean, quiet: Boolean): ItemsWritten {
             sent += Json.write(rows.map { mapOf("key" to it.key, "baseVersion" to it.baseVersion, "data" to it.data) })
             val next = version + 1
@@ -64,6 +67,7 @@ class ItemSyncTest {
                 }
             }
             if (saved.isNotEmpty()) version = next
+            if (lost) throw SyncException(SyncProblem.Offline)
             return ItemsWritten(version, saved, conflicts, refused)
         }
     }
@@ -556,4 +560,99 @@ class ItemSyncTest {
             assertTrue("item:a.example/2" in account.rows)
             assertEquals(2, lib.items.size)
         }
+
+    /** A device that stores what was synced as the database does: only rows with data, as JSON. */
+    private inner class StoredDevice(
+        var library: Library = Library(),
+    ) {
+        var state = ItemSyncState()
+
+        @Suppress("UNCHECKED_CAST")
+        private fun stored(state: ItemSyncState) =
+            state.copy(rows = state.rows.filterValues { it.data != null }.mapValues { (_, row) -> row.copy(data = Json.parse(Json.write(row.data)) as Map<String, Any?>) })
+
+        fun sync(account: FakeItems) {
+            runCatching {
+                runBlocking { ItemSync.run(account, state, now, keep = { state = stored(it) }) { change -> change(library).also { library = it } } }
+            }.onFailure { if (it !is SyncException) throw it }
+        }
+
+        fun change(change: (Item) -> Item) {
+            library = library.changeItem(library.items.single().key, change)
+        }
+    }
+
+    private fun saved(): Library = Library().addToReadingList("https://a.example/1", "One", 1).first
+
+    @Test
+    fun `undo of a removal that arrived while its answer got lost keeps the article`() {
+        val account = FakeItems()
+        val a = StoredDevice(saved())
+        a.sync(account)
+        val before = a.library
+        a.library = Library()
+        account.lost = true
+        a.sync(account)
+        account.lost = false
+        a.library = before
+        a.sync(account)
+        assertEquals(before.items, a.library.items)
+        val b = StoredDevice()
+        b.sync(account)
+        assertEquals(1, b.library.items.size)
+    }
+
+    @Test
+    fun `a change undone after its save arrived without an answer stays undone, next to another device's change`() {
+        val account = FakeItems()
+        val a = StoredDevice(saved())
+        a.sync(account)
+        val b = StoredDevice()
+        b.sync(account)
+        a.change { it.copy(liked = true, note = "typed", tags = listOf("x", "y")) }
+        account.lost = true
+        a.sync(account)
+        account.lost = false
+        b.sync(account)
+        b.change { it.copy(title = "Theirs", tags = it.tags + "z") }
+        b.sync(account)
+        a.change { it.copy(liked = false, note = "", tags = listOf("y")) }
+        a.sync(account)
+        b.sync(account)
+        for (d in listOf(a, b)) {
+            val item = d.library.items.single()
+            assertEquals(false, item.liked)
+            assertEquals("", item.note)
+            assertEquals("Theirs", item.title)
+            assertEquals(setOf("y", "z"), item.tags.toSet())
+        }
+        assertTrue(a.state.rows.keys.none { it.startsWith(ItemSync.SENDING) })
+    }
+
+    @Test
+    fun `what was being saved and never arrived is still this device's change`() {
+        val account = FakeItems()
+        val a = StoredDevice(saved())
+        a.sync(account)
+        a.change { it.copy(liked = true) }
+        // Closed right before the save: what it was sending is stored, the account has nothing of it.
+        a.state = a.state.copy(rows = HashMap(a.state.rows).also { rows -> ItemSync.markSending(rows, ItemSync.changes(a.library, rows, now - SyncRows.KEEP_READ_MS)) })
+        a.sync(account)
+        assertEquals(true, a.library.items.single().liked)
+        assertEquals(true, account.rows.getValue(SyncRows.ITEM + "a.example/1").data?.get("liked"))
+        assertTrue(a.state.rows.keys.none { it.startsWith(ItemSync.SENDING) })
+    }
+
+    @Test
+    fun `an account deleted and made again gets this device's library`() {
+        val account = FakeItems()
+        val a = StoredDevice(saved())
+        a.sync(account)
+        a.change { it.copy(liked = true) }
+        a.sync(account)
+        val again = FakeItems()
+        a.sync(again)
+        assertEquals(1, a.library.items.size)
+        assertEquals(true, again.rows.getValue(SyncRows.ITEM + "a.example/1").data?.get("liked"))
+    }
 }

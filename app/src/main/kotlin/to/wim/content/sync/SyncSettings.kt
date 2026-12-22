@@ -81,7 +81,11 @@ object SyncSettings {
 
     fun importName(service: String) = "services.$service.imported"
 
-    private val known =
+    /** The import records (services.<id>.imported). */
+    val importNames = SERVICES.map(::importName).toSet()
+
+    /** The settings every sync of this version writes. */
+    val known =
         setOf(
             THEME, DYNAMIC_COLOR, READER_FONT, READER_TEXT_SIZE, READER_SPACING, READER_BACKGROUND, READER_AUTO_DARK,
             FULL_ARTICLES, SHOW_IMAGES, MARK_READ_ON_SCROLL, ALWAYS_OPEN_WEBSITE, LIST_VIEW, HIDDEN_WORDS, RECIPIENTS,
@@ -134,6 +138,9 @@ object SyncSettings {
 
     /** Synced settings that hold what the user wrote or connected, where empty can just mean "never used here". */
     private val personal = listOf(HIDDEN_WORDS, NEWSLETTER_SENDERS, RECIPIENTS, INSTAPAPER_TOKEN)
+
+    /** Whether [local] holds something of the user's own: words, senders, people shared with, a connected Instapaper. */
+    fun hasPersonal(local: Map<String, String>): Boolean = personal.any { !local[it].isNullOrEmpty() && local[it] != "[]" }
 
     /**
      * The settings of a device that joins an account (never synced with it): the account's, so the

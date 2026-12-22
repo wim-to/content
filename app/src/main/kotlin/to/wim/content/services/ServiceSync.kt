@@ -17,6 +17,8 @@ import to.wim.content.sync.Json
 import to.wim.content.sync.SyncException
 import to.wim.content.sync.SyncProblem
 import to.wim.content.sync.SyncRows
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
 /**
@@ -191,7 +193,9 @@ object ServiceSync {
                 continue
             }
             val recent = now - item.readingList!!.addedAt <= CONTENT_DAYS * DAY_MS
-            val text = if (content && recent) runCatching { textOf(item) }.getOrNull() else null
+            // The turn is kept while the page loads, and one that never answers doesn't use it up.
+            keeper.tick()
+            val text = if (content && recent) loaded { textOf(item) } else null
             keeper.tick()
             val added = service.add(item.url, item.title, item.tags, item.archived, Saved.folderOf(item), if (notes) item.note else "", text)
             var target = entry(item, added.remoteId)
@@ -377,6 +381,21 @@ object ServiceSync {
         a: List<String>,
         b: List<String>,
     ): Boolean = a.mapTo(HashSet()) { it.lowercase() } == b.mapTo(HashSet()) { it.lowercase() }
+
+    /** How long the text of an article to send is waited for; without it the article goes there by itself. */
+    const val TEXT_MS = 20_000L
+
+    /** What [load] gives, or null when it fails or takes too long. */
+    private suspend fun loaded(load: suspend () -> String?): String? =
+        withTimeoutOrNull(TEXT_MS) {
+            try {
+                load()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
 
     /** Removing more than this many articles at once, and more than half, is held back (see [run]). */
     const val MAX_SAFE_REMOVALS = 20

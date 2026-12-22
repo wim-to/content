@@ -170,6 +170,17 @@ another device added for a removal. The same goes for the document and its base.
 device that can't store the library stops the sync with "couldn't be stored on this device" and
 saves nothing to the account.
 
+**A save whose answer got lost** (2026-12-22). A save can arrive while the connection breaks before the
+answer. Until then the next sync found its own row in the account and took it for another device's
+change: a removal undone meanwhile was removed again. So what is about to be sent is stored first, next
+to the base: a row under `sending:<key>` for each row (on the device only), and for the document an extra
+text. At the next sync, whatever in the account equals what was being sent counts as synced: a whole row,
+else per field, tag and highlight, as another device may have changed the rest. Once everything is read, what is
+left of these notes never arrived, and is forgotten.
+
+**Versions only go up.** An account with a lower version than the base was deleted and made again: the base
+is dropped, and both sides are combined as when signing in.
+
 A read mark's date is only used to clean up old marks. Two devices that date the same article
 differently (a feed that changes its dates) keep one mark; before 2026-12-21 they rewrote each
 other's row at every sync.
@@ -208,6 +219,8 @@ one row per article, shared by every device (`services/SharedNotes.kt`,
 - **The `ip:` row goes last**, so a sync that was cut off reads the same changes again.
 - **The first time**, the device that gets the turn puts its own notes in the account. Notes about
   another Instapaper user aren't used.
+- **The text of an article** to send is waited for at most 20 seconds; then the article goes there without it.
+  Before, one page that never answered used up the turn at every sync, and nothing went to Instapaper any more.
 - **Disconnecting** Instapaper removes the rows from the account.
 - **Without an account** a device keeps the notes by itself, as before. Signed in, it also keeps a copy,
   for after signing out.
@@ -239,7 +252,8 @@ and saves again (at most four tries per sync). So two devices never overwrite ea
   (#157).
 - Settings: per name, a change on one side wins; both changed, this device wins. One exception:
   a new Instapaper sign-in made on another device beats this device's "signed out", as that one
-  only says the older sign-in was refused.
+  only says the older sign-in was refused. A setting that is new to this device (its app was just updated)
+  takes the account's value: what is here is only the default. The base remembers which settings the app knew.
 - Without a document (the first device), the device's library becomes the document. Without a
   base (a device signing in), both sides are combined: a feed or tag in both is as the account has
   it, and an item in both keeps the note, highlights, tags, like and furthest progress of either

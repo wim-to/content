@@ -21,6 +21,9 @@ class AccountSyncTest {
         var writes = 0
         var beforeWrite: () -> Unit = {}
 
+        /** Saves arrive, but the connection is lost before the answer. */
+        var lost = false
+
         override suspend fun read(knownVersion: Long?): Versioned? = if (knownVersion == version) null else Versioned(version, text)
 
         override suspend fun write(
@@ -32,6 +35,7 @@ class AccountSyncTest {
             writes++
             version++
             this.text = text
+            if (lost) throw SyncException(SyncProblem.Offline)
             return WriteResult.Saved(version)
         }
     }
@@ -139,4 +143,112 @@ class AccountSyncTest {
             assertEquals(3L, kept?.version)
             assertEquals(setOf("f a"), urls(kept?.text))
         }
+
+    /** A device that stores its base as the app does. */
+    private class Device(
+        var doc: SyncDocument,
+    ) {
+        var stored = ""
+
+        fun sync(account: FakeAccount) {
+            fun keep(base: SyncBase) {
+                stored = SyncManager.baseText(SyncManager.withoutToken(base).copy(names = SyncSettings.known))
+            }
+            runCatching {
+                runBlocking {
+                    val saved = SyncManager.baseFrom(stored)?.let { SyncManager.withToken(it, "shared") }
+                    keep(
+                        SyncRound.run(account, saved, { keep(it) }) { base, remote, reached ->
+                            doc = if (remote == null) doc else SyncMerge.merge(base, doc, remote)
+                            reached?.let(::keep)
+                            doc
+                        },
+                    )
+                }
+            }.onFailure { if (it !is SyncException) throw it }
+        }
+    }
+
+    @Test
+    fun `a feed added while the answer got lost, then removed, stays removed`() {
+        for (first in listOf(doc("f a"), doc())) {
+            val account = FakeAccount()
+            val a = Device(first)
+            if (first.feeds.isNotEmpty()) a.sync(account)
+            a.doc = SyncDocument(feeds = first.feeds + feed.copy(url = "f b"))
+            account.lost = true
+            a.sync(account)
+            account.lost = false
+            // Another device adds one meanwhile.
+            val b = Device(doc())
+            b.sync(account)
+            b.doc = b.doc.copy(feeds = b.doc.feeds + feed.copy(url = "f c"))
+            if (first.feeds.isNotEmpty()) b.sync(account)
+            a.doc = first
+            a.sync(account)
+            assertEquals(false, "f b" in urls(account.text))
+            assertEquals(first.feeds.isNotEmpty(), "f c" in urls(account.text))
+        }
+    }
+
+    @Test
+    fun `an account deleted and made again gets this device's feeds`() {
+        val old = FakeAccount(7, SyncDocument.encode(doc("f a")))
+        val a = Device(doc("f a"))
+        a.sync(old)
+        val again = FakeAccount(1, SyncDocument.encode(doc("f b")))
+        a.sync(again)
+        assertEquals(setOf("f a", "f b"), urls(again.text))
+        assertEquals(setOf("f a", "f b"), a.doc.feeds.map { it.url }.toSet())
+    }
+
+    @Test
+    fun `an updated app takes the account's value of a setting that is new to it`() {
+        val name = SyncSettings.NEWSLETTER_UNREAD
+
+        fun with(vararg settings: Pair<String, String>) = SyncDocument(settings = mapOf(SyncSettings.THEME to "Dark", *settings))
+        val account = FakeAccount(2, SyncDocument.encode(with(name to "true")))
+        // The version before carried the name along without knowing it.
+        val base = SyncBase(2, account.text!!, names = SyncSettings.known - name)
+        val saved = SyncManager.baseFrom(SyncManager.baseText(base))!!.withoutNew(SyncSettings.known)
+        var merged = with(name to "false")
+        runBlocking {
+            SyncRound.run(account, saved) { b, remote, _ -> SyncMerge.merge(b, merged, remote!!).also { merged = it } }
+        }
+        assertEquals("true", merged.settings[name])
+        // A base from before names were kept says nothing about it.
+        assertEquals(SyncBase(2, account.text!!), SyncManager.baseFrom("2\n${account.text}")!!.withoutNew(SyncSettings.known))
+    }
+
+    @Test
+    fun `the Instapaper sign-in is never in the stored base`() {
+        val token = SyncSettings.INSTAPAPER_TOKEN
+
+        fun doc(value: String) = SyncDocument.encode(SyncDocument(settings = mapOf(token to value)))
+        val same = SyncManager.withoutToken(SyncBase(1, doc("secret"), sending = doc("secret")))
+        assertEquals(false, "secret" in SyncManager.baseText(same))
+        assertEquals(SyncBase(1, doc("secret"), sending = doc("secret")), SyncManager.withToken(same, "secret"))
+        assertEquals(SyncBase.NO_VERSION, SyncManager.withToken(same, null)?.version)
+        val other = SyncManager.withoutToken(SyncBase(1, doc(""), sending = doc("secret")))
+        assertEquals(false, "secret" in SyncManager.baseText(other))
+        assertEquals(false, "secret" in SyncManager.baseText(SyncManager.withoutToken(SyncBase(0, "", sending = doc("secret")))))
+        assertNull(SyncManager.withToken(SyncBase(3, ""), "secret"))
+    }
+
+    @Test
+    fun `connecting Instapaper while the answer got lost isn't undone`() {
+        val token = SyncSettings.INSTAPAPER_TOKEN
+
+        fun doc(value: String) = SyncDocument(settings = mapOf(SyncSettings.THEME to "Dark", token to value))
+        val account = FakeAccount()
+        val a = Device(doc(""))
+        a.sync(account)
+        a.doc = doc("shared")
+        account.lost = true
+        a.sync(account)
+        account.lost = false
+        a.sync(account)
+        assertEquals("shared", a.doc.settings[token])
+        assertEquals("shared", SyncDocument.decode(account.text!!)!!.settings[token])
+    }
 }

@@ -6,11 +6,14 @@ import to.wim.content.data.addToReadingList
 import to.wim.content.data.changeItem
 import to.wim.content.sync.ItemChange
 import to.wim.content.sync.ItemRow
+import to.wim.content.sync.ItemSync
 import to.wim.content.sync.ItemSyncState
 import to.wim.content.sync.ItemsPage
 import to.wim.content.sync.ItemsStore
 import to.wim.content.sync.ItemsWritten
 import to.wim.content.sync.Json
+import to.wim.content.sync.SyncException
+import to.wim.content.sync.SyncProblem
 import to.wim.content.sync.SyncRows
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -41,6 +44,9 @@ class SharedNotesTest {
         /** A row the server finds too large. */
         var refuses = ""
 
+        /** Saves arrive, but the connection is lost before the answer. */
+        var lost = false
+
         /** Runs before a save is looked at. */
         var before: () -> Unit = {}
 
@@ -69,6 +75,7 @@ class SharedNotesTest {
                     val (refused, taken) = rows.partition { it.key == refuses }
                     for (c in taken) all[c.key] = ItemRow(c.key, version, c.data)
                     saves += Save(taken.map { it.key }, quiet)
+                    if (lost) throw SyncException(SyncProblem.Offline)
                     return ItemsWritten(version, taken.associate { it.key to version }, emptyList(), refused.map { it.key }.toSet())
                 }
 
@@ -427,5 +434,52 @@ class SharedNotesTest {
         assertEquals(setOf(key, "a.example/3"), result.items.map { it.key }.toSet())
         assertEquals("typed" to true, result.items.first { it.key == key }.let { it.note to it.liked })
         assertEquals(listOf(feed.url), result.feeds.map { it.url })
+    }
+
+    @Test
+    fun `it goes on, and gives the turn back, after a save that arrived while its answer got lost`() {
+        val account = Account()
+        val a = Device(account, "a")
+        runBlocking { a.notes.open() }
+        account.lost = true
+        assertThrows(SyncException::class.java) {
+            runBlocking {
+                a.notes.take { library, notes ->
+                    notes.rows[key] = entry("1")
+                    notes.cursor = "1"
+                    add(library, 1)
+                }
+            }
+        }
+        runBlocking { a.notes.close() }
+        account.lost = false
+        assertNull(account.turn)
+        val again = Device(account, "a")
+        again.state = a.state
+        runBlocking { again.notes.open() }
+        assertEquals(listOf(key), again.library.items.map { it.key })
+        assertEquals("1", again.notes.notes.rows[key]?.remoteId)
+        assertTrue(again.state.rows.keys.none { it.startsWith(ItemSync.SENDING) })
+    }
+
+    @Test
+    fun `a change made at Instapaper isn't undone when the save that brought it got no answer`() {
+        val account = Account()
+        val a = Device(account, "a")
+        a.library = add(a.library, 1)
+        runBlocking {
+            a.notes.open()
+            a.notes.take { library, notes -> library.also { notes.rows[key] = entry("1") } }
+        }
+        account.lost = true
+        runCatching { runBlocking { a.notes.take { library, _ -> change(library) { it.copy(liked = true) } } } }
+        account.lost = false
+        // Liked at Instapaper, not here yet; here a note is written meanwhile.
+        a.library = change(a.library) { it.copy(note = "typed") }
+        val again = Device(account, "a")
+        again.library = a.library
+        again.state = a.state
+        runBlocking { again.notes.open() }
+        assertEquals("typed" to true, again.library.items[0].let { it.note to it.liked })
     }
 }

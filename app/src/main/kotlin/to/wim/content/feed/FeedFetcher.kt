@@ -1,6 +1,7 @@
 package to.wim.content.feed
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -78,7 +79,7 @@ class FeedFetcher(
 
                         code !in 200..299 -> throw FetchException(FetchError.ServerError)
 
-                        else -> return@withContext Fetched(current, readLimited(connection), signedIn, ArticleExtractor.charsetOf(connection.contentType))
+                        else -> return@withContext Fetched(current, readLimited(connection) { ensureActive() }, signedIn, ArticleExtractor.charsetOf(connection.contentType))
                     }
                 } catch (e: IOException) {
                     throw FetchException(FetchError.Offline, e)
@@ -94,12 +95,17 @@ class FeedFetcher(
         location: String,
     ): String? = FeedDiscovery.resolve(from, location)?.let(FeedDiscovery::normalizeUrl)
 
-    private fun readLimited(connection: HttpURLConnection): ByteArray {
+    /** [goOn] throws once nobody waits for the page any more (one that trickles in would go on for ever). */
+    private fun readLimited(
+        connection: HttpURLConnection,
+        goOn: () -> Unit,
+    ): ByteArray {
         if (connection.contentLengthLong > MAX_BYTES) throw FetchException(FetchError.TooLarge)
         connection.inputStream.use { input ->
             val out = ByteArrayOutputStream()
             val buffer = ByteArray(16 * 1024)
             while (true) {
+                goOn()
                 val read = input.read(buffer)
                 if (read < 0) break
                 out.write(buffer, 0, read)

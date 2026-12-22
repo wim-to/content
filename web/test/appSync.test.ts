@@ -719,4 +719,138 @@ describe("other devices", () => {
     expect(two.get().instapaper?.token).toBe("new");
     expect(JSON.stringify((account.document.data as { settings: object }).settings)).toContain("new");
   });
+
+  it("a link nobody asked for asks first when there is only a connected Instapaper or a hidden word", async () => {
+    for (const [key, value] of [["instapaper", { token: "MY-TOKEN", userId: 1, username: "a" }], ["settings", { hiddenWords: "secret" }]] as const) {
+      storage = new FakeStorage();
+      storage.stores.kv.set(key, value);
+      server.account("b");
+      server.links.set("link", { key: "b.secret", email: "stranger@example.com" });
+      const opening = openTab("/signin#token=link");
+      await settle();
+      const { app: one } = await import("../src/lib/app");
+      expect(one.get().signInQuestion).toEqual({ email: "stranger@example.com", replaces: null });
+      one.confirmSignIn(false);
+      await opening;
+      expect(one.get().account).toBeNull();
+      expect(server.account("b").document.data).toBeNull();
+    }
+  });
+
+  /** The server does what a [method] on [path] asks, but the connection is lost before the answer, until what this gives back is called. */
+  function answersLost(method: string, path: string) {
+    const real = globalThis.fetch;
+    let lost = false;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+      if (lost) throw new TypeError("offline");
+      const answer = await real(input, init);
+      if (init.method === method && new URL(input).pathname === path) {
+        lost = true;
+        throw new TypeError("connection lost");
+      }
+      return answer;
+    });
+    return () => vi.stubGlobal("fetch", real);
+  }
+
+  for (const closed of [false, true]) {
+    it(`Undo of a removal that arrived while its answer got lost keeps the article (${closed ? "after a restart" : "same page"})`, async () => {
+      signedIn();
+      let one = await openTab();
+      one.saveArticle("https://x.example/1", "One", false);
+      await one.sync();
+      await settle();
+      const back = answersLost("POST", "/account/items");
+      const item = one.get().library.items[0];
+      one.removeItem(item.key);
+      await one.sync();
+      await settle();
+      expect(server.account("a").rows.get("item:x.example/1")?.data).toBeNull();
+      if (closed) {
+        Channel.open = [];
+        one = await openTab();
+      }
+      one.restoreItem(item);
+      await settle();
+      back();
+      await one.sync();
+      await settle();
+      expect(one.get().library.items).toHaveLength(1);
+      expect(server.account("a").rows.get("item:x.example/1")?.data).toBeTruthy();
+      expect([...storage.stores.syncRows.keys()].filter((k) => k.startsWith("sending:"))).toEqual([]);
+    });
+  }
+
+  it("a feed added while the answer got lost, then removed, stays removed", async () => {
+    signedIn();
+    const one = await openTab();
+    await one.sync();
+    const back = answersLost("PUT", "/account/sync");
+    one.importOpml(opml(A));
+    await settle();
+    await one.sync();
+    await settle();
+    expect(server.feeds("a")).toEqual([A]);
+    one.removeFeed(A);
+    await settle();
+    back();
+    await one.sync();
+    await settle();
+    expect(feeds(one)).toEqual([]);
+    expect(server.feeds("a")).toEqual([]);
+  });
+
+  it("an account deleted on another device and made again gets this browser's library, also when the old one can't be asked about", async () => {
+    signedIn();
+    const one = await openTab();
+    one.importOpml(opml(A));
+    one.saveArticle("https://x.example/1", "X", false);
+    await settle();
+    await one.sync();
+    server.accounts.delete("a");
+    server.account("a");
+    server.refused.add(KEY);
+    server.links.set("link", { key: "a.new", email: ME });
+    storage.stores.kv.set("signInLinkAsked", ME);
+    const real = server.fetch;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+      if (String(input).includes(String(Number.MAX_SAFE_INTEGER))) throw new TypeError("offline");
+      return real(input, init);
+    });
+    Channel.open = [];
+    const two = await openTab("/signin#token=link");
+    await two.sync();
+    await settle();
+    expect(server.feeds("a")).toEqual([A]);
+    expect([...server.account("a").rows.keys()]).toEqual(["item:x.example/1"]);
+    expect(two.get().library.items).toHaveLength(1);
+  });
+
+  for (const syncedWhileOld of [false, true]) {
+    it(`an updated browser doesn't put its default over a setting that is new to it (${syncedWhileOld ? "carried along by the version before" : "not seen before"})`, async () => {
+      const [names, unread] = ["articles.newsletterSenders", "articles.newsletterUnread"];
+      signedIn();
+      const old = await openTab();
+      await old.sync();
+      await settle();
+      const account = server.account("a");
+      const doc = structuredClone(account.document.data) as { settings: Record<string, string> };
+      const base = storage.stores.kv.get("syncBase") as { version: number; text: string; names: string[] };
+      const knew = base.names.filter((name) => name !== names && name !== unread);
+      const without = structuredClone(doc);
+      delete without.settings[names];
+      delete without.settings[unread];
+      // Another device uses them.
+      doc.settings[names] = "bozar.be\tBozar\t\t0";
+      doc.settings[unread] = "true";
+      account.document = { version: account.document.version + 1, data: doc };
+      storage.stores.kv.set("syncBase", { ...base, names: knew, ...(syncedWhileOld ? { version: account.document.version, text: JSON.stringify(doc) } : { text: JSON.stringify(without) }) });
+      Channel.open = [];
+      const updated = await openTab();
+      await updated.sync();
+      await settle();
+      expect(updated.get().settings.newsletterUnread).toBe(true);
+      expect((account.document.data as { settings: Record<string, string> }).settings).toMatchObject({ [names]: "bozar.be\tBozar\t\t0", [unread]: "true" });
+    });
+  }
 });

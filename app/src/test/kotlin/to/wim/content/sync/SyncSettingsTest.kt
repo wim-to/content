@@ -223,4 +223,12 @@ class SyncSettingsTest {
         val answered = new + (SyncSettings.importName("instapaper") to ServiceImport.encode(ServiceImport(9, 0, false)))
         assertEquals(9L, SyncSettings.applyTo(old, answered, connected = true).imports["instapaper"]?.at)
     }
+
+    @Test
+    fun `a connected Instapaper, hidden words or people shared with are the user's own`() {
+        assertFalse(SyncSettings.hasPersonal(SyncSettings.of(Settings())))
+        assertTrue(SyncSettings.hasPersonal(SyncSettings.of(Settings(hiddenWords = "football"))))
+        assertTrue(SyncSettings.hasPersonal(SyncSettings.of(Settings(recipients = listOf("anna@example.com")))))
+        assertTrue(SyncSettings.hasPersonal(SyncSettings.of(Settings(), instapaperToken = "t")))
+    }
 }

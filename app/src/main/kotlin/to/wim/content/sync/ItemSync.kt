@@ -79,6 +79,13 @@ data class ItemSyncState(
  * tested.
  */
 object ItemSync {
+    /**
+     * Before a row's key: what this device is saving of it, stored with the base before it is sent. A save
+     * can arrive while its answer gets lost; the next sync then finds its own row in the account. Without
+     * this it would take that for another device's change, and undo what the user did here since.
+     */
+    const val SENDING = "sending:"
+
     /** Saves after other devices' changes are tried again this often, then given up until next time. */
     const val MAX_ATTEMPTS = 4
 
@@ -125,7 +132,10 @@ object ItemSync {
             if (changes.isEmpty()) break
             if (attempt++ >= MAX_ATTEMPTS) throw SyncException(SyncProblem.ServerError)
             for (batch in batches(changes)) {
+                markSending(base, batch)
+                store.keep(ItemSyncState(read.version, HashMap(base)))
                 val written = target.writeItems(batch)
+                clearSending(base, batch.map { it.key })
                 refused.addAll(written.refused)
                 for (change in batch) {
                     val saved = written.saved[change.key] ?: continue
@@ -152,13 +162,91 @@ object ItemSync {
         var version = state.version
         while (true) {
             val page = target.readItems(version)
+            if (page.version < version) {
+                // Versions only go up: the account was deleted and made again, and nothing was synced with this one.
+                base.clear()
+                version = 0
+                continue
+            }
             version = page.version
-            if (page.rows.isNotEmpty()) {
-                store.edit { library -> takeIn(library, base, page.rows, now - SyncRows.KEEP_READ_MS) to ItemSyncState(version, HashMap(base)) }
+            // Everything is read then: what isn't there by now never arrived.
+            val unsettled = !page.more && base.keys.any { it.startsWith(SENDING) }
+            if (page.rows.isNotEmpty() || unsettled) {
+                store.edit { library ->
+                    val next = takeIn(library, base, page.rows, now - SyncRows.KEEP_READ_MS)
+                    if (!page.more) clearSending(base)
+                    next to ItemSyncState(version, HashMap(base))
+                }
             }
             if (!page.more) return ItemSyncState(version, base)
         }
     }
+
+    /**
+     * Notes what is about to be sent (only what the library makes: item and read rows). [here] is what this
+     * device has of a row, where a sync with Instapaper sends more than that.
+     */
+    fun markSending(
+        base: MutableMap<String, ItemRow>,
+        changes: List<ItemChange>,
+        here: (ItemChange) -> Map<String, Any?>? = { it.data },
+    ) {
+        for (change in changes) {
+            if (!change.key.startsWith(SyncRows.ITEM) && !change.key.startsWith(SyncRows.READ)) continue
+            base[SENDING + change.key] = ItemRow(SENDING + change.key, 0, mapOf("row" to here(change)))
+        }
+    }
+
+    /** The answer came, or a full read showed what arrived. */
+    fun clearSending(
+        base: MutableMap<String, ItemRow>,
+        keys: List<String> = base.keys.filter { it.startsWith(SENDING) }.map { it.removePrefix(SENDING) },
+    ) {
+        for (key in keys) base.remove(SENDING + key)
+    }
+
+    /**
+     * What a row was last synced as, now that the account has [remote]: where that is what this device was
+     * sending, it arrived. Another device may have changed more of it since, so items are looked at per
+     * field, and tags and highlights one by one.
+     */
+    private fun reached(
+        key: String,
+        known: Map<String, Any?>?,
+        sending: ItemRow?,
+        remote: Map<String, Any?>?,
+    ): Map<String, Any?>? {
+        if (sending == null) return known
+        val sent = rowOf(sending.data?.get("row"))
+        if (SyncRows.same(key, sent, remote)) return remote
+        // Without a base they are combined: another device may have saved the same article by itself.
+        if (!key.startsWith(SyncRows.ITEM) || sent == null || remote == null || known == null) return known
+
+        fun agreed(
+            field: String,
+            id: (Any?) -> String,
+        ): List<Any?> {
+            fun of(row: Map<String, Any?>) = (row[field] as? List<*>).orEmpty().associateBy(id)
+            val k = of(known)
+            val s = of(sent)
+            val r = of(remote)
+            return (k.keys + s.keys).mapNotNull { if (alike(s[it], r[it])) s[it] else k[it] }
+        }
+        val out = LinkedHashMap(known)
+        for ((field, value) in sent) if (alike(value, remote[field])) out[field] = value
+        out["tags"] = agreed("tags") { it.toString().lowercase() }
+        out["highlights"] = agreed("highlights") { (it as? Map<*, *>)?.get("id").toString() }
+        return out
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun rowOf(data: Any?) = data as? Map<String, Any?>
+
+    /** The same value; one that was stored has every whole number as a Long. */
+    private fun alike(
+        a: Any?,
+        b: Any?,
+    ) = a == b || Json.parse(Json.write(a)) == Json.parse(Json.write(b))
 
     /** Whether this version understands the row's data. */
     fun readable(row: ItemRow): Boolean =
@@ -216,8 +304,9 @@ object ItemSync {
             // Data this version can't read is left alone: neither applied nor taken as the base.
             if (!readable(row)) continue
             // Taking a row in only changes that row's article, so the articles as they were still answer for the others.
-            val local = SyncRows.localRow(result, row.key, keepSince, known?.data, articles)
-            val merged = SyncRows.merge(row.key, known?.data, local, row.data)
+            val was = reached(row.key, known?.data, base.remove(SENDING + row.key), row.data)
+            val local = SyncRows.localRow(result, row.key, keepSince, was, articles)
+            val merged = SyncRows.merge(row.key, was, local, row.data)
             if (!SyncRows.same(row.key, merged, local)) {
                 if (row.key.startsWith(SyncRows.READ)) reads[row.key.removePrefix(SyncRows.READ)] = SyncRows.readTimeOf(merged) else result = SyncRows.apply(result, row.key, merged, keepSince)
             }

@@ -116,6 +116,8 @@ export interface Keeper {
 
 /** How often a long sync stores how far it got. */
 export const STEP_MS = 30_000;
+/** How long the text of an article to send is waited for; without it the article goes there by itself. */
+export const TEXT_MS = 20_000;
 
 /** The notes of a browser without a Content account: its own, stored by [store] with the library. */
 export class OwnNotes implements Keeper {
@@ -273,6 +275,13 @@ function joinSeen(lib: Library, rows: Record<string, RemoteEntry>, progress: boo
   return result;
 }
 
+/** What [work] gives, or null when it takes longer than [ms]. */
+function within<T>(ms: number, work: Promise<T | null>): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), ms)));
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 /** Sends what in [library] differs from what was last seen or sent. Gives the problem it stopped at, if any. */
 async function send(service: SavedSyncService, library: Library, keeper: Keeper, now: number, textOf: (item: Item) => Promise<string | null>): Promise<string | null> {
   const { rows } = keeper.notes;
@@ -306,7 +315,9 @@ async function send(service: SavedSyncService, library: Library, keeper: Keeper,
     }
     if (isAdding(row)) {
       const recent = now - item.readingList!.addedAt <= CONTENT_DAYS * DAY_MS;
-      const text = service.content && recent ? await textOf(item).catch(() => null) : null;
+      // The turn is kept while the page loads, and one that never answers doesn't use it up.
+      await keeper.tick();
+      const text = service.content && recent ? await within(TEXT_MS, textOf(item).catch(() => null)) : null;
       await keeper.tick();
       const added = await service.add(item.url, item.title, item.tags, item.readingList!.state === "archived", folderOf(item), text);
       const target = entryOf(item, added.remoteId);
