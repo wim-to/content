@@ -690,6 +690,29 @@ describe("addresses that are removed (#489)", () => {
     expect(storage.map.size).toBe(0);
   });
 
+  it("tries the inboxes of a deleted account again, also when it is cut off right after the account is gone", async () => {
+    const { env, objects } = accounts();
+    const key = await signIn(env);
+    const { code } = await make(env, key);
+    const { account, storage } = objects.get(key.slice(0, 32))!;
+    let alarm: number | null = null;
+    const deleteAll = storage.deleteAll.bind(storage);
+    const get = storage.get.bind(storage);
+    Object.assign(storage, {
+      setAlarm: async (at: number) => void (alarm = at),
+      deleteAll: async () => {
+        await deleteAll();
+        Object.assign(storage, { get: () => Promise.reject(new Error("cut off")) });
+      },
+    });
+    await call(env, "DELETE", "/account", key).catch(() => undefined);
+    expect(alarm).not.toBeNull();
+    Object.assign(storage, { get });
+    await account.alarm();
+    expect(objects.get(`newsletter:${code}`)!.storage.map.size).toBe(0);
+    expect(storage.map.size).toBe(0);
+  });
+
   it("an address that is renewed while it is removed leaves no inbox behind", async () => {
     for (let wait = 0; wait < 30; wait++) {
       const { env, objects } = accounts();

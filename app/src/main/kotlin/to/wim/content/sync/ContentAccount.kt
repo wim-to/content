@@ -3,6 +3,7 @@ package to.wim.content.sync
 import android.content.Context
 import android.database.SQLException
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
@@ -11,14 +12,14 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.retry
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,7 +30,11 @@ import java.io.IOException
  * This device's key to the Content account, and the account's email address, in their own file,
  * which data_extraction_rules.xml keeps out of backups and phone transfers.
  */
-private val Context.accountDataStore: DataStore<Preferences> by preferencesDataStore(name = "account")
+private val Context.accountDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "account",
+    // A damaged file never reads again: signed out, and signing in works.
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 /** Signed in to a Content account: this device's key, and the email address when there is one. */
 data class AccountSession(
@@ -70,8 +75,11 @@ class ContentAccount(
 
     val state: StateFlow<AccountState> =
         dataStore.data
-            .retry(READ_RETRIES) { it is IOException }
-            .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+            .retryWhen { error, attempt ->
+                // Not read is not signed out: that would forget what was synced. Until it can be read, nothing syncs.
+                if (error is IOException && attempt >= READ_RETRIES) delay(RETRY_MS)
+                error is IOException
+            }
             .map { prefs -> prefs[KEY]?.takeIf { it.isNotEmpty() }?.let { AccountState.SignedIn(AccountSession(it, prefs[EMAIL])) } ?: AccountState.SignedOut }
             .distinctUntilChanged()
             .stateIn(scope, SharingStarted.Eagerly, AccountState.Loading)
@@ -200,5 +208,8 @@ class ContentAccount(
         val LINK_ASKED = stringPreferencesKey("link_asked")
         val LEFT_KEYS = stringSetPreferencesKey("left_keys")
         const val READ_RETRIES = 3L
+
+        /** A file that can't be read is tried again this often. */
+        const val RETRY_MS = 30_000L
     }
 }

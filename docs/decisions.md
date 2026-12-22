@@ -2,6 +2,16 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-22: A device's own list of Instapaper only counts while the account knows of its import
+
+Found in the next check of sync and accounts:
+- **Own notes are dropped when the account has no record of an import** (both apps). They were of a connection
+  that ended on another device while this one slept. Rejected: comparing the Instapaper token, as two devices
+  that each signed in have different ones for the same connection.
+- **Web: settings that aren't stored yet go into storage together with the last synced copy**, never after it.
+- **Android: an account file that can't be read is tried again**, and is no sign-out. A damaged one is replaced,
+  so signing in works again.
+
 ## 2026-12-22: What is being saved is written down first, on the device
 
 Found in the next check of sync and accounts, fixed in both apps:

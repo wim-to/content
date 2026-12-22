@@ -14,10 +14,11 @@ app. Every fix is on `main`; details and reasons are in `docs/decisions.md`.
 | 6 | A third separate look, by reviewers who had not seen the first two: three serious problems and nine smaller ones, below | #488 |
 | 7 | A fourth and last separate look, also with made-up devices doing random things: two serious problems and about fifteen smaller ones, below | #490 |
 | 8 | A look at the rebuilt sync only (#491), the day it was released: three serious problems and three smaller ones, all from the rebuild, below | #492 |
-| 9 | Three separate looks at sync, accounts and data loss, with the fixes of round 8: three problems counted as serious (two older, one from the rebuild) and three smaller ones, below | this one |
+| 9 | Three separate looks at sync, accounts and data loss, with the fixes of round 8: three problems counted as serious (two older, one from the rebuild) and three smaller ones, below | #493 |
+| 10 | Three new separate looks, with the fixes of round 9: one problem counted as serious (caused by the rebuild) and six smaller ones, below | this one |
 
 Serious problems in sync and accounts per look: 4 in the first (round 1), 1 in the second (round 5), 3 in the third
-(round 6), 2 in the fourth (round 7), 3 in the fifth (round 8), 3 in the sixth (round 9). All are fixed. The fourth look found no way for one account's data to reach another and
+(round 6), 2 in the fourth (round 7), 3 in the fifth (round 8), 3 in the sixth (round 9), 1 in the seventh (round 10). All are fixed. The fourth look found no way for one account's data to reach another and
 none that loses a library.
 
 **Why they kept turning up.** The apps work out what you did by comparing now with last time, so something
@@ -26,6 +27,18 @@ Instapaper, while one change travels both through the account and through Instap
 **Solved on 22 December** (#489): what was seen at Instapaper is in the account, shared by all devices, with
 each removal written down before it is sent; one device at a time syncs with Instapaper; and each device
 stores its library and the last synced copy in one step. The made-up devices that failed before now pass.
+
+Round 10:
+
+| What | Severity |
+| --- | --- |
+| A device that slept while Instapaper was disconnected and connected again elsewhere went on with its old list: articles taken out of Saved in between were removed at Instapaper | High, rare |
+| Web: a setting changed on another device was put back everywhere after storage had been full for a moment and the page closed | Medium |
+| Web: with the server too busy to say whether an old sign-in still counts, an account made again could lose this browser's feeds | Medium, very rare |
+| An article highlighted here at the moment Instapaper brought it in lost its tags and like | Medium, very rare |
+| Android: a sign-in file that couldn't be read for a moment counted as signed out, and a damaged one kept signing in from working | Low |
+| Android: an app killed while Instapaper was being disconnected kept its old list for the next connection | Low |
+| Deleting an account that was cut off at one exact moment could leave its newsletter addresses taking mail | Low |
 
 Round 9:
 
@@ -93,6 +106,10 @@ free account's five highlights a month used up, a changed note reaches Instapape
 | Two devices mark the same passage at the same moment and one mark is removed at Instapaper: the wrong one can stay | Low | Very rare; found by the made-up devices only |
 | Devices with version 6.18 or older next to newer ones keep their old small problems with Instapaper | Low | Update them |
 | Web: signing in again leaves the key before it valid until it is signed out elsewhere; two tabs changing a setting at once keep one of the two changes | Low | Nothing is lost or mixed |
+| Web: signing out while offline isn't told to the server, so that browser stays in the account's list until Sign out other devices (Android tells it later) | Low | The browser itself forgets the key |
+| A tag renamed or removed elsewhere can come back when the app closes in the middle of that sync | Low | Removing it again is enough |
+| Android: a damaged settings file stops sync until the app's data is cleared | Low | Starting it empty would put the defaults over the settings of every device |
+| Disconnecting Instapaper right after connecting it on a bad connection can be undone once | Low | Disconnecting again is enough |
 | A share removed right after it arrived can come back once when the connection breaks at that moment | Low | Removing it again is enough |
 | An article of more than 64 KB (thousands of highlights) stays on its device | Low | The account refuses it; the rest syncs |
 | More than 100 newsletters on one address before a device looks: the oldest are gone | Low | The limit keeps strangers from filling an account |
@@ -100,7 +117,7 @@ free account's five highlights a month used up, a changed note reaches Instapape
 
 ## How it was checked
 
-Web 557 tests and feed loader 155 tests (410 and 138 at the first audit), 669 Android tests and lint, all passing. Sync was
+Web 561 tests and feed loader 164 tests (410 and 138 at the first audit), 706 Android tests and lint, all passing. Sync was
 also tried on the web app's code with thousands of random runs of made-up devices. The web app
 in a browser at 320, 360, 820, 1280 and 1440 px, light and dark, in English, Dutch, German and French, with made-up feeds: list, article,
 menus, search, Saved, every settings page. Not checked: the Android app on a device or emulator, and screens that need

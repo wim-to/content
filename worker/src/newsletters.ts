@@ -678,6 +678,11 @@ function oneByOne<T>(storage: Storage, run: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** Stores what is still to be emptied, and in the same step when it is tried again: cut off here, nothing else would. */
+export async function putLeftover(storage: Storage, codes: string[]): Promise<void> {
+  await Promise.all([storage.put(LEFTOVER, codes), storage.setAlarm?.(Date.now() + LEFTOVER_MS)]);
+}
+
 /** Empties the inboxes of LEFTOVER; those that can't be now stay in it, and the account's alarm tries again. */
 export async function clearLeftover(storage: Storage, env: Env): Promise<void> {
   await oneByOne(storage, async () => {
@@ -790,7 +795,7 @@ export async function addressesAnswer(storage: Storage, env: Env, accountId: str
         const gone = now.find((a) => a.code === code && !isLegacy(a));
         if (!gone) return false;
         const leftover = [...((await storage.get<string[]>(LEFTOVER)) ?? []), ...codesOf(gone)];
-        await Promise.all([storage.put("newsletters", now.filter((a) => a !== gone)), storage.put(LEFTOVER, leftover)]);
+        await Promise.all([storage.put("newsletters", now.filter((a) => a !== gone)), putLeftover(storage, leftover)]);
         return true;
       });
       if (!found) return plain(404, "Not found");

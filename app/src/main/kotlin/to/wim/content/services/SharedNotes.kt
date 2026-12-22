@@ -3,6 +3,7 @@ package to.wim.content.services
 import to.wim.content.data.Item
 import to.wim.content.data.Library
 import to.wim.content.data.LibraryChanges
+import to.wim.content.data.ServiceImport
 import to.wim.content.sync.ItemChange
 import to.wim.content.sync.ItemRow
 import to.wim.content.sync.ItemSync
@@ -444,10 +445,21 @@ class SharedNotes(
             )
         }
 
+        /**
+         * Whether [own], what this device knew by itself, is of an earlier connection than the account's: without the
+         * record of an import, the service was disconnected on another device, and maybe connected again, while this
+         * one slept. Taken for the new connection's, every article that left Saved in between would be removed there.
+         */
+        fun outOfDate(
+            own: ServiceState,
+            imported: ServiceImport?,
+        ): Boolean = imported == null && own != ServiceState()
+
+        /** An item changed here, with what the sync changed on it, also when both just made it. */
         private fun both(
             was: Item?,
             mine: Item,
             theirs: Item?,
-        ): Item = if (was != null && theirs != null && was != theirs) SyncRows.mergeItems(was, mine, theirs) else mine
+        ): Item = if (theirs != null && was != theirs) SyncRows.mergeItems(was, mine, theirs) else mine
     }
 }

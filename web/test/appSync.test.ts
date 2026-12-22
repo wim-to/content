@@ -592,7 +592,7 @@ describe("other devices", () => {
   });
 
   /** Instapaper with [bookmarks], also for other devices; what it was told. */
-  const instapaperWith = (bookmarks: { id: number; url: string }[]) => {
+  const instapaperWith = (bookmarks: { id: number; url: string; [more: string]: unknown }[]) => {
     const account = server.fetch;
     const told: string[] = [];
     vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
@@ -814,7 +814,7 @@ describe("other devices", () => {
     storage.stores.kv.set("signInLinkAsked", ME);
     const real = server.fetch;
     vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
-      if (String(input).includes(String(Number.MAX_SAFE_INTEGER))) throw new TypeError("offline");
+      if (String(input).includes("since=999999999999999")) throw new TypeError("offline");
       return real(input, init);
     });
     Channel.open = [];
@@ -853,4 +853,111 @@ describe("other devices", () => {
       expect((account.document.data as { settings: Record<string, string> }).settings).toMatchObject({ [names]: "bozar.be\tBozar\t\t0", [unread]: "true" });
     });
   }
+
+  it("a settings change from another device survives storage that was full for a moment", async () => {
+    signedIn();
+    const one = await openTab();
+    one.saveArticle("https://x.example/1", "One", false);
+    await one.sync();
+    await settle();
+    const account = server.account("a");
+    const data = structuredClone(account.document.data) as { settings: Record<string, string> };
+    data.settings["articles.hiddenWords"] = "football";
+    account.document = { version: account.document.version + 1, data };
+    storage.full = true;
+    await one.sync();
+    expect(one.get().syncStatus).toEqual({ kind: "failed", problem: "storage" });
+    storage.full = false;
+    // The next change in the library stores what the sync left waiting; then the page closes.
+    one.likeItem("x.example/1", true);
+    await settle();
+    Channel.open = [];
+    const two = await openTab();
+    await two.sync();
+    await settle();
+    expect((account.document.data as typeof data).settings["articles.hiddenWords"]).toBe("football");
+    expect(two.get().settings.hiddenWords).toBe("football");
+  });
+
+  it("an article highlighted here while Instapaper brings it in keeps its tags and like", async () => {
+    signedIn();
+    storage.stores.kv.set("instapaper", { token: "t", userId: 1, username: "a" });
+    storage.stores.kv.set("settings", { imports: { instapaper: { everything: true, at: 1, count: 0 } } });
+    storage.stores.kv.set("instapaperSync", { cursor: "p2:1", rows: {}, user: "1" });
+    const told = instapaperWith([{ id: 7, url: "https://a.example/7", tags: [{ id: 1, name: "keep" }], liked: true }]);
+    const one = await openTab();
+    let once = false;
+    server.before = (method, path) => {
+      if (method !== "POST" || path !== "/account/items" || once || !told.length) return;
+      once = true;
+      one.addHighlight("https://a.example/7", "T", { id: "h", quote: "q", prefix: "", suffix: "", occurrence: 0, note: "", createdAt: 5 });
+    };
+    await one.sync();
+    await settle();
+    await one.sync();
+    await settle();
+    expect(once).toBe(true);
+    expect(server.account("a").rows.get("item:a.example/7")?.data).toMatchObject({ tags: ["keep"], liked: true });
+  });
+
+  it("a browser that slept while Instapaper was disconnected and connected again removes nothing there", async () => {
+    signedIn();
+    storage.stores.kv.set("instapaper", { token: "t1", userId: 1, username: "a" });
+    const told = instapaperWith([7, 8, 9].map((id) => ({ id, url: `https://a.example/${id}` })));
+    let a = await openTab();
+    await a.sync();
+    a.chooseInstapaperImport(true);
+    await a.sync();
+    await settle();
+    expect(a.get().library.items).toHaveLength(3);
+    const sleeping = storage;
+    // On another device: disconnected, an article taken out of Saved, the same Instapaper user connected again.
+    storage = new FakeStorage();
+    signedIn();
+    Channel.open = [];
+    const b = await openTab();
+    await b.sync();
+    await settle();
+    await b.disconnectInstapaper();
+    await b.sync();
+    b.removeItem("a.example/7");
+    await settle();
+    await b.sync();
+    await (b as unknown as { setInstapaper(s: object): Promise<void> }).setInstapaper({ token: "t2", userId: 1, username: "a" });
+    await b.sync();
+    await settle();
+    expect(b.get().instapaperImportChoice).toBe(true);
+    storage = sleeping;
+    Channel.open = [];
+    a = await openTab();
+    await a.sync();
+    await settle();
+    await a.sync();
+    await settle();
+    expect(told.filter((call) => !call.startsWith("GET"))).toEqual([]);
+    expect(a.get().instapaperImportChoice).toBe(true);
+    expect(a.get().settings.imports).toEqual({});
+  });
+
+  it("an account made again keeps this browser's feeds when the server is too busy to say the old key is gone", async () => {
+    signedIn();
+    const one = await openTab();
+    one.importOpml(opml(A, B));
+    await settle();
+    await one.sync();
+    const data = structuredClone(server.account("a").document.data) as { feeds: { url: string }[] };
+    server.accounts.delete("a");
+    // Made again on another device, which has only B, and saved often since.
+    server.account("a").document = { version: 40, data: { ...data, feeds: data.feeds.filter((f) => f.url === B) } };
+    server.refused.add(KEY);
+    server.links.set("link", { key: "a.new", email: ME });
+    storage.stores.kv.set("signInLinkAsked", ME);
+    const real = server.fetch;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => (/since=9\d{14,}/.test(String(input)) ? new Response(null, { status: 503 }) : real(input, init)));
+    Channel.open = [];
+    const two = await openTab("/signin#token=link");
+    await two.sync();
+    await settle();
+    expect(feeds(two)).toEqual([A, B]);
+  });
 });

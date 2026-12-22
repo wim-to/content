@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.stateIn
@@ -142,6 +143,9 @@ class SettingsStore(
             it.remove(NEWSLETTER_SENDERS)
             it.remove(IMPORTS)
         }
+
+    /** What was imported from [service], as stored now: [settings] may still be a moment behind. */
+    suspend fun importOf(service: String): ServiceImport? = read(dataStore.data.first()).imports[service]
 
     /** Forgets when the last sync was, for a new sign-in. */
     suspend fun clearLastSyncedAt() = edit { it.remove(LAST_SYNCED_AT) }
