@@ -11,14 +11,15 @@
  */
 
 import { SyncError } from "../src/lib/account";
-import { applyHighlights, linksInStep, syncHighlights, type HighlightLink } from "../src/lib/highlightCopy";
+import { copyHighlights } from "../src/lib/highlightCopy";
 import { InstapaperError, type Bookmark, type ChangesPage, type InstapaperHighlight, type Tag } from "../src/lib/instapaper";
 import { INSTAPAPER_ID, InstapaperSync } from "../src/lib/instapaperSync";
 import { addHighlight, changeItem, itemOf, joinDuplicateItems, keyOfLink, removeHighlight, setHighlightNote, setLiked, type Item } from "../src/lib/items";
 import * as L from "../src/lib/library";
 import { applyChoice, choiceOf } from "../src/lib/saveChoice";
 import * as Saved from "../src/lib/saved";
-import { emptyServiceSyncState, importService, rekeyed, syncService, type ServiceSyncState } from "../src/lib/serviceSync";
+import { emptyServiceSyncState, importService, syncService, type ServiceSyncState } from "../src/lib/serviceSync";
+import { entryIn, SharedNotes, type NotesTarget } from "../src/lib/sharedNotes";
 import * as S from "../src/lib/sync";
 import { emptyItemSyncState, itemData, localRows, syncItems, type ItemChange, type ItemRow, type ItemsPage, type ItemsWritten, type ItemSyncState } from "../src/lib/syncRows";
 import { addTopic, followTopics, removeTopic, renameTopic, topicNamed, topicsForTags } from "../src/lib/topics";
@@ -67,6 +68,8 @@ class FakeAccount {
   onSave: () => void = () => undefined;
   rows = new Map<string, ItemRow>();
   writes: string[] = [];
+  /** Who syncs with Instapaper now, and until when. */
+  turn: { device: number; until: number } | null = null;
 }
 
 interface Mark {
@@ -161,10 +164,9 @@ interface Disk {
   base: S.SyncBase | null;
   items: ItemSyncState;
   service: ServiceSyncState;
-  links: Record<string, Record<string, HighlightLink>>;
 }
 
-const emptyDisk = (): Disk => ({ lib: L.emptyLibrary(), base: null, items: emptyItemSyncState(), service: emptyServiceSyncState, links: {} });
+const emptyDisk = (): Disk => ({ lib: L.emptyLibrary(), base: null, items: emptyItemSyncState(), service: emptyServiceSyncState });
 
 /** updateLibrary's rules after every change. */
 function tidy(lib: L.Library, tagsToo = true): L.Library {
@@ -193,7 +195,7 @@ class Device {
   }
 
   /** Set while the app is on screen (live): a change is synced a moment later. */
-  soon: ((from: "user" | "service" | "account") => void) | null = null;
+  soon: ((from: "user" | "service" | "account" | "turn") => void) | null = null;
 
   update(change: (lib: L.Library) => L.Library, from: "user" | "service" | "account", tagsToo = true) {
     const before = this.lib;
@@ -292,40 +294,56 @@ class Device {
       (base) => store((d) => (d.base = base)),
     );
     await store((d) => (d.base = next));
-    const items = {
+    const update = (change: (lib: L.Library) => L.Library) => {
+      this.update(change, "account", false);
+      return this.lib;
+    };
+    const keep = this.keepItems(store);
+    await this.alone(async () => keep(await syncItems(this.items(point), this.disk.items, this.world.now, update, keep)));
+    this.update((lib) => topicChanges.reduce((l, [before, after]) => followTopics(l, before, after), lib), "account");
+  }
+
+  /** Deleted rows aren't kept in storage (writeItemSyncState). */
+  private keepItems = (store: Store) => (state: ItemSyncState) => store((d) => (d.items = { version: state.version, rows: Object.fromEntries(Object.entries(state.rows).filter(([, r]) => r.data)) }));
+
+  /** The account's items, as worker/src/account.ts. */
+  private items(point: Point): NotesTarget {
+    const { account } = this.world;
+    const offline = () => new SyncError("offline");
+    return {
       readItems: (since: number): Promise<ItemsPage> =>
         point(() => {
           const rows = [...account.rows.values()].filter((r) => r.version > since).sort((a, b) => a.version - b.version);
           return { version: account.itemsVersion, rows: structuredClone(rows), more: false };
         }, offline),
-      writeItems: (changes: ItemChange[]): Promise<ItemsWritten> =>
+      writeItems: (changes: ItemChange[], { together = false, quiet = false } = {}): Promise<ItemsWritten> =>
         point(() => {
           const version = account.itemsVersion + 1;
           const out: ItemsWritten = { version, saved: {}, conflicts: [] };
           for (const c of changes) {
             const there = account.rows.get(c.key);
             if ((there?.version ?? 0) !== c.baseVersion) out.conflicts.push(structuredClone(there ?? { key: c.key, version: 0, data: null }));
-            else {
-              account.rows.set(c.key, structuredClone({ key: c.key, version, data: c.data }));
-              account.writes.push(c.key);
-              out.saved[c.key] = version;
-            }
           }
-          if (Object.keys(out.saved).length > 0) {
-            account.itemsVersion = version;
-            account.onSave();
+          const refused = new Set(together && out.conflicts.length > 0 ? changes.map((c) => c.key) : out.conflicts.map((c) => c.key));
+          for (const c of changes) {
+            if (refused.has(c.key)) continue;
+            account.rows.set(c.key, structuredClone({ key: c.key, version, data: c.data }));
+            account.writes.push(c.key);
+            out.saved[c.key] = version;
           }
+          if (Object.keys(out.saved).length === 0) return { ...out, version: account.itemsVersion };
+          account.itemsVersion = version;
+          if (!quiet) account.onSave();
           return out;
         }, offline),
+      turn: (release = false) =>
+        point(() => {
+          const now = this.world.now;
+          const taken = account.turn && account.turn.device !== this.id && account.turn.until > now;
+          if (!taken) account.turn = release ? null : { device: this.id, until: now + 90_000 };
+          return { granted: !taken, wait: taken ? account.turn!.until - now : 0, items: account.itemsVersion };
+        }, offline),
     };
-    const update = (change: (lib: L.Library) => L.Library) => {
-      this.update(change, "account", false);
-      return this.lib;
-    };
-    // Deleted rows aren't kept in storage (writeItemSyncState).
-    const keep = (state: ItemSyncState) => store((d) => (d.items = { version: state.version, rows: Object.fromEntries(Object.entries(state.rows).filter(([, r]) => r.data)) }));
-    await keep(await syncItems(items, this.disk.items, this.world.now, update, keep));
-    this.update((lib) => topicChanges.reduce((l, [before, after]) => followTopics(l, before, after), lib), "account");
   }
 
   private async syncInstapaper(point: Point, store: Store, alive: () => void, look: boolean) {
@@ -336,47 +354,47 @@ class Device {
       this.update(change, "service");
       return this.lib;
     };
-    let state: ServiceSyncState = { cursor: this.disk.service.cursor, rows: rekeyed(this.disk.service.rows) };
-    if (!w.imported && Object.keys(state.rows).length === 0) {
-      const imported = await importService(service, state, true, update, w.now);
+    const notes = new SharedNotes({
+      target: this.items(point),
+      user: "1",
+      own: this.disk.service,
+      update,
+      tidy,
+      items: (run) => this.alone(() => run({ version: this.disk.items.version, rows: { ...this.disk.items.rows } })),
+      keep: this.keepItems(store),
+      clock: () => w.now,
+    });
+    const wait = await notes.open().catch((e: unknown) => {
+      if (!(e instanceof SyncError)) throw e;
+      w.problems.push(e.problem);
+      return -1;
+    });
+    alive();
+    if (wait === -1) return;
+    if (wait !== null) return this.soon?.("turn");
+    if (!w.imported && Object.keys(notes.notes.rows).length === 0) {
+      const imported = await importService(service, emptyServiceSyncState, true, update, w.now, notes);
       alive();
-      if (imported.problem) return;
-      await store((d) => (d.service = imported.state));
+      if (imported.problem) return notes.close();
       w.imported = true;
-      state = imported.state;
     }
-    const keep = async (now: ServiceSyncState) => {
-      const links = linksInStep(rekeyed(this.disk.links), state.rows, now.rows);
-      if (Object.keys(links).length !== Object.keys(this.disk.links).length) await store((d) => (d.links = links));
-      await store((d) => (d.service = now));
-    };
-    const result = await syncService(service, state, update, w.now, { ...this.editedAt }, new Set(), async () => null, false, keep);
+    const result = await syncService(service, emptyServiceSyncState, update, w.now, { ...this.editedAt }, new Set(), async () => null, false, notes);
     alive();
-    const kept = linksInStep(rekeyed(this.disk.links), state.rows, result.state.rows);
-    if (Object.keys(kept).length !== Object.keys(this.disk.links).length) await store((d) => (d.links = kept));
-    if (!result.problem) await this.copyHighlights(service, result.state, store, alive, look);
+    const problem = result.problem ?? (await copyHighlights(service, INSTAPAPER_ID, notes, w.now, { has: () => look }));
     alive();
-    await store((d) => (d.service = result.state));
+    if (problem) w.problems.push(problem);
+    await notes.close();
+    alive();
+    await store((d) => (d.service = notes.notes));
   }
 
-  private async copyHighlights(service: InstapaperSync, state: ServiceSyncState, store: Store, alive: () => void, look: boolean) {
-    const links: Record<string, Record<string, HighlightLink>> = {};
-    for (const [key, byId] of Object.entries(this.disk.links)) if (state.rows[key] && state.rows[key].linked !== false) links[key] = byId;
-    const items = new Map(this.lib.items.map((i) => [i.key, i]));
-    for (const [key, row] of Object.entries(state.rows)) {
-      if (row.linked === false) continue;
-      const item = items.get(key);
-      if (!item?.readingList) continue;
-      const synced = await syncHighlights(service, INSTAPAPER_ID, row.remoteId, item.highlights, links[key] ?? {}, this.world.now, look);
-      alive();
-      if (synced.links !== links[key]) {
-        links[key] = synced.links;
-        await store((d) => (d.links = { ...links }));
-      }
-      if (synced.highlights !== item.highlights) this.update((lib) => changeItem(lib, key, (i) => ({ ...i, highlights: applyHighlights(i.highlights, item.highlights, synced.highlights) })), "service");
-      if (synced.problem) break;
-    }
-    await store((d) => (d.links = { ...links }));
+  private last: Promise<unknown> = Promise.resolve();
+
+  /** One at a time: the account's items and what is known of them. */
+  private alone<T>(run: () => Promise<T>): Promise<T> {
+    const next = this.last.then(run);
+    this.last = next.catch(() => undefined);
+    return next;
   }
 }
 
@@ -621,7 +639,7 @@ export class World {
       case "forgetService":
         if (d.busy || !this.imported) return;
         this.forgot = true;
-        d.disk = { ...d.disk, service: emptyServiceSyncState, links: {} };
+        d.disk = { ...d.disk, service: emptyServiceSyncState };
         return;
     }
   }
@@ -629,7 +647,7 @@ export class World {
   /** A device opened: it syncs, and once more a second later when Instapaper changed something here, unless it is closed before that. */
   private async visit(d: Device, step: Extract<Step, { t: "sync" }>) {
     let again = false;
-    if (!d.soon) d.soon = () => (again = true);
+    if (!d.soon) d.soon = (from) => (again ||= from !== "turn");
     else return d.sync(step);
     await d.sync(step);
     for (let i = 0; again && !step.brief && i < 5; i++) {
@@ -712,6 +730,8 @@ export class World {
       let timer = 0;
       let services = 0;
       d.soon = (from) => {
+        // Another device syncs with Instapaper: asked again a while later.
+        if (from === "turn") return void this.sleep(5_000).then(() => void (d.soon && sync(d, false, d.android)));
         if (from !== "account") {
           const mine = ++timer;
           void this.sleep(S.CHANGE_DELAY_MS).then(() => void (mine === timer && d.soon && sync(d)));
@@ -855,7 +875,9 @@ export class World {
         const off = m.highlights[x % Math.max(1, m.highlights.length)];
         if (!off) return;
         m.highlights = m.highlights.filter((h) => h !== off);
-        return change((i) => ({ ...i, highlights: i.highlights.filter((h) => h.quote !== off.text) }), [`h:${off.text}`]);
+        // Two devices highlighted the same passage, each with its own note: the other one stays.
+        const other = m.highlights.some((h) => h.text === off.text);
+        return change((i) => ({ ...i, highlights: i.highlights.filter((h) => h.quote !== off.text || (other && h.note !== off.note)) }), [`h:${off.text}`]);
       }
     }
   }
@@ -960,7 +982,7 @@ export class World {
   private twice = (item: Item, quote: string) => item.highlights.filter((h) => h.quote === quote).length > 1;
 
   /** Seen by a device whose copy was forgotten: "what isn't in Reader yet stays there". */
-  private notImported = (m: Mark) => this.devices.some((d) => Object.values(d.disk.service.rows).some((r) => r.remoteId === String(m.id) && r.linked === false));
+  private notImported = (m: Mark) => this.devices.some((d) => Object.values(d.disk.service.rows).some((r) => r.remoteId === String(m.id) && r.linked === false)) || [...this.account.rows.values()].some((r) => r.key.startsWith("ip:") && r.data && entryIn(r.data).entry.remoteId === String(m.id) && r.data.linked === false);
 
   private checkFeeds(first: L.Library) {
     if (this.forgot) return;

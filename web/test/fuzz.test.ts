@@ -62,8 +62,7 @@ const ON_SCREEN: Record<string, [Step[], Parameters<typeof live>[1][]]> = {
  */
 describe("problems found before", () => {
   for (const [name, [before, steps]] of Object.entries(ON_SCREEN)) {
-    // Two devices that sync in full at the same moment can still send the same highlight twice.
-    (name === "highlight, then a note on it" ? it.fails : it)(`two browsers on screen: ${name}`, () => onAnyNetwork(before, steps));
+    it(`two browsers on screen: ${name}`, () => onAnyNetwork(before, steps));
   }
   it("a phone highlights while the web app is open", () => onAnyNetwork([user(0, "save")], [user(0, "highlight")], { android: [0] }));
 
@@ -75,10 +74,10 @@ describe("problems found before", () => {
   it("a highlight waits for the account", () => clean(highlight, { devices: 2 }));
 
   const undo = (kind: "offline" | "closed") => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((at) => [user(0, "save"), settle, user(1, "tag"), sync(1), user(1, "remove"), sync(1, { cut: { at, kind, done: false } }), sync(0)]);
-  it.fails("an article removed on a device that closes before Instapaper heard of it", async () => {
+  it("an article removed on a device that closes before Instapaper heard of it", async () => {
     for (const steps of undo("closed")) await clean(steps);
   });
-  it.fails("an article removed while Instapaper can't be reached", async () => {
+  it("an article removed while Instapaper can't be reached", async () => {
     for (const steps of undo("offline")) await clean(steps);
   });
   it("the same article saved a second time at Instapaper, with tracking parameters", () => clean([user(0, "save"), user(0, "tag"), settle, there("saveTwin"), sync(0)], { devices: 1 }));

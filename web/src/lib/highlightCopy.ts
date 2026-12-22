@@ -4,21 +4,16 @@
  * service's own apps comes into Content (placed by its passage and which occurrence it is), one
  * deleted there is deleted here, and a note changed there comes in; Content's go there. One with the
  * same passage on both sides is the same highlight (another device may have sent it). A note changed
- * here is sent as a new highlight (the old one deleted), since a service can't edit one; a highlight
- * deleted here is deleted there. A plan's limit keeps the highlight in Content, marked as not
+ * here is sent as a new highlight, since a service can't edit one, and only then is the old one
+ * deleted, so the passage never goes missing there; a highlight deleted here is deleted there. A plan's limit keeps the highlight in Content, marked as not
  * copied, and it is tried again a day later.
  */
 
 import { fold } from "./anchors";
-import type { Highlight } from "./items";
-import { ServiceSyncError } from "./serviceSync";
+import { changeItem, itemOf, type Highlight } from "./items";
+import { isLinked, problemOf, ServiceSyncError, type HighlightLink, type Keeper } from "./serviceSync";
 
-/** What became of one highlight there: its copy with the note it was last seen or sent with, or when it was refused for the plan's limit. */
-export interface HighlightLink {
-  remoteId: string | null;
-  note: string;
-  refusedAt: number | null;
-}
+export { linksInStep, type HighlightLink } from "./serviceSync";
 
 /** A highlight as the service has it: which occurrence (from 0), and when it was made (milliseconds). */
 export interface RemoteHighlight {
@@ -39,6 +34,11 @@ export interface HighlightService {
 /** A highlight refused for a plan's limit is tried again after this long. */
 export const RETRY_MS = 24 * 60 * 60 * 1000;
 
+/** Before the service's id: the link of a copy there whose highlight has a newer one, to be deleted. */
+const REPLACED = "replaced:";
+
+const waits = (link: HighlightLink, now: number) => link.refusedAt !== null && now - link.refusedAt < RETRY_MS;
+
 /** Whether an article's highlights need sending: one new, with a changed note, deleted here, or due for a retry. */
 export function pendingCopy(highlights: Highlight[], links: Record<string, HighlightLink>, now: number): boolean {
   const ids = new Set(highlights.map((h) => h.id));
@@ -46,8 +46,7 @@ export function pendingCopy(highlights: Highlight[], links: Record<string, Highl
   return highlights.some((h) => {
     const link = links[h.id];
     if (!link) return true;
-    if (link.remoteId !== null) return link.note !== h.note;
-    return link.refusedAt === null || now - link.refusedAt >= RETRY_MS;
+    return (link.remoteId === null || link.note !== h.note) && !waits(link, now);
   });
 }
 
@@ -56,6 +55,14 @@ export interface Synced {
   links: Record<string, HighlightLink>;
   /** Why it stopped early, or null when it got through. */
   problem: string | null;
+}
+
+/** Where the outcome of a sync is kept while it goes on (copyHighlights). */
+export interface HighlightSteps {
+  /** Takes in what the service has (takeInHighlights), and gives the highlights and links to go on with. */
+  take: (remote: RemoteHighlight[]) => Promise<{ highlights: Highlight[]; links: Record<string, HighlightLink> }>;
+  /** Before each call, and with the links after it. */
+  step: (links: Record<string, HighlightLink>) => Promise<void>;
 }
 
 /**
@@ -70,6 +77,7 @@ export async function syncHighlights(
   links: Record<string, HighlightLink>,
   now: number,
   look = false,
+  steps: HighlightSteps = { take: async (remote) => takeInHighlights(serviceId, highlights, links, remote), step: async () => undefined },
 ): Promise<Synced> {
   if (!look && !pendingCopy(highlights, links, now)) return { highlights, links, problem: null };
   let remote: RemoteHighlight[];
@@ -79,9 +87,55 @@ export async function syncHighlights(
     if (e instanceof ServiceSyncError) return { highlights, links, problem: e.problem };
     throw e;
   }
-  const taken = takeInHighlights(serviceId, highlights, links, remote);
-  return pushHighlights(service, remoteId, taken.highlights, taken.links, now);
+  const taken = await steps.take(remote);
+  return pushHighlights(service, remoteId, taken.highlights, taken.links, now, steps.step);
 }
+
+/**
+ * Syncs the highlights of each article in step with the service (#164), those with something to send
+ * and those in [look]. It stops at the first problem, which it gives back, and goes on next time.
+ */
+export async function copyHighlights(service: HighlightService, serviceId: string, keeper: Keeper, now: number, look: { has(key: string): boolean }): Promise<string | null> {
+  try {
+    for (const [key, row] of Object.entries(keeper.notes.rows)) {
+      const item = itemOf(keeper.current(), key);
+      if (!isLinked(row) || !item?.readingList) continue;
+      const own = keeper.notes.links[key] ?? {};
+      if (!look.has(key) && !pendingCopy(item.highlights, own, now)) continue;
+      await keeper.tick();
+      const synced = await syncHighlights(service, serviceId, row.remoteId, item.highlights, own, now, true, {
+        take: async (remote) => {
+          const lib = await keeper.take((lib, notes) => {
+            const have = itemOf(lib, key);
+            if (!have?.readingList || !notes.rows[key]) return lib;
+            const taken = takeInHighlights(serviceId, have.highlights, notes.links[key] ?? {}, remote);
+            notes.links[key] = taken.links;
+            const same = JSON.stringify(taken.highlights) === JSON.stringify(have.highlights);
+            return same ? lib : changeItem(lib, key, (i) => ({ ...i, highlights: taken.highlights }));
+          });
+          const now = itemOf(lib, key);
+          // Taken out of Saved meanwhile: nothing goes there for it (the article itself is removed there).
+          if (!now?.readingList || !keeper.notes.rows[key]) throw new ServiceSyncError(GONE);
+          return { highlights: now.highlights, links: keeper.notes.links[key] ?? {} };
+        },
+        step: async (links) => {
+          keeper.note((notes) => void (notes.links[key] = links));
+          await keeper.tick();
+        },
+      }).catch((e: unknown) => {
+        if (e instanceof ServiceSyncError && e.problem === GONE) return null;
+        throw e;
+      });
+      if (synced) keeper.note((notes) => void (notes.links[key] = synced.links));
+      if (synced?.problem) return synced.problem;
+    }
+    return null;
+  } catch (e) {
+    return problemOf(e);
+  }
+}
+
+const GONE = "gone";
 
 /**
  * The article's highlights and links after taking in what the service has: one deleted there goes
@@ -96,9 +150,19 @@ export function takeInHighlights(
 ): { highlights: Highlight[]; links: Record<string, HighlightLink> } {
   const byId = new Map(remote.map((r) => [r.remoteId, r]));
   const out: Record<string, HighlightLink> = { ...links };
+  // A changed note that got there, while the page closed before that was written down: that copy is
+  // the highlight now, and the one with the old note goes.
+  for (const h of highlights) {
+    const link = out[h.id];
+    if (!link?.remoteId || link.note === h.note || !byId.has(link.remoteId)) continue;
+    const newer = remote.find((r) => !Object.values(out).some((l) => l.remoteId === r.remoteId) && fold(r.text) === fold(h.quote) && (r.position ?? 0) === h.occurrence && r.note.trim() === h.note.trim());
+    if (!newer) continue;
+    out[REPLACED + link.remoteId] = { ...link, refusedAt: null };
+    out[h.id] = { remoteId: newer.remoteId, note: h.note, refusedAt: null };
+  }
   // Sent again under a new id, by another device whose note changed (pushHighlights): the same
   // passage, so the same highlight, not one that was deleted.
-  const taken = new Set(Object.values(links).flatMap((l) => (l.remoteId ? [l.remoteId] : [])));
+  const taken = new Set(Object.values(out).flatMap((l) => (l.remoteId ? [l.remoteId] : [])));
   for (const h of highlights) {
     const link = out[h.id];
     if (!link?.remoteId || byId.has(link.remoteId)) continue;
@@ -148,36 +212,46 @@ export function takeInHighlights(
 }
 
 /** Sends what changed here: new ones made there, changed notes made again, deleted ones deleted there. */
-async function pushHighlights(service: HighlightService, remoteId: string, highlights: Highlight[], links: Record<string, HighlightLink>, now: number): Promise<Synced> {
+async function pushHighlights(
+  service: HighlightService,
+  remoteId: string,
+  highlights: Highlight[],
+  links: Record<string, HighlightLink>,
+  now: number,
+  step: HighlightSteps["step"],
+): Promise<Synced> {
   const out: Record<string, HighlightLink> = { ...links };
   try {
     const ids = new Set(highlights.map((h) => h.id));
-    for (const [id, link] of Object.entries(links)) {
-      if (ids.has(id)) continue;
-      if (link.remoteId !== null) await service.removeHighlight(link.remoteId);
+    const drop = async (id: string, copy: string | null) => {
+      await step({ ...out });
+      if (copy !== null) await service.removeHighlight(copy);
       delete out[id];
-    }
+    };
+    for (const [id, link] of Object.entries(links)) if (!ids.has(id)) await drop(id, link.remoteId);
     let limitReached = false;
     for (const h of [...highlights].sort((a, b) => a.createdAt - b.createdAt)) {
-      const link = out[h.id];
+      const link: HighlightLink | undefined = out[h.id];
       if (link?.remoteId && link.note === h.note) continue;
-      if (!link?.remoteId && link?.refusedAt != null && (limitReached || now - link.refusedAt < RETRY_MS)) continue;
+      if (link && link.refusedAt !== null && (limitReached || waits(link, now))) continue;
+      // Refused: an older copy there stays, with its note.
+      const refused = { remoteId: link?.remoteId ?? null, note: link?.remoteId ? link.note : h.note, refusedAt: now };
       if (limitReached) {
-        out[h.id] = { remoteId: null, note: h.note, refusedAt: now };
+        out[h.id] = refused;
         continue;
       }
-      // A changed note: the service can't edit one, so the old copy goes and a new one is made.
-      if (link?.remoteId) {
-        await service.removeHighlight(link.remoteId);
-        delete out[h.id];
-      }
+      await step({ ...out });
       try {
         const made = await service.addHighlight(remoteId, h.quote, h.note, h.occurrence);
+        // A changed note: the service can't edit one, so the old copy goes now that the new one is there.
+        const old = link?.remoteId && link.remoteId !== made.remoteId ? link.remoteId : null;
+        if (old) out[REPLACED + old] = { ...link!, refusedAt: null };
         out[h.id] = { remoteId: made.remoteId, note: h.note, refusedAt: null };
+        if (old) await drop(REPLACED + old, old);
       } catch (e) {
         if (!(e instanceof ServiceSyncError && e.problem === "limit")) throw e;
         limitReached = true;
-        out[h.id] = { remoteId: null, note: h.note, refusedAt: now };
+        out[h.id] = refused;
       }
     }
   } catch (e) {
@@ -185,37 +259,6 @@ async function pushHighlights(service: HighlightService, remoteId: string, highl
     throw e;
   }
   return { highlights, links: out, problem: null };
-}
-
-/**
- * The links of the articles that are still the same bookmark at the service. An article removed there
- * and saved again is a new one without the old highlights: with the old links they would look deleted
- * there, and be deleted here. Without them they are sent again.
- */
-export function linksInStep(
-  links: Record<string, Record<string, HighlightLink>>,
-  before: Record<string, { remoteId: string }>,
-  after: Record<string, { remoteId: string }>,
-): Record<string, Record<string, HighlightLink>> {
-  return Object.fromEntries(Object.entries(links).filter(([key]) => after[key] !== undefined && before[key]?.remoteId === after[key].remoteId));
-}
-
-/**
- * current (the item's highlights now) with what a sync changed from before to after: added, removed
- * and changed notes. A highlight changed here meanwhile keeps that change.
- */
-export function applyHighlights(current: Highlight[], before: Highlight[], after: Highlight[]): Highlight[] {
-  const was = new Map(before.map((h) => [h.id, h]));
-  const now = new Map(after.map((h) => [h.id, h]));
-  const result = current
-    .filter((h) => !was.has(h.id) || now.has(h.id))
-    .map((h) => {
-      const b = was.get(h.id);
-      const a = now.get(h.id);
-      return b && a && a.note !== b.note && h.note === b.note ? { ...h, note: a.note } : h;
-    });
-  const have = new Set(result.map((h) => h.id));
-  return [...result, ...after.filter((h) => !was.has(h.id) && !have.has(h.id))];
 }
 
 /** The highlights the service refused (shown as "Not in Instapaper"). */

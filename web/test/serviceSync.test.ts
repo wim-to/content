@@ -236,7 +236,8 @@ describe("Saved and a service (serviceSync.ts)", () => {
     // The import and the sync each ask for the changes, then one article gets through.
     service.failAfter = 3;
     expect(await sync()).toBe("rateLimit");
-    expect(Object.keys(box.state.rows)).toHaveLength(1);
+    // The other one was asked for, and whether it got there isn't known.
+    expect(Object.values(box.state.rows).filter((r) => r.remoteId !== "")).toHaveLength(1);
     service.failAfter = Infinity;
     expect(await sync()).toBeNull();
     expect(service.entries.size).toBe(2);
