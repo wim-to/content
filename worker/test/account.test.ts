@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Account, AccountData, MAX_DEVICES, MAX_KEY_LENGTH, MAX_ROW_BYTES, MAX_ROWS, MAX_TEXT_BYTES, accountIdOf, addDeviceKey, documentText, isFuller, itemChanges, knownVersionOf, sinceOf, type ItemsPage, type ItemsWritten, type Storage } from "../src/account";
+import { Account, AccountData, TURN_MS, MAX_DEVICES, MAX_KEY_LENGTH, MAX_ROW_BYTES, MAX_ROWS, MAX_TEXT_BYTES, accountIdOf, addDeviceKey, documentText, isFuller, itemChanges, knownVersionOf, sinceOf, type ItemsPage, type ItemsWritten, type Storage } from "../src/account";
 import { handle, type Env } from "../src/index";
 import { TOKEN_URL } from "../src/instapaper";
 
@@ -443,7 +443,7 @@ describe("/account/items (#106)", () => {
     expect(itemChanges(JSON.stringify({ rows: [row("a", 0, null), row("a", 0, null)] }))).toBeNull();
     expect(itemChanges(JSON.stringify({ rows: [row("a", 0, [1])] }))).toBeNull();
     expect(itemChanges(JSON.stringify({ rows: Array.from({ length: MAX_ROWS + 1 }, (_, i) => row(`k${i}`, 0, null)) }))).toBeNull();
-    expect(itemChanges(JSON.stringify({ rows: [row("a", 0, { x: 1 })] }))).toEqual({ changes: [{ key: "a", baseVersion: 0, data: { x: 1 } }], refused: [] });
+    expect(itemChanges(JSON.stringify({ rows: [row("a", 0, { x: 1 })] }))).toEqual({ changes: [{ key: "a", baseVersion: 0, data: { x: 1 } }], refused: [], together: false, quiet: false });
     expect(sinceOf("https://x/account/items")).toBe(0);
     expect(sinceOf("https://x/account/items?since=12")).toBe(12);
   });
@@ -522,5 +522,69 @@ describe("devices that aren't signed in any more (2026-12-21)", () => {
     };
     await data.writeItems([{ ...row, baseVersion: 1 }, { ...row, key: "i:2" }, { ...row, key: "i:3" }]);
     expect(first).toBe(7);
+  });
+});
+
+describe("syncing with Instapaper one device at a time (#489)", () => {
+  const turn = async (env: Env, key: string, body?: unknown) => (await (await call(env, "POST", "/account/turn", key, body)).json()) as { granted: boolean; wait: number; items: number };
+
+  it("gives one device the turn, until it gives it back", async () => {
+    const { env } = accounts();
+    const [mine, other] = [await signIn(env), await signIn(env)];
+    expect(await turn(env, mine)).toEqual({ granted: true, wait: 0, items: 0 });
+    const refused = await turn(env, other);
+    expect(refused.granted).toBe(false);
+    expect(refused.wait).toBeGreaterThan(0);
+    expect(refused.wait).toBeLessThanOrEqual(TURN_MS);
+    // Asked again it lasts longer; another device can't give it back.
+    expect((await turn(env, mine)).granted).toBe(true);
+    await turn(env, other, { release: true });
+    expect((await turn(env, other)).granted).toBe(false);
+    await turn(env, mine, { release: true });
+    expect((await turn(env, other)).granted).toBe(true);
+    expect((await call(env, "POST", "/account/turn", null)).status).toBe(401);
+    expect((await call(env, "GET", "/account/turn", mine)).status).toBe(405);
+  });
+
+  it("passes the turn on when the device that had it is gone", async () => {
+    let now = 1_000;
+    const data = new AccountData(new MemoryStorage(), MASTER, "a".repeat(32), () => now);
+    const [mine, other] = [await data.addDevice(), await data.addDevice()];
+    await data.turn(mine);
+    now += TURN_MS - 1;
+    expect(await data.turn(other)).toEqual({ granted: false, wait: 1, items: 0 });
+    now += 1;
+    expect((await data.turn(other)).granted).toBe(true);
+    expect((await data.turn(mine)).granted).toBe(false);
+  });
+
+  it("saves rows together or not at all", async () => {
+    const { env } = accounts();
+    const key = await signIn(env);
+    const save = async (rows: unknown[], together: boolean) => (await (await call(env, "POST", "/account/items", key, { rows, together })).json()) as ItemsWritten;
+    await save([{ key: "a", baseVersion: 0, data: { n: 1 } }], true);
+    const rows = [{ key: "a", baseVersion: 0, data: { n: 2 } }, { key: "b", baseVersion: 0, data: { n: 2 } }];
+    expect(await save(rows, true)).toMatchObject({ version: 1, saved: [], conflicts: [{ key: "a", version: 1, data: { n: 1 } }] });
+    expect(await save(rows, false)).toMatchObject({ version: 2, saved: [{ key: "b", version: 2 }], conflicts: [{ key: "a" }] });
+  });
+
+  it("tells the live connections about a save, unless it is a quiet one", async () => {
+    const { env, objects } = accounts();
+    const key = await signIn(env);
+    const sent: string[] = [];
+    Object.assign((objects.get(key.slice(0, 32))!.account as unknown as { state: object }).state, { getWebSockets: () => [{ send: (text: string) => sent.push(text), close: () => undefined }] });
+    await call(env, "POST", "/account/items", key, { rows: [{ key: "ip:a", baseVersion: 0, data: {} }], quiet: true });
+    expect(sent).toEqual([]);
+    await call(env, "POST", "/account/items", key, { rows: [{ key: "item:a", baseVersion: 0, data: {} }] });
+    expect(sent).toEqual(['{"version":0,"items":2}']);
+  });
+
+  it("signing out a device of a deleted account leaves nothing behind", async () => {
+    const storage = new MemoryStorage();
+    const data = new AccountData(storage, MASTER, "a".repeat(32));
+    const secret = await data.addDevice();
+    await data.deleteAll();
+    await data.removeDevice(secret);
+    expect(storage.map.size).toBe(0);
   });
 });

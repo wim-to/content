@@ -9,7 +9,11 @@
  *                            current version and document when another device saved first
  *  - GET    /account/items?since=n  the items changed after items version n (#106, see below)
  *  - POST   /account/items   {"rows": [{"key", "baseVersion", "data"}]}: each row saved when nobody
- *                            changed it since baseVersion, else returned as a conflict
+ *                            changed it since baseVersion, else returned as a conflict. With
+ *                            "together": true all of them or, when one conflicts, none; with
+ *                            "quiet": true the live connections aren't told
+ *  - POST   /account/turn    this device's turn to sync with Instapaper, for TURN_MS (below);
+ *                            {"release": true} gives it back
  *  - GET    /account/texts?key=k  the stored text of item k (its article, as the reader shows it), or 404
  *  - POST   /account/texts   {"key", "html"}: stores the text when the item has none yet (201); one
  *                            already there wins and comes back (200), so every device shows the same
@@ -38,7 +42,7 @@
 import { pushAddressOf, type PushTarget } from "./push";
 import { emailClaim, emailMail } from "./email";
 import type { Env } from "./index";
-import { addressesAnswer, deleteAddresses, inboxAnswer, isInboxRoute, pruneInbox } from "./newsletters";
+import { addressesAnswer, clearLeftover, deleteAddresses, inboxAnswer, isInboxRoute, LEFTOVER, pruneInbox } from "./newsletters";
 
 /** The most item rows one save may send, and one read returns (more come on the next page). */
 export const MAX_ROWS = 500;
@@ -59,6 +63,13 @@ const MAX_STORED_BYTES = 2 * 1024 * 1024 - 1024;
 const TOUCH_MS = 24 * 60 * 60 * 1000;
 /** Devices per account; signing in on one more forgets the one unused the longest. */
 export const MAX_DEVICES = 50;
+
+/**
+ * How long a turn with Instapaper lasts unless the device asks again. Devices that sync with
+ * Instapaper at the same moment would each send the same change; a device that is gone halfway
+ * (closed, offline) holds the others up no longer than this.
+ */
+export const TURN_MS = 90 * 1000;
 
 const KEY_PATTERN = /^([0-9a-f]{32})\.([A-Za-z0-9_-]{43})$/;
 const FORMAT = "rss-reader-sync";
@@ -95,7 +106,7 @@ export async function handleAccount(request: Request, env: Env, url: URL): Promi
   let body: string | undefined;
   // Newsletter addresses (newsletters.ts) are made with this Worker's address in their feed's.
   if (route.startsWith("nl")) headers.set("X-Origin", url.origin);
-  if (route === "write" || route === "writeItems" || route === "writeText" || route === "nlCreate" || route === "nlRenew") {
+  if (route === "write" || route === "writeItems" || route === "writeText" || route === "turn" || route === "nlCreate" || route === "nlRenew") {
     body = await request.text();
     const limit = route === "write" ? MAX_DOCUMENT_BYTES + 1024 : route === "writeText" ? MAX_TEXT_BODY : MAX_ITEMS_BODY;
     if (body.length > limit) return plain(413, "Too large", cors);
@@ -109,13 +120,14 @@ export async function handleAccount(request: Request, env: Env, url: URL): Promi
   return new Response(answer.body, { status: answer.status, headers: out });
 }
 
-const KNOWN_PATHS = ["/account", "/account/sync", "/account/items", "/account/texts", "/account/live", "/account/signout", "/account/signout-others", "/account/newsletters", "/account/newsletters/new"];
+const KNOWN_PATHS = ["/account", "/account/sync", "/account/items", "/account/turn", "/account/texts", "/account/live", "/account/signout", "/account/signout-others", "/account/newsletters", "/account/newsletters/new"];
 
-type Route = "read" | "write" | "items" | "writeItems" | "readText" | "writeText" | "live" | "signout" | "signoutOthers" | "delete" | "nlList" | "nlCreate" | "nlRenew" | "nlDelete";
+type Route = "read" | "write" | "items" | "writeItems" | "turn" | "readText" | "writeText" | "live" | "signout" | "signoutOthers" | "delete" | "nlList" | "nlCreate" | "nlRenew" | "nlDelete";
 
 function routeOf(method: string, path: string): Route | null {
   if (path === "/account/sync") return method === "GET" ? "read" : method === "PUT" ? "write" : null;
   if (path === "/account/items") return method === "GET" ? "items" : method === "POST" ? "writeItems" : null;
+  if (path === "/account/turn") return method === "POST" ? "turn" : null;
   if (path === "/account/texts") return method === "GET" ? "readText" : method === "POST" ? "writeText" : null;
   if (path === "/account/live") return method === "GET" ? "live" : null;
   if (path === "/account/signout") return method === "POST" ? "signout" : null;
@@ -216,6 +228,14 @@ export interface ItemsWritten {
   conflicts: ItemRow[];
 }
 
+/** Whether a device has the turn, and else how long until it can ask again (milliseconds). */
+export interface Turn {
+  granted: boolean;
+  wait: number;
+  /** The items version now, so a device that has it needn't ask for the items first. */
+  items: number;
+}
+
 interface SealedRow {
   iv: Uint8Array;
   data: Uint8Array;
@@ -300,7 +320,9 @@ export class AccountData {
   removeDevice(secret: string): Promise<void> {
     return this.serial(async () => {
       const hash = await sha256(secret);
-      const devices = (await this.storage.get<Record<string, Device>>("devices")) ?? {};
+      const devices = await this.storage.get<Record<string, Device>>("devices");
+      // Already signed out, or the account was deleted: writing the list would leave an empty account behind.
+      if (!devices?.[hash]) return;
       delete devices[hash];
       await this.storage.put("devices", devices);
       // Its push address goes with it (#235).
@@ -378,8 +400,12 @@ export class AccountData {
     return new TextEncoder().encode(`${this.accountId}:push:${device}`);
   }
 
-  deleteAll(): Promise<void> {
-    return this.serial(() => this.storage.deleteAll());
+  /** Deletes everything at once, keeping only [leftover]: what is still to be cleared up elsewhere (newsletters.ts). */
+  deleteAll(leftover: string[] = []): Promise<void> {
+    return this.serial(async () => {
+      // Asked for together, so there is no moment with one done and not the other.
+      await Promise.all([this.storage.deleteAll(), ...(leftover.length > 0 ? [this.storage.put(LEFTOVER, leftover)] : [])]);
+    });
   }
 
   async version(): Promise<number> {
@@ -439,8 +465,32 @@ export class AccountData {
     return { version, rows, more: more && version < current };
   }
 
-  /** Saves each row whose stored version is still its baseVersion; the others come back as conflicts. */
-  writeItems(changes: ItemChange[], secret?: string): Promise<ItemsWritten> {
+  /**
+   * Gives the device with this secret the turn, for TURN_MS from now, unless another device has it;
+   * with [release] the device gives it back.
+   */
+  turn(secret: string, release = false): Promise<Turn> {
+    return this.serialFor(secret, async () => {
+      const own = await sha256(secret);
+      const now = this.clock();
+      const items = await this.itemsVersion();
+      const held = await this.storage.get<{ device: string; until: number }>("turn");
+      if (held && held.device !== own && held.until > now) return { granted: false, wait: held.until - now, items };
+      if (release) {
+        if (held?.device === own) await this.storage.delete("turn");
+        return { granted: false, wait: 0, items };
+      }
+      await this.storage.put("turn", { device: own, until: now + TURN_MS });
+      return { granted: true, wait: 0, items };
+    });
+  }
+
+  /**
+   * Saves each row whose stored version is still its baseVersion; the others come back as conflicts.
+   * With [together] a conflict on one keeps them all from being saved: an article and what is known
+   * of it at Instapaper must never be saved without each other (docs/sync.md).
+   */
+  writeItems(changes: ItemChange[], secret?: string, together = false): Promise<ItemsWritten> {
     return this.serialFor(secret, async () => {
       const current = await this.itemsVersion();
       const next = current + 1;
@@ -457,7 +507,7 @@ export class AccountData {
           accepted.push({ change, id, previous });
         }
       }
-      if (accepted.length === 0) return { version: current, saved, conflicts };
+      if (accepted.length === 0 || (together && conflicts.length > 0)) return { version: current, saved, conflicts };
       const sealed = await Promise.all(accepted.map(({ change, id }) => this.sealRow(next, id, change.key, change.data)));
       // All asked for at once, with nothing awaited in between: Durable Object storage then writes all or
       // nothing. A save cut off halfway would leave rows newer than itemsVersion, which no device would get.
@@ -529,7 +579,7 @@ export class AccountData {
    */
   addToInbox(message: InboxMessage, sender: string): Promise<"added" | "full" | "gone"> {
     return this.serial(async () => {
-      if ((await this.storage.list({ prefix: "", limit: 1 })).size === 0) return "gone";
+      if (!(await holdsAnything(this.storage))) return "gone";
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const plain = new TextEncoder().encode(JSON.stringify(message));
       const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: this.inboxLabel(message.id) }, await this.cipher(), plain));
@@ -643,6 +693,11 @@ export class AccountData {
   }
 }
 
+/** Whether an account holds anything: one that was deleted doesn't, even with inboxes left to clear up. */
+async function holdsAnything(storage: Storage): Promise<boolean> {
+  return [...(await storage.list({ prefix: "", limit: 2 })).keys()].some((key) => key !== LEFTOVER);
+}
+
 export class TooLarge extends Error {}
 
 /** The device was signed out, or the account deleted, while its request was waiting its turn. */
@@ -661,7 +716,7 @@ function versionOf(storageKey: string): number {
  * What a device may save to /account/items, or null when it isn't that. A row that is too large
  * (its key or its data) is left out and named in `refused`, so one such row doesn't stop the rest.
  */
-export function itemChanges(body: string): { changes: ItemChange[]; refused: string[] } | null {
+export function itemChanges(body: string): { changes: ItemChange[]; refused: string[]; together: boolean; quiet: boolean } | null {
   let value: unknown;
   try {
     value = JSON.parse(body);
@@ -681,7 +736,7 @@ export function itemChanges(body: string): { changes: ItemChange[]; refused: str
     if (row.key.length > MAX_KEY_LENGTH || (data !== null && JSON.stringify(data).length > MAX_ROW_BYTES)) refused.push(row.key);
     else changes.push({ key: row.key, baseVersion: row.baseVersion as number, data });
   }
-  return { changes, refused };
+  return { changes, refused, together: value.together === true, quiet: value.quiet === true };
 }
 
 /** What a device may store at /account/texts: an item key and its article's HTML; "tooLarge", or null. */
@@ -781,8 +836,10 @@ async function answerDevice(data: AccountData, secret: string, route: string, re
       const asked = itemChanges(await request.text());
       if (!asked) return plain(400, `Send {"rows": [{"key", "baseVersion", "data"}]}, at most ${MAX_ROWS}`);
       // "refused": the keys of rows too large to keep (itemChanges). They aren't saved; the rest is.
-      return json({ ...(await data.writeItems(asked.changes, secret)), refused: asked.refused });
+      return json({ ...(await data.writeItems(asked.changes, secret, asked.together)), refused: asked.refused, ...(asked.quiet ? { quiet: true } : {}) });
     }
+    case "turn":
+      return json(await data.turn(secret, (await jsonObject(request)).release === true));
     case "readText": {
       const key = new URL(request.url).searchParams.get("key") ?? "";
       if (!key || key.length > MAX_KEY_LENGTH) return plain(400, "Give key=<item key>");
@@ -806,9 +863,6 @@ async function answerDevice(data: AccountData, secret: string, route: string, re
       return new Response(null, { status: 204 });
     case "signoutOthers":
       await data.removeOtherDevices(secret);
-      return new Response(null, { status: 204 });
-    case "delete":
-      await data.deleteAll();
       return new Response(null, { status: 204 });
     default:
       return plain(404, "Not found");
@@ -887,7 +941,7 @@ export class Account {
     // And when emails last went to it, so nobody can have a stream of them sent (email.ts).
     if (route === "emailMail") return emailMail(this.state.storage, await request.text(), Date.now());
     // Whether this account holds anything: a deleted account holds nothing, so its address can move (email.ts).
-    if (route === "holds") return (await this.state.storage.list({ prefix: "", limit: 1 })).size > 0 ? new Response(null, { status: 204 }) : plain(404, "Nothing");
+    if (route === "holds") return (await holdsAnything(this.state.storage)) ? new Response(null, { status: 204 }) : plain(404, "Nothing");
     if (route === "emailAccount") {
       const account = await this.state.storage.get<string>("account");
       return account ? new Response(JSON.stringify({ account }), { headers: { "Content-Type": "application/json" } }) : plain(404, "No account");
@@ -897,8 +951,14 @@ export class Account {
       if (!(await this.data.knows(request.headers.get("X-Secret") ?? ""))) return plain(401, "Sign in again");
       return addressesAnswer(this.state.storage, this.env, accountId, route, request);
     }
-    // Deleting the account deletes its newsletter addresses too.
-    if (route === "delete" && (await this.data.knows(request.headers.get("X-Secret") ?? ""))) await deleteAddresses(this.state.storage, this.env);
+    // Deleting the account deletes its newsletter addresses too, after the account itself: whatever goes
+    // wrong with them, the account is gone, and they are tried again (alarm).
+    if (route === "delete") {
+      if (!(await this.data.knows(request.headers.get("X-Secret") ?? ""))) return plain(401, "Sign in again");
+      await deleteAddresses(this.state.storage, this.env, (codes) => this.data!.deleteAll(codes));
+      for (const ws of this.state.getWebSockets()) ws.close(4401, "Account deleted");
+      return new Response(null, { status: 204 });
+    }
     if (route === "knows") return (await this.data.knows(request.headers.get("X-Secret") ?? "")) ? new Response(null, { status: 204 }) : plain(401, "Sign in again");
 
     if (route === "live") {
@@ -913,9 +973,8 @@ export class Account {
     }
 
     const response = await answer(this.data, route, request);
-    const changed =
-      (route === "write" && response.status === 200) ||
-      (route === "writeItems" && response.status === 200 && ((await response.clone().json()) as ItemsWritten).saved.length > 0);
+    const saved = route === "writeItems" && response.status === 200 ? ((await response.clone().json()) as ItemsWritten & { quiet?: boolean }) : null;
+    const changed = (route === "write" && response.status === 200) || (saved !== null && saved.saved.length > 0 && !saved.quiet);
     if (changed) await this.tellDevices();
     // Devices that aren't signed in any more hear nothing more either ("device": the 51st pushed one out).
     if ((route === "signout" || route === "signoutOthers" || route === "device") && response.ok) {
@@ -924,9 +983,6 @@ export class Account {
         const device = this.state.getTags(ws)[0];
         if (device && !devices.has(device)) ws.close(4401, "Signed out");
       }
-    }
-    if (route === "delete" && response.status === 204) {
-      for (const ws of this.state.getWebSockets()) ws.close(4401, "Account deleted");
     }
     return response;
   }
@@ -943,8 +999,9 @@ export class Account {
     }
   }
 
-  /** Set by a newsletter address's inbox (pruneInbox): its oldest email has reached KEEP_DAYS. */
+  /** Set by a newsletter address's inbox (pruneInbox): its oldest email has reached KEEP_DAYS; or by an account with inboxes left to clear up. */
   async alarm(): Promise<void> {
+    await clearLeftover(this.state.storage, this.env);
     await pruneInbox(this.state.storage, Date.now());
   }
 
