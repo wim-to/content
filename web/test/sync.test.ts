@@ -285,3 +285,45 @@ describe("Instapaper connected again elsewhere", () => {
     expect(S.merge(doc("old"), doc(""), doc("old")).settings?.[SS.INSTAPAPER_TOKEN]).toBe("");
   });
 });
+
+describe("signing in to an account that has a setting empty", () => {
+  const doc = (settings: Record<string, string>) => ({ folders: [], feeds: [], settings });
+  const token = JSON.stringify({ token: "t", username: "u" });
+  const mine = { [SS.HIDDEN_WORDS]: "spoiler", [SS.NEWSLETTER_SENDERS]: "x", [SS.RECIPIENTS]: '["a@b.example"]', [SS.INSTAPAPER_TOKEN]: token };
+
+  it("keeps what this device has", () => {
+    const empty = { [SS.HIDDEN_WORDS]: "", [SS.NEWSLETTER_SENDERS]: "", [SS.RECIPIENTS]: "[]", [SS.INSTAPAPER_TOKEN]: "" };
+    expect(S.merge(null, doc(mine), doc(empty)).settings).toEqual(mine);
+  });
+
+  it("takes the account's when it has one", () => {
+    expect(S.merge(null, doc(mine), doc({ [SS.HIDDEN_WORDS]: "football" })).settings).toEqual({ ...mine, [SS.HIDDEN_WORDS]: "football" });
+  });
+
+  it("follows the account once in sync: emptied elsewhere is emptied here", () => {
+    expect(S.merge(doc(mine), doc(mine), doc({ ...mine, [SS.HIDDEN_WORDS]: "" })).settings[SS.HIDDEN_WORDS]).toBe("");
+  });
+});
+
+describe("the question whether to import from Instapaper", () => {
+  const name = SS.importName("instapaper");
+  const record = '{"at":1,"count":2,"everything":true}';
+  const base = { [SS.INSTAPAPER_TOKEN]: "old", [name]: record };
+
+  it("comes back after disconnecting: the import before it is forgotten in the account too", () => {
+    expect(SS.syncedSettings(defaultSettings, base, "")).not.toHaveProperty(name);
+    expect(SS.syncedSettings(defaultSettings, base, "new")).not.toHaveProperty(name);
+    expect(SS.applySynced(defaultSettings, { ...base, [SS.INSTAPAPER_TOKEN]: "" }).imports).toEqual({});
+  });
+
+  it("isn't asked again while the connection stays", () => {
+    expect(SS.syncedSettings(defaultSettings, base, "old")[name]).toBe(record);
+    expect(SS.syncedSettings(defaultSettings, base)[name]).toBe(record);
+    expect(SS.applySynced(defaultSettings, base).imports.instapaper.at).toBe(1);
+  });
+  it("isn't answered by another device's import of the connection before", () => {
+    const old = SS.applySynced(defaultSettings, base);
+    expect(SS.applySynced(old, { [SS.INSTAPAPER_TOKEN]: "new" }, true).imports).toEqual({});
+    expect(SS.applySynced(old, { [SS.INSTAPAPER_TOKEN]: "new", [name]: record }, true).imports.instapaper.at).toBe(1);
+  });
+});

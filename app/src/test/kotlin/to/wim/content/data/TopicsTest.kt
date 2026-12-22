@@ -181,4 +181,21 @@ class TopicsTest {
         assertNull(chosenTopic("gone", library.folders))
         assertNull(chosenTopic(null, library.folders))
     }
+
+    @Test
+    fun `articles follow a tag removed or renamed on another device`() {
+        val lib = Library(items = listOf(saved("x.example/1", "work", "Home")))
+        val work = mapOf("a" to "Work")
+        assertEquals(listOf("Home"), lib.followTopics(work, emptyMap()).items[0].tags)
+        assertEquals(listOf("Job", "Home"), lib.followTopics(work, mapOf("a" to "Job")).items[0].tags)
+        // Still a tag, or never one of the account's: it stays.
+        assertSame(lib, lib.followTopics(work, mapOf("b" to "work")))
+        assertSame(lib, lib.followTopics(mapOf("c" to "News"), emptyMap()))
+    }
+
+    @Test
+    fun `a tag with the first name of a renamed tag gets an id of its own`() {
+        val lib = Library(folders = listOf(Folder(topicIdFor("Work"), "Job")), items = listOf(saved("x.example/1", "Work"))).topicsForTags()
+        assertEquals(listOf("topic:work" to "Job", "topic:work~2" to "Work"), lib.folders.map { it.id to it.title })
+    }
 }

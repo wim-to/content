@@ -149,11 +149,11 @@ class SaveChoicesTest {
     fun `Remove right after saving takes the save back`() {
         // A link that wasn't saved goes again.
         val (added, item) = library.addToReadingList("https://b.example/new", "New", 5)
-        assertNull(SaveChoices.undoSave(added, item!!.key, before = null).item(item.key))
+        assertNull(SaveChoices.undoSave(added, item!!.key, before = null, made = item).item(item.key))
         // One saved before (here archived) is as it was.
         val before = library.item("a.example/3")
         val again = library.changeItem("a.example/3") { it.copy(readingList = ReadingListEntry(ReadingState.ToRead, 9), liked = true) }
-        assertEquals(before, SaveChoices.undoSave(again, "a.example/3", before).item("a.example/3"))
+        assertEquals(before, SaveChoices.undoSave(again, "a.example/3", before, again.item("a.example/3")).item("a.example/3"))
     }
 
     @Test
@@ -187,5 +187,23 @@ class SaveChoicesTest {
         assertEquals(true, item.liked)
         assertEquals("Theirs", item.note)
         assertEquals(setOf("here", "there"), item.tags.toSet())
+    }
+
+    @Test
+    fun `Undo keeps what another device had on the article`() {
+        // Saved here just now; the phone's note and tags on the same article came in before Undo.
+        val (added, made) = library.addToReadingList("https://b.example/new", "New", 5)
+        val synced = added.changeItem(made!!.key) { it.copy(createdAt = 1, note = "Long thoughts", tags = listOf("ai")) }
+        assertSame(synced, SaveChoices.undoSave(synced, made.key, before = null, made = made))
+        // Only the page's own title came in: it goes.
+        val titled = added.changeItem(made.key) { it.copy(title = "The title") }
+        assertNull(SaveChoices.undoSave(titled, made.key, before = null, made = made).item(made.key))
+        assertNull(SaveChoices.undoSave(added.changeItem(made.key) { it.copy(progress = 0.4f) }, made.key, before = null, made = made).item(made.key))
+        // Archived before: back in the Archive, with the note that came in.
+        val before = made.copy(readingList = ReadingListEntry(ReadingState.Archived, 5))
+        val again = made.copy(readingList = ReadingListEntry(ReadingState.ToRead, 9))
+        val back = SaveChoices.undoSave(added.changeItem(made.key) { again.copy(note = "From the phone") }, made.key, before, again).item(made.key)
+        assertEquals(ReadingState.Archived, back?.readingList?.state)
+        assertEquals("From the phone", back?.note)
     }
 }

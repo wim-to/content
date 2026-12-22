@@ -41,8 +41,37 @@ fun Library.topicsForTags(): Library {
             .distinctBy { it.lowercase() }
     if (missing.isEmpty() && moved.isEmpty()) return this
     val ids = topics.mapTo(HashSet()) { it.id }
-    val added = missing.mapNotNull { name -> Folder(topicIdFor(name), name).takeIf { ids.add(it.id) } }
+    val added =
+        missing.map { name ->
+            // Taken by a tag that had this name before it was renamed: the next free one, the same on every device.
+            var id = topicIdFor(name)
+            var n = 2
+            while (!ids.add(id)) id = "${topicIdFor(name)}~${n++}"
+            Folder(id, name)
+        }
     return copy(folders = topics + added, feeds = feedsNow)
+}
+
+/**
+ * The articles follow the tags another device removed or renamed: [before] is the account's list at
+ * the last sync, [after] the list now (names by id). Without this, an article that got the tag here
+ * meanwhile would make it again ([topicsForTags]). A name that is still a tag stays. As the web app's
+ * followTopics.
+ */
+fun Library.followTopics(
+    before: Map<String, String>,
+    after: Map<String, String>,
+): Library {
+    fun key(name: String) = name.trim().lowercase()
+    val names = after.values.mapTo(HashSet(), ::key)
+    val to = before.entries.filter { key(it.value) !in names }.associate { key(it.value) to after[it.key]?.trim() }
+    if (to.isEmpty() || items.none { i -> i.tags.any { key(it) in to } }) return this
+    return copy(
+        items =
+            items.map { i ->
+                if (i.tags.none { key(it) in to }) i else i.copy(tags = cleanTags(i.tags.mapNotNull { if (key(it) in to) to[key(it)] else it }))
+            },
+    )
 }
 
 /** The topic with this name (case ignored), or null. */

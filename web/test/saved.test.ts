@@ -228,3 +228,13 @@ describe("folders become tags (#187)", () => {
     expect(itemTags(lib)).toEqual(["middle", "Apple", "zebra"]);
   });
 });
+
+describe("saving a link that is saved already", () => {
+  it("adds the new note after the one there was", () => {
+    const [one, item] = saveLink(emptyLibrary(), "https://a.example/1", "T", 1, null, "Long thoughts");
+    const note = (lib: Library) => itemOf(lib, item!.key)?.note;
+    expect(note(saveLink(one, "https://a.example/1", "T", 2, null, "for Jan")[0])).toBe("Long thoughts\n\nfor Jan");
+    expect(note(saveLink(one, "https://a.example/1", "T", 2)[0])).toBe("Long thoughts");
+    expect(note(saveLink(one, "https://a.example/1", "T", 2, null, "Long thoughts")[0])).toBe("Long thoughts");
+  });
+});

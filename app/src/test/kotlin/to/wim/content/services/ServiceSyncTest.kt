@@ -719,4 +719,127 @@ class ServiceSyncTest {
         sync()
         assertEquals(emptyList<String>(), library.item("a.example/1")!!.tags)
     }
+
+    @Test
+    fun `a sync that is cut off keeps what it did there`() =
+        runBlocking {
+            val service = FakeService()
+            var lib = Library().addToReadingList("https://a.example/1", "One", 1).first.addToReadingList("https://a.example/2", "Two", 1).first
+            var kept = ServiceState("0")
+            // The first article went; then the app closed.
+            val cut =
+                runCatching {
+                    ServiceSync.run(service, kept, keep = {
+                        kept = it
+                        if (it.rows.isNotEmpty()) error("closed")
+                    }) { change -> change(lib).also { lib = it } }
+                }
+            assertTrue(cut.isFailure)
+            assertEquals(1, kept.rows.size)
+            val next = ServiceSync.run(service, kept) { change -> change(lib).also { lib = it } }
+            assertNull(next.problem)
+            assertEquals(2, service.entries.size)
+            assertEquals(2, service.calls.count { it.startsWith("add") })
+        }
+
+    @Test
+    fun `the same article there a second time under another address changes nothing here`() =
+        runBlocking {
+            val service = FakeService()
+            var lib = Library().addToReadingList("https://a.example/1", "One", 1).first.setTags("a.example/1", listOf("Work")).setLiked("a.example/1", true)
+            val state = ServiceSync.run(service, ServiceState("0")) { change -> change(lib).also { lib = it } }.state
+            service.put(RemoteEntry("7", "https://a.example/1?utm_source=x", "One", addedAt = 9, archived = false, liked = false, tags = emptyList()))
+            ServiceSync.run(service, state) { change -> change(lib).also { lib = it } }
+            assertEquals(listOf("Work"), lib.item("a.example/1")?.tags)
+            assertEquals(true, lib.item("a.example/1")?.liked)
+        }
+
+    @Test
+    fun `what is stored during a sync is all it did there`() =
+        runBlocking {
+            val service = FakeService()
+            var lib = Library()
+            var cursor: String? = "0"
+            val stored = HashMap<String, RemoteEntry>()
+
+            // As ServiceManager and LibraryRepository.saveServiceState: only the differences are written.
+            suspend fun sync() {
+                var kept = ServiceState(cursor, HashMap(stored))
+
+                fun store(next: ServiceState) {
+                    val (changed, gone) = ServiceRows.difference(kept.rows, next.rows)
+                    stored += changed
+                    stored -= gone.toSet()
+                    cursor = next.cursor
+                    kept = next
+                }
+                val result = ServiceSync.run(service, kept, keep = { store(it) }) { change -> change(lib).also { lib = it } }
+                assertNull(result.problem)
+                store(result.state)
+                assertEquals(result.state.rows, stored)
+            }
+            lib = lib.addToReadingList("https://a.example/1", "One", 1).first.addToReadingList("https://a.example/2", "Two", 1).first
+            sync()
+            assertEquals(2, stored.size)
+            lib = lib.setTags("a.example/1", listOf("Work")).setLiked("a.example/1", true)
+            sync()
+            lib = lib.setTags("a.example/1", emptyList()).setLiked("a.example/1", false)
+            lib = Saved.remove(lib, "a.example/2")
+            sync()
+            sync()
+            assertEquals(listOf("https://a.example/1"), lib.items.filter { it.readingList != null }.map { it.url })
+            assertEquals(emptyList<String>(), lib.item("a.example/1")?.tags)
+            assertEquals(false, lib.item("a.example/1")?.liked)
+            assertEquals(listOf("https://a.example/1"), service.entries.values.map { it.url })
+        }
+
+    @Test
+    fun `removing one of two copies there keeps the article`() =
+        runBlocking {
+            val service = FakeService()
+            var lib = Library().addToReadingList("https://a.example/1", "One", 1).first.setTags("a.example/1", listOf("Work")).setLiked("a.example/1", true)
+            var state = ServiceState("0")
+
+            suspend fun sync() {
+                state = ServiceSync.run(service, state) { change -> change(lib).also { lib = it } }.state
+            }
+            sync()
+            service.put(RemoteEntry("7", "https://a.example/1?utm_source=x", "One", addedAt = 9, archived = false, liked = false, tags = emptyList()))
+            sync()
+            service.delete("100")
+            sync()
+            assertEquals(1, lib.items.count { it.readingList != null })
+            assertEquals(listOf("Work"), lib.item("a.example/1")?.tags)
+            // The one that is left is in step now.
+            assertEquals(listOf("Work"), service.entries["7"]?.tags)
+            assertEquals(listOf("a.example/1"), state.rows.keys.toList())
+            service.delete("7")
+            sync()
+            assertEquals(0, lib.items.count { it.readingList != null })
+        }
+
+    @Test
+    fun `an article removed here doesn't come back from its second copy there, until that changes`() =
+        runBlocking {
+            val service = FakeService()
+            var lib = Library().addToReadingList("https://a.example/1", "One", 1).first
+            var state = ServiceState("0")
+
+            suspend fun sync() {
+                state = ServiceSync.run(service, state) { change -> change(lib).also { lib = it } }.state
+            }
+            sync()
+            val copy = RemoteEntry("7", "https://a.example/1?utm_source=x", "One", addedAt = 9, archived = false, liked = false, tags = emptyList())
+            service.put(copy)
+            sync()
+            lib = Saved.remove(lib, "a.example/1")
+            sync()
+            service.put(copy)
+            sync()
+            assertEquals(0, lib.items.count { it.readingList != null })
+            service.put(copy.copy(liked = true))
+            sync()
+            assertEquals(listOf("a.example/1"), lib.items.filter { it.readingList != null }.map { it.key })
+            assertEquals(true, lib.item("a.example/1")?.liked)
+        }
 }

@@ -92,11 +92,14 @@ class SettingsStore(
     /** Forgets [email] as a recipient: no longer offered, on every device (synced). */
     suspend fun forgetRecipient(email: String) = edit { it[RECIPIENTS] = Recipients.encode(Recipients.forget(Recipients.decode(it[RECIPIENTS]).orEmpty(), email)) }
 
-    /** Takes the synced settings from another device (see SyncSettings); the rest stays as it is. */
-    suspend fun applySynced(values: Map<String, String>) =
+    /** Takes the synced settings from another device (see SyncSettings.applyTo); the rest stays as it is. */
+    suspend fun applySynced(
+        values: Map<String, String>,
+        connected: Boolean = false,
+    ) =
         edit { prefs ->
             val current = read(prefs)
-            val s = SyncSettings.applyTo(current, values)
+            val s = SyncSettings.applyTo(current, values, connected)
             if (s != current) {
                 prefs[THEME_MODE] = s.appearance.themeMode.name
                 prefs[DYNAMIC_COLOR] = s.appearance.dynamicColor

@@ -398,7 +398,7 @@ fun RssReaderNavigation(
     }
 
     fun editLibrary(change: (Library) -> Library) {
-        app.appScope.launch { repository.edit(change) }
+        app.appScope.launch { repository.edit(change = change) }
     }
 
     // Manage topics inside the Add feed and Save sheets (#307): stored at once, like Manage topics itself.
@@ -635,11 +635,14 @@ fun RssReaderNavigation(
         app.appScope.launch {
             var added: Item? = null
             var before: Item? = null
+            var made: Item? = null
             repository.edit { library ->
                 val (updated, item) = library.addToReadingList(link, title, System.currentTimeMillis())
                 added = item
                 before = item?.let { library.item(it.key) }
-                if (item != null) updated.tagWithFeedFolder(item.key) else updated
+                val next = if (item != null) updated.tagWithFeedFolder(item.key) else updated
+                made = item?.let { next.item(it.key) }
+                next
             }
             val item = added
             if (item == null) {
@@ -652,7 +655,8 @@ fun RssReaderNavigation(
             val text = resources.getString(R.string.saved_to, resources.getString(R.string.reading_list_to_read))
             if (inReader) {
                 val was = before
-                showMessage(text, resources.getString(R.string.action_undo)) { editLibrary { SaveChoices.undoSave(it, item.key, was) } }
+                val left = made
+                showMessage(text, resources.getString(R.string.action_undo)) { editLibrary { SaveChoices.undoSave(it, item.key, was, left) } }
             } else {
                 showMessage(text, resources.getString(R.string.action_open)) { push(Screen.Reader(ReadingLists.readerKey(item))) }
             }

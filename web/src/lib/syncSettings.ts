@@ -105,17 +105,48 @@ export function syncedSettings(settings: Settings, base: Record<string, string> 
     const record = settings.imports[id];
     if (record) out[importName(id)] = encodeImport(record);
   }
-  if (instapaperToken !== undefined) out[INSTAPAPER_TOKEN] = instapaperToken;
+  if (instapaperToken !== undefined) {
+    out[INSTAPAPER_TOKEN] = instapaperToken;
+    // Disconnected, or connected again and not asked yet: the import before that doesn't count any
+    // more, else the question whether to import would never come back.
+    const name = importName("instapaper");
+    if (!settings.imports.instapaper && instapaperToken !== base[INSTAPAPER_TOKEN]) delete out[name];
+    if (instapaperToken === "") delete out[name];
+  }
   return out;
 }
 
-/** settings with the synced values it understands; missing or unknown values change nothing. */
-export function applySynced(settings: Settings, values: Record<string, string>): Settings {
+/** Synced settings that hold what the user wrote or connected, where empty can just mean "never used here". */
+const PERSONAL = new Set([HIDDEN_WORDS, NEWSLETTER_SENDERS, RECIPIENTS, INSTAPAPER_TOKEN]);
+
+/**
+ * The settings of a device that joins an account (never synced with it): the account's, so the
+ * device's defaults don't overwrite them, but an empty value there never wipes what is here.
+ */
+export function joinSettings(local: Record<string, string>, account: Record<string, string>): Record<string, string> {
+  const out = { ...local, ...account };
+  for (const k of PERSONAL) if (local[k] && (out[k] === "" || out[k] === "[]")) out[k] = local[k];
+  // Its own connection stays, so what the account once imported from another says nothing about it.
+  if (local[INSTAPAPER_TOKEN] && !account[INSTAPAPER_TOKEN]) {
+    const name = importName("instapaper");
+    if (local[name]) out[name] = local[name];
+    else delete out[name];
+  }
+  return out;
+}
+
+/**
+ * settings with the synced values it understands; missing or unknown values change nothing. With
+ * `connected` (they bring another Instapaper sign-in) the import this browser knows of was that of
+ * the one before: kept, it would answer the import question on every device.
+ */
+export function applySynced(settings: Settings, values: Record<string, string>, connected = false): Settings {
   const bool = (key: string, current: boolean) => (values[key] === "true" ? true : values[key] === "false" ? false : current);
   const pick = <T extends string>(key: string, allowed: T[], current: T): T => (allowed as string[]).includes(values[key]) ? (values[key] as T) : current;
   const imports: Record<string, ServiceImport> = { ...settings.imports };
+  if (connected) delete imports.instapaper;
   for (const id of SERVICES) {
-    const record = decodeImport(values[importName(id)]);
+    const record = values[INSTAPAPER_TOKEN] === "" && id === "instapaper" ? null : decodeImport(values[importName(id)]);
     if (record) imports[id] = record;
   }
   const reader = settings.readerStyle;

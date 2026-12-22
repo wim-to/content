@@ -503,6 +503,33 @@ describe("other devices", () => {
     expect(storage.stores.kv.get("instapaperSync")).toBeUndefined();
   });
 
+  it("what was synced with another Instapaper user removes nothing", async () => {
+    signedIn();
+    const one = await openTab();
+    one.saveArticle("https://a.example/7", "Seven", false);
+    await settle();
+    Channel.open = [];
+    // User 2 is connected, but a tab still stored what it had synced with user 1. User 2 says 7 was deleted there.
+    const row = { remoteId: "7", url: "https://a.example/7", title: "Seven", description: "", imageUrl: null, addedAt: 1, archived: false, liked: false, tags: [], folder: null, progress: 0, linked: true };
+    storage.stores.kv.set("instapaper", { token: "two", userId: 2, username: "two" });
+    storage.stores.kv.set("instapaperSync", { cursor: "p2:1", rows: { "a.example/7": row }, user: "1" });
+    storage.stores.kv.set("settings", { ...(storage.stores.kv.get("settings") as object), imports: { instapaper: { everything: true, at: 1, count: 0 } } });
+    const account = server.fetch;
+    let asked = 0;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+      const path = new URL(input).pathname;
+      if (!path.startsWith("/instapaper/api")) return account(input, init);
+      if (path.endsWith("/bookmarks") && (init.method ?? "GET") === "GET") return asked++, new Response(JSON.stringify({ bookmarks: [], deleted_ids: [7] }));
+      return new Response(JSON.stringify({ tags: [], folders: [] }), { status: init.method === "POST" ? 500 : 200 });
+    });
+    const two = await openTab();
+    await two.sync();
+    await settle();
+    expect(asked).toBeGreaterThan(0);
+    expect(two.get().library.items.map((i) => i.url)).toEqual(["https://a.example/7"]);
+    expect(two.get().library.items[0].readingList).not.toBeNull();
+  });
+
   it("a change that comes in while the tags sheet is open isn't undone by Save", async () => {
     const one = await openTab();
     one.saveArticle("https://x.example/1", "One", false);
@@ -523,5 +550,44 @@ describe("other devices", () => {
     expect(one.get().sheet).toBeNull();
     expect(one.get().library.items[0]).toMatchObject({ tags: ["Phone"], note: "From the phone" });
     await act(async () => root.unmount());
+  });
+
+  it("signing out, adding a hidden word, signing in again keeps the word", async () => {
+    signedIn();
+    const one = await openTab();
+    await one.sync();
+    await one.signOutAccount();
+    one.updateSettings({ hiddenWords: "spoiler" });
+    await settle();
+    signedIn();
+    const two = await openTab();
+    await two.sync();
+    await settle();
+    expect(two.get().settings.hiddenWords).toBe("spoiler");
+  });
+
+  it("cancel on the extension's save sheet keeps what the phone had on the article", async () => {
+    signedIn();
+    // This browser synced before; since then the phone saved the article, with a note, highlight, tag.
+    const old = await openTab();
+    await old.sync();
+    await settle();
+    const acc = server.account("a");
+    const KEY1 = "item:a.example/1";
+    acc.itemsVersion++;
+    acc.rows.set(KEY1, { key: KEY1, version: acc.itemsVersion, data: { url: "https://a.example/1", title: "T", imageUrl: null, feedUrl: null, articleId: null, createdAt: 1, readingList: { state: "toread", addedAt: 1 }, folder: null, service: null, bookmark: null, liked: true, tags: ["ai"], note: "Long thoughts", highlights: [{ id: "h", quote: "quote", prefix: "", suffix: "", occurrence: 0, note: "n", createdAt: 1 }], progress: 0, sharedBy: null, unread: false } });
+    Channel.open = [];
+    const tab = await openTab("/?save=https%3A%2F%2Fa.example%2F1&title=T");
+    await settle();
+    await tab.sync();
+    await settle();
+    expect(tab.get().sheet?.kind).toBe("justSaved");
+    expect(tab.get().library.items[0].note).toBe("Long thoughts"); // the phone's note came in
+    tab.undoSave("a.example/1"); // SaveSheet cancel()
+    tab.closeSheet();
+    await settle();
+    await tab.sync();
+    await settle();
+    expect((acc.rows.get(KEY1)?.data as { note?: string } | null)?.note).toBe("Long thoughts");
   });
 });

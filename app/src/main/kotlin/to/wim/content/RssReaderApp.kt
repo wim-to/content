@@ -89,7 +89,7 @@ class RssReaderApp :
             services.leave()
             push.leftAccount()
             fullArticles.forgetAll()
-        })
+        }, onSynced = { services.accountSynced() })
     }
 
     /** Saved's connected service (Instapaper). See services/. */
@@ -102,6 +102,7 @@ class RssReaderApp :
             importOf = { id -> settings.settings.value?.imports?.get(id) },
             recordImport = { id, record -> settings.setImport(id, record) },
             markNewslettersUnread = { settings.settings.value?.newsletterUnread == true },
+            accountReady = { sync.inStep() },
             // The one text every device shows for a saved article (data/SharedText.kt), so Instapaper shows it too (#247).
             textOf = { item ->
                 SharedText.resolve(

@@ -7,7 +7,7 @@
  */
 
 import { SyncError } from "./account";
-import { cleanTags, isWebLink, itemOf as itemByKey, joinItems, putItem, type Highlight, type Item, type SharedBy } from "./items";
+import { bothNotes, cleanTags, isWebLink, itemOf as itemByKey, joinItems, putItem, type Highlight, type Item, type SharedBy } from "./items";
 import { articleKey, setRead, sortTime, type Article, type Library } from "./library";
 import { KEEP_READ_MS } from "./sync";
 
@@ -214,13 +214,6 @@ export function mergeRow(key: string, base: RowData | null, local: RowData | nul
 
 const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Both notes as one: the longer when it holds the other, else both, the account's first. */
-function bothNotes(account: string, own: string): string {
-  if (account.includes(own.trim())) return account;
-  if (own.includes(account.trim())) return own;
-  return `${account}\n\n${own}`;
-}
-
 /**
  * The same article here and in the account, never synced with each other (the first sync after
  * signing in, or saved on two devices at once). Nothing says which side changed what, so an empty
@@ -360,6 +353,9 @@ export function tooLarge(change: ItemChange): boolean {
   return change.key.length > MAX_KEY_LENGTH || (change.data !== null && JSON.stringify(change.data).length > MAX_ROW_BYTES);
 }
 
+/** Whether this version understands the row's data. */
+const readable = (row: ItemRow): boolean => row.data === null || !row.key.startsWith(ITEM) || itemOfRow(row.key.slice(ITEM.length), row.data, undefined) !== null;
+
 /**
  * The library after merging rows from the account into it; base then holds them as synced. Rows
  * this browser already has at that version (its own saves coming back) are skipped. A deleted row
@@ -376,7 +372,7 @@ export function takeIn(lib: Library, base: Record<string, ItemRow>, rows: ItemRo
     const known = base[row.key];
     if (known && known.version >= row.version) continue;
     // Data this version can't read is left alone: neither applied nor taken as the base.
-    if (row.data && row.key.startsWith(ITEM) && !itemOfRow(row.key.slice(ITEM.length), row.data, undefined)) continue;
+    if (!readable(row)) continue;
     const local = localRow(result, row.key, keepSince, known?.data ?? null, articles);
     const merged = mergeRow(row.key, known?.data ?? null, local, row.data);
     if (!sameRow(row.key, merged, local)) {
@@ -471,6 +467,8 @@ export async function syncItems(
         if (change.data === null) delete base[change.key];
         else base[change.key] = { key: change.key, version: saved, data: change.data };
       }
+      // One this version can't read can't be merged: left alone too, else it would hold up every sync.
+      for (const row of written.conflicts) if (!readable(row)) refused.add(row.key);
       if (written.conflicts.length > 0) update((lib) => takeIn(lib, base, written.conflicts, keepSince, true));
       await keep({ version, rows: { ...base } });
     }

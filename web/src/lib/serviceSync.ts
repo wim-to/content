@@ -102,6 +102,8 @@ export class ServiceSyncError extends Error {
 /** A library that lost most of its articles at once is more likely damaged than the user's wish. */
 const MAX_SAFE_REMOVALS = 20;
 const PROGRESS_STEP = 0.01;
+/** Before the service's id: the key of a second copy there of an article in step under another address (takeIn). */
+const TWIN = "twin:";
 
 export interface ServiceSyncResult {
   state: ServiceSyncState;
@@ -134,10 +136,16 @@ export async function syncService(
   textOf: (item: Item) => Promise<string | null> = async () => null,
   /** Mark incoming newsletters as unread (the setting, newsletters.ts): off, they come in read. */
   markNewslettersUnread = false,
+  /**
+   * Stores the state after each thing done there, with the library it belongs to: a sync that is cut
+   * off (the page closed) would otherwise do it again, or take it for a change made there.
+   */
+  keep: (state: ServiceSyncState) => Promise<void> = async () => undefined,
 ): Promise<ServiceSyncResult> {
   const rows: Record<string, RemoteEntry> = { ...state.rows };
   let cursor = state.cursor;
   const progress = service.progress;
+  const kept = () => keep({ cursor, rows: { ...rows } });
   const problemOf = (e: unknown) => (e instanceof ServiceSyncError ? e.problem : "server");
   try {
     const changes = await service.changes(cursor);
@@ -145,6 +153,7 @@ export async function syncService(
     const adopt = cursor !== null;
     update((lib) => takeIn(lib, rows, changes, progress, now, adopt, editedAt, elsewhere, markNewslettersUnread));
     cursor = changes.cursor;
+    await kept();
   } catch (e) {
     return { state: { cursor, rows }, problem: problemOf(e) };
   }
@@ -163,6 +172,7 @@ export async function syncService(
         const target = { ...entryOf(item, added.remoteId) };
         if (!sameCore(added, target, progress)) added = await service.update(added, target);
         rows[item.key] = { ...added, linked: true };
+        await kept();
       } else {
         // In step (again): only what differs from what was last seen or sent goes.
         let want = entryOf(item, have.remoteId);
@@ -177,7 +187,9 @@ export async function syncService(
           if (!joined?.readingList) continue;
           want = entryOf(joined, have.remoteId);
         }
-        rows[item.key] = { ...(sameCore(have, want, progress) ? have : await service.update(have, want)), linked: true };
+        const same = sameCore(have, want, progress);
+        rows[item.key] = { ...(same ? have : await service.update(have, want)), linked: true };
+        if (!same) await kept();
       }
     }
     library = update((lib) => lib);
@@ -187,6 +199,7 @@ export async function syncService(
     for (const key of gone) {
       await service.remove(rows[key].remoteId);
       delete rows[key];
+      await kept();
     }
   } catch (e) {
     return { state: { cursor, rows }, problem: problemOf(e) };
@@ -252,12 +265,31 @@ export function takeIn(
   const byRemoteId = new Map(Object.entries(rows).map(([key, e]) => [e.remoteId, key]));
   const loose = looseIndex(lib, rows);
   for (const remote of changes.entries) {
-    const key = byRemoteId.get(remote.remoteId) ?? keyFor(result, rows, loose, remote.url);
+    let key = byRemoteId.get(remote.remoteId) ?? keyFor(result, rows, loose, remote.url);
     if (!key) continue;
+    if (key.startsWith(TWIN)) {
+      // A second copy there: it waits, until it changes while the first is gone.
+      const main = keyOfLink(remote.url);
+      if (!main) continue;
+      const twin = rows[key];
+      if (isLinked(rows[main]) || sameCore(twin, remote, progress)) {
+        rows[key] = { ...remote, linked: false };
+        continue;
+      }
+      delete rows[key];
+      rows[main] = twin;
+      key = main;
+    }
     const base = rows[key];
     const item = itemOf(result, key);
     const saved = item?.readingList ? item : undefined;
     const linked = isLinked(base);
+    // Saved there a second time under another address (tracking parameters): the one in step counts,
+    // else this one's empty tags and like would pass for changes. It is remembered, to take over when the first goes.
+    if (linked && base.remoteId !== remote.remoteId && base.url !== remote.url && !changes.deleted.includes(base.remoteId)) {
+      rows[TWIN + remote.remoteId] = { ...remote, linked: false };
+      continue;
+    }
     const changedThere = !base || !sameCore(base, remote, progress);
     let link = linked;
     if (saved && linked) {
@@ -298,6 +330,15 @@ export function takeIn(
     delete rows[key];
     const item = itemOf(result, key);
     if (!base || !isLinked(base) || !item?.readingList) continue;
+    // Only one of two copies was removed there: the other takes its place, and it stays in Saved.
+    const twin = Object.keys(rows).find((k) => k.startsWith(TWIN) && !changes.deleted.includes(rows[k].remoteId) && keyOfLink(rows[k].url) === key);
+    if (twin) {
+      const other = rows[twin];
+      delete rows[twin];
+      rows[key] = { ...other, linked: true };
+      result = put(result, key, item, merge(undefined, entryOf(item, other.remoteId), other, progress), other, now);
+      continue;
+    }
     // Changed here since: the edit stays (and is sent again); otherwise it leaves Saved.
     if (!sameCore(base, entryOf(item, base.remoteId), progress)) continue;
     // Another service keeps it in step: it stays in Saved.

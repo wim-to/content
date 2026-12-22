@@ -118,7 +118,7 @@ export function ArticleView({
   // One tap, as on Android: saved to To read, a message with Undo; the toolbar then has Archive, Like and Tags.
   const saveArticle = () => {
     const saved = article.link ? app.saveArticle(article.link, article.title, false) : null;
-    if (saved) onMessage(t("savedTo").replace("{place}", t("toRead")), { label: t("undo"), run: () => app.undoSave(saved.key, saved.before) });
+    if (saved) onMessage(t("savedTo").replace("{place}", t("toRead")), { label: t("undo"), run: () => app.undoSave(saved.key, saved.undo) });
   };
   const [menuOpen, setMenuOpen] = useState(false);
   // Remove from Saved, from ⋮: asks first; once removed, the reader closes.

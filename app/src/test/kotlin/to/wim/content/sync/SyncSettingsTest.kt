@@ -187,4 +187,40 @@ class SyncSettingsTest {
         // Written only under the new name.
         assertFalse(SyncSettings.NEWSLETTER_DOT_BEFORE in SyncSettings.of(Settings(), mapOf(SyncSettings.NEWSLETTER_DOT_BEFORE to "true")))
     }
+
+    @Test
+    fun `signing in to an account with empty settings keeps what was here`() {
+        val mine = mapOf(SyncSettings.HIDDEN_WORDS to "spoiler", SyncSettings.RECIPIENTS to "[\"a@b.example\"]", SyncSettings.INSTAPAPER_TOKEN to "t")
+        val empty = mapOf(SyncSettings.HIDDEN_WORDS to "", SyncSettings.RECIPIENTS to "[]", SyncSettings.INSTAPAPER_TOKEN to "")
+        assertEquals(mine, SyncSettings.join(mine, empty))
+        assertEquals(mine + (SyncSettings.HIDDEN_WORDS to "football"), SyncSettings.join(mine, mapOf(SyncSettings.HIDDEN_WORDS to "football")))
+        // The import the account remembers was of another connection.
+        assertEquals(mine, SyncSettings.join(mine, empty + (SyncSettings.importName("instapaper") to "{}")))
+        // Once in sync, emptied elsewhere is emptied here.
+        val doc = { s: Map<String, String> -> SyncDocument(emptyList(), emptyList(), s) }
+        assertEquals("", SyncMerge.merge(doc(mine), doc(mine), doc(mine + empty)).settings[SyncSettings.HIDDEN_WORDS])
+    }
+
+    @Test
+    fun `the import question comes back after disconnecting, not before`() {
+        val name = SyncSettings.importName("instapaper")
+        val base = mapOf(SyncSettings.INSTAPAPER_TOKEN to "old", name to ServiceImport.encode(ServiceImport(1, 2, true)))
+        assertFalse(name in SyncSettings.of(Settings(), base, ""))
+        assertFalse(name in SyncSettings.of(Settings(), base, "new"))
+        assertEquals(emptyMap<String, ServiceImport>(), SyncSettings.applyTo(Settings(), base + (SyncSettings.INSTAPAPER_TOKEN to "")).imports)
+        assertEquals(base[name], SyncSettings.of(Settings(), base, "old")[name])
+        assertEquals(base[name], SyncSettings.of(Settings(), base)[name])
+        assertEquals(1, SyncSettings.applyTo(Settings(), base).imports.size)
+    }
+
+    @Test
+    fun `a new connection made elsewhere forgets the import of the one before`() {
+        val old = Settings(imports = mapOf("instapaper" to ServiceImport(1, 2, true)))
+        val new = mapOf(SyncSettings.INSTAPAPER_TOKEN to "new")
+        assertEquals(emptyMap<String, ServiceImport>(), SyncSettings.applyTo(old, new, connected = true).imports)
+        assertEquals(1, SyncSettings.applyTo(old, new).imports.size)
+        // Answered there already: that answer counts.
+        val answered = new + (SyncSettings.importName("instapaper") to ServiceImport.encode(ServiceImport(9, 0, false)))
+        assertEquals(9L, SyncSettings.applyTo(old, answered, connected = true).imports["instapaper"]?.at)
+    }
 }

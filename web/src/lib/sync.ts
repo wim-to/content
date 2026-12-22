@@ -1,6 +1,6 @@
 import { SyncError, type ReadAnswer, type WriteAnswer } from "./account";
 import { articleKey, DEFAULT_ICON, READ_MARKS_KEPT_MS, sortTime, type Feed, type Library } from "./library";
-import { INSTAPAPER_TOKEN } from "./syncSettings";
+import { INSTAPAPER_TOKEN, joinSettings } from "./syncSettings";
 
 /**
  * The sync file shared with the Android app (docs/sync.md) and the three-way merge, a port of
@@ -48,6 +48,8 @@ export const KEEP_READ_MS = READ_MARKS_KEPT_MS;
 
 /** When sync runs while the app is open, the same as the Android app's SyncTiming. */
 export const CHANGE_DELAY_MS = 1_000;
+/** After another device's save, Instapaper is synced this long after the last one (app.ts, syncTold). */
+export const OTHERS_INSTAPAPER_DELAY_MS = 5_000;
 /**
  * While the page is visible and the live connection is down, it syncs this often, so changes from
  * other devices still come in. With the live connection they come in at once.
@@ -136,7 +138,7 @@ export function merge(base: SyncDocument | null, local: SyncDocument, remote: Sy
     f.folderId && !folderIds.has(f.folderId) ? { ...f, folderId: null } : f,
   );
   // A device without synced settings yet takes the file's, so its defaults don't overwrite them.
-  const settings = Object.keys(b.settings).length === 0 ? { ...local.settings, ...remote.settings } : mergeSettings(b.settings, local.settings, remote.settings);
+  const settings = Object.keys(b.settings).length === 0 ? joinSettings(local.settings, remote.settings) : mergeSettings(b.settings, local.settings, remote.settings);
   return { folders, feeds, settings, legacyRead: remote.legacyRead ?? {} };
 }
 

@@ -69,19 +69,28 @@ object SaveChoices {
     }
 
     /**
-     * Takes back a save that just happened (Remove on the sheet right after Save): the item as it
-     * was before ([before]), or gone when it wasn't saved then.
+     * Takes back a save that just happened (Undo right after it), and only that: [made] is the item
+     * as the save left it, so whatever is different now came from elsewhere (another device's note,
+     * tags or highlights that synced in meanwhile) and stays. Not saved before ([before] null):
+     * gone, unless something of that kind came in. The same as the web app's undoSave.
      */
     fun undoSave(
         library: Library,
         key: String,
         before: Item?,
-    ): Library =
-        when {
-            library.item(key) == null -> library
-            before == null -> Saved.remove(library, key)
-            else -> library.changeItem(key) { before }
+        made: Item?,
+    ): Library {
+        val now = library.item(key)
+        if (now == null || made == null) return library
+        return when {
+            before != null -> library.changeItem(key) { SyncRows.mergeItems(made, now, before) }
+            own(now) == own(made) -> Saved.remove(library, key)
+            else -> library
         }
+    }
+
+    /** What an item holds, without what fills in by itself after a save (its title, link and picture, how far it was read). */
+    private fun own(item: Item): Map<String, Any?> = SyncRows.itemData(item) - setOf("title", "url", "imageUrl", "progress")
 
     /**
      * The choice with what is still typed in the sheet when Save is tapped: a new folder's name

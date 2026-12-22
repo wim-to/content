@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Item } from "../src/lib/items";
 import { chipTags, showsLiked } from "../src/lib/saved";
 import { emptyLibrary, feedFoldersToTags, newFeed, type Library } from "../src/lib/library";
-import { addTopic, feedChipRow, feedChips, inTopicOrder, insertedBefore, moved, removeTopic, reorderTopics, renameTopic, sidebarFeeds, tagWithFeedTopic, topicCounts, topicIdFor, topicNamed, topicNameTaken, topicNames, topicsForTags } from "../src/lib/topics";
+import { addTopic, followTopics, feedChipRow, feedChips, inTopicOrder, insertedBefore, moved, removeTopic, reorderTopics, renameTopic, sidebarFeeds, tagWithFeedTopic, topicCounts, topicIdFor, topicNamed, topicNameTaken, topicNames, topicsForTags } from "../src/lib/topics";
 
 const saved = (key: string, ...tags: string[]): Item => ({
   key,
@@ -215,5 +215,24 @@ describe("reordering topics by their chips (#314)", () => {
     const same = ["a", "b"];
     expect(moved(same, 0, 5)).toBe(same);
     expect(moved(same, 1, 1)).toBe(same);
+  });
+});
+
+describe("tags removed or renamed on another device", () => {
+  const folder = (id: string, title: string) => ({ id, title, icon: "folder" });
+  const tagged = (tags: string[], folders = [folder("a", "Work")]) => ({ ...emptyLibrary(), folders, items: [{ key: "k", tags } as Item] });
+
+  it("go from the articles that got them here meanwhile, or are renamed there", () => {
+    expect(followTopics(tagged(["work", "Home"]), [folder("a", "Work")], []).items[0].tags).toEqual(["Home"]);
+    expect(followTopics(tagged(["Work"]), [folder("a", "Work")], [folder("a", "Job")]).items[0].tags).toEqual(["Job"]);
+  });
+
+  it("stay when the name is still a tag, or was never one of the account's", () => {
+    for (const lib of [tagged(["Work"]), tagged(["New"])]) expect(followTopics(lib, [folder("a", "Work")], [folder("b", "work")])).toBe(lib);
+  });
+
+  it("a tag with the first name of a renamed tag gets an id of its own", () => {
+    const lib = topicsForTags(tagged(["Work"], [folder(topicIdFor("Work"), "Job")]));
+    expect(lib.folders.map((f) => [f.id, f.title])).toEqual([["topic:work", "Job"], ["topic:work~2", "Work"]]);
   });
 });

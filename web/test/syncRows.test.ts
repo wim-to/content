@@ -117,6 +117,18 @@ describe("per-item sync (#106)", () => {
     expect(account.sent).toHaveLength(calls);
   });
 
+  it("leaves an article alone whose row it can't read, and syncs the rest", async () => {
+    const account = new FakeItems();
+    const strange = { key: "item:" + KEY, version: 1, data: { from: "a newer version" } };
+    account.version = 1;
+    account.rows.set(strange.key, strange);
+    const phone = new Device(addToReadingList(saved(libraryWith(article("2"))), "https://news.example/3", null, NOW)[0]);
+    await phone.sync(account);
+    expect(account.rows.get(strange.key)).toEqual(strange);
+    expect([...account.rows.keys()]).toContain("item:news.example/3");
+    expect(phone.library.items).toHaveLength(2);
+  });
+
   it("stops sending a row the account refuses, without failing the sync", async () => {
     const account = new FakeItems();
     const phone = new Device(addToReadingList(saved(libraryWith(article("2"))), "https://news.example/3", null, NOW)[0]);

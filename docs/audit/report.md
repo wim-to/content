@@ -12,9 +12,33 @@ app. Every fix is on `main`; details and reasons are in `docs/decisions.md`.
 | - | The web app and the feed loader had not been deployed since 5 December: Cloudflare followed the old repository. Reconnected | none (Cloudflare setting) |
 | 5 | A separate second look at sync and accounts: a damaged library on Android no longer empties the account, shared articles leave the inbox only once saved in the account, the Newsletter feeds page and an account change wait for each other | #487 |
 | 6 | A third separate look, by reviewers who had not seen the first two: three serious problems and nine smaller ones, below | #488 |
+| 7 | A fourth and last separate look, also with made-up devices doing random things: two serious problems and about fifteen smaller ones, below | this one |
 
 Serious problems in sync and accounts per look: 4 in the first (round 1), 1 in the second (round 5), 3 in the third
-(round 6). All are fixed. Round 6:
+(round 6), 2 in the fourth (round 7). All are fixed. The fourth look found no way for one account's data to reach another and
+none that loses a library.
+
+**Why they kept turning up.** The apps work out what you did by comparing now with last time, so something
+that is missing can mean "removed" or "not known here yet". Every device also keeps its own record of
+Instapaper, while one change travels both through the account and through Instapaper, in any order. The
+proposal to end this (removals recorded as such, one shared record of Instapaper, one store per
+device) changes what is synced and is a project of its own: #489.
+
+Round 7:
+
+| What | Severity |
+| --- | --- |
+| Undo, or Remove right after saving, also deleted the note, tags and highlights another device had on that article | High |
+| Two devices that told Instapaper about a change at the same time undid or doubled each other's changes | High |
+| Web: after connecting another Instapaper user, a second tab could use what was synced with the first, which could take articles out of Saved (very rare in the released app) | High, found and fixed with the second one |
+| A sync with Instapaper that was cut off did its work twice, or took it for a change made there | Medium |
+| Signing in to an account with empty hidden words, senders or people emptied this device's | Medium |
+| A tag removed or renamed elsewhere came back from an article that got it here meanwhile; two tags could get the same id | Medium |
+| Saving a saved link again with a note replaced the note there was | Medium |
+| An article Instapaper has twice lost its tags and like, or left Saved when one of the two was removed | Medium |
+| The import question didn't come back after disconnecting; an item from a newer version was overwritten | Low |
+
+Round 6:
 
 | What | Severity |
 | --- | --- |
@@ -28,6 +52,8 @@ Serious problems in sync and accounts per look: 4 in the first (round 1), 1 in t
 | Read marks of a feed removed elsewhere; a removed tag coming back; one article changed in two tabs; a change at Instapaper hidden by sending a text; a cut-off list of newsletter addresses taken for an empty one | Low |
 
 ## Still open
+
+The small problems the fourth look left are in #489. From before:
 
 | What | Severity | Why |
 | --- | --- | --- |
@@ -43,7 +69,8 @@ Serious problems in sync and accounts per look: 4 in the first (round 1), 1 in t
 
 ## How it was checked
 
-Web 480 tests and feed loader 155 tests (410 and 138 at the first audit), Android tests and lint, all passing. The web app
+Web 517 tests and feed loader 155 tests (410 and 138 at the first audit), 669 Android tests and lint, all passing. Sync was
+also tried on the web app's code with thousands of random runs of made-up devices. The web app
 in a browser at 320, 360, 820, 1280 and 1440 px, light and dark, in English, Dutch, German and French, with made-up feeds: list, article,
 menus, search, Saved, every settings page. Not checked: the Android app on a device or emulator, and screens that need
 a real account.

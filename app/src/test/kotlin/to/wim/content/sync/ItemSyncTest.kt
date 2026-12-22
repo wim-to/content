@@ -542,4 +542,18 @@ class ItemSyncTest {
         tablet.sync(account)
         assertEquals("One\n\nTwo", tablet.library.item(shared)!!.note)
     }
+
+    @Test
+    fun `an article whose row can't be read is left alone and the rest syncs`() =
+        runBlocking {
+            val account = FakeItems()
+            val strange = ItemRow("item:a.example/1", 1, mapOf("from" to "a newer version"))
+            account.version = 1
+            account.rows[strange.key] = strange
+            var lib = Library().addToReadingList("https://a.example/1", "One", now).first.addToReadingList("https://a.example/2", "Two", now).first
+            ItemSync.run(account, ItemSyncState(), now) { change -> change(lib).also { lib = it } }
+            assertEquals(strange, account.rows[strange.key])
+            assertTrue("item:a.example/2" in account.rows)
+            assertEquals(2, lib.items.size)
+        }
 }
