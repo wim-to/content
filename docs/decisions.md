@@ -2,6 +2,16 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-22: One refused article doesn't stop the rest, and feeds are merged per field
+
+Found in the next check of sync and accounts, in both apps:
+- **An article or highlight Instapaper refuses is skipped** and tried again next time (a highlight a day
+  later); the others go on. Three server errors in one sync still stop it, as then the service itself has a
+  problem. Rejected: remembering refused articles, as a refusal can end by itself.
+- **A feed or tag changed on two devices is merged per field** (`docs/sync.md`, "Merging"), not as a whole.
+- **Web: before each change to the shared record of Instapaper, the tab looks whether another tab
+  disconnected it.** Android also has the account forget the record when another device disconnected.
+
 ## 2026-12-22: A device's own list of Instapaper only counts while the account knows of its import
 
 Found in the next check of sync and accounts:

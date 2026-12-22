@@ -11,7 +11,7 @@
 
 import { fold } from "./anchors";
 import { changeItem, itemOf, type Highlight } from "./items";
-import { isLinked, problemOf, ServiceSyncError, type HighlightLink, type Keeper } from "./serviceSync";
+import { isLinked, problemOf, Refusals, ServiceSyncError, type HighlightLink, type Keeper } from "./serviceSync";
 
 export { linksInStep, type HighlightLink } from "./serviceSync";
 
@@ -93,9 +93,11 @@ export async function syncHighlights(
 
 /**
  * Syncs the highlights of each article in step with the service (#164), those with something to send
- * and those in [look]. It stops at the first problem, which it gives back, and goes on next time.
+ * and those in [look]. It stops at the first problem that isn't about one article only, and gives back
+ * what went wrong; the rest goes next time.
  */
 export async function copyHighlights(service: HighlightService, serviceId: string, keeper: Keeper, now: number, look: { has(key: string): boolean }): Promise<string | null> {
+  const refusals = new Refusals();
   try {
     for (const [key, row] of Object.entries(keeper.notes.rows)) {
       const item = itemOf(keeper.current(), key);
@@ -127,9 +129,9 @@ export async function copyHighlights(service: HighlightService, serviceId: strin
         throw e;
       });
       if (synced) keeper.note((notes) => void (notes.links[key] = synced.links));
-      if (synced?.problem) return synced.problem;
+      if (synced?.problem && !refusals.passes(synced.problem)) return synced.problem;
     }
-    return null;
+    return refusals.problem;
   } catch (e) {
     return problemOf(e);
   }
@@ -249,8 +251,10 @@ async function pushHighlights(
         out[h.id] = { remoteId: made.remoteId, note: h.note, refusedAt: null };
         if (old) await drop(REPLACED + old, old);
       } catch (e) {
-        if (!(e instanceof ServiceSyncError && e.problem === "limit")) throw e;
-        limitReached = true;
+        // This one passage: the others go on, and it is tried again a day later.
+        const invalid = e instanceof ServiceSyncError && e.problem === "invalid";
+        if (!invalid && !(e instanceof ServiceSyncError && e.problem === "limit")) throw e;
+        limitReached ||= !invalid;
         out[h.id] = refused;
       }
     }

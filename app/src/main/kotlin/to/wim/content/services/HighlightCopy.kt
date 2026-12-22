@@ -106,7 +106,8 @@ object HighlightCopy {
 
     /**
      * Syncs the highlights of each article in step with the service (#164), those with something to
-     * send and those in [look]. It stops at the first problem, which it gives back, and goes on next time.
+     * send and those in [look]. It stops at the first problem that isn't about one article only, and
+     * gives back what went wrong; the rest goes next time.
      */
     suspend fun copy(
         service: HighlightService,
@@ -115,6 +116,7 @@ object HighlightCopy {
         now: Long,
         look: Set<String> = emptySet(),
     ): ServiceProblem? {
+        val refusals = Refusals()
         try {
             for ((key, row) in keeper.notes.rows.toList()) {
                 val item = keeper.current().item(key)?.takeIf { it.readingList != null } ?: continue
@@ -148,9 +150,9 @@ object HighlightCopy {
                 val synced = sync(service, serviceId, row.remoteId, item.highlights, own, now, look = true, steps = steps)
                 if (gone) continue
                 keeper.note { it.links[key] = synced.links }
-                if (synced.problem != null) return synced.problem
+                if (synced.problem != null && !refusals.passes(synced.problem)) return synced.problem
             }
-            return null
+            return refusals.problem
         } catch (e: ServiceException) {
             return e.problem
         } catch (e: SyncException) {
@@ -274,8 +276,12 @@ object HighlightCopy {
                     out[h.id] = HighlightLink(made.remoteId, h.note)
                     if (old != null) drop(REPLACED + old, old)
                 } catch (e: ServiceException) {
-                    if (e.problem != ServiceProblem.LimitReached) throw e
-                    limitReached = true
+                    when (e.problem) {
+                        ServiceProblem.LimitReached -> limitReached = true
+                        // This one passage: the others go on, and it is tried again a day later.
+                        ServiceProblem.Invalid -> Unit
+                        else -> throw e
+                    }
                     out[h.id] = refused
                 }
             }

@@ -52,8 +52,20 @@ class FakeService implements SavedSyncService {
     };
   }
 
+  /** What it answers for one address or id, always. */
+  refuses = new Map<string, string>();
+  /** The title its own page gives an article saved without one. */
+  pageTitle: string | null = null;
+
+  private refuse(what: string) {
+    const problem = this.refuses.get(what);
+    if (problem) throw new ServiceSyncError(problem);
+  }
+
   async add(url: string, title: string, tags: string[], archived: boolean, folder: string | null, content: string | null = null): Promise<RemoteEntry> {
     this.call(`add ${url}`);
+    this.refuse(url);
+    if (title === url && this.pageTitle) title = this.pageTitle;
     this.contents.set(url, content);
     const entry = remote(String(this.nextId++), url, { title, tags, archived, folder });
     this.put(entry);
@@ -62,6 +74,7 @@ class FakeService implements SavedSyncService {
 
   async update(have: RemoteEntry, want: RemoteEntry): Promise<RemoteEntry> {
     this.call(`update ${have.remoteId}`);
+    this.refuse(have.remoteId);
     const entry = { ...want, remoteId: have.remoteId };
     this.put(entry);
     return entry;
@@ -106,6 +119,47 @@ function setup() {
 }
 
 describe("Saved and a service (serviceSync.ts)", () => {
+  it("one article the service always refuses doesn't keep the others from going", async () => {
+    const { box, service, sync } = setup();
+    service.put(remote("1", "https://a.example/1"));
+    service.put(remote("2", "https://a.example/2"));
+    await sync();
+    service.refuses.set("https://b.example/bad", "invalid").set("1", "server");
+    const [bad] = addToReadingList(box.lib, "https://b.example/bad", "Bad", 2_000);
+    const [good] = addToReadingList(bad, "https://b.example/good", "Good", 3_000);
+    box.lib = { ...good, items: good.items.filter((i) => i.key !== "a.example/2").map((i) => (i.key === "a.example/1" ? { ...i, liked: true, tags: ["x"] } : i)) };
+    expect(await sync()).toBe("invalid");
+    expect([...service.entries.values()].map((e) => e.url).sort()).toEqual(["https://a.example/1", "https://b.example/good"]);
+    // Tried again each time; once it is taken, nothing is left to send.
+    service.refuses.clear();
+    expect(await sync()).toBeNull();
+    expect([...service.entries.values()].map((e) => e.url).sort()).toEqual(["https://a.example/1", "https://b.example/bad", "https://b.example/good"]);
+    expect(service.entries.get("1")!.tags).toEqual(["x"]);
+  });
+
+  it("stops when the service has errors for every article", async () => {
+    const { box, service, sync } = setup();
+    await sync();
+    for (let i = 1; i <= 6; i++) {
+      box.lib = addToReadingList(box.lib, `https://b.example/${i}`, "T", i)[0];
+      service.refuses.set(`https://b.example/${i}`, "server");
+    }
+    expect(await sync()).toBe("server");
+    expect(service.calls.filter((c) => c.startsWith("add"))).toHaveLength(3);
+  });
+
+  it("a link saved without a title takes the service's, and doesn't overwrite it there", async () => {
+    const { box, service, sync } = setup();
+    await sync();
+    service.pageTitle = "The page's title";
+    const url = "https://b.example/1";
+    box.lib = addToReadingList(box.lib, url, url, 1)[0];
+    expect(await sync()).toBeNull();
+    expect(box.lib.items[0].title).toBe("The page's title");
+    expect([...service.entries.values()].map((e) => e.title)).toEqual(["The page's title"]);
+    expect(service.calls.filter((c) => c.startsWith("update"))).toEqual([]);
+  });
+
   it("connecting imports the whole account, with folders, likes and tags", async () => {
     const { box, service, sync } = setup();
     service.put(remote("1", "https://a.example/1", { folder: "Work", tags: ["ai"] }));

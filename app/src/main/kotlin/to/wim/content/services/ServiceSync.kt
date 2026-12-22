@@ -40,7 +40,41 @@ data class ServiceSyncResult(
     val problem: ServiceProblem?,
     /** How many articles an import brought in. */
     val imported: Int = 0,
+    /** [problem] was only about some articles: the others got through. */
+    val partly: Boolean = false,
 )
+
+/**
+ * What a service refused in one sync. An article it always refuses must not keep the ones after it from
+ * going: those go on, and it is tried again next time. Like Refusals in web/src/lib/serviceSync.ts.
+ */
+class Refusals {
+    /** The first one, or null. */
+    var problem: ServiceProblem? = null
+        private set
+    private var serverErrors = 0
+
+    /** Whether the sync goes on after [problem]: it was about one article. */
+    fun passes(problem: ServiceProblem): Boolean {
+        val one = problem == ServiceProblem.Invalid || (problem == ServiceProblem.Refused && ++serverErrors < MAX_SERVER_ERRORS)
+        if (one && this.problem == null) this.problem = problem
+        return one
+    }
+
+    /** What [call] gives, or null when the service refused it for this article. */
+    suspend fun <T : Any> around(call: suspend () -> T): T? =
+        try {
+            call()
+        } catch (e: ServiceException) {
+            if (!passes(e.problem)) throw e
+            null
+        }
+
+    private companion object {
+        /** So many server errors in one sync mean the service has a problem, not the article. */
+        const val MAX_SERVER_ERRORS = 3
+    }
+}
 
 /**
  * Keeps Saved and a connected service in step (#109, #145): everything in Saved, both ways. Reader is
@@ -84,6 +118,7 @@ object ServiceSync {
     ): ServiceSyncResult {
         val progress = ServiceFeature.Progress in service.features
         if (service.origins.isEmpty()) service.origins = keeper.notes.origins
+        val refusals = Refusals()
         var problem =
             guarded {
                 val changes = service.changes(keeper.notes.cursor, full)
@@ -99,7 +134,7 @@ object ServiceSync {
                         if (service.origins.isNotEmpty()) notes.origins = service.origins
                         joinSeen(taken, notes.rows, progress)
                     }
-                send(service, library, keeper, now, textOf)
+                send(service, library, keeper, now, textOf, refusals)
             }
         // What got through is kept, also when the rest didn't.
         val stored =
@@ -109,6 +144,7 @@ object ServiceSync {
                 null
             }
         problem = problem ?: stored
+        if (problem == null && refusals.problem != null) return ServiceSyncResult(keeper.notes.state(), refusals.problem, partly = true)
         return ServiceSyncResult(keeper.notes.state(), problem)
     }
 
@@ -150,6 +186,7 @@ object ServiceSync {
         keeper: Keeper,
         now: Long,
         textOf: suspend (Item) -> String?,
+        refusals: Refusals,
     ): ServiceProblem? {
         val progress = ServiceFeature.Progress in service.features
         val notes = ServiceFeature.Notes in service.features
@@ -188,7 +225,7 @@ object ServiceSync {
             }
             if (!row.adding) {
                 keeper.tick()
-                val sent = service.update(row, entry(item, row.remoteId))
+                val sent = refusals.around { service.update(row, entry(item, row.remoteId)) } ?: continue
                 keeper.note { it.rows[item.key] = sent.copy(linked = true, want = null) }
                 continue
             }
@@ -197,12 +234,12 @@ object ServiceSync {
             keeper.tick()
             val text = if (content && recent) loaded { textOf(item) } else null
             keeper.tick()
-            val added = service.add(item.url, item.title, item.tags, item.archived, Saved.folderOf(item), if (notes) item.note else "", text)
+            val added = refusals.around { service.add(item.url, item.title, item.tags, item.archived, Saved.folderOf(item), if (notes) item.note else "", text) } ?: continue
             var target = entry(item, added.remoteId)
             // Saved without a title (its address stands in): the service's title is better.
             val titled = item.title == item.url && added.title.isNotBlank() && added.title != item.url
             if (titled) target = target.copy(title = added.title)
-            val sent = if (sameCore(added, target, progress)) added else service.update(added, target)
+            val sent = if (sameCore(added, target, progress)) added else refusals.around { service.update(added, target) } ?: continue
             keeper.note { it.rows[item.key] = sent.copy(linked = true, want = null) }
             if (titled) {
                 keeper.take { lib, _ ->
@@ -219,7 +256,7 @@ object ServiceSync {
                 continue
             }
             keeper.tick()
-            service.remove(row.remoteId)
+            refusals.around { service.remove(row.remoteId) } ?: continue
             keeper.note { it.rows.remove(key) }
         }
         return if (tooMany) ServiceProblem.Refused else null

@@ -592,7 +592,7 @@ describe("other devices", () => {
   });
 
   /** Instapaper with [bookmarks], also for other devices; what it was told. */
-  const instapaperWith = (bookmarks: { id: number; url: string; [more: string]: unknown }[]) => {
+  const instapaperWith = (bookmarks: { id: number; url: string; [more: string]: unknown }[], onSave?: () => Promise<void>) => {
     const account = server.fetch;
     const told: string[] = [];
     vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
@@ -601,6 +601,13 @@ describe("other devices", () => {
       const at = path.slice("/instapaper/api".length);
       told.push(`${init.method ?? "GET"} ${at}`);
       if (at === "/tags") return new Response(JSON.stringify({ tags: [] }));
+      if (at === "/bookmarks" && init.method === "POST" && onSave) {
+        await onSave();
+        const { url, title } = JSON.parse(String(init.body)) as { url: string; title: string };
+        const made = { id: 100 + bookmarks.length, url, title, description: "", time: 1, archived: false, liked: false, tags: [], progress: null };
+        bookmarks.push(made);
+        return new Response(JSON.stringify(made));
+      }
       if (at !== "/bookmarks" || (init.method ?? "GET") !== "GET") return new Response("{}", { status: 500 });
       return new Response(JSON.stringify({ bookmarks: bookmarks.map((b) => ({ title: "T", description: "", time: 1, archived: false, liked: false, tags: [], progress: null, ...b })), deleted_ids: [] }));
     });
@@ -937,6 +944,44 @@ describe("other devices", () => {
     expect(told.filter((call) => !call.startsWith("GET"))).toEqual([]);
     expect(a.get().instapaperImportChoice).toBe(true);
     expect(a.get().settings.imports).toEqual({});
+  });
+
+  it("disconnecting in one tab while another sends to Instapaper leaves nothing of it in the account", async () => {
+    signedIn();
+    storage.stores.kv.set("instapaper", { token: "t", userId: 1, username: "a" });
+    let hold: Promise<void> | null = null;
+    let release = () => {};
+    const told = instapaperWith([7, 8, 9].map((id) => ({ id, url: `https://a.example/${id}` })), () => hold ?? Promise.resolve());
+    const one = await openTab();
+    await one.sync();
+    one.chooseInstapaperImport(true);
+    await one.sync();
+    await settle();
+    const two = await openTab();
+    await settle();
+    await settle();
+    hold = new Promise((resolve) => (release = resolve));
+    one.saveArticle("https://b.example/1", "New", false);
+    await settle();
+    void one.sync();
+    await vi.waitFor(() => expect(told.at(-1)).toBe("POST /bookmarks"));
+    await two.disconnectInstapaper();
+    void two.sync();
+    const notes = () => [...server.account("a").rows.values()].filter((r) => r.key.startsWith("ip:") && r.data).map((r) => r.key);
+    await vi.waitFor(() => expect(notes()).toEqual([]));
+    release();
+    await settle();
+    await settle();
+    expect(notes()).toEqual([]);
+    // Taken out of Saved while disconnected: it stays at Instapaper when the same user connects again.
+    one.removeItem("a.example/7");
+    await settle();
+    await one.sync();
+    await (one as unknown as { setInstapaper(s: object): Promise<void> }).setInstapaper({ token: "t2", userId: 1, username: "a" });
+    await one.sync();
+    await settle();
+    expect(told.filter((call) => call.startsWith("DELETE"))).toEqual([]);
+    expect(one.get().instapaperImportChoice).toBe(true);
   });
 
   it("an account made again keeps this browser's feeds when the server is too busy to say the old key is gone", async () => {

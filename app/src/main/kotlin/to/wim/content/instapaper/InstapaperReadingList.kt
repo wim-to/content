@@ -106,7 +106,7 @@ class InstapaperReadingList(
                         if (e.problem != InstapaperProblem.Invalid && e.problem != InstapaperProblem.ServerError) throw e
                         null
                     }
-                } ?: client.save(url, named) ?: throw ServiceException(ServiceProblem.Refused)
+                } ?: client.save(url, named) ?: throw ServiceException(ServiceProblem.Invalid)
             if (tags.isNotEmpty()) saved = saved.copy(tags = client.setTags(saved.id, tags, emptyList()))
             if (archived && !saved.archived) {
                 client.move(saved.id, "archive")
@@ -127,7 +127,7 @@ class InstapaperReadingList(
     ): RemoteEntry =
         guarded {
             val named = have.title.takeIf { it.isNotBlank() && it != have.url }
-            val saved = client.save(have.url, named, content, archived = have.archived) ?: throw ServiceException(ServiceProblem.Refused)
+            val saved = client.save(have.url, named, content, archived = have.archived) ?: throw ServiceException(ServiceProblem.Invalid)
             if (have.archived && !saved.archived) client.move(saved.id, "archive")
             entryOf(saved.copy(archived = have.archived)).copy(folder = have.folder, note = have.note, extra = have.extra)
         }
@@ -137,7 +137,7 @@ class InstapaperReadingList(
         want: RemoteEntry,
     ): RemoteEntry =
         guarded {
-            val id = have.remoteId.toLongOrNull() ?: throw ServiceException(ServiceProblem.Refused)
+            val id = have.remoteId.toLongOrNull() ?: throw ServiceException(ServiceProblem.Invalid)
             fun List<String>.has(tag: String) = any { it.equals(tag, ignoreCase = true) }
             if (want.liked != have.liked) client.like(id, want.liked)
             val removed = have.tags.filter { !want.tags.has(it) }
@@ -179,7 +179,7 @@ class InstapaperReadingList(
 
     override suspend fun highlights(remoteId: String): List<RemoteHighlight> =
         guarded {
-            val id = remoteId.toLongOrNull() ?: throw ServiceException(ServiceProblem.Refused)
+            val id = remoteId.toLongOrNull() ?: throw ServiceException(ServiceProblem.Invalid)
             client.highlights(id).map { RemoteHighlight(it.id.toString(), it.text, it.note, it.position, it.time * 1000) }
         }
 
@@ -190,7 +190,7 @@ class InstapaperReadingList(
         position: Int,
     ): RemoteHighlight =
         guarded {
-            val id = remoteId.toLongOrNull() ?: throw ServiceException(ServiceProblem.Refused)
+            val id = remoteId.toLongOrNull() ?: throw ServiceException(ServiceProblem.Invalid)
             val made =
                 try {
                     client.addHighlight(id, text, note, position)
@@ -241,7 +241,8 @@ class InstapaperReadingList(
                 InstapaperProblem.SignedOut -> ServiceProblem.SignedOut
                 InstapaperProblem.RateLimited -> ServiceProblem.RateLimited
                 InstapaperProblem.Offline -> ServiceProblem.Offline
-                InstapaperProblem.NotApproved, InstapaperProblem.ServerError, InstapaperProblem.Invalid -> ServiceProblem.Refused
+                InstapaperProblem.Invalid -> ServiceProblem.Invalid
+                InstapaperProblem.NotApproved, InstapaperProblem.ServerError -> ServiceProblem.Refused
             }
     }
 }

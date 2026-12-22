@@ -345,10 +345,10 @@ class ServiceManager(
                 service, keeper,
                 full = full, editedAt = library.editedAt, elsewhere = elsewhere, textOf = textOf, now = clock(), markNewslettersUnread = markNewslettersUnread(),
             )
-        if (result.problem != null || service !is HighlightService) return result.problem
+        if ((result.problem != null && !result.partly) || service !is HighlightService) return result.problem
         val look = lookAt.toSet()
         lookAt.removeAll(look)
-        return HighlightCopy.copy(service, service.id, keeper, clock(), look)
+        return HighlightCopy.copy(service, service.id, keeper, clock(), look) ?: result.problem
     }
 
     private suspend fun shared(

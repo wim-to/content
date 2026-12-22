@@ -206,12 +206,44 @@ export interface ServiceSyncResult {
   problem: string | null;
   /** How many articles an import brought in. */
   imported?: number;
+  /** [problem] was only about some articles: the others got through. */
+  partly?: boolean;
 }
 
 export const isLinked = (row: RemoteEntry | undefined) => row !== undefined && row.linked !== false;
 
 /** Written down as being added there; whether it got there isn't known yet. */
 const isAdding = (row: RemoteEntry | undefined) => row !== undefined && row.remoteId === "";
+
+/** So many server errors in one sync mean the service has a problem, not the article. */
+const MAX_SERVER_ERRORS = 3;
+
+/**
+ * What a service refused in one sync. An article it always refuses must not keep the ones after it from
+ * going: those go on, and it is tried again next time. Like Refusals in ServiceSync.kt.
+ */
+export class Refusals {
+  /** The first one, or null. */
+  problem: string | null = null;
+  private serverErrors = 0;
+
+  /** Whether the sync goes on after [problem]: it was about one article. */
+  passes(problem: string): boolean {
+    const one = problem === "server" ? ++this.serverErrors < MAX_SERVER_ERRORS : problem === "invalid" || problem === "refused";
+    if (one) this.problem ??= problem;
+    return one;
+  }
+
+  /** What [call] gives, or null when the service refused it for this article. */
+  async around<T>(call: () => Promise<T>): Promise<T | null> {
+    try {
+      return await call();
+    } catch (e) {
+      if (!this.passes(problemOf(e))) throw e;
+      return null;
+    }
+  }
+}
 
 export const problemOf = (e: unknown) => (e instanceof ServiceSyncError ? e.problem : "server");
 
@@ -240,6 +272,7 @@ export async function syncService(
 ): Promise<ServiceSyncResult> {
   const progress = service.progress;
   let problem: string | null = null;
+  const refusals = new Refusals();
   try {
     const changes = await service.changes(keeper.notes.cursor);
     const library = await keeper.take((lib, notes) => {
@@ -251,13 +284,13 @@ export async function syncService(
       notes.links = linksInStep(notes.links, before, notes.rows);
       return joinSeen(taken, notes.rows, progress, now);
     });
-    problem = await send(service, library, keeper, now, textOf);
+    problem = await send(service, library, keeper, now, textOf, refusals);
   } catch (e) {
     problem = problemOf(e);
   }
   // What got through is kept, also when the rest didn't.
   await keeper.flush().catch((e: unknown) => (problem ??= problemOf(e)));
-  return { state: keeper.notes, problem };
+  return problem === null && refusals.problem ? { state: keeper.notes, problem: refusals.problem, partly: true } : { state: keeper.notes, problem };
 }
 
 /**
@@ -283,7 +316,7 @@ function within<T>(ms: number, work: Promise<T | null>): Promise<T | null> {
 }
 
 /** Sends what in [library] differs from what was last seen or sent. Gives the problem it stopped at, if any. */
-async function send(service: SavedSyncService, library: Library, keeper: Keeper, now: number, textOf: (item: Item) => Promise<string | null>): Promise<string | null> {
+async function send(service: SavedSyncService, library: Library, keeper: Keeper, now: number, textOf: (item: Item) => Promise<string | null>, refusals: Refusals): Promise<string | null> {
   const { rows } = keeper.notes;
   // An article that only exists in Instapaper (a forwarded email, by Instapaper's page) is never
   // saved there again as a link.
@@ -319,12 +352,25 @@ async function send(service: SavedSyncService, library: Library, keeper: Keeper,
       await keeper.tick();
       const text = service.content && recent ? await within(TEXT_MS, textOf(item).catch(() => null)) : null;
       await keeper.tick();
-      const added = await service.add(item.url, item.title, item.tags, item.readingList!.state === "archived", folderOf(item), text);
-      const target = entryOf(item, added.remoteId);
-      settled(sameCore(added, target, service.progress) ? added : await service.update(added, target));
+      const added = await refusals.around(() => service.add(item.url, item.title, item.tags, item.readingList!.state === "archived", folderOf(item), text));
+      if (!added) continue;
+      // Saved without a title (its address stands in): the service's title is better.
+      const titled = item.title === item.url && added.title.trim() !== "" && added.title !== item.url;
+      const target = { ...entryOf(item, added.remoteId), ...(titled ? { title: added.title } : {}) };
+      const sent = sameCore(added, target, service.progress) ? added : await refusals.around(() => service.update(added, target));
+      if (!sent) continue;
+      settled(sent);
+      if (titled) {
+        await keeper.take((lib) =>
+          changeItem(lib, item.key, (i) =>
+            i.title !== i.url ? i : { ...i, title: added.title, description: i.description.trim() ? i.description : added.description, imageUrl: i.imageUrl ?? added.imageUrl },
+          ),
+        );
+      }
     } else {
       await keeper.tick();
-      settled(await service.update(row, entryOf(item, row.remoteId)));
+      const sent = await refusals.around(() => service.update(row, entryOf(item, row.remoteId)));
+      if (sent) settled(sent);
     }
   }
   for (const key of gone) {
@@ -333,8 +379,11 @@ async function send(service: SavedSyncService, library: Library, keeper: Keeper,
       continue;
     }
     await keeper.tick();
-    await service.remove(keeper.notes.rows[key].remoteId);
-    keeper.note((notes) => void delete notes.rows[key]);
+    const removed = await refusals.around(async () => {
+      await service.remove(keeper.notes.rows[key].remoteId);
+      return true;
+    });
+    if (removed) keeper.note((notes) => void delete notes.rows[key]);
   }
   return tooMany ? "refused" : null;
 }
@@ -353,7 +402,8 @@ function settle(row: RemoteEntry, remote: RemoteEntry, progress: boolean): Remot
   const has = (list: string[], tag: string) => list.some((t) => t.toLowerCase() === tag.toLowerCase());
   return {
     ...base,
-    title: remote.title === want.title ? want.title : base.title,
+    // Saved without a title (its address stood in): the service's comes in.
+    title: remote.title === want.title || (adding && want.title === want.url) ? want.title : base.title,
     archived: remote.archived === want.archived ? want.archived : base.archived,
     liked: remote.liked === want.liked ? want.liked : base.liked,
     folder: sameName(remote.folder, want.folder) ? want.folder : base.folder,
