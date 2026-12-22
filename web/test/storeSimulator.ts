@@ -66,15 +66,17 @@ export class Store {
     this.browsers = Array.from({ length: browsers }, () => new Browser());
     this.server.account("a");
     this.server.account("b");
-    this.server.links.set("to-a", { key: "a.secret", email: "a@example.com" });
-    this.server.links.set("to-b", { key: "b.secret", email: "b@example.com" });
     this.server.before = async () => this.call();
   }
+
+  /** Every sign-in has a key of its own, as at the real server: turns with Instapaper go by it. */
+  private keys = 0;
+  private keyFor = (kind: Kind) => `${kind}.secret${++this.keys}`;
 
   /** Every browser signed in to account a, with its first page open. */
   async signIn(instapaper?: { token: string; username: string }) {
     for (const b of this.browsers) {
-      b.storage.stores.kv.set("account", { key: "a.secret", email: "a@example.com" });
+      b.storage.stores.kv.set("account", { key: this.keyFor("a"), email: "a@example.com" });
       b.storage.stores.kv.set("lastAccount", { id: "a", email: "a@example.com" });
       if (instapaper) {
         b.storage.stores.kv.set("instapaper", instapaper);
@@ -151,11 +153,13 @@ export class Store {
     const guard = <A extends unknown[], R>(f: (...args: A) => Promise<R>) => (...args: A): Promise<R> => (tab.closed ? dead : f(...args).then((r) => (tab.closed ? dead : r)));
     vi.doMock("../src/lib/storage", () => ({ ...real, db: guard(real.db), load: guard(real.load), save: guard(real.save), remove: guard(real.remove), removeAll: guard(real.removeAll) }));
     // A closed page lets go of its locks.
-    const closing = new Promise<void>((go) => (tab.close = () => ((tab.closed = true), go())));
+    const closing = new Promise<void>((go) => (tab.close = () => ((tab.closed = true), this.endTurn(b, tab), go())));
     vi.doMock("../src/lib/tabs", () => ({
       locked: (name: string, job: () => Promise<unknown>) => {
-        const run = (b.locks.get(name) ?? Promise.resolve()).then(() => (tab.closed ? dead : job()));
-        b.locks.set(name, Promise.race([run.catch(() => undefined), closing]));
+        const before = b.locks.get(name) ?? Promise.resolve();
+        const run = before.then(() => (tab.closed ? dead : job()));
+        // Also one that closes while it waits: whoever had the lock before it still has it.
+        b.locks.set(name, before.then(() => Promise.race([run.catch(() => undefined), closing])));
         return run;
       },
     }));
@@ -171,6 +175,13 @@ export class Store {
       if (i === 399) this.failures.push("a page never finished opening");
     }
     return tab;
+  }
+
+  /** A closed page can't end its turn with Instapaper: the 90 seconds the others then wait are skipped. */
+  private endTurn(b: Browser, tab: Tab) {
+    const key = tab.app?.get().account?.key;
+    if (b.tabs.some((t) => t !== tab && t.app.get().account?.key === key)) return;
+    for (const account of this.server.accounts.values()) if (account.turn?.key === key) account.turn = null;
   }
 
   /** Closed: what it hadn't stored or sent is gone, and that's fine. */
@@ -297,6 +308,7 @@ export class Store {
     this.trap = null;
     const others = b.tabs;
     b.tabs = [];
+    this.server.links.set(`to-${to}`, { key: this.keyFor(to), email: `${to}@example.com` });
     const tab = await this.open(b, `/signin#token=to-${to}`);
     if (tab.app.get().account?.key[0] === to) {
       // What this browser hadn't sent stayed with the old account's library here, which is gone.
@@ -312,6 +324,9 @@ export class Store {
     this.offline = 0;
     this.trap = null;
     await rest(30);
+    // Turns of pages that closed in the middle of one: the 90 seconds the others then wait are skipped.
+    const busy = new Set(this.browsers.flatMap((b) => b.tabs.filter((t) => t.app.get().instapaperBusy).map((t) => t.app.get().account?.key)));
+    for (const account of this.server.accounts.values()) if (account.turn && !busy.has(account.turn.key)) account.turn = null;
     for (let round = 0; round < 4; round++)
       for (const b of this.browsers) for (const { app } of b.tabs) {
         if (!(await Promise.race([app.sync().then(() => true), rest(3000).then(() => false)]))) this.failures.push("a sync never ends");

@@ -301,4 +301,25 @@ class HighlightCopyTest {
             assertEquals(listOf("a"), synced.highlights.map { it.id })
             assertEquals(2, service.have.size)
         }
+
+    @Test
+    fun `the same passage with a note on both sides keeps both notes`() =
+        runBlocking {
+            val service = FakeHighlights()
+            service.have["r"] = RemoteHighlight("r", "One", "there", 0)
+            val synced = service.sync(listOf(h("a", "One", "here")), emptyMap(), look = true)
+            val note = synced.highlights.single().note
+            assertTrue("here" in note && "there" in note)
+            assertEquals(listOf(note), service.have.values.map { it.note })
+        }
+
+    @Test
+    fun `the one at the same place is linked first when the words are marked in several`() =
+        runBlocking {
+            val service = FakeHighlights()
+            service.have["r2"] = RemoteHighlight("r2", "One", "second", 1)
+            service.have["r1"] = RemoteHighlight("r1", "One", "first", 0)
+            val synced = service.sync(listOf(h("a", "One"), h("b", "One").copy(occurrence = 1)), emptyMap(), look = true)
+            assertEquals(listOf("first", "second"), synced.highlights.map { it.note })
+        }
 }

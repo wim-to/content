@@ -6,7 +6,7 @@ import { FetchError, type Fetched } from "./proxy";
 export function normalizeUrl(input: string): string | null {
   let text = input.trim();
   if (!text) return null;
-  text = text.replace(/^feed:(\/\/)?/i, "https://");
+  text = text.replace(/^feed:(\/\/)?/i, "");
   if (!/^[a-z]+:\/\//i.test(text)) text = "https://" + text;
   try {
     const url = new URL(text);

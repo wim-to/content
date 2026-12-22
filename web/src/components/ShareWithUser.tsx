@@ -41,7 +41,11 @@ export function ShareWithUserDialog({
     const outcome = outcomeOf(results);
     if (!outcome) return;
     if ("sent" in outcome) setSent(outcome.sent.length === 1 ? t("shareUserSent").replace("{email}", outcome.sent[0]) : plural("sentPeople", outcome.sent.length));
-    else setProblem(outcome.status);
+    else {
+      setProblem(outcome.status);
+      // Send again is only for those it didn't reach.
+      setPicked(results.filter(([, status]) => status !== "sent").map(([email]) => email));
+    }
   };
   return (
     <Dialog

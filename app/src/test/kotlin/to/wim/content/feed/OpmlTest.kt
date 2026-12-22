@@ -71,4 +71,12 @@ class OpmlTest {
         assertEquals(emptyList<Opml.Entry>(), Opml.parse("not xml".toByteArray()))
         assertEquals(emptyList<Opml.Entry>(), Opml.parse("<rss><channel/></rss>".toByteArray()))
     }
+
+    @Test
+    fun `a character XML has no place for doesn't make the file unreadable`() {
+        val written = Opml.write("My feeds", listOf(Opml.Entry("https://a.example.com/feed", "A\u0008B \uD83D\uDE00")))
+        assertEquals(listOf("AB \uD83D\uDE00"), Opml.parse(written.toByteArray()).map { it.title })
+        val other = "<opml><body><outline text=\"A\u0008B\" xmlUrl=\"https://a.example.com/feed\"/></body></opml>"
+        assertEquals(listOf("AB"), Opml.parse(other.toByteArray()).map { it.title })
+    }
 }

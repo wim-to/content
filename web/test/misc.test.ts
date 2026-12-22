@@ -3,7 +3,7 @@ import { feedLinks, findFeed, normalizeUrl, substackPublication } from "../src/l
 import { searchIcons, parseIcons } from "../src/lib/icons";
 import { emptyLibrary, articlesFor, articlesInTab, feedTabOf, reorderFeedsIn, moveFeedInto, setRead, removeFolder, addFolder, addFeed, newFeed, moveFeed, renameFeed, mergeFeed, reorder, unreadKeys, selectionForUnread, removeFeed, sameSelection, MAX_ARTICLES_PER_FEED, READ_MARKS_KEPT_MS, moveWithinFolder, chipTag, choosesFolder, feedTags, feedTitles, refreshFailures } from "../src/lib/library";
 import { importOpml, parseOpml, writeOpml } from "../src/lib/opml";
-import { FetchError } from "../src/lib/proxy";
+import { decodeText, FetchError } from "../src/lib/proxy";
 import { sanitizeArticle } from "../src/lib/sanitize";
 import { parseSrcset } from "../src/lib/srcset";
 import { embedFor, embedOf, postQuotesToFrames, statedHeight, videoEmbed, VERTICAL_SIZE, VIDEO_SIZE } from "../src/lib/embeds";
@@ -32,6 +32,7 @@ describe("discovery", () => {
     expect(normalizeUrl("example.com")).toBe("https://example.com/");
     expect(normalizeUrl("http://example.com/feed")).toBe("https://example.com/feed");
     expect(normalizeUrl("feed://example.com/rss")).toBe("https://example.com/rss");
+    expect(normalizeUrl("feed:https://example.com/rss")).toBe("https://example.com/rss");
     expect(normalizeUrl("not a url")).toBeNull();
     expect(normalizeUrl("localhost")).toBeNull();
   });
@@ -229,6 +230,29 @@ describe("opml", () => {
     expect(added).toBe(2);
     expect(parseOpml(writeOpml("Reader", lib))).toEqual(entries);
     expect(parseOpml("<html/>")).toEqual([]);
+  });
+});
+
+describe("opml from other apps", () => {
+  const file = (encoding: string) => `<?xml version="1.0" encoding="${encoding}"?><opml version="1.0"><body><outline text="Actualités"><outline text="Café" xmlUrl="https://a.example/feed"/></outline></body></opml>`;
+  const read = [{ url: "https://a.example/feed", title: "Café", folder: "Actualités" }];
+
+  it("is read in the encoding it was written in", () => {
+    expect(parseOpml(decodeText(Uint8Array.from(Buffer.from(file("ISO-8859-1"), "latin1")), ""))).toEqual(read);
+    expect(parseOpml(decodeText(Uint8Array.from(Buffer.from("\ufeff" + file("UTF-16"), "utf16le")), ""))).toEqual(read);
+    // Says UTF-16 but was saved as UTF-8.
+    expect(parseOpml(decodeText(Uint8Array.from(Buffer.from(file("UTF-16"), "utf8")), ""))).toEqual(read);
+  });
+
+  it("is written and read with a character XML has no place for in a name", () => {
+    const lib = { ...emptyLibrary(), feeds: [newFeed("https://a.example/feed", "A\u0008B 😀")] };
+    expect(parseOpml(writeOpml("Feeds", lib)).map((e) => e.title)).toEqual(["AB 😀"]);
+    expect(parseOpml('<opml><body><outline text="A\u0008B" xmlUrl="https://a.example/feed"/></body></opml>').map((e) => e.title)).toEqual(["AB"]);
+  });
+
+  it("finds the feeds inside another feed's outline", () => {
+    const text = '<opml><body><outline text="News"><outline text="A" xmlUrl="https://a.example/feed"><outline text="B" xmlUrl="https://b.example/feed"/></outline></outline></body></opml>';
+    expect(parseOpml(text).map((e) => [e.title, e.folder])).toEqual([["A", "News"], ["B", "News"]]);
   });
 });
 

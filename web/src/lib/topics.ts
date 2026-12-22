@@ -116,14 +116,14 @@ export function topicNameTaken(folders: Folder[], id: string | null, title: stri
 }
 
 /**
- * Renames a topic and sets its icon, on its feeds and on every saved article that has it. The name
+ * Renames a topic and sets its icon (null: stays as it is), on its feeds and on every saved article that has it. The name
  * of another topic changes nothing (topicNameTaken): tags are never merged.
  */
-export function renameTopic(lib: Library, id: string, title: string, icon: string): Library {
+export function renameTopic(lib: Library, id: string, title: string | null, icon: string | null): Library {
   const topic = lib.folders.find((f) => f.id === id);
-  const clean = title.trim();
+  const clean = (title ?? topic?.title ?? "").trim();
   if (!topic || !clean || topicNameTaken(lib.folders, id, clean)) return lib;
-  const updated = { ...lib, folders: lib.folders.map((f) => (f.id === id ? { ...f, title: clean, icon } : f)) };
+  const updated = { ...lib, folders: lib.folders.map((f) => (f.id === id ? { ...f, title: clean, icon: icon ?? f.icon } : f)) };
   return feedFoldersToTags(renameTag(updated, topic.title, clean));
 }
 

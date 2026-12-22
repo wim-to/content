@@ -174,11 +174,13 @@ export function HighlightDialog({
 }: {
   highlight: Highlight;
   anchor: Anchor | undefined;
-  onSave: (note: string) => void;
+  /** `before` is the note the dialog opened with: the highlight's own may have changed on another device since. */
+  onSave: (note: string, before: string) => void;
   onRemove: (() => void) | null;
   onClose: () => void;
 }) {
-  const [note, setNote] = useState(highlight.note);
+  const [before] = useState(highlight.note);
+  const [note, setNote] = useState(before);
   return (
     <Dialog
       open
@@ -203,7 +205,7 @@ export function HighlightDialog({
           ) : null}
           <Button
             onClick={() => {
-              onSave(note);
+              onSave(note, before);
               onClose();
             }}
           >

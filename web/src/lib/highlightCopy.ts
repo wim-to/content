@@ -10,7 +10,7 @@
  */
 
 import { fold } from "./anchors";
-import { changeItem, itemOf, type Highlight } from "./items";
+import { bothNotes, changeItem, itemOf, type Highlight } from "./items";
 import { isLinked, problemOf, Refusals, ServiceSyncError, type HighlightLink, type Keeper } from "./serviceSync";
 
 export { linksInStep, type HighlightLink } from "./serviceSync";
@@ -195,14 +195,19 @@ export function takeInHighlights(
       return h;
     });
   const linked = new Set(Object.values(out).flatMap((l) => (l.remoteId ? [l.remoteId] : [])));
-  for (const r of remote) {
+  const unlinked = (r: RemoteHighlight, exact: boolean) =>
+    result.findIndex((h) => !out[h.id]?.remoteId && fold(h.quote) === fold(r.text) && (!exact || h.occurrence === (r.position ?? 0)));
+  // The ones at exactly the same place first: the same words can be marked in several places.
+  const exact = remote.filter((r) => unlinked(r, true) >= 0);
+  for (const r of [...exact, ...remote.filter((r) => !exact.includes(r))]) {
     if (linked.has(r.remoteId) || !r.text.trim()) continue;
     const text = fold(r.text);
-    const index = result.findIndex((h) => !out[h.id]?.remoteId && fold(h.quote) === text);
+    const same = unlinked(r, true);
+    const index = same >= 0 ? same : unlinked(r, false);
     if (index >= 0) {
-      // The same passage: the same highlight; a note only there comes in.
+      // The same passage: the same highlight, with the notes of both.
       const h = result[index];
-      result[index] = { ...h, note: h.note.trim() ? h.note : r.note.trim() };
+      result[index] = { ...h, note: bothNotes(h.note, r.note.trim()) };
       out[h.id] = { remoteId: r.remoteId, note: r.note.trim(), refusedAt: null };
     } else if (!result.some((h) => out[h.id]?.remoteId && fold(h.quote) === text && h.occurrence === (r.position ?? 0))) {
       // Not a second copy of one here already (two devices sent it at the same moment): it stays there.

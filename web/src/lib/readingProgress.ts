@@ -18,5 +18,12 @@ export function scrollFor(progress: number, scrollHeight: number, clientHeight: 
   return Math.round(room * progress);
 }
 
+/**
+ * The progress to store when an article is left at `now`, or null to leave what is stored: only when
+ * the reader moved since `known` (where it opened, or was last stored). An article left open here and
+ * read further on another device would else go back to where it was here.
+ */
+export const progressToStore = (known: number | null, now: number | null): number | null => (now === null || (known !== null && !progressChanged(known, now)) ? null : now);
+
 /** Worth storing: a change of at least a hundredth (what Instapaper gets sent too). */
 export const progressChanged = (before: number, after: number) => Math.abs(after - before) >= 0.01;

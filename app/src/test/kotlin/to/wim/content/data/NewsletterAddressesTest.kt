@@ -83,7 +83,7 @@ class NewsletterAddressesTest {
     @Test
     fun `every tag and No tag get an address, asked for once`() {
         val made = listOf(address("aaaaaaaaaaaa", "1"))
-        assertEquals(listOf("topic:news", null), NewsletterAddresses.missing(listOf(tech, news), made))
+        assertEquals(listOf(null, "topic:news"), NewsletterAddresses.missing(listOf(tech, news), made))
         assertEquals(emptyList<String?>(), NewsletterAddresses.missing(listOf(tech), made + address("bbbbbbbbbbbb", null)))
         assertEquals("aaaaaaaaaaaa", NewsletterAddresses.forTag(made, "1")?.code)
         assertNull(NewsletterAddresses.forTag(made, null))

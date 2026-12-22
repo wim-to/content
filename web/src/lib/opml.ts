@@ -9,9 +9,15 @@ export interface OpmlEntry {
   folder: string | null;
 }
 
+/**
+ * Without the characters XML has no place for (a feed's name can hold one): a single one makes the whole
+ * file unreadable. Left out when writing, and when reading a file that has them.
+ */
+export const xmlText = (text: string) => text.replace(/[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu, "");
+
 /** Reads the feeds of an OPML file, with the folder (outer outline) each is in. */
 export function parseOpml(text: string): OpmlEntry[] {
-  const doc = new DOMParser().parseFromString(text, "application/xml");
+  const doc = new DOMParser().parseFromString(xmlText(text), "application/xml");
   if (doc.getElementsByTagName("parsererror").length > 0 || doc.documentElement.localName !== "opml") return [];
   const body = doc.getElementsByTagName("body")[0];
   if (!body) return [];
@@ -23,7 +29,8 @@ export function parseOpml(text: string): OpmlEntry[] {
       const url = written ? normalizeUrl(written) : null;
       const title = outline.getAttribute("title") ?? outline.getAttribute("text") ?? "";
       if (url) entries.push({ url, title: title.trim(), folder });
-      else if (!written) walk(outline, folder ?? (title.trim() || null));
+      // Feeds can also be inside another feed's outline: they are in the folder that one is in.
+      walk(outline, written ? folder : (folder ?? (title.trim() || null)));
     }
   };
   walk(body, null);
@@ -48,7 +55,7 @@ export function writeOpml(title: string, lib: Library): string {
   }
   own.filter((f) => !f.folderId).forEach((f) => parts.push(line(f, "    ")));
   parts.push(`  </body>`, `</opml>`, "");
-  return parts.join("\n");
+  return xmlText(parts.join("\n"));
 }
 
 /** Adds the entries' feeds and folders (matched by title). Returns the library and how many feeds were new. */
@@ -63,7 +70,8 @@ export function importOpml(lib: Library, entries: OpmlEntry[], newId: () => stri
       folderId = existing?.id ?? newId();
       if (!existing) out = addFolder(out, { id: folderId, title: e.folder, icon: "folder" });
     }
-    out = addFeed(out, { ...newFeed(e.url, e.title), folderId });
+    // Its name in the file may be one the user gave: it stays, as after renaming the feed here.
+    out = addFeed(out, { ...newFeed(e.url, e.title), folderId, renamed: !!e.title && e.title !== e.url });
     added++;
   }
   return [out, added];

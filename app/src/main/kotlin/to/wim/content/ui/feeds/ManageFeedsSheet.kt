@@ -55,7 +55,7 @@ import to.wim.content.ui.reader.SheetHeader
 class ManageFeedsActions(
     /** Add feed: a page of this sheet ([ManageFeedsSheet]'s `addFeed`). */
     val onAddFeed: () -> Unit,
-    val onEditFeed: (feed: Feed, title: String, topicId: String?) -> Unit,
+    val onEditFeed: (feed: Feed, edit: FeedEdit) -> Unit,
     val onRemoveFeed: (Feed) -> Unit,
     val onReorderFeeds: (topicId: String?, urls: List<String>) -> Unit,
     /** A feed dragged into another topic (null: none), with that topic's feeds in their new order. */
@@ -199,9 +199,9 @@ fun ManageFeedsSheet(
             feed = feed,
             topics = topics,
             problem = problems[feed.url]?.let { problemText(it) },
-            onSave = { title, topicId ->
+            onSave = { edit ->
                 editing = null
-                actions.onEditFeed(feed, title, topicId)
+                actions.onEditFeed(feed, edit)
             },
             onRemove = {
                 editing = null

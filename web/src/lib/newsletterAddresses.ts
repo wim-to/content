@@ -124,7 +124,7 @@ export function forTag(addresses: NewsletterAddress[], hashes: Map<string, strin
 
 /** The tags (by id, in their order, then null for No tag) that have no address yet: the apps ask the feed loader for these. */
 export function missingTags(folders: Folder[], hashes: Map<string, string>, addresses: NewsletterAddress[]): (string | null)[] {
-  return [...folders.map((f) => f.id), null].filter((id) => !forTag(addresses, hashes, id));
+  return [null, ...folders.map((f) => f.id)].filter((id) => !forTag(addresses, hashes, id));
 }
 
 /**

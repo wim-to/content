@@ -19,10 +19,11 @@ app. Every fix is on `main`; details and reasons are in `docs/decisions.md`.
 | 11 | Three new separate looks, with the fixes of round 10: one serious problem (rare, from the rebuild) and nine smaller ones, below | #495 |
 | 12 | Three new separate looks, with the fixes of round 11: one serious problem (rare, from the rebuild) and seven smaller ones, below | #496 |
 | 13 | Three new separate looks, with the fixes of round 12: no serious problem; three medium and four small ones, below | #497 |
-| 14 | The extra round after a clean one, three new separate looks, with the fixes of round 13: no serious problem; one medium and a few small ones, below | this one |
+| 14 | The extra round after a clean one, three new separate looks, with the fixes of round 13: no serious problem; one medium and a few small ones, below | #498 |
+| 15 and 16 | Two more looks at the same parts, the second by three new reviewers: two serious problems, both older than the rebuild and rare, and sixteen smaller ones, below | #499 |
 
 Serious problems in sync and accounts per look: 4 in the first (round 1), 1 in the second (round 5), 3 in the third
-(round 6), 2 in the fourth (round 7), 3 in the fifth (round 8), 3 in the sixth (round 9), 1 in the seventh (round 10), 1 in the eighth (round 11), 1 in the ninth (round 12), none in the tenth (round 13) and the eleventh (round 14). All are fixed. The fourth look found no way for one account's data to reach another and
+(round 6), 2 in the fourth (round 7), 3 in the fifth (round 8), 3 in the sixth (round 9), 1 in the seventh (round 10), 1 in the eighth (round 11), 1 in the ninth (round 12), none in the tenth (round 13) and the eleventh (round 14), 2 in the last (rounds 15 and 16). All are fixed. The fourth look found no way for one account's data to reach another and
 none that loses a library.
 
 **Why they kept turning up.** The apps work out what you did by comparing now with last time, so something
@@ -31,6 +32,23 @@ Instapaper, while one change travels both through the account and through Instap
 **Solved on 22 December** (#489): what was seen at Instapaper is in the account, shared by all devices, with
 each removal written down before it is sent; one device at a time syncs with Instapaper; and each device
 stores its library and the last synced copy in one step. The made-up devices that failed before now pass.
+
+Rounds 15 and 16:
+
+| What | Severity |
+| --- | --- |
+| A passage highlighted here and at Instapaper, each with its own note, before the two met: Instapaper's note was lost. Now both notes stay | High, rare |
+| An exported feed file (OPML) with an invisible control character in one feed's name couldn't be read back at all, by any reader | High, rare |
+| Save in an open dialog undid what another device had changed meanwhile: a highlight's note, the hidden words, a newsletter sender's name, a tag's name or icon and, on Android, a feed's name or tag | Medium |
+| An article left open and not scrolled put the reading place of another device back | Medium |
+| With more than about 200 tags no newsletter address came in any more, also not for the tags that had one | Medium, very rare |
+| The same words marked twice in one article could swap their notes when they first met Instapaper | Low |
+| Imported feeds lost the names given to them in the file as soon as they loaded | Low |
+| Web: feed files in another encoding than UTF-8 gave garbled names; feeds inside another feed's outline were skipped; an address starting with feed:https:// was refused | Low |
+| Web: after Delete account data, notifications still showed as on after signing in again | Low |
+| Web: sending an article to several people again after it failed for one sent it twice to the others | Low |
+| Renaming or removing a tag stored with spaces around its name left it on the articles | Low |
+| Android: a live connection the server closed stayed half open for a while | Low |
 
 Round 14:
 - Both: when a fuller text of an article went to Instapaper just after the article was removed there, its tags, like and reading progress were taken off in Content (medium, rare; round 13 fixed this for the highlights only).
@@ -158,13 +176,14 @@ free account's five highlights a month used up, a changed note reaches Instapape
 | Android: a damaged settings file stops sync until the app's data is cleared | Low | Starting it empty would put the defaults over the settings of every device |
 | Disconnecting Instapaper right after connecting it on a bad connection can be undone once | Low | Disconnecting again is enough |
 | A share removed right after it arrived can come back once when the connection breaks at that moment | Low | Removing it again is enough |
+| Signing out within a second of removing something, then signing in again, can bring it back | Low | Removing it again is enough |
 | An article of more than 64 KB (thousands of highlights) stays on its device | Low | The account refuses it; the rest syncs |
 | More than 100 newsletters on one address before a device looks: the oldest are gone | Low | The limit keeps strangers from filling an account |
 | C-4, C-5, C-8, C-9, C-10, X1, CV-3 | Low | As in the earlier audit below |
 
 ## How it was checked
 
-Web 561 tests and feed loader 164 tests (410 and 138 at the first audit), 706 Android tests and lint, all passing. Sync was
+Web 593 tests and feed loader 164 tests (410 and 138 at the first audit), 728 Android tests and lint, all passing. Sync was
 also tried on the web app's code with thousands of random runs of made-up devices. The web app
 in a browser at 320, 360, 820, 1280 and 1440 px, light and dark, in English, Dutch, German and French, with made-up feeds: list, article,
 menus, search, Saved, every settings page. Not checked: the Android app on a device or emulator, and screens that need

@@ -63,6 +63,9 @@ class TopicsTest {
         assertEquals(listOf("Technology", "Recipes"), renamed.item("x.example/1")!!.tags)
         // A blank name changes nothing.
         assertSame(library, library.renameTopic("f1", " ", "memory"))
+        // Only the name, or only the icon: the other stays as it is.
+        assertEquals("Technology" to "star", renamed.renameTopic("f1", null, "star").folder("f1")!!.let { it.title to it.icon })
+        assertEquals("Tech" to "memory", renamed.renameTopic("f1", "Tech", null).folder("f1")!!.let { it.title to it.icon })
     }
 
     @Test

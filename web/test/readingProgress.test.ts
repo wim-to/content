@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { positionOf, progressChanged, scrollFor } from "../src/lib/readingProgress";
+import { positionOf, progressChanged, progressToStore, scrollFor } from "../src/lib/readingProgress";
 
 describe("reading progress of a saved article, as on Android", () => {
   it("is the share of the text scrolled past", () => {
@@ -20,5 +20,12 @@ describe("reading progress of a saved article, as on Android", () => {
   it("stores a change of a hundredth or more", () => {
     expect(progressChanged(0.5, 0.505)).toBe(false);
     expect(progressChanged(0.5, 0.52)).toBe(true);
+  });
+
+  it("stores nothing for an article left where it was opened", () => {
+    expect(progressToStore(0.2, 0.2)).toBeNull();
+    expect(progressToStore(0.2, 0.4)).toBe(0.4);
+    expect(progressToStore(null, 0.4)).toBe(0.4);
+    expect(progressToStore(0.2, null)).toBeNull();
   });
 });

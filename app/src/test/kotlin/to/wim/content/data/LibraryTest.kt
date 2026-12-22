@@ -266,6 +266,9 @@ class LibraryTest {
         assertEquals("new0", imported.feed("https://d.example.com/feed")!!.folderId)
         assertEquals("https://d.example.com/feed", imported.feed("https://d.example.com/feed")!!.title)
         assertNull(imported.feed("https://e.example.com/feed")!!.folderId)
+        // A name in the file stays when the feed loads, as one given here.
+        assertEquals(true, imported.feed("https://c.example.com/feed")!!.renamed)
+        assertEquals(false, imported.feed("https://d.example.com/feed")!!.renamed)
     }
 
     @Test

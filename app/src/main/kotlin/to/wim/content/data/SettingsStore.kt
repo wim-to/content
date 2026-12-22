@@ -69,7 +69,11 @@ class SettingsStore(
 
     suspend fun setNewsletterUnread(enabled: Boolean) = edit { it[NEWSLETTER_UNREAD] = enabled }
 
-    suspend fun setHiddenWords(text: String) = edit { it[HIDDEN_WORDS] = text }
+    /** The hidden words after a change in their dialog, which opened with [opened]. */
+    suspend fun changeHiddenWords(
+        opened: List<String>,
+        edited: List<String>,
+    ) = edit { it[HIDDEN_WORDS] = ArticleFilter.text(ArticleFilter.merged(opened, edited, ArticleFilter.words(it[HIDDEN_WORDS].orEmpty()))) }
 
     suspend fun setNewsletterSenders(text: String) = edit { it[NEWSLETTER_SENDERS] = text }
 

@@ -112,7 +112,14 @@ internal fun SenderPage(
     onBack: () -> Unit,
 ) {
     var name by rememberSaveable(sender.key) { mutableStateOf(givenName.orEmpty()) }
-    val save = { if (name.trim() != givenName.orEmpty()) actions.onRename(sender.key, name) }
+    // What it opened with or saved last: another device may have given it another name since, which stays.
+    var before by rememberSaveable(sender.key) { mutableStateOf(name) }
+    val save = {
+        if (name.trim() != before) {
+            actions.onRename(sender.key, name)
+            before = name.trim()
+        }
+    }
     ContentSheet(onDismiss = {
         save()
         onBack()

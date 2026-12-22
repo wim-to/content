@@ -130,7 +130,7 @@ class SettingsActions(
     val onShowImagesChange: (Boolean) -> Unit,
     val onMarkReadOnScrollChange: (Boolean) -> Unit,
     /** Hide articles with words (#277): the words as typed. */
-    val onHiddenWordsChange: (String) -> Unit = {},
+    val onHiddenWordsChange: (opened: List<String>, edited: List<String>) -> Unit = { _, _ -> },
     val onListViewChange: (ListView) -> Unit,
     val onThemeModeChange: (ThemeMode) -> Unit,
     val onDynamicColorChange: (Boolean) -> Unit,
@@ -458,7 +458,7 @@ private fun HiddenWordsSetting(
     text: String,
     articles: List<Article>,
     feeds: List<Feed>,
-    onChange: (String) -> Unit,
+    onChange: (opened: List<String>, edited: List<String>) -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     val words = remember(text) { ArticleFilter.words(text) }
@@ -469,7 +469,8 @@ private fun HiddenWordsSetting(
     )
     if (editing) {
         // Each word or group of words is a chip with an X (2026-11-02); the field adds one at a time.
-        var entries by rememberSaveable { mutableStateOf(words) }
+        val opened by rememberSaveable { mutableStateOf(words) }
+        var entries by rememberSaveable { mutableStateOf(opened) }
         var typed by rememberSaveable { mutableStateOf("") }
         // What Save stores: the chips, and what is still in the field.
         val draft = ArticleFilter.withEntry(entries, typed)
@@ -526,7 +527,7 @@ private fun HiddenWordsSetting(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    onChange(ArticleFilter.text(draft))
+                    onChange(opened, draft)
                     editing = false
                 }) { Text(stringResource(R.string.action_save)) }
             },

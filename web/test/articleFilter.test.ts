@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entriesText, hiddenPreview, hiddenWords, hidesTitle, withEntry, withoutEntry, withoutHidden } from "../src/lib/articleFilter";
+import { entriesText, hiddenPreview, hiddenWords, hidesTitle, mergedEntries, withEntry, withoutEntry, withoutHidden } from "../src/lib/articleFilter";
 import { emptyLibrary, newFeed, type Article } from "../src/lib/library";
 
 const article = (id: string, title: string): Article => ({ feedUrl: "https://a.example.com/feed", id, title, link: null, author: null, html: "", publishedAt: Number(id), fetchedAt: 0, read: false, imageUrl: null });
@@ -67,5 +67,13 @@ describe("Hide articles with words", () => {
     expect(preview.count).toBe(4);
     expect(preview.newest.map((a) => a.id)).toEqual(["8", "6", "4"]);
     expect(hiddenPreview(articles, [])).toEqual({ count: 0, newest: [] });
+  });
+});
+
+describe("saving the hidden words", () => {
+  it("keeps what another device added or removed while the dialog was open", () => {
+    expect(mergedEntries(["a", "b"], ["b", "c"], ["a", "b", "d"])).toEqual(["b", "d", "c"]);
+    expect(mergedEntries(["a", "b"], ["a", "b"], ["a"])).toEqual(["a"]);
+    expect(mergedEntries([], ["a"], ["a"])).toEqual(["a"]);
   });
 });

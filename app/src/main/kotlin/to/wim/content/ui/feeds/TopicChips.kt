@@ -159,12 +159,15 @@ fun TopicChipRow(
         )
     }
     val edited = topics.firstOrNull { it.id == editing }
+    // Only what is changed in the sheet is saved: another device may have changed the other meanwhile.
+    val openedTitle by rememberSaveable(editing) { mutableStateOf(edited?.title.orEmpty()) }
+    val openedIcon by rememberSaveable(editing) { mutableStateOf(edited?.icon.orEmpty()) }
     if (edited != null && actions != null) {
         FolderSheet(
             folder = edited,
             onSave = { title, icon ->
                 editing = null
-                actions.onEdit(edited, title, icon)
+                actions.onEdit(edited, title.takeIf { it != openedTitle.trim() }, icon.takeIf { it != openedIcon })
             },
             onDismiss = { editing = null },
             // Asked in the topic sheet's own dialog first.

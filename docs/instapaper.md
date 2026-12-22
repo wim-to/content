@@ -213,6 +213,7 @@ Both ways, with the same rules and tests on Android (`services/HighlightCopy.kt`
   (id `instapaper-<id>`), placed by its passage and which occurrence it is. One deleted there is
   deleted here, unless its note changed here or on another device since: then it is being sent
   again, and stays. A note changed there comes in, unless it changed here too (then Content's wins).
+  The same passage highlighted on both sides before they met is one highlight, with both notes.
 - **Content → Instapaper:** new ones are made there; a changed note deletes the copy and makes it
   again (Instapaper can't edit one); one deleted in Content is deleted there.
 - **No doubles:** a highlight with the same passage on both sides (typographic differences ignored)

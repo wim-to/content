@@ -1097,3 +1097,143 @@ describe("other devices", () => {
     expect(one.get().library.items[0]).toMatchObject({ liked: true, tags: ["keep"] });
   });
 });
+
+async function mount(name: string, comp: string, props: object) {
+  const { createElement, act } = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const mod = (await import(`../src/components/${name}.tsx`)) as Record<string, never>;
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => root.render(createElement(mod[comp], props)));
+  return { act, root };
+}
+const button = (text: string) => [...document.querySelectorAll("button")].filter((b) => b.textContent === text || b.getAttribute("aria-label") === text).at(-1)!;
+const type = (el: Element, value: string) => {
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, value);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+};
+afterEach(() => (document.body.innerHTML = ""));
+
+describe("what another device changed while something is open here", () => {
+  it("sender page: closing it keeps the name another device gave meanwhile", async () => {
+    const one = await openTab();
+    const S = await import("../src/lib/newsletterSenders");
+    const feedUrl = "https://content-worker.wimvdon.workers.dev/newsletters/abc/feed";
+    const article = { feedUrl, id: "n1", title: "Issue", link: "https://x.example/n1", author: "News <a@news.example>", html: "", publishedAt: 1000, fetchedAt: 1000, read: false, imageUrl: null } as never;
+    (one as never as { updateLibrary: (f: (l: { articles: unknown[]; feeds: unknown[] }) => unknown) => void }).updateLibrary((l) => ({ ...l, feeds: [{ url: feedUrl, title: "Newsletters", folderId: null, siteUrl: null }], articles: [article] }));
+    const sender = S.senderList([], one.get().library.articles, feedUrl)[0];
+    expect(sender).toBeTruthy();
+    const { act, root } = await mount("Dialogs", "SenderPageDialog", {});
+    await act(async () => one.openSenderPage(sender));
+    await act(async () => one.editSenders((r) => S.renamedSender(r, sender.key, "From phone")));
+    expect(S.decodeSenders(one.get().settings.newsletterSenders)[0]?.name).toBe("From phone"); // it did come in
+    await act(async () => button("Done").click()); // nothing typed
+    expect(S.decodeSenders(one.get().settings.newsletterSenders)[0]?.name).toBe("From phone");
+    await act(async () => root.unmount());
+  });
+
+  it("highlight dialog: Save without a change keeps the note another device gave", async () => {
+    const one = await openTab();
+    one.addHighlight("https://x.example/1", "One", { id: "h", quote: "some words", prefix: "", suffix: "", occurrence: 0, note: "", createdAt: 1 } as never);
+    const item = one.get().library.items[0];
+    const { itemArticle } = await import("../src/lib/saved");
+    const { act, root } = await mount("ArticleView", "ArticleView", { article: { ...itemArticle(item, one.get().library), html: "<p>some words</p>" }, onBack() {}, onMessage() {} });
+    await act(async () => [...document.querySelectorAll("button")].find((b) => /1 highlight/i.test(b.textContent ?? ""))!.click());
+    await act(async () => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("some words"))!.click());
+    await act(async () => one.setHighlightNote(item.key, "h", "From phone"));
+    await act(async () => button("Save").click());
+    expect(one.get().library.items[0].highlights[0].note).toBe("From phone");
+    await act(async () => root.unmount());
+  });
+
+  it("reading place: an article left open here doesn't undo how far another device read", async () => {
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(2000);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(1000);
+    const one = await openTab();
+    one.saveArticle("https://x.example/1", "One", false);
+    const key = one.get().library.items[0].key;
+    one.setProgress(key, 0.2);
+    one.storedText = async () => "<p>text</p>";
+    const { itemArticle } = await import("../src/lib/saved");
+    const { act, root } = await mount("ArticleView", "ArticleView", { article: itemArticle(one.get().library.items[0], one.get().library), onBack() {}, onMessage() {} });
+    await act(async () => settle());
+    await act(async () => one.setProgress(key, 0.8)); // comes in from the phone
+    await act(async () => root.unmount()); // closed here, not scrolled
+    vi.restoreAllMocks();
+    expect(one.get().library.items[0].progress).toBe(0.8);
+  });
+
+  it("tag dialog: a new icon doesn't undo the name another device gave", async () => {
+    const one = await openTab();
+    const id = one.addFolder("Tech", "folder");
+    const { act, root } = await mount("Dialogs", "FolderDialog", { folder: one.get().library.folders[0], onClose() {} });
+    await act(async () => one.updateFolder(id, "Technology", "folder"));
+    await act(async () => button("Save").click());
+    expect(one.get().library.folders[0].title).toBe("Technology");
+    await act(async () => root.unmount());
+  });
+
+  it("hidden words: Save keeps the word another device added", async () => {
+    const one = await openTab();
+    const { act, root } = await mount("HiddenWords", "HiddenWordsRow", {});
+    await act(async () => document.querySelector("button")!.click());
+    await act(async () => one.updateSettings({ hiddenWords: "phone" }));
+    await act(async () => type(document.querySelector("input")!, "web"));
+    await act(async () => button("Save").click());
+    expect(one.get().settings.hiddenWords.split("\n").sort()).toEqual(["phone", "web"]);
+    await act(async () => root.unmount());
+  });
+});
+
+describe("addresses, notifications and imports", () => {
+  it("more tags than an account can have addresses: No tag and the first ones still get theirs", async () => {
+    signedIn();
+    const list: { code: string; tagHash: string | null }[] = [];
+    const real = server.fetch;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+      if (new URL(input).pathname !== "/account/newsletters") return real(input, init);
+      if ((init.method ?? "GET") === "GET") return new Response(JSON.stringify({ addresses: list }), { status: 200 });
+      if (list.length >= 3) return new Response("Too many addresses", { status: 409 });
+      const code = String(list.length).padStart(12, "a");
+      const made = { code, tagHash: JSON.parse(init.body as string).tagHash, address: `content+${code}@in.example`, feedUrl: `https://w.example/newsletters/${code}/${"0".repeat(32)}`, createdAt: Date.now(), oldUntil: null };
+      list.push(made);
+      return new Response(JSON.stringify(made), { status: 201 });
+    });
+    const app = await openTab();
+    for (let i = 0; i < 5; i++) app.addFolder(`Tag ${i}`, "folder");
+    await settle();
+    await app.sync();
+    expect(list.some((a) => a.tagHash === null)).toBe(true);
+    expect(await app.newsletterAddresses()).toHaveLength(3);
+    expect(app.get().library.feeds).toHaveLength(3);
+  });
+
+  it("deleting the account's data turns off its notifications in this browser", async () => {
+    signedIn();
+    let sub: object | null = { endpoint: "https://push.example/1", unsubscribe: async () => ((sub = null), true) };
+    const registration = { pushManager: { getSubscription: async () => sub } };
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { addEventListener() {}, getRegistration: async () => registration, register: async () => registration, ready: Promise.resolve(registration) } });
+    vi.stubGlobal("PushManager", class {});
+    vi.stubGlobal("Notification", { permission: "granted" });
+    const real = server.fetch;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => (init.method === "DELETE" && new URL(input).pathname === "/account" ? new Response(null, { status: 204 }) : real(input, init)));
+    try {
+      const app = await openTab();
+      await settle();
+      expect(await app.notificationsOn()).toBe(true);
+      expect(await app.deleteAccountData()).toBe(true);
+      await settle();
+      expect(await app.notificationsOn()).toBe(false);
+    } finally {
+      delete (navigator as unknown as Record<string, unknown>).serviceWorker;
+    }
+  });
+
+  it("a feed's name from an imported file stays, as one given here", async () => {
+    const one = await openTab();
+    one.importOpml(`<opml><body><outline text="My name" xmlUrl="${A}"/><outline text="${B}" xmlUrl="${B}"/></body></opml>`);
+    expect(one.get().library.feeds.map((f) => !!f.renamed)).toEqual([true, false]);
+  });
+});

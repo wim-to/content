@@ -19,6 +19,7 @@ import { plural, t } from "./lib/i18n";
 import { articleKey, articlesFor, type Article } from "./lib/library";
 import { useListedLibrary } from "./components/useListed";
 import { websiteFor } from "./lib/articleOpening";
+import { decodeText } from "./lib/proxy";
 import { itemArticle, savedItems } from "./lib/saved";
 import { closesOnMove, viewKey, type Shown } from "./lib/messages";
 
@@ -205,7 +206,7 @@ export default function App() {
   }, [dialog, manageFeeds, manageTopics, state.sheet, openArticle, visible, library.articles, open, setOpenArticle]);
 
   const importFile = async (file: File) => {
-    const added = app.importOpml(await file.text());
+    const added = app.importOpml(decodeText(new Uint8Array(await file.arrayBuffer()), ""));
     setMessage({ text: added === null ? t("importFailed") : added === 0 ? t("importNothingNew") : plural("importAdded", added) });
   };
 

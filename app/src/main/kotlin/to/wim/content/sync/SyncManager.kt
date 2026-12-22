@@ -598,13 +598,20 @@ class SyncManager(
             val orphans = if (afterSync) NewsletterAddresses.orphans(current, list, clock()) else emptyList()
             orphans.forEach { target.deleteNewsletter(it.code) }
             val missing = NewsletterAddresses.missing(folders, list)
-            missing.forEach { target.createNewsletter(it) }
+            val all =
+                try {
+                    missing.forEach { target.createNewsletter(it) }
+                    true
+                } catch (e: SyncException) {
+                    // More tags than an account can have addresses, or too many at once: the others still work.
+                    false
+                }
             if (orphans.isNotEmpty() || missing.isNotEmpty()) list = target.newsletters()
             val title = context.getString(R.string.newsletters_title)
             var added = false
             library.edit { lib -> NewsletterAddresses.reconcile(lib, list, title).also { next -> added = next.feeds.any { lib.feed(it.url) == null } } }
-            if (afterSync) newsletterTags = tags
-            newsletterFailed = null
+            if (afterSync && all) newsletterTags = tags
+            newsletterFailed = if (all) null else tags to clock()
             if (added) scope.launch { library.refreshAll() }
             list
         } catch (e: SyncException) {
