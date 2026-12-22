@@ -166,7 +166,8 @@ and only then taken out of the account's inbox, so they are never on one device 
 The base is stored **in the same step as the library** (2026-12-22: one transaction, Android
 `LibraryDao.writeWith`, web `storage.ts`), after each round. Stored apart, an app or page closed in
 between would take what was merged in for this device's own change at the next sync, and a row
-another device added for a removal. The same goes for the document and its base. A
+another device added for a removal. The same goes for the document and its base. On Android the settings are
+in a file of their own, so the account's settings they were merged with are kept there too, in one step. A
 device that can't store the library stops the sync with "couldn't be stored on this device" and
 saves nothing to the account.
 
@@ -223,7 +224,8 @@ one row per article, shared by every device (`services/SharedNotes.kt`,
   again, so they would make articles that left Saved in between look removed here.
 - **The text of an article** to send is waited for at most 20 seconds; then the article goes there without it.
   Before, one page that never answered used up the turn at every sync, and nothing went to Instapaper any more.
-- **Disconnecting** Instapaper removes the rows from the account.
+- **Disconnecting** Instapaper removes the rows from the account. A device that is syncing then finds its rows
+  gone at the next save and stops, also when Instapaper was connected again meanwhile.
 - **Without an account** a device keeps the notes by itself, as before. Signed in, it also keeps a copy,
   for after signing out.
 - **Older versions** of the apps leave the rows alone and go on with their own notes, so the old small

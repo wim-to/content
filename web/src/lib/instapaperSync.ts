@@ -24,7 +24,7 @@ const CURSOR_MARGIN_S = 300;
 export const CURSOR_PREFIX = "p2:";
 
 type Api = Pick<InstapaperApi, "changesSince" | "folders" | "tags" | "save" | "setTags" | "move" | "like" | "updateBookmark" | "remove"> &
-  Partial<Pick<InstapaperApi, "highlights" | "addHighlight" | "deleteHighlight">>;
+  Partial<Pick<InstapaperApi, "highlights" | "addHighlight" | "deleteHighlight" | "answeredAt">>;
 
 export class InstapaperSync implements SavedSyncService, HighlightService {
   readonly id = INSTAPAPER_ID;
@@ -42,12 +42,15 @@ export class InstapaperSync implements SavedSyncService, HighlightService {
 
   changes(cursor: string | null): Promise<RemoteChanges> {
     return guarded(async () => {
-      // Recorded before asking, a little early, so nothing changed meanwhile is missed.
-      const asked = Math.floor(this.now() / 1000) - CURSOR_MARGIN_S;
       this.tagIds = new Map((await this.api.tags()).map((t) => [t.name.toLowerCase(), t.id]));
+      // Recorded before asking, a little early, so nothing changed meanwhile is missed. By the server's
+      // clock: with this device's a fast one would skip what changes until then, on every device.
+      const time = Math.floor((this.api.answeredAt ?? this.now()) / 1000);
+      const asked = time - CURSOR_MARGIN_S;
       // A cursor from before private content came in (no prefix) reads everything once, so the
-      // emails skipped then come in now.
-      const since = (cursor?.startsWith(CURSOR_PREFIX) && Number(cursor.slice(CURSOR_PREFIX.length))) || 1;
+      // emails skipped then come in now. So does one from a clock that was fast.
+      const known = (cursor?.startsWith(CURSOR_PREFIX) && Number(cursor.slice(CURSOR_PREFIX.length))) || 1;
+      const since = this.api.answeredAt && known > time ? 1 : known;
       const entries: RemoteEntry[] = [];
       const deleted: string[] = [];
       for (let offset = 0; ; ) {

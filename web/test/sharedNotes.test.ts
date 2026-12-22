@@ -356,4 +356,21 @@ describe("what was seen at Instapaper, shared by the account's devices", () => {
     expect(again.lib.items.map((i) => i.key)).toEqual([KEY]);
     expect(again.notes.notes.rows[KEY]?.remoteId).toBe("1");
   });
+
+  it("brings nothing of an old connection back when Instapaper was disconnected elsewhere", async () => {
+    const account = new Account();
+    const b = device(account, "b");
+    const keys = [1, 2, 3].map((n) => `a.example/${n}`);
+    await b.notes.open();
+    await b.notes.take((lib, notes) => {
+      keys.forEach((key, i) => (notes.rows[key] = entry(String(i + 1))));
+      notes.cursor = "500";
+      return [1, 2, 3].reduce(add, lib);
+    });
+    for (const key of [...account.rows.keys()]) if (key.startsWith(NOTES)) account.put(key, null);
+    b.notes.note((notes) => (notes.rows[keys[0]] = entry("1", { liked: true })));
+    await expect(b.notes.flush()).rejects.toThrow(ServiceSyncError);
+    await b.notes.close();
+    expect([...account.rows.values()].filter((row) => row.key.startsWith(NOTES) && row.data)).toEqual([]);
+  });
 });

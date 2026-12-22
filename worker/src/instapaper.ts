@@ -232,7 +232,8 @@ async function forward(request: Request, fetcher: Fetcher, url: URL, cors: Recor
   if (upstream.status >= 300 && upstream.status < 400) return plain(502, "Bad redirect", cors);
   return new Response(await upstream.text(), {
     status: upstream.status,
-    headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+    // The time goes along: the web app asks what changed since then, and a device's own clock may be wrong.
+    headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", Date: new Date().toUTCString(), "Access-Control-Expose-Headers": "Date" },
   });
 }
 

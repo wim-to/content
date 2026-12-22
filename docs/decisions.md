@@ -2,6 +2,20 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-22: Instapaper's changes are read by the server's clock
+
+Found in the next check of sync and accounts, in both apps:
+- **The time from which the next sync asks Instapaper for changes is the server's** (the `Date` of its
+  answer; for the web app the feed loader's, passed on), not the device's. Devices share that time, so one fast
+  clock made all of them miss changes. A time still ahead of the server's is dropped, and everything is read once.
+- **An Instapaper record that disappears from the account during a sync stops that sync**: Instapaper was
+  disconnected elsewhere.
+- **Android keeps the account's settings it merged with next to its own settings**, in one step. They live in another
+  file than the library and its base, so a kill in between mixed the two up. Rejected: moving the settings to
+  the database, a large change for a rare case.
+- **Three server errors in a row stop a sync with Instapaper**, no longer three in all.
+- **Titles and addresses from feeds have a length limit** (2,000 and 8,000 characters).
+
 ## 2026-12-22: One refused article doesn't stop the rest, and feeds are merged per field
 
 Found in the next check of sync and accounts, in both apps:

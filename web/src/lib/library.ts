@@ -1,5 +1,5 @@
 import { senderKeyOf } from "./senderKey";
-import type { ParsedFeed } from "./feedParser";
+import type { ParsedFeed, ParsedItem } from "./feedParser";
 import { isKept, keyOfLink, type Item } from "./items";
 import { isNewsletterFeed } from "./newsletterAddresses";
 
@@ -65,6 +65,24 @@ export type Selection =
   | { kind: "saved" };
 
 export const MAX_ARTICLES_PER_FEED = 200;
+/** Longer than any real title or author name. */
+const MAX_NAME_LENGTH = 2_000;
+/** Longer than any real address. */
+const MAX_LINK_LENGTH = 8_000;
+
+/** An article of a broken feed within bounds, or null when even its id is absurdly long: on Android a row that is too large can't be read back. */
+function bounded(item: ParsedItem): ParsedItem | null {
+  if (item.id.length > MAX_LINK_LENGTH) return null;
+  const link = <T extends string | null | undefined>(url: T) => (url && url.length > MAX_LINK_LENGTH ? null : url);
+  return {
+    ...item,
+    title: item.title.slice(0, MAX_NAME_LENGTH),
+    link: link(item.link) ?? null,
+    author: item.author?.slice(0, MAX_NAME_LENGTH) ?? null,
+    imageUrl: link(item.imageUrl) ?? null,
+    authorUrl: link(item.authorUrl),
+  };
+}
 /**
  * Read marks of articles older than this are dropped; sync uses the same. Two years, not 120 days: a
  * feed that posts rarely still lists articles from months back (#245).
@@ -266,8 +284,9 @@ export function mergeFeed(lib: Library, feedUrl: string, parsed: ParsedFeed, now
   const existing = new Map(lib.articles.filter((a) => a.feedUrl === feedUrl).map((a) => [a.id, a]));
   const seen = new Set<string>();
   const incoming: Article[] = [];
-  for (const item of parsed.items) {
-    if (seen.has(item.id)) continue;
+  for (const full of parsed.items) {
+    const item = bounded(full);
+    if (!item || seen.has(item.id)) continue;
     seen.add(item.id);
     const old = existing.get(item.id);
     const published = item.publishedAt ?? old?.publishedAt ?? null;
@@ -292,7 +311,7 @@ export function mergeFeed(lib: Library, feedUrl: string, parsed: ParsedFeed, now
   const feedArticles = [...incoming, ...kept].sort((a, b) => sortTime(b) - sortTime(a)).filter((a, i) => i < MAX_ARTICLES_PER_FEED || keeps(a));
   const updated: Feed = {
     ...feed,
-    title: feed.renamed ? feed.title : parsed.title.trim() || feed.title,
+    title: feed.renamed ? feed.title : parsed.title.trim().slice(0, MAX_NAME_LENGTH) || feed.title,
     siteUrl: parsed.siteUrl ?? feed.siteUrl,
   };
   // Arrived: the article itself carries its read state now.

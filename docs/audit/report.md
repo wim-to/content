@@ -16,10 +16,11 @@ app. Every fix is on `main`; details and reasons are in `docs/decisions.md`.
 | 8 | A look at the rebuilt sync only (#491), the day it was released: three serious problems and three smaller ones, all from the rebuild, below | #492 |
 | 9 | Three separate looks at sync, accounts and data loss, with the fixes of round 8: three problems counted as serious (two older, one from the rebuild) and three smaller ones, below | #493 |
 | 10 | Three new separate looks, with the fixes of round 9: one problem counted as serious (caused by the rebuild) and six smaller ones, below | #494 |
-| 11 | Three new separate looks, with the fixes of round 10: one serious problem (rare, from the rebuild) and nine smaller ones, below | this one |
+| 11 | Three new separate looks, with the fixes of round 10: one serious problem (rare, from the rebuild) and nine smaller ones, below | #495 |
+| 12 | Three new separate looks, with the fixes of round 11: one serious problem (rare, from the rebuild) and seven smaller ones, below | this one |
 
 Serious problems in sync and accounts per look: 4 in the first (round 1), 1 in the second (round 5), 3 in the third
-(round 6), 2 in the fourth (round 7), 3 in the fifth (round 8), 3 in the sixth (round 9), 1 in the seventh (round 10), 1 in the eighth (round 11). All are fixed. The fourth look found no way for one account's data to reach another and
+(round 6), 2 in the fourth (round 7), 3 in the fifth (round 8), 3 in the sixth (round 9), 1 in the seventh (round 10), 1 in the eighth (round 11), 1 in the ninth (round 12). All are fixed. The fourth look found no way for one account's data to reach another and
 none that loses a library.
 
 **Why they kept turning up.** The apps work out what you did by comparing now with last time, so something
@@ -28,6 +29,19 @@ Instapaper, while one change travels both through the account and through Instap
 **Solved on 22 December** (#489): what was seen at Instapaper is in the account, shared by all devices, with
 each removal written down before it is sent; one device at a time syncs with Instapaper; and each device
 stores its library and the last synced copy in one step. The made-up devices that failed before now pass.
+
+Round 12:
+
+| What | Severity |
+| --- | --- |
+| Instapaper disconnected and connected again on one device while another was still sending to it: the old list came back in the account, so articles taken out of Saved in between could be removed at Instapaper | High, rare |
+| Web: a switch to another account that failed because storage was full cleared the old account's hidden words, people and Instapaper connection a moment later | Medium, rare |
+| Android: closed at one exact moment of a sync, the app took a setting that came from another device for its own change, and could put it back later | Medium, rare |
+| A device whose clock is more than five minutes fast made every device miss what changed at Instapaper in that time | Medium, rare |
+| Undoing a change of a feed or tag whose save got no answer didn't work when another device had changed the same one | Low, very rare |
+| An article here with tags or a like, not in Saved, lost them when Instapaper brought it in | Low |
+| A few articles refused in one sync stopped the others, also when Instapaper was working | Low |
+| Android: a broken feed with an absurdly long title or address could keep the library from opening | Low, very rare |
 
 Round 11:
 

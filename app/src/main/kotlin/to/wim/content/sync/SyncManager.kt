@@ -440,6 +440,8 @@ class SyncManager(
     /** Forgets the base and the last sync, so the next account starts by combining this library with its document. */
     private suspend fun forgetLocked() {
         synced = null
+        // Before the library's base, which it only counts on top of.
+        settings.forgetSynced()
         itemsLock.withLock {
             itemsKey = null
             library.forgetSynced()
@@ -449,7 +451,6 @@ class SyncManager(
         syncedItemsVersion = null
         newsletterTags = null
         newsletterFailed = null
-        settings.clearLastSyncedAt()
         _status.value = SyncStatus.Idle
     }
 
@@ -469,7 +470,7 @@ class SyncManager(
             }
         }
         if (old != null) oldBaseStore.updateData { "" }
-        val stored = library.syncBase()?.let(::baseFrom) ?: return null
+        val stored = library.syncBase()?.let(::baseFrom)?.let { withSettings(it, settings.syncedBase()) } ?: return null
         return withToken(stored, instapaper.shared())?.withoutNew(SyncSettings.known)
     }
 
@@ -488,7 +489,7 @@ class SyncManager(
                 val token = if (state == InstapaperState.Unreadable) baseToken else SharedInstapaper.local(session, baseToken)
                 var action: SharedInstapaper.Action = SharedInstapaper.Action.None
                 val mergedSettings =
-                    settings.applySynced { current ->
+                    settings.applySynced(reached?.let(::settingsNote)) { current ->
                         val local = SyncSettings.of(current, base?.settings.orEmpty(), token)
                         val merged = if (remote == null) local else SyncMerge.settings(base?.settings.orEmpty(), local, remote.settings)
                         // Connected or disconnected on another device: the same here (docs/instapaper.md).
@@ -727,6 +728,27 @@ class SyncManager(
                 return SyncDocument.encode(document.copy(settings = if (own == token) document.settings + (name to SharedInstapaper.KEPT_APART) else document.settings - name))
             }
             return base.copy(text = apart(base.text), sending = base.sending?.let(::apart))
+        }
+
+        /**
+         * The settings of [base], to store with this device's settings in the step that merges them with it:
+         * the library and its base are stored after that, and a sync can stop in between.
+         */
+        fun settingsNote(base: SyncBase): String? {
+            val document = SyncDocument.decode(base.text) ?: return null
+            return baseText(SyncBase(base.version, SyncDocument.encode(SyncDocument(emptyList(), emptyList(), document.settings - SyncSettings.INSTAPAPER_TOKEN))))
+        }
+
+        /** The [stored] base with the settings from [note], when this device's were merged with a newer version than that. */
+        fun withSettings(
+            stored: SyncBase,
+            note: String?,
+        ): SyncBase {
+            val newer = note?.let(::baseFrom)?.takeIf { it.version > stored.version } ?: return stored
+            val document = SyncDocument.decode(stored.text) ?: return stored
+            val settings = SyncDocument.decode(newer.text)?.settings ?: return stored
+            val token = document.settings.filterKeys { it == SyncSettings.INSTAPAPER_TOKEN }
+            return stored.copy(text = SyncDocument.encode(document.copy(settings = settings - SyncSettings.INSTAPAPER_TOKEN + token)))
         }
 
         /** A [stored] base with the Instapaper sign-in back in it; null when there is nothing in it. */

@@ -2,6 +2,7 @@ package to.wim.content.data
 
 import to.wim.content.feed.Opml
 import to.wim.content.feed.ParsedFeed
+import to.wim.content.feed.ParsedItem
 
 /** A subscribed feed. [url] is the feed's own address and identifies it. */
 data class Feed(
@@ -310,8 +311,9 @@ data class Library(
         val existing = articles.filter { it.feedUrl == feedUrl }.associateBy { it.id }
         val seen = HashSet<String>()
         val incoming =
-            parsed.items.mapNotNull { item ->
-                if (!seen.add(item.id)) return@mapNotNull null
+            parsed.items.mapNotNull { full ->
+                val item = bounded(full)
+                if (item == null || !seen.add(item.id)) return@mapNotNull null
                 val old = existing[item.id]
                 // A date in the future (a wrong clock or time zone) would stick to the top.
                 val published = (item.publishedAt ?: old?.publishedAt)?.coerceAtMost(now)
@@ -337,7 +339,7 @@ data class Library(
                 .filterIndexed { i, article -> i < MAX_ARTICLES_PER_FEED || keeps(article) }
         val updatedFeed =
             feed.copy(
-                title = if (feed.renamed) feed.title else parsed.title.ifBlank { feed.title },
+                title = if (feed.renamed) feed.title else parsed.title.take(MAX_NAME_LENGTH).ifBlank { feed.title },
                 siteUrl = parsed.siteUrl ?: feed.siteUrl,
             )
         // Arrived: the article itself carries its read state now.
@@ -481,5 +483,27 @@ data class Library(
 
         /** Bounds storage for feeds that put entire books in one article. */
         const val MAX_HTML_LENGTH = 200_000
+
+        /** Longer than any real title or author name. */
+        private const val MAX_NAME_LENGTH = 2_000
+
+        /** Longer than any real address. */
+        private const val MAX_LINK_LENGTH = 8_000
+
+        /**
+         * An article of a broken feed within bounds, or null when even its id is absurdly long: a row
+         * over 2 MB can't be read back from the database, and the library wouldn't open again.
+         */
+        private fun bounded(item: ParsedItem): ParsedItem? {
+            fun link(url: String?) = url?.takeIf { it.length <= MAX_LINK_LENGTH }
+            if (item.id.length > MAX_LINK_LENGTH) return null
+            return item.copy(
+                title = item.title.take(MAX_NAME_LENGTH),
+                link = link(item.link),
+                author = item.author?.take(MAX_NAME_LENGTH),
+                imageUrl = link(item.imageUrl),
+                authorUrl = link(item.authorUrl),
+            )
+        }
     }
 }

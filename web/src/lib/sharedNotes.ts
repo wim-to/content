@@ -308,8 +308,9 @@ export class SharedNotes implements Keeper {
     if (written.conflicts.length > 0) {
       for (const row of written.conflicts) {
         if (!row.key.startsWith(NOTES)) continue;
-        // Removed before: saving it again must name that version.
-        if (row.data === null) state.rows[row.key] = row;
+        // Removed before this browser looked: saving it again must name that version. One it knew was
+        // removed since: Instapaper was disconnected elsewhere, and nothing of that connection comes back.
+        if (row.data === null && !state.rows[row.key]?.data) state.rows[row.key] = row;
         else this.stop();
       }
       return written.conflicts;

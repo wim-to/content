@@ -175,6 +175,8 @@ export class InstapaperApi {
   private readonly token: string;
   private readonly doFetch: Fetch;
   private readonly base: string;
+  /** When Instapaper last answered, by the server's clock (milliseconds), or null: this device's may be wrong. */
+  answeredAt: number | null = null;
 
   constructor(token: string, doFetch: Fetch = browserFetch, proxy = PROXY_URL) {
     this.token = token;
@@ -193,6 +195,7 @@ export class InstapaperApi {
     } catch {
       throw new InstapaperError("offline");
     }
+    this.answeredAt = Date.parse(response.headers.get("Date") ?? "") || null;
     if (!response.ok) throw new InstapaperError(problemOf(response.status));
     const text = await response.text();
     if (!text) return undefined as T;

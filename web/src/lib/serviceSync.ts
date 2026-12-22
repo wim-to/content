@@ -215,7 +215,7 @@ export const isLinked = (row: RemoteEntry | undefined) => row !== undefined && r
 /** Written down as being added there; whether it got there isn't known yet. */
 const isAdding = (row: RemoteEntry | undefined) => row !== undefined && row.remoteId === "";
 
-/** So many server errors in one sync mean the service has a problem, not the article. */
+/** So many server errors in a row mean the service has a problem, not the article. */
 const MAX_SERVER_ERRORS = 3;
 
 /**
@@ -227,9 +227,14 @@ export class Refusals {
   problem: string | null = null;
   private serverErrors = 0;
 
+  /** A call got through: the service works. */
+  worked() {
+    this.serverErrors = 0;
+  }
+
   /** Whether the sync goes on after [problem]: it was about one article. */
   passes(problem: string): boolean {
-    const one = problem === "server" ? ++this.serverErrors < MAX_SERVER_ERRORS : problem === "invalid" || problem === "refused";
+    const one = problem === "server" || problem === "notApproved" ? ++this.serverErrors < MAX_SERVER_ERRORS : problem === "invalid" || problem === "refused";
     if (one) this.problem ??= problem;
     return one;
   }
@@ -237,7 +242,9 @@ export class Refusals {
   /** What [call] gives, or null when the service refused it for this article. */
   async around<T>(call: () => Promise<T>): Promise<T | null> {
     try {
-      return await call();
+      const done = await call();
+      this.worked();
+      return done;
     } catch (e) {
       if (!this.passes(problemOf(e))) throw e;
       return null;
@@ -530,11 +537,11 @@ export function takeIn(
     } else if (base) {
       // Seen there but not in step (not imported): only a change there brings it in.
       if (changedThere) {
-        result = put(result, key, item, remote, remote, now);
+        result = put(result, key, item, joined(item, remote), remote, now);
         link = true;
       }
     } else if (adopt) {
-      result = put(result, key, item, remote, remote, now);
+      result = put(result, key, item, joined(item, remote), remote, now);
       // An email that just arrived there (a newsletter) waits unread, with the setting on (newsletters.ts).
       if (markNewslettersUnread && !item && isNewsletter(remote.url) && !remote.archived) result = changeItem(result, key, (i) => ({ ...i, unread: true }));
       link = true;
@@ -668,6 +675,10 @@ export function sameCore(a: RemoteEntry, b: RemoteEntry, progress: boolean): boo
 const folderOf = (i: Item) => (i.readingList?.state === "toread" && i.folder?.trim() ? i.folder.trim() : null);
 
 const sameName = (a: string | null, b: string | null) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+
+/** What comes in for [item], here but not in Saved: its own tags and like stay, next to the service's. */
+const joined = (item: Item | undefined, remote: RemoteEntry): RemoteEntry =>
+  item ? { ...remote, liked: item.liked || remote.liked, tags: mergeTags([], item.tags, remote.tags) } : remote;
 
 function put(lib: Library, key: string, item: Item | undefined, entry: RemoteEntry, remote: RemoteEntry, now: number): Library {
   const base = item ?? newItem(lib, remote.url, remote.title, now, remote.description, remote.imageUrl);

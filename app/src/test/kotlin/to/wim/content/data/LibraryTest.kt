@@ -183,6 +183,16 @@ class LibraryTest {
         assertEquals(Library.MAX_HTML_LENGTH, merged.articles.single().html.length)
     }
 
+    @Test
+    fun `absurdly long titles and addresses of a broken feed don't get into storage`() {
+        val long = "https://a.example/" + "x".repeat(3_000_000)
+        val items = listOf(ParsedItem("1", long, long, long, "", 1, long, long), ParsedItem(long, "T", null, null, "", 2))
+        val article = Library().addFeed(Feed(a, "A")).merge(a, ParsedFeed("T", null, items), now = 10).articles.single()
+        assertEquals("1", article.id)
+        assertEquals(listOf(null, null, null), listOf(article.link, article.imageUrl, article.authorUrl))
+        assertTrue(article.title.length + article.author!!.length < 10_000)
+    }
+
     private val tech = Folder("tech", "Tech", "devices")
     private val withFolder = twoFeeds.addFolder(tech).moveFeed(a, "tech")
 

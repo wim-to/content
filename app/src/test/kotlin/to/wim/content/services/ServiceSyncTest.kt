@@ -472,6 +472,30 @@ class ServiceSyncTest {
     }
 
     @Test
+    fun `any number of refused articles are passed while others get through`() {
+        sync()
+        for (i in 1..9) {
+            library = library.addToReadingList("https://b.example/$i", "T", i.toLong()).first
+            if (i % 3 != 0) service.refuses["https://b.example/$i"] = ServiceProblem.Refused
+        }
+        assertEquals(ServiceProblem.Refused, sync())
+        assertEquals(3, service.entries.size)
+    }
+
+    @Test
+    fun `an article here with tags that isn't in Saved keeps them when the service brings it in`() {
+        sync()
+        library = library.addToReadingList("https://a.example/1", "T", 1).first
+        library = library.changeItem("a.example/1") { it.copy(readingList = null, liked = true, tags = listOf("mine")) }
+        service.put(remote("1", "https://a.example/1").copy(tags = listOf("theirs")))
+        assertNull(sync())
+        val item = library.items.single()
+        assertEquals(true, item.liked && item.readingList != null)
+        assertEquals(setOf("mine", "theirs"), item.tags.toSet())
+        assertEquals(setOf("mine", "theirs"), service.entries.getValue("1").tags.toSet())
+    }
+
+    @Test
     fun `a reading list that lost most of its articles at once removes nothing at the service`() {
         repeat(30) { service.put(remote("$it", "https://a.example/$it")) }
         sync()

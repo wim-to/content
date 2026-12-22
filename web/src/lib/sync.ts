@@ -284,6 +284,12 @@ export interface SyncTarget {
 /** Saves after another device's save are tried again this often, then given up until next time. */
 const MAX_ATTEMPTS = 4;
 
+/** A record that arrived and was changed elsewhere since, per field: what is as it was sent arrived. */
+function fields<T extends object>(known: T, sent: T, now: T): T {
+  const names = Object.keys({ ...sent, ...known, ...now }) as (keyof T)[];
+  return Object.fromEntries(names.map((name) => [name, same(sent[name], now[name]) ? sent[name] : known[name]]).filter(([, value]) => value !== undefined)) as T;
+}
+
 /**
  * The base, now that the account has [now]: where that is what this browser was sending, it arrived.
  * Another device may have changed something else in it since.
@@ -291,10 +297,11 @@ const MAX_ATTEMPTS = 4;
 function reached(base: SyncDocument | null, sent: SyncDocument, now: SyncDocument): SyncDocument | null {
   if (encode(sent) === encode(now)) return now;
   if (!base) return null;
-  const records = <T>(known: T[], mine: T[], there: T[], key: (t: T) => string): T[] => {
+  const records = <T extends object>(known: T[], mine: T[], there: T[], key: (t: T) => string): T[] => {
     const [k, s, r] = [known, mine, there].map((list) => new Map(list.map((t) => [key(t), t])));
     return [...new Set([...k.keys(), ...s.keys()])].flatMap((id) => {
-      const value = same(s.get(id), r.get(id)) ? s.get(id) : k.get(id);
+      const [old, mine, there] = [k.get(id), s.get(id), r.get(id)];
+      const value = same(mine, there) ? mine : old && mine && there ? fields(old, mine, there) : old;
       return value === undefined ? [] : [value];
     });
   };

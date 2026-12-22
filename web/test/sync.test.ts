@@ -342,3 +342,30 @@ describe("the question whether to import from Instapaper", () => {
     expect(SS.applySynced(old, { [SS.INSTAPAPER_TOKEN]: "new", [name]: record }, true).imports.instapaper.at).toBe(1);
   });
 });
+
+describe("a save that arrived while its answer got lost", () => {
+  const doc = (title: string, folderId: string | null): S.SyncDocument => ({ folders: base.folders, feeds: [{ ...feed("https://a.example/feed", title, folderId), renamed: true }], settings: {} });
+
+  it("can be undone after another device changed something else of the same feed", async () => {
+    let server = { version: 1, text: S.encode(doc("T1", "f1")) };
+    let base: S.SyncBase = { version: 1, text: server.text };
+    let local = doc("T2", "f1");
+    let lose = true;
+    const target = {
+      read: async (k: number | null) => (k === server.version ? { kind: "unchanged" as const, version: k } : { kind: "document" as const, ...server }),
+      write: async (b: number, text: string) => {
+        if (b !== server.version) return { kind: "conflict" as const, ...server };
+        server = { version: b + 1, text };
+        if (lose) throw new Error("lost");
+        return { kind: "saved" as const, version: server.version };
+      },
+    };
+    const mergeIn = (b: S.SyncDocument | null, r: S.SyncDocument | null) => (r ? (local = S.merge(b, local, r)) : local);
+    await S.syncRound(target, base, mergeIn, async (b) => void (base = b)).catch(() => 0);
+    lose = false;
+    server = { version: server.version + 1, text: S.encode(doc("T2", "f2")) }; // B moves the feed
+    local = { ...local, feeds: local.feeds.map((f) => ({ ...f, title: "T1" })) }; // A undoes its rename
+    base = await S.syncRound(target, base, mergeIn, async (b) => void (base = b));
+    expect(S.decode(server.text)!.feeds[0]).toMatchObject({ title: "T1", folderId: "f2" });
+  });
+});

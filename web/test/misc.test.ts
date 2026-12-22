@@ -65,6 +65,15 @@ describe("library", () => {
     expect(refreshFailures(lib, new Map(), false)).toEqual({ blocked: [], failed: [] });
   });
 
+  it("keeps absurdly long titles and addresses of a broken feed out of storage", () => {
+    const long = "https://a.example/" + "x".repeat(3_000_000);
+    const item = { id: "1", title: long, link: long, author: long, html: "", publishedAt: 1, imageUrl: long, authorUrl: long };
+    const { articles } = mergeFeed(addFeed(emptyLibrary(), newFeed("a", "A")), "a", { title: "A", siteUrl: null, items: [item, { ...item, id: long }] }, 10);
+    expect(articles).toHaveLength(1);
+    expect(articles[0]).toMatchObject({ id: "1", link: null, imageUrl: null, authorUrl: null });
+    expect(articles[0].title.length + articles[0].author!.length).toBeLessThan(10_000);
+  });
+
   it("handles folders, renames, read state and the Unread filter", () => {
     let lib = addFolder(emptyLibrary(), { id: "f", title: " News ", icon: "folder" });
     lib = addFeed(lib, newFeed("a", "A"));

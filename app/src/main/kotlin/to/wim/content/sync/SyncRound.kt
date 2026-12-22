@@ -93,18 +93,52 @@ object SyncRound {
 
         fun <T : Any> records(
             list: (SyncDocument) -> List<T>,
+            fields: (T, T, T) -> T,
             key: (T) -> String,
-        ) = agreed(list(base).associateBy(key), list(sent).associateBy(key), list(now).associateBy(key)).values.toList()
-        return SyncDocument(records({ it.folders }) { it.id }, records({ it.feeds }) { it.url }, settings)
+        ) = agreed(list(base).associateBy(key), list(sent).associateBy(key), list(now).associateBy(key), fields).values.toList()
+        return SyncDocument(records({ it.folders }, ::folder) { it.id }, records({ it.feeds }, ::feed) { it.url }, settings)
     }
 
     private fun <T : Any> agreed(
         known: Map<String, T>,
         sent: Map<String, T>,
         now: Map<String, T>,
+        /** A record that arrived and was changed elsewhere since, per field: what is as it was sent arrived. */
+        fields: (known: T, sent: T, now: T) -> T = { old, _, _ -> old },
     ): Map<String, T> {
         val out = LinkedHashMap<String, T>()
-        for (key in known.keys + sent.keys) (if (sent[key] == now[key]) sent[key] else known[key])?.let { out[key] = it }
+        for (key in known.keys + sent.keys) {
+            val old = known[key]
+            val mine = sent[key]
+            val there = now[key]
+            (if (mine == there) mine else if (old != null && mine != null && there != null) fields(old, mine, there) else old)?.let { out[key] = it }
+        }
         return out
     }
+
+    private fun <T> field(
+        known: T,
+        sent: T,
+        now: T,
+    ): T = if (sent == now) sent else known
+
+    private fun folder(
+        known: SyncFolder,
+        sent: SyncFolder,
+        now: SyncFolder,
+    ) = sent.copy(title = field(known.title, sent.title, now.title), icon = field(known.icon, sent.icon, now.icon))
+
+    private fun feed(
+        known: SyncFeed,
+        sent: SyncFeed,
+        now: SyncFeed,
+    ) = SyncFeed(
+        url = sent.url,
+        title = field(known.title, sent.title, now.title),
+        renamed = field(known.renamed, sent.renamed, now.renamed),
+        folderId = field(known.folderId, sent.folderId, now.folderId),
+        siteUrl = field(known.siteUrl, sent.siteUrl, now.siteUrl),
+        iconUrl = field(known.iconUrl, sent.iconUrl, now.iconUrl),
+        tags = field(known.tags, sent.tags, now.tags),
+    )
 }
