@@ -132,9 +132,9 @@ export function merge(base: SyncDocument | null, local: SyncDocument, remote: Sy
   // Without a base (just signed in) nothing says who changed what: both sides' feeds and tags stay,
   // and one that is in both is as the account has it, not as this device had it long ago.
   const own = base ? local : { ...local, folders: underAccount(local.folders, remote.folders, (f) => f.id), feeds: underAccount(local.feeds, remote.feeds, (f) => f.url) };
-  const folders = mergeRecords(b.folders, own.folders, remote.folders, (f) => f.id);
+  const folders = mergeRecords(b.folders, own.folders, remote.folders, (f) => f.id, mergeFolder);
   const folderIds = new Set(folders.map((f) => f.id));
-  const feeds = mergeRecords(b.feeds, own.feeds, remote.feeds, (f) => f.url).map((f) =>
+  const feeds = mergeRecords(b.feeds, own.feeds, remote.feeds, (f) => f.url, mergeFeed).map((f) =>
     f.folderId && !folderIds.has(f.folderId) ? { ...f, folderId: null } : f,
   );
   // A device without synced settings yet takes the file's, so its defaults don't overwrite them.
@@ -171,13 +171,40 @@ function same<T>(a: T | undefined, b: T | undefined): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function mergeRecords<T>(base: T[], local: T[], remote: T[], key: (t: T) => string): T[] {
+/** What changed on one side counts; changed on both, this browser's. */
+function changed<T>(base: T, local: T, remote: T): T {
+  return same(local, base) ? remote : local;
+}
+
+function mergeFolder(base: SyncFolder | undefined, local: SyncFolder, remote: SyncFolder): SyncFolder {
+  return { ...local, title: changed(base?.title, local.title, remote.title)!, icon: changed(base?.icon, local.icon, remote.icon)! };
+}
+
+/** A feed changed on both sides, per field: an icon found here doesn't undo a name or tag given elsewhere. */
+function mergeFeed(base: SyncFeed | undefined, local: SyncFeed, remote: SyncFeed): SyncFeed {
+  const name = (f: SyncFeed) => ({ title: f.title, renamed: f.renamed });
+  // The user's own name goes before one the feed gives itself.
+  const named = remote.renamed && !local.renamed && !base?.renamed ? name(remote) : changed(base && name(base), name(local), name(remote))!;
+  const old = base?.tags ?? [];
+  const [here, there] = [local.tags ?? [], remote.tags ?? []];
+  const tags = [...here.filter((tag) => there.includes(tag) || !old.includes(tag)), ...there.filter((tag) => !here.includes(tag) && !old.includes(tag))];
+  return {
+    url: local.url,
+    ...named,
+    folderId: changed(base?.folderId ?? null, local.folderId, remote.folderId),
+    siteUrl: changed(base?.siteUrl ?? null, local.siteUrl, remote.siteUrl),
+    iconUrl: changed(base?.iconUrl ?? null, local.iconUrl, remote.iconUrl),
+    ...tagsOf(tags),
+  };
+}
+
+function mergeRecords<T>(base: T[], local: T[], remote: T[], key: (t: T) => string, both: (base: T | undefined, local: T, remote: T) => T): T[] {
   const b = new Map(base.map((t) => [key(t), t]));
   const l = new Map(local.map((t) => [key(t), t]));
   const r = new Map(remote.map((t) => [key(t), t]));
   const merged = new Map<string, T>();
   for (const k of new Set([...l.keys(), ...r.keys(), ...b.keys()])) {
-    const pick = same(l.get(k), b.get(k)) ? r.get(k) : same(r.get(k), b.get(k)) ? l.get(k) : (l.get(k) ?? r.get(k));
+    const pick = same(l.get(k), b.get(k)) ? r.get(k) : same(r.get(k), b.get(k)) ? l.get(k) : l.has(k) && r.has(k) ? both(b.get(k), l.get(k)!, r.get(k)!) : (l.get(k) ?? r.get(k));
     if (pick !== undefined) merged.set(k, pick);
   }
   const baseOrder = base.map(key).filter((k) => l.has(k));

@@ -35,6 +35,7 @@ class HighlightCopyTest {
             position: Int,
         ): RemoteHighlight {
             fail?.let { throw ServiceException(it) }
+            if (text == "Bad") throw ServiceException(ServiceProblem.Invalid)
             if (made >= limit) throw ServiceException(ServiceProblem.LimitReached)
             made++
             val h = RemoteHighlight("r$made", text, note, position)
@@ -177,6 +178,18 @@ class HighlightCopyTest {
             val later = service.sync(all, synced.links, now = 1000 + HighlightCopy.RETRY_MS)
             assertTrue(HighlightCopy.notCopied(later.links).isEmpty())
             assertEquals(3, service.have.size)
+        }
+
+    @Test
+    fun `a passage the service refuses doesn't keep the others from going`() =
+        runBlocking {
+            val service = FakeHighlights()
+            val all = listOf(h("a", "Bad", at = 1), h("b", "Good", at = 2))
+            val synced = service.sync(all, emptyMap(), now = 1000)
+            assertNull(synced.problem)
+            assertEquals(listOf("Good"), service.have.values.map { it.text })
+            assertEquals(setOf("a"), HighlightCopy.notCopied(synced.links))
+            assertTrue(HighlightCopy.pending(all, synced.links, 1000 + HighlightCopy.RETRY_MS))
         }
 
     @Test

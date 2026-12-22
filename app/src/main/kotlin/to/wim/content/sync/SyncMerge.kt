@@ -21,10 +21,10 @@ object SyncMerge {
         // and one that is in both is as the account has it, not as this device had it long ago.
         val ownFolders = if (base == null) underAccount(local.folders, remote.folders) { it.id } else local.folders
         val ownFeeds = if (base == null) underAccount(local.feeds, remote.feeds) { it.url } else local.feeds
-        val folders = mergeRecords(b.folders, ownFolders, remote.folders) { it.id }
+        val folders = mergeRecords(b.folders, ownFolders, remote.folders, ::mergeFolder) { it.id }
         val folderIds = folders.mapTo(HashSet()) { it.id }
         val feeds =
-            mergeRecords(b.feeds, ownFeeds, remote.feeds) { it.url }
+            mergeRecords(b.feeds, ownFeeds, remote.feeds, ::mergeFeed) { it.url }
                 .map { if (it.folderId != null && it.folderId !in folderIds) it.copy(folderId = null) else it }
         return SyncDocument(folders, feeds, settings(b.settings, local.settings, remote.settings), legacyRead = remote.legacyRead)
     }
@@ -75,11 +75,50 @@ object SyncMerge {
         return result
     }
 
+    /** What changed on one side counts; changed on both, this device's. */
+    private fun <T> changed(
+        base: T?,
+        local: T,
+        remote: T,
+    ): T = if (local == base) remote else local
+
+    private fun mergeFolder(
+        base: SyncFolder?,
+        local: SyncFolder,
+        remote: SyncFolder,
+    ) = local.copy(title = changed(base?.title, local.title, remote.title), icon = changed(base?.icon, local.icon, remote.icon))
+
+    /** A feed changed on both sides, per field: an icon found here doesn't undo a name or tag given elsewhere. */
+    private fun mergeFeed(
+        base: SyncFeed?,
+        local: SyncFeed,
+        remote: SyncFeed,
+    ): SyncFeed {
+        // The user's own name goes before one the feed gives itself.
+        val named =
+            when {
+                remote.renamed && !local.renamed && base?.renamed != true -> remote
+                local.title == base?.title && local.renamed == base.renamed -> remote
+                else -> local
+            }
+        val old = base?.tags.orEmpty()
+        return SyncFeed(
+            url = local.url,
+            title = named.title,
+            renamed = named.renamed,
+            folderId = changed(base?.folderId, local.folderId, remote.folderId),
+            siteUrl = changed(base?.siteUrl, local.siteUrl, remote.siteUrl),
+            iconUrl = changed(base?.iconUrl, local.iconUrl, remote.iconUrl),
+            tags = local.tags.filter { it in remote.tags || it !in old } + remote.tags.filter { it !in local.tags && it !in old },
+        )
+    }
+
     /** Three-way merge of keyed records, keeping the order of the side that reordered. */
     private fun <T> mergeRecords(
         base: List<T>,
         local: List<T>,
         remote: List<T>,
+        both: (base: T?, local: T, remote: T) -> T,
         key: (T) -> String,
     ): List<T> {
         val b = base.associateBy(key)
@@ -87,11 +126,14 @@ object SyncMerge {
         val r = remote.associateBy(key)
         val merged = LinkedHashMap<String, T>()
         for (k in (l.keys + r.keys + b.keys)) {
+            val here = l[k]
+            val there = r[k]
             val pick =
                 when {
-                    l[k] == b[k] -> r[k]
-                    r[k] == b[k] -> l[k]
-                    else -> l[k] ?: r[k]
+                    here == b[k] -> there
+                    there == b[k] -> here
+                    here != null && there != null -> both(b[k], here, there)
+                    else -> here ?: there
                 }
             if (pick != null) merged[k] = pick
         }

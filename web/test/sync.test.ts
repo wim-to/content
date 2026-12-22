@@ -70,6 +70,21 @@ describe("merge", () => {
     expect(merged.feeds.find((f) => f.url === "c")!.title).toBe("Remote");
   });
 
+  it("merges a feed and a tag changed on both sides per field", () => {
+    const there = { ...feed("a"), title: "My name", renamed: true, tags: ["news", "tech"] };
+    // Found here meanwhile, by itself: its icon, its site and the name it gives itself.
+    const here = { ...feed("a"), title: "Automatic", iconUrl: "https://a.example/i.png", siteUrl: "https://a.example", tags: ["news", "daily"] };
+    const old = { ...base, folders: [{ id: "f", title: "F", icon: "folder" }], feeds: [{ ...feed("a"), tags: ["news"] }] };
+    const local = { ...old, folders: [{ id: "f", title: "F", icon: "star" }], feeds: [here] };
+    const remote = { ...old, folders: [{ id: "f", title: "Renamed", icon: "folder" }], feeds: [there] };
+    const merged = S.merge(old, local, remote);
+    expect(merged.feeds).toEqual([{ ...here, title: "My name", renamed: true, tags: ["news", "daily", "tech"] }]);
+    expect(merged.folders).toEqual([{ id: "f", title: "Renamed", icon: "star" }]);
+    // The same outcome for the other device, and a tag taken off on one side is off.
+    expect(S.merge(old, remote, merged).feeds[0]).toMatchObject({ title: "My name", iconUrl: here.iconUrl });
+    expect(S.merge(old, { ...old, feeds: [{ ...there, tags: ["tech"] }] }, local).feeds[0].tags).toEqual(["tech", "daily"]);
+  });
+
   it("takes the order from the side that reordered", () => {
     const local = { ...base, feeds: [...base.feeds].reverse() };
     const remote = { ...base, feeds: [...base.feeds, feed("d")] };

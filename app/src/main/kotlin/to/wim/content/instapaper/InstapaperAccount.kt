@@ -144,7 +144,11 @@ class InstapaperAccount(
         dataStore.edit { prefs ->
             when (action) {
                 SharedInstapaper.Action.None -> Unit
-                SharedInstapaper.Action.SignOut -> prefs.signOut()
+                SharedInstapaper.Action.SignOut -> {
+                    prefs.signOut()
+                    // A sync here that ran on meanwhile may have written some of what was seen there again.
+                    prefs[FORGET] = true
+                }
                 is SharedInstapaper.Action.SignIn -> {
                     prefs.signIn(action.session)
                     prefs.remove(FORGET)

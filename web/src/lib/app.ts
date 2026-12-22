@@ -483,13 +483,13 @@ class AppStore {
 
   /** The settings and the Instapaper sign-in as another tab stored them; what this tab lists (unread only) stays its own. */
   private async readShared(): Promise<void> {
-    await this.settingsStored.catch(() => undefined);
     // What this tab couldn't store yet is newer than what is there.
+    await this.settingsStored.catch(() => this.storeSettings()).catch(() => undefined);
     await this.flush();
     const before = this.state;
     const [settings, instapaper] = await Promise.all([load<Partial<Settings>>("settings"), load<InstapaperSession>("instapaper")]);
     // Changed here meanwhile: that change is stored after what was just read.
-    if (settings && this.state.settings === before.settings) {
+    if (settings && !this.settingsPending && this.state.settings === before.settings) {
       const next = { ...settingsOf(settings), unreadOnly: before.settings.unreadOnly };
       if (JSON.stringify(next) !== JSON.stringify(before.settings)) this.set({ settings: next });
     }
@@ -699,7 +699,8 @@ class AppStore {
   /** This account's newsletter addresses, every tag's made first (and their feeds in step); null when signed out or offline. */
   newsletterAddresses = async (): Promise<NewsletterAddress[] | null> => {
     const key = this.accountKey();
-    return key ? this.keepNewsletters(new AccountClient(key), false) : null;
+    // After a sync that is running: the tags it brings have their addresses then.
+    return key ? locked("content-sync", async () => (this.accountKey() === key ? this.keepNewsletters(new AccountClient(key), false) : null)) : null;
   };
   /**
    * Get a new address (2026-11-15), as on Android: newsletter address `code` gets a new email address,
@@ -1106,7 +1107,8 @@ class AppStore {
     await locked("content-library", async () => {
       const mine = crypto.randomUUID();
       // All in one step: an emptied library must never be compared with what was synced before.
-      this.along = { values: new Map(INSTAPAPER_KEYS.map((key) => [key, undefined])), bound: null };
+      const settings = { ...this.state.settings, imports: {}, recipients: [], hiddenWords: "", newsletterSenders: "" };
+      this.along = { values: new Map<string, unknown>([...INSTAPAPER_KEYS.map((key) => [key, undefined] as const), ["settings", settings]]), bound: null };
       await writeLibrary(allOf(L.emptyLibrary()), true, mine, this.along);
       this.along = { values: new Map(), bound: null };
       this.stored = L.emptyLibrary();
@@ -1220,6 +1222,8 @@ class AppStore {
    * nothing changed. Once per article and visit; nothing without the extension.
    */
   upgradeWithSignIns = async (key: string, url: string): Promise<string | null> => {
+    // The page can take long: another account that signs in here meanwhile doesn't get the text.
+    const account = this.accountKey();
     if (!extensionPresent() || instapaperBookmarkId(url) !== null || this.upgraded.has(key)) return null;
     this.upgraded.add(key);
     let own: string | null;
@@ -1229,7 +1233,9 @@ class AppStore {
     } catch {
       return null;
     }
-    if (!own || !(await upgradeText(own, () => this.storedText(key), (html) => this.replaceText(key, html)))) return null;
+    if (!own || !account || this.accountKey() !== account) return null;
+    const client = new AccountClient(account);
+    if (!(await upgradeText(own, () => client.text(key), (html) => client.replaceText(key, html))) || this.accountKey() !== account) return null;
     // The reader shows the text at once; Instapaper gets it in the background (it may wait for a sync), as on Android.
     void this.resendInstapaperText(key, own).catch(() => undefined);
     return own;
@@ -1533,7 +1539,7 @@ class AppStore {
       }
       this.updateSettings({ imports: { ...this.state.settings.imports, [INSTAPAPER_ID]: { at: Date.now(), count, everything } } });
     }
-    const { problem } = await syncService(
+    const { problem, partly } = await syncService(
       service,
       emptyServiceSyncState,
       update,
@@ -1551,11 +1557,11 @@ class AppStore {
       this.state.settings.newsletterUnread,
       notes,
     );
-    if (problem || !goesOn()) return problem;
+    if ((problem && !partly) || !goesOn()) return problem;
     // Highlights always sync too (#164, #251): there is nothing to choose.
     const look = new Set(this.lookAt);
     this.lookAt.clear();
-    return copyHighlights(service, INSTAPAPER_ID, notes, Date.now(), look);
+    return (await copyHighlights(service, INSTAPAPER_ID, notes, Date.now(), look)) ?? problem;
   }
 
   private instapaperUpdate = (goesOn: () => boolean) => (change: (lib: L.Library) => L.Library) => {
@@ -1579,6 +1585,9 @@ class AppStore {
       items: (run) =>
         locked("content-sync", async () => {
           await this.keepSynced(key);
+          // Disconnected in another tab: what it had the account forget must not be put back.
+          await this.readShared();
+          if (!goesOn()) throw new ServiceSyncError("stopped");
           const state = await loadItemSyncState();
           keep = this.itemsKeeper(key, state);
           return run(state);

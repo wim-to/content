@@ -46,6 +46,13 @@ class ServiceSyncTest {
             calls += name
         }
 
+        /** What it answers for one address or id, always. */
+        val refuses = HashMap<String, ServiceProblem>()
+
+        private fun refuse(what: String) {
+            refuses[what]?.let { throw ServiceException(it) }
+        }
+
         /** Another app changes the account. */
         fun put(entry: RemoteEntry) {
             entries[entry.remoteId] = entry
@@ -81,6 +88,7 @@ class ServiceSyncTest {
             content: String?,
         ): RemoteEntry {
             call("add $url")
+            refuse(url)
             contents[url] = content
             val existing = entries.values.firstOrNull { it.url == url }
             val entry =
@@ -104,6 +112,7 @@ class ServiceSyncTest {
             want: RemoteEntry,
         ): RemoteEntry {
             call("update ${have.remoteId}")
+            refuse(have.remoteId)
             val entry = want.copy(remoteId = have.remoteId)
             put(entry)
             return entry
@@ -432,6 +441,34 @@ class ServiceSyncTest {
         assertNull(sync())
         assertEquals(2, state.rows.size)
         assertEquals(2, service.entries.size)
+    }
+
+    @Test
+    fun `one article the service always refuses doesn't keep the others from going`() {
+        service.put(remote("1", "https://a.example/1"))
+        service.put(remote("2", "https://a.example/2"))
+        sync()
+        service.refuses += mapOf("https://b.example/bad" to ServiceProblem.Invalid, "1" to ServiceProblem.Refused)
+        library = library.addToReadingList("https://b.example/bad", "Bad", 2_000).first.addToReadingList("https://b.example/good", "Good", 3_000).first
+        library = library.changeItem("a.example/1") { it.copy(tags = listOf("x")) }.setReadingState("a.example/2", null)
+        assertEquals(ServiceProblem.Invalid, sync())
+        assertEquals(setOf("https://a.example/1", "https://b.example/good"), service.entries.values.map { it.url }.toSet())
+        // Tried again each time; once it is taken, nothing is left to send.
+        service.refuses.clear()
+        assertNull(sync())
+        assertEquals(setOf("https://a.example/1", "https://b.example/bad", "https://b.example/good"), service.entries.values.map { it.url }.toSet())
+        assertEquals(listOf("x"), service.entries.getValue("1").tags)
+    }
+
+    @Test
+    fun `a service with errors for every article isn't asked on and on`() {
+        sync()
+        for (i in 1..6) {
+            library = library.addToReadingList("https://b.example/$i", "T", i.toLong()).first
+            service.refuses["https://b.example/$i"] = ServiceProblem.Refused
+        }
+        assertEquals(ServiceProblem.Refused, sync())
+        assertEquals(3, service.calls.count { it.startsWith("add") })
     }
 
     @Test

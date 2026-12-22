@@ -151,6 +151,21 @@ describe("syncing highlights with a service (#164)", () => {
     expect(service.have.size).toBe(3);
   });
 
+  it("a passage the service refuses doesn't keep the others from going", async () => {
+    const service = new Fake();
+    const add = service.addHighlight.bind(service);
+    service.addHighlight = async (id: string, text: string, note: string, position: number) => {
+      if (text === "Bad") throw new ServiceSyncError("invalid");
+      return add(id, text, note, position);
+    };
+    const all = [h("a", "Bad", "", 1), h("b", "Good", "", 2)];
+    const synced = await service.sync(all, {}, 1000);
+    expect(synced.problem).toBeNull();
+    expect([...service.have.values()].map((r) => r.text)).toEqual(["Good"]);
+    expect(notCopied(synced.links)).toEqual(new Set(["a"]));
+    expect(pendingCopy(all, synced.links, 1000 + RETRY_MS)).toBe(true);
+  });
+
   it("stops at another problem and keeps what got through", async () => {
     const service = new Fake();
     service.fail = "offline";

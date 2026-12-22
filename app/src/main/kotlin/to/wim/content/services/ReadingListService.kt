@@ -29,6 +29,9 @@ enum class ServiceProblem {
     Offline,
     Refused,
 
+    /** The service doesn't take this one article or highlight; the others may go. */
+    Invalid,
+
     /** A plan's limit was reached (Instapaper: five highlights a month on a free account). */
     LimitReached,
 

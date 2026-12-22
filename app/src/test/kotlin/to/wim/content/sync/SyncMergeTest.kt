@@ -52,6 +52,21 @@ class SyncMergeTest {
     }
 
     @Test
+    fun `a feed and a tag changed on both sides are merged per field`() {
+        val there = feed("a").copy(title = "My name", renamed = true, tags = listOf("news", "tech"))
+        // Found here meanwhile, by itself: its icon, its site and the name it gives itself.
+        val here = feed("a").copy(title = "Automatic", iconUrl = "https://a.example/i.png", siteUrl = "https://a.example", tags = listOf("news", "daily"))
+        val old = SyncDocument(folders = listOf(SyncFolder("f", "F", "folder")), feeds = listOf(feed("a").copy(tags = listOf("news"))))
+        val local = SyncDocument(folders = listOf(SyncFolder("f", "F", "star")), feeds = listOf(here))
+        val remote = SyncDocument(folders = listOf(SyncFolder("f", "Renamed", "folder")), feeds = listOf(there))
+        val merged = SyncMerge.merge(old, local, remote)
+        assertEquals(listOf(here.copy(title = "My name", renamed = true, tags = listOf("news", "daily", "tech"))), merged.feeds)
+        assertEquals(listOf(SyncFolder("f", "Renamed", "star")), merged.folders)
+        // A tag taken off on one side is off.
+        assertEquals(listOf("tech", "daily"), SyncMerge.merge(old, old.copy(feeds = listOf(there.copy(tags = listOf("tech")))), local).feeds.first().tags)
+    }
+
+    @Test
     fun `the side that reordered decides the order`() {
         val local = base.copy(feeds = base.feeds.reversed())
         val remote = base.copy(feeds = base.feeds + feed("d"))

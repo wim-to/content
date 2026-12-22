@@ -131,7 +131,7 @@ private fun ServiceProblem.messageRes(): Int =
         ServiceProblem.SignedOut -> R.string.instapaper_problem_signed_out
         ServiceProblem.RateLimited -> R.string.services_problem_later
         ServiceProblem.Offline -> R.string.problem_offline
-        ServiceProblem.Refused -> R.string.problem_server
+        ServiceProblem.Refused, ServiceProblem.Invalid -> R.string.problem_server
         ServiceProblem.LimitReached -> R.string.services_problem_limit
         ServiceProblem.Account -> R.string.services_problem_account
         // Never shown: another device goes on with it.
