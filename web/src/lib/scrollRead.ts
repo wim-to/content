@@ -15,6 +15,30 @@ export function scrolledPast(articles: Article[], firstVisible: number, seen: Se
   );
 }
 
+/** Mark as read on scroll marks what was passed this long after the last scroll, all at once. */
+export const MARK_AFTER_MS = 300;
+
+/** The first of `count` places for which `test` holds, given that it holds for all after it; `count` when for none. */
+export function firstWhere(count: number, test: (index: number) => boolean): number {
+  let low = 0;
+  let high = count;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (test(middle)) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
+/** The feed list starts with this many articles and grows while you scroll towards its end. */
+export const FIRST_ROWS = 100;
+
+/** How many rows a list of `total` shows: `grown` so far, and always some past the open article (j and k go there). */
+export const rowsShown = (grown: number, openIndex: number, total: number): number => Math.min(total, Math.max(FIRST_ROWS, grown, openIndex + 21));
+
+/** How many rows it shows once you come near the end: twice as many, at most 200 more at a time. */
+export const moreRows = (count: number): number => count + Math.min(count, 200);
+
 /**
  * Whether articles arrived above the ones on screen (#394), like the Android app's
  * ScrollRead.arrivedAbove: a refresh on coming back, or another device. The list keeps its place,

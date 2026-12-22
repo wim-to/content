@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useApp } from "@/lib/app";
+import { useApp, useSettings } from "@/lib/app";
 import { hiddenWords, withoutHidden } from "@/lib/articleFilter";
 import { decodeSenders } from "@/lib/newsletterSenders";
 
@@ -11,6 +11,6 @@ export function useListedLibrary() {
 
 /** The newsletter senders' choices (newsletterSenders.ts). */
 export function useSenderRules() {
-  const { settings } = useApp();
+  const settings = useSettings();
   return useMemo(() => decodeSenders(settings.newsletterSenders), [settings.newsletterSenders]);
 }

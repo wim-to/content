@@ -1,13 +1,13 @@
 import { Plus, Archive, ArchiveRestore, Bell, BookOpen, CheckCheck, Circle, CircleCheck, ExternalLink, Folder as FolderGlyph, Heart, Highlighter, Link2, Mail, Newspaper, Quote, RefreshCw, Rss, Search, Settings as SettingsIcon, Share2, StickyNote, Tag as TagIcon, Trash2, type LucideIcon } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
 import { useListPlace } from "./useListPlace";
 import { headerHidden } from "@/lib/header";
-import { app, useApp } from "@/lib/app";
+import { app, useApp, useSettings } from "@/lib/app";
 import { useListedLibrary, useSenderRules } from "./useListed";
 import { senderChips, senderFeed, senderOfArticle, senderSelection, shownSender, type SenderRule } from "@/lib/newsletterSenders";
 import { snippet } from "@/lib/html";
 import { dayLabel, plural, t } from "@/lib/i18n";
-import { articleKey, articlesInTab, chipTag, feedTabOf, refreshFailures, sameSelection, showsUnreadDot, sortTime, unreadByFeed, unreadKeys, type Article, type Feed, type Library, type Selection } from "@/lib/library";
+import { articleKey, articlesInTab, chipTag, feedTabOf, refreshFailures, sameSelection, showsUnreadDot, sortTime, unreadByFeed, unreadInTag, unreadKeys, type Article, type Feed, type Library, type Selection } from "@/lib/library";
 import { chipTags, isPlainFilter, itemArticle, noteOf, savedItems, showsLiked, showsNewsletters, showsNotes, sourceOf, withoutChips, type NoteContent } from "@/lib/saved";
 import { hasUnreadNewsletter } from "@/lib/newsletters";
 import { hasEnvelopeBadge, isNewsletterFeed } from "@/lib/newsletterAddresses";
@@ -17,7 +17,7 @@ import { inboxItems } from "@/lib/inbox";
 import { savedArticleKeys, type Item, type SharedBy } from "@/lib/items";
 import { Avatar } from "./ShareWithUser";
 import { useShare } from "./useShare";
-import { arrivedAbove, CAUGHT_UP_FADE_DISTANCE, CAUGHT_UP_POP_MS, caughtUpAlpha, caughtUpHeight, caughtUpProgress, reachedCaughtUp, scrolledPast, showsCaughtUpEnd } from "@/lib/scrollRead";
+import { arrivedAbove, firstWhere, MARK_AFTER_MS, moreRows, rowsShown, CAUGHT_UP_FADE_DISTANCE, CAUGHT_UP_POP_MS, caughtUpAlpha, caughtUpHeight, caughtUpProgress, reachedCaughtUp, scrolledPast, showsCaughtUpEnd } from "@/lib/scrollRead";
 import { FeedIcon } from "./FeedIcon";
 import { EmailLinkForm } from "./Dialogs";
 import { feedChipRow, sendersOf, showsFeedChip, topicIcons } from "@/lib/topics";
@@ -84,10 +84,66 @@ const feedListOnScreen: { current: string[] } = { current: [] };
 /** New articles came in above while the list was hidden: it goes to the top when it shows. */
 const feedListToTop = { current: false };
 
+/** How many rows of which list were shown, so coming back finds the list as long as it was. */
+const feedRows: { current: { list: string; count: number } } = { current: { list: "", count: 0 } };
+
+interface RowActions {
+  onOpen: (a: Article) => void;
+  onSaved: (key: string) => void;
+  share: (title: string, link: string) => void;
+}
+
+/** One article in the feed list, with its menu. Drawn again only when something of its own changes. */
+const FeedRow = memo(function FeedRow({
+  article: a,
+  feed,
+  showFeedName,
+  open,
+  saved,
+  actions,
+}: {
+  article: Article;
+  feed: Feed | undefined;
+  showFeedName: boolean;
+  open: boolean;
+  saved: boolean;
+  actions: RowActions;
+}) {
+  const rules = useSenderRules();
+  return (
+    <li>
+      {/* Right-click or press and hold (#221): read or unread, Save, Share; a newsletter also its sender's page and Mute. */}
+      <WithRowMenu
+        items={[
+          { icon: a.read ? <Circle /> : <CircleCheck />, label: a.read ? t("markUnread") : t("markRead"), onClick: () => app.toggleRead(a) },
+          ...(a.link
+            ? [
+                { icon: <BookOpen />, label: t("save"), onClick: () => saveFromMenu(a.link!, a.title, actions.onSaved) },
+                { icon: <Share2 />, label: t("share"), onClick: () => actions.share(a.title, a.link!) },
+              ]
+            : []),
+          ...senderMenu(rules, feed, a),
+        ]}
+      >
+        <Row
+          article={a}
+          feed={showFeedName ? feed : undefined}
+          open={open}
+          onOpen={() => actions.onOpen(a)}
+          saved={saved}
+          onToggleRead={() => app.toggleRead(a)}
+          onFeedClick={() => app.select({ kind: "feed", feedUrl: a.feedUrl })}
+        />
+      </WithRowMenu>
+    </li>
+  );
+});
+
 function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport, onUndo, onSearch, onMessage, onSaved, onShowNewsletterAddress }: ListProps) {
   const { selection, settings, readThisVisit, refreshing, loaded, problems, account } = useApp();
   // The list, its counts and chips without the articles the hidden words leave out (#277).
   const library = useListedLibrary();
+  const listRef = useRef<HTMLDivElement>(null);
   const [share, shareDialog] = useShare((text) => onMessage(text));
   // Feeds' views, as on Android: Unread and All (the switch above the list, or in the sidebar).
   const tab = feedTabOf(settings.unreadOnly);
@@ -111,22 +167,58 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
         : selection.kind === "sender"
           ? (row.senders.find((s) => s.key === selection.key)?.name ?? feeds.get(selection.feedUrl)?.title ?? "")
           : t("allArticles");
-  const days = useMemo(() => groupByDay(articles), [articles]);
+  // The list grows while you scroll (rowsShown): thousands of rows at once made the page slow.
+  const listId = `${JSON.stringify(selection)} ${tab}`;
+  const openIndex = useMemo(() => (openKey === null ? -1 : articles.findIndex((a) => articleKey(a) === openKey)), [articles, openKey]);
+  const [grown, setGrown] = useState(feedRows.current);
+  const count = rowsShown(grown.list === listId ? grown.count : 0, openIndex, articles.length);
+  const more = count < articles.length;
+  const days = useMemo(() => groupByDay(articles.slice(0, count)), [articles, count]);
+  const endOfRows = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const end = endOfRows.current;
+    if (!end || !more) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        feedRows.current = { list: listId, count: moreRows(count) };
+        setGrown(feedRows.current);
+      },
+      { root: listRef.current, rootMargin: "1500px" },
+    );
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [more, count, listId]);
+  // The rows keep the same actions, so only the rows that changed are drawn again.
+  const latest = useRef({ onOpen, onSaved, share });
+  useEffect(() => {
+    latest.current = { onOpen, onSaved, share };
+  });
+  const [actions] = useState<RowActions>(() => ({
+    onOpen: (a) => latest.current.onOpen(a),
+    onSaved: (key) => latest.current.onSaved(key),
+    share: (title, link) => latest.current.share(title, link),
+  }));
   // One feed shows no feed name, except a newsletter feed, which mixes many senders.
   const showFeedName = selection.kind === "feed" ? isNewsletterFeed(selection.feedUrl) : selection.kind !== "sender";
 
   // Mark as read on scroll: once per frame, the unread articles that scrolled off the top, of
   // those that were on screen (#157), so new ones arriving above are never marked unseen.
   const frame = useRef(0);
-  const listRef = useRef<HTMLDivElement>(null);
   const seen = useRef(new Set<string>());
   const rowsOf = (list: HTMLElement) => Array.from(list.querySelectorAll<HTMLElement>("[data-key]"));
-  const noteSeen = (list: HTMLElement) => {
+  /** The rows on screen now, from the first to after the last. They are in order, so only a few are measured. */
+  const onScreen = (list: HTMLElement) => {
     const box = list.getBoundingClientRect();
-    for (const row of rowsOf(list)) {
-      const r = row.getBoundingClientRect();
-      if (r.bottom > box.top && r.top < box.bottom) seen.current.add(row.dataset.key!);
-    }
+    const rows = rowsOf(list);
+    const first = firstWhere(rows.length, (i) => rows[i].getBoundingClientRect().bottom > box.top);
+    const after = firstWhere(rows.length, (i) => rows[i].getBoundingClientRect().top >= box.bottom);
+    return { rows, first, after };
+  };
+  const noteSeen = (list: HTMLElement) => {
+    const { rows, first, after } = onScreen(list);
+    for (const row of rows.slice(first, after)) seen.current.add(row.dataset.key!);
+    return first;
   };
   useEffect(() => {
     if (settings.markReadOnScroll && listRef.current) noteSeen(listRef.current);
@@ -137,13 +229,8 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
   // Back from Saved, the Inbox or Search: the list where it was, as on Android.
   useListPlace(listRef, "feeds", JSON.stringify(selection));
   const noteOnScreen = (list: HTMLElement) => {
-    const box = list.getBoundingClientRect();
-    feedListOnScreen.current = rowsOf(list)
-      .filter((row) => {
-        const r = row.getBoundingClientRect();
-        return r.bottom > box.top && r.top < box.bottom;
-      })
-      .map((row) => row.dataset.key!);
+    const { rows, first, after } = onScreen(list);
+    feedListOnScreen.current = rows.slice(first, after).map((row) => row.dataset.key!);
   };
   useEffect(() => {
     const list = listRef.current;
@@ -177,7 +264,7 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
   // window, so you can just keep scrolling and the last articles go past the top too, as on
   // Android. It comes in over the last stretch; scrolled all the way, its check settles and the list
   // turns into the All caught up page.
-  const caughtUpEnd = showsCaughtUpEnd(settings.markReadOnScroll, settings.unreadOnly, articles.length);
+  const caughtUpEnd = !more && showsCaughtUpEnd(settings.markReadOnScroll, settings.unreadOnly, articles.length);
   const endRef = useRef<HTMLDivElement>(null);
   const [listHeight, setListHeight] = useState(0);
   useEffect(() => {
@@ -188,7 +275,6 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
     return () => observer.disconnect();
   }, [caughtUpEnd]);
   // Which list was scrolled into All caught up: another feed, tag or view starts afresh.
-  const listId = `${JSON.stringify(selection)} ${tab}`;
   const [caughtUpIn, setCaughtUpIn] = useState<string | null>(null);
   const reached = useRef(false);
   const takeOver = useRef(0);
@@ -206,22 +292,43 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
     reached.current = true;
     setCaughtUpIn(listId);
     takeOver.current = window.setTimeout(() => {
+      markPassed();
       app.finishScrollRead();
       setCaughtUpIn(null);
       header.show();
     }, CAUGHT_UP_POP_MS);
   };
+  // Marked together once the scrolling rests: marking each one as it passed drew the list again all the time.
+  const passed = useRef(new Set<string>());
+  const marking = useRef(0);
+  const markPassed = () => {
+    window.clearTimeout(marking.current);
+    if (passed.current.size === 0) return;
+    const keys = passed.current;
+    passed.current = new Set();
+    app.markScrolledPast(keys);
+  };
+  useEffect(() => {
+    // Leaving the page, or this list for another place, marks what was passed too.
+    window.addEventListener("pagehide", markPassed);
+    return () => {
+      window.removeEventListener("pagehide", markPassed);
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      markPassed();
+    };
+  }, []);
   const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    noteOnScreen(e.currentTarget);
-    if (!settings.markReadOnScroll || frame.current) return;
     const list = e.currentTarget;
+    if (frame.current) return;
     frame.current = requestAnimationFrame(() => {
       frame.current = 0;
-      noteSeen(list);
-      const top = list.getBoundingClientRect().top;
-      const rows = rowsOf(list);
-      const first = rows.findIndex((row) => row.getBoundingClientRect().bottom > top);
-      app.markScrolledPast(scrolledPast(articles, first === -1 ? rows.length : first, seen.current));
+      noteOnScreen(list);
+      if (!settings.markReadOnScroll) return;
+      const first = noteSeen(list);
+      for (const key of scrolledPast(articles, first, seen.current)) passed.current.add(key);
+      window.clearTimeout(marking.current);
+      if (passed.current.size > 0) marking.current = window.setTimeout(markPassed, MARK_AFTER_MS);
       followCaughtUp(list);
     });
   };
@@ -229,7 +336,7 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
   // Mark all as read under the last article, in Unread and All alike while something is unread
   // (2026-11-07; Android has it in a floating toolbar, which the web's design doesn't use). Clicked
   // only: pulling past the end is Android's touch gesture, which makes no sense with a mouse (2026-11-05).
-  const markAllShown = library.feeds.length > 0 && unread > 0 && days.length > 0;
+  const markAllShown = library.feeds.length > 0 && unread > 0 && days.length > 0 && !more;
   const showAddress = onShowNewsletterAddress ? (f: Feed) => onShowNewsletterAddress(f.url) : undefined;
   // The Newsletters chip is chosen only for the feed itself, not while one of its senders is.
   const chosenFeedOnly = selection.kind === "feed" ? selection.feedUrl : null;
@@ -267,7 +374,7 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
               // Tapping the chosen topic (or its feed's) lets go: the topics come back.
               onSelect={(tag) => app.select(tag === null ? { kind: "all" } : { kind: "tag", tag })}
               // In All, a dot on the chips with something unread (in Unread they all have).
-              dotted={(tag) => showsUnreadDot(tab, unreadKeys(library, { kind: "tag", tag }).size)}
+              dotted={(tag) => showsUnreadDot(tab, unreadInTag(library, unreadPerFeed, tag))}
               // After the topics and a divider, as on Android: the chosen topic's feeds (one tapped
               // shows it alone, tapped again the topic), or else the feeds without a topic.
               after={
@@ -345,36 +452,21 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
               <h2 className="sticky top-0 z-10 bg-background px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground">{dayLabel(day)}</h2>
               <ul className="space-y-1">
                 {list.map((a) => (
-                  <li key={articleKey(a)}>
-                    {/* Right-click or press and hold (#221): read or unread, Save, Share; a newsletter also its sender's page and Mute. */}
-                    <WithRowMenu
-                      items={[
-                        { icon: a.read ? <Circle /> : <CircleCheck />, label: a.read ? t("markUnread") : t("markRead"), onClick: () => app.toggleRead(a) },
-                        ...(a.link
-                          ? [
-                              { icon: <BookOpen />, label: t("save"), onClick: () => saveFromMenu(a.link!, a.title, onSaved) },
-                              { icon: <Share2 />, label: t("share"), onClick: () => share(a.title, a.link!) },
-                            ]
-                          : []),
-                        ...senderMenu(rules, feeds.get(a.feedUrl), a),
-                      ]}
-                    >
-                      <Row
-                        article={a}
-                        feed={showFeedName ? feeds.get(a.feedUrl) : undefined}
-                        open={openKey === articleKey(a)}
-                        onOpen={() => onOpen(a)}
-                        saved={savedKeys.has(articleKey(a))}
-                        onToggleRead={() => app.toggleRead(a)}
-                        onFeedClick={() => app.select({ kind: "feed", feedUrl: a.feedUrl })}
-                      />
-                    </WithRowMenu>
-                  </li>
+                  <FeedRow
+                    key={articleKey(a)}
+                    article={a}
+                    feed={feeds.get(a.feedUrl)}
+                    showFeedName={showFeedName}
+                    open={openKey === articleKey(a)}
+                    saved={savedKeys.has(articleKey(a))}
+                    actions={actions}
+                  />
                 ))}
               </ul>
             </div>
           ))
         )}
+        {more ? <div ref={endOfRows} aria-hidden="true" /> : null}
         {/* Mark all as read under the last article, in Unread and All while something is unread (Android
             has it in its floating toolbar). Outlined: a floating button is for adding, not for clearing everything. */}
         {/* Above All caught up it keeps its place once the last one is scrolled past (hidden, not
@@ -928,7 +1020,7 @@ export function NoteCard(props: { note: NoteContent; feed: Feed | undefined; ope
 }
 
 function NoteCardButton({ note, feed, open, onOpen, label }: { note: NoteContent; feed: Feed | undefined; open: boolean; onOpen: () => void; label?: string }) {
-  const { settings } = useApp();
+  const settings = useSettings();
   const body = note.body;
   const image = settings.showImages ? note.imageUrl : null;
   const highlights = note.highlights;
@@ -1069,7 +1161,7 @@ function RowButton({
   source?: React.ReactNode;
   saved?: boolean;
 }) {
-  const { settings } = useApp();
+  const settings = useSettings();
   const rules = useSenderRules();
   const view = settings.listView;
   const unread = !article.read && !noReadState;

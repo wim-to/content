@@ -158,10 +158,29 @@ export function savedArticleKeys(lib: Library): Set<string> {
   return new Set(lib.articles.filter((a) => saved.has(keyOfLink(a.link) ?? "")).map(articleKey));
 }
 
+/**
+ * The feed articles by the key of their link (the first one with it), made once per list of articles:
+ * Saved asks this for every card, and searching thousands of articles for each froze it for seconds.
+ */
+const articlesByLink = new WeakMap<Article[], Map<string, Article>>();
+
+function byLink(articles: Article[]): Map<string, Article> {
+  let map = articlesByLink.get(articles);
+  if (!map) {
+    map = new Map();
+    for (const a of articles) {
+      const key = keyOfLink(a.link);
+      if (key && !map.has(key)) map.set(key, a);
+    }
+    articlesByLink.set(articles, map);
+  }
+  return map;
+}
+
 /** The feed article with this link, while the library still has it. */
 export function feedArticleFor(lib: Library, url: string | null | undefined): Article | undefined {
   const key = keyOfLink(url);
-  return key ? lib.articles.find((a) => keyOfLink(a.link) === key) : undefined;
+  return key ? byLink(lib.articles).get(key) : undefined;
 }
 
 /**

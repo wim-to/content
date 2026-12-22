@@ -7,7 +7,7 @@
 
 import { toPlainText } from "./html";
 import type { Item } from "./items";
-import { sortTime, type Article, type Feed, type Library } from "./library";
+import { articleKey, sortTime, type Article, type Feed, type Library } from "./library";
 import { hostOf } from "./saved";
 
 export const MAX_RESULTS = 200;
@@ -26,14 +26,59 @@ export interface ArticleIndex {
   entries: { article: Article; title: string; text: string }[];
 }
 
-/** Every feed article's searchable text: title, feed name, author and text. Built once per library. */
-export function indexArticles(library: Library): ArticleIndex {
-  const feeds = new Map(library.feeds.map((f) => [f.url, f]));
+/** The articles' texts as search compares them, by articleKey, with the HTML each was made from: marking an article read keeps it. */
+const searchTexts = new Map<string, { html: string; text: string }>();
+
+function preparedText(article: Article): string | undefined {
+  const made = searchTexts.get(articleKey(article));
+  return made?.html === article.html ? made.text : undefined;
+}
+
+function searchText(article: Article): string {
+  let text = preparedText(article);
+  if (text === undefined) searchTexts.set(articleKey(article), { html: article.html, text: (text = normalize(toPlainText(article.html))) });
+  return text;
+}
+
+/** How long one stretch of preparing texts may hold up the page, in ms. */
+const PREPARE_MS = 12;
+
+/**
+ * Prepares the articles' texts for searching a little at a time, so opening Search with thousands of
+ * articles doesn't freeze the page (as on Android, where it happens in the background). Calls
+ * `ready` at the end, only when there was something to prepare; returns how to stop it.
+ */
+export function prepareSearch(articles: Article[], ready: () => void): () => void {
+  const todo = articles.filter((a) => preparedText(a) === undefined);
+  if (searchTexts.size > articles.length) {
+    const here = new Set(articles.map(articleKey));
+    for (const key of searchTexts.keys()) if (!here.has(key)) searchTexts.delete(key);
+  }
+  if (todo.length === 0) return () => {};
+  let next = 0;
+  let timer: ReturnType<typeof setTimeout>;
+  const step = () => {
+    const end = performance.now() + PREPARE_MS;
+    while (next < todo.length && performance.now() < end) searchText(todo[next++]);
+    if (next < todo.length) timer = setTimeout(step);
+    else ready();
+  };
+  timer = setTimeout(step);
+  return () => clearTimeout(timer);
+}
+
+/**
+ * Every feed article's searchable text: title, feed name, author and text. With `preparedOnly`, an
+ * article whose text isn't prepared yet (prepareSearch) is found by the rest only.
+ */
+export function indexArticles(library: Library, preparedOnly = false): ArticleIndex {
+  const feeds = new Map(library.feeds.map((f) => [f.url, normalize(f.title)]));
   const entries = library.articles.flatMap((article) => {
     const feed = feeds.get(article.feedUrl);
-    if (!feed) return [];
-    const text = normalize(`${article.title} ${feed.title} ${article.author ?? ""} ${toPlainText(article.html)}`);
-    return [{ article, title: normalize(article.title), text }];
+    if (feed === undefined) return [];
+    const title = normalize(article.title);
+    const body = preparedOnly ? (preparedText(article) ?? "") : searchText(article);
+    return [{ article, title, text: `${title} ${feed} ${normalize(article.author ?? "")} ${body}` }];
   });
   return { entries };
 }
@@ -173,8 +218,8 @@ export const MAX_BROWSED = 500;
  */
 export function searchResults(query: string, library: Library, index: ArticleIndex, filters: SearchFilters): SearchHit[] {
   const browsing = words(query).length === 0;
-  const articles = browsing ? library.articles : searchArticles(index, query);
-  const items = browsing ? library.items.filter((i) => i.readingList !== null) : searchItems(library.items, query);
+  const articles = browsing ? library.articles : searchArticles(index, query, Infinity);
+  const items = browsing ? library.items.filter((i) => i.readingList !== null) : searchItems(library.items, query, Infinity);
   const byUrl = new Map(library.feeds.map((f) => [f.url, f]));
   const topic = filters.topic;
   const feeds =

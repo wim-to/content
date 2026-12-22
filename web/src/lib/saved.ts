@@ -7,7 +7,7 @@
 
 import { escapeHtml, snippet } from "./html";
 import { bothNotes, addToReadingList, changeItem, cleanTags, feedArticleFor, inInbox, putItem, recentTags, setReadingState, type Item } from "./items";
-import { keyOf, type Article, type Feed, type Library } from "./library";
+import { articlesByKey, keyOf, type Article, type Feed, type Library } from "./library";
 import { isNewsletter } from "./newsletters";
 import { inTopicOrder } from "./topics";
 
@@ -248,8 +248,16 @@ export const noteOf = (i: Item): NoteContent => ({
   unread: i.unread === true,
 });
 
-/** A feed article as a note card (Search's notes view): the start of its text under the title. */
+/** A feed article as a note card (Search's notes view): the start of its text under the title. Made once per article. */
 export function articleNote(a: Article): NoteContent {
+  let note = articleNotes.get(a);
+  if (!note) articleNotes.set(a, (note = makeArticleNote(a)));
+  return note;
+}
+
+const articleNotes = new WeakMap<Article, NoteContent>();
+
+function makeArticleNote(a: Article): NoteContent {
   const text = snippet(a.html, 240);
   return { title: a.title, imageUrl: a.imageUrl, body: text ? { kind: "description", text } : null, host: a.link ? hostOf(a.link) : "", tags: [], highlights: 0, liked: false, note: "" };
 }
@@ -288,7 +296,7 @@ export function itemArticle(i: Item, lib: Library): Article {
 /** The feed article an item came from, while the library has it: by its feed and id, else by its link. */
 export function feedArticleOf(i: Item, lib: Library): Article | undefined {
   if (i.feedUrl && i.articleId) {
-    const exact = lib.articles.find((a) => a.feedUrl === i.feedUrl && a.id === i.articleId);
+    const exact = articlesByKey(lib.articles).get(keyOf(i.feedUrl, i.articleId));
     if (exact) return exact;
   }
   return feedArticleFor(lib, i.url);

@@ -1901,3 +1901,8 @@ export const app = new AppStore();
 export function useApp(): State {
   return useSyncExternalStore(app.subscribe, app.get);
 }
+
+/** Only the settings: what uses this doesn't draw again when something else changes (the rows of a long list). */
+export function useSettings(): State["settings"] {
+  return useSyncExternalStore(app.subscribe, () => app.get().settings);
+}
