@@ -2,6 +2,20 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-22: A lost library is never taken for removals
+
+A second, separate look at sync and accounts:
+- **Android:** when its database was damaged, Android replaced it with an empty one, while the last
+  synced copy lives in another file. The next sync would have removed every feed and tag from the account
+  and all devices, and then the newsletter addresses with their emails. The last synced copy now only
+  counts when the library itself names the same account; otherwise both are combined. Rejected: moving
+  that copy into the database, which needs a migration for the same result.
+- **Web:** the library and that copy share one database, so they are lost together. The copy names its
+  account now, and switching accounts stops when the old one's can't be deleted.
+- **Both:** a shared article leaves the account's inbox only once it is saved in the account.
+- **Android:** the Newsletter feeds page waits for a running sync or account change, so one account's
+  addresses can't land in the next one's library. In the web app an account change loads the page again.
+
 ## 2026-12-22: Web app: nothing covered or cut off, and Cloudflare follows the new repository
 
 Fourth round of the audit, the web app only (its layout; Android has no such problem):

@@ -120,6 +120,10 @@ End-to-end encryption (a passphrase on every device) was considered and not chos
   `last_email` in the `account` DataStore file, never backed up: the account id and address, kept
   after signing out, never synced). On Android the library's own database also holds the account id
   (`owner`), so a library that Android's backup restored on a new phone still knows whose it is.
+  A library without the account's id, while the account was synced before, is not the one that was
+  synced (Android replaces a damaged database with an empty one): it is combined with the account's,
+  so nothing is removed there. The web app keeps the library and the last synced copy in one
+  database, and that copy names its account; one of another account is dropped.
   Signing in to
   another one, while signed in or after signing out, starts empty: the library, what was synced,
   the Instapaper connection (it stays connected in the account it belongs to), the people shared

@@ -27,46 +27,58 @@ class AccountSwitchTest {
 
     @Test
     fun theSameAccountGoesOnWhereItWas() {
-        assertEquals(AccountSwitch.Step.Keep, AccountSwitch.step(anna, anna, keyChanged = false))
+        assertEquals(AccountSwitch.Step.Keep, AccountSwitch.step(anna, anna, keyChanged = false, owner = "aaa"))
+    }
+
+    @Test
+    fun aLibraryThatIsNotTheOneLastSyncedCombines() {
+        // Android found the database damaged and started an empty one: its missing feeds weren't removed by anyone.
+        assertEquals(AccountSwitch.Step.Combine, AccountSwitch.step(anna, anna, keyChanged = false, owner = null))
+        assertEquals(AccountSwitch.Step.Combine, AccountSwitch.step(anna, anna, keyChanged = false, owner = "bbb"))
+    }
+
+    @Test
+    fun theSameAddressWithANewAccountCombinesAlsoWhenTheAppWasClosedInBetween() {
+        assertEquals(AccountSwitch.Step.Combine, AccountSwitch.step(anna, AccountRef("ccc", "anna@example.com"), keyChanged = false, owner = "aaa"))
     }
 
     @Test
     fun aDeviceThatNeverHadAnAccountCombines() {
-        assertEquals(AccountSwitch.Step.Combine, AccountSwitch.step(null, anna, keyChanged = true))
+        assertEquals(AccountSwitch.Step.Combine, AccountSwitch.step(null, anna, keyChanged = true, owner = "aaa"))
     }
 
     @Test
     fun anAccountFromBeforeThisWasRememberedGoesOn() {
-        assertEquals(AccountSwitch.Step.Keep, AccountSwitch.step(null, anna, keyChanged = false))
+        assertEquals(AccountSwitch.Step.Keep, AccountSwitch.step(null, anna, keyChanged = false, owner = null))
     }
 
     @Test
     fun signingInAgainToTheSameAccountCombines() {
-        assertEquals(AccountSwitch.Step.Combine, AccountSwitch.step(anna, anna, keyChanged = true))
+        assertEquals(AccountSwitch.Step.Combine, AccountSwitch.step(anna, anna, keyChanged = true, owner = "aaa"))
     }
 
     @Test
     fun anotherAccountWhileSignedInReplaces() {
-        assertEquals(AccountSwitch.Step.Replace, AccountSwitch.step(anna, ben, keyChanged = true))
+        assertEquals(AccountSwitch.Step.Replace, AccountSwitch.step(anna, ben, keyChanged = true, owner = "aaa"))
     }
 
     @Test
     fun anotherAccountAfterSigningOutReplaces() {
         // The account this device had is remembered through signing out.
-        assertEquals(AccountSwitch.Step.Replace, AccountSwitch.step(anna, ben, keyChanged = true))
-        assertEquals(AccountSwitch.Step.Replace, AccountSwitch.step(anna, AccountRef("bbb", null), keyChanged = true))
-        assertEquals(AccountSwitch.Step.Replace, AccountSwitch.step(AccountRef("aaa", null), AccountRef("bbb", null), keyChanged = true))
+        assertEquals(AccountSwitch.Step.Replace, AccountSwitch.step(anna, ben, keyChanged = true, owner = "aaa"))
+        assertEquals(AccountSwitch.Step.Replace, AccountSwitch.step(anna, AccountRef("bbb", null), keyChanged = true, owner = "aaa"))
+        assertEquals(AccountSwitch.Step.Replace, AccountSwitch.step(AccountRef("aaa", null), AccountRef("bbb", null), keyChanged = true, owner = "aaa"))
     }
 
     @Test
     fun aSwitchThatWasCutOffIsDoneAgainWhenTheAppStarts() {
-        assertEquals(AccountSwitch.Step.Replace, AccountSwitch.step(anna, ben, keyChanged = false))
+        assertEquals(AccountSwitch.Step.Replace, AccountSwitch.step(anna, ben, keyChanged = false, owner = "aaa"))
     }
 
     @Test
     fun theSameAddressWithANewAccountCombines() {
         // Signed in again after Delete synced data: the address opens a new account, the library is the same person's.
-        assertEquals(AccountSwitch.Step.Combine, AccountSwitch.step(anna, AccountRef("ccc", " Anna@Example.com"), keyChanged = true))
+        assertEquals(AccountSwitch.Step.Combine, AccountSwitch.step(anna, AccountRef("ccc", " Anna@Example.com"), keyChanged = true, owner = "aaa"))
     }
 
     @Test

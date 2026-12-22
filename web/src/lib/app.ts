@@ -890,7 +890,7 @@ class AppStore {
     try {
       await locked("content-sync", async () => {
         if (replaces) await this.startEmpty();
-        else if (again) await this.forgetSync();
+        else if (again) await this.forgetSynced();
         await save("account", session);
         await this.setAccount(session);
       });
@@ -916,8 +916,8 @@ class AppStore {
     this.answerSignIn = null;
   }
 
-  /** What other Content users shared (#167): into the app's inbox (#246), then out of the account's; says what arrived. */
-  private async takeInShared(client: AccountClient) {
+  /** What other Content users shared (#167): into the app's inbox (#246), then out of the account's; says what arrived. `syncAgain` saves them as items in the account. */
+  private async takeInShared(client: AccountClient, syncAgain: () => Promise<void>) {
     const inbox = await client.inbox().catch(() => [] as InboxMessage[]);
     if (inbox.length === 0) return;
     if (this.frozen) return;
@@ -927,10 +927,11 @@ class AppStore {
       received = result.received;
       return result.library;
     });
-    // Stored here first: the account forgets them.
-    await this.flush();
-    await client.inboxDone(inbox.map((m) => m.id)).catch(() => undefined);
     if (received && (received as Received).count > 0) this.set({ received });
+    // Stored here and saved in the account first: taken out of the inbox before that, they would be in this browser only.
+    await this.flush();
+    await syncAgain();
+    await client.inboxDone(inbox.map((m) => m.id)).catch(() => undefined);
   }
 
   clearReceived() {
@@ -1026,7 +1027,7 @@ class AppStore {
    */
   private async startEmpty() {
     void turnOffNotifications(null);
-    await this.forgetSync();
+    await this.forgetSynced();
     await remove(INSTAPAPER_SYNC_KEY).catch(() => undefined);
     await remove(INSTAPAPER_HIGHLIGHTS_KEY).catch(() => undefined);
     await this.setInstapaper(null);
@@ -1220,12 +1221,20 @@ class AppStore {
 
   /** Forgets what was synced, so the next account starts by combining this browser's library with its own. */
   private async forgetSync() {
+    await this.forgetSynced().catch(() => undefined);
+  }
+
+  /** The same, but rejects when storage refuses: an emptied library must never be compared with what was synced before. */
+  private async forgetSynced() {
     if (this.syncTimer) clearTimeout(this.syncTimer);
     this.syncedVersion = null;
     this.syncedItemsVersion = null;
-    await remove("syncBase").catch(() => undefined);
-    await writeItemSyncState(emptyItemSyncState(), null).catch(() => undefined);
     this.updateSettings({ lastSyncedAt: null }, false);
+    const base = remove("syncBase");
+    const rows = writeItemSyncState(emptyItemSyncState(), null);
+    await Promise.allSettled([base, rows]);
+    await base;
+    await rows;
   }
 
   private async setInstapaper(session: InstapaperSession | null) {
@@ -1564,10 +1573,16 @@ class AppStore {
       // What other tabs changed or synced meanwhile.
       await this.keepSynced(key, () => this.readShared());
       const client = new AccountClient(key);
-      const saved = await load<S.SyncBase>("syncBase");
+      const account = lastAccountOf({ key, email: null }).id;
+      let saved = await load<S.SyncBase>("syncBase");
+      // Synced with another account: it would make this one's library look removed here.
+      if (saved?.account && saved.account !== account) {
+        await this.forgetSynced();
+        saved = undefined;
+      }
       let newFeeds = false;
       let instapaper: SharedAction = { kind: "none" };
-      const keepBase = (base: S.SyncBase) => this.keepSynced(key, () => save("syncBase", base));
+      const keepBase = (base: S.SyncBase) => this.keepSynced(key, () => save("syncBase", { ...base, account }));
       const next = await S.syncRound(
         client,
         typeof saved?.text === "string" ? saved : null,
@@ -1604,20 +1619,18 @@ class AppStore {
           await writeItemSyncState(items, state);
           items = state;
         });
-      const nextItems = await syncItems(
-        client,
-        items,
-        Date.now(),
-        (change) => {
-          if (this.accountKey() !== key) throw new SyncError("signedOut");
-          this.updateLibrary(change, false);
-          return this.state.library;
-        },
-        keepItems,
-      );
+      const update = (change: (lib: L.Library) => L.Library) => {
+        if (this.accountKey() !== key) throw new SyncError("signedOut");
+        this.updateLibrary(change, false);
+        return this.state.library;
+      };
+      const nextItems = await syncItems(client, items, Date.now(), update, keepItems);
       await keepItems(nextItems);
       this.syncedItemsVersion = nextItems.version;
-      await this.takeInShared(client);
+      await this.takeInShared(client, async () => {
+        items = await syncItems(client, items, Date.now(), update, keepItems);
+        this.syncedItemsVersion = items.version;
+      });
       await this.keepNewsletters(client);
       this.updateSettings({ lastSyncedAt: Date.now() }, false);
       this.set({ syncStatus: { kind: "idle" } });

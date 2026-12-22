@@ -302,7 +302,7 @@ class SyncManager(
             if (changed || (!settled && baseStore.data.first().isNotEmpty())) forgetLocked()
         } else {
             val now = AccountRef(AccountSwitch.idOf(session.key), session.email)
-            when (AccountSwitch.step(account.lastAccount(), now, changed)) {
+            when (AccountSwitch.step(account.lastAccount(), now, changed, library.owner())) {
                 AccountSwitch.Step.Keep -> Unit
                 AccountSwitch.Step.Combine -> forgetLocked()
                 AccountSwitch.Step.Replace -> {
@@ -408,8 +408,12 @@ class SyncManager(
                 received = got
                 next
             }
-            runCatching { target.inboxDone(inbox.map { it.id }) }
             received?.takeIf { it.count > 0 }?.let { _received.tryEmit(it) }
+            // Saved in the account first: taken out of the inbox before that, they would be on this device only.
+            val withInbox = ItemSync.run(target, items, clock(), keepItems) { change -> library.edit(change) }
+            keepItems(withInbox)
+            syncedItemsVersion = withInbox.version
+            runCatching { target.inboxDone(inbox.map { it.id }) }
         }
         keepNewsletters(target)
     }
@@ -479,9 +483,24 @@ class SyncManager(
     /** Gives the feed loader this phone's push token (#235), or with null takes it back. False when signed out or it failed. */
     suspend fun setPush(token: String?): Boolean = accountKey()?.let { key -> runCatching { AccountClient(http, key).setPush(token) }.isSuccess } ?: false
 
-    /** Whether [email] has a Content account, or null when it couldn't be asked. */
-    /** This account's newsletter addresses, every tag's made first (and their feeds in step); null when signed out or offline. */
-    suspend fun newsletters(): List<NewsletterAddress>? = accountKey()?.let { key -> keepNewsletters(AccountClient(http, key), afterSync = false) }
+    /**
+     * This account's newsletter addresses, every tag's made first (and their feeds in step); null when signed out or
+     * offline. Under [lock], like a sync: else one account's addresses could land in the library of the next.
+     */
+    suspend fun newsletters(): List<NewsletterAddress>? =
+        lock.withLock {
+            try {
+                val session = account.session()
+                settle(session)
+                session?.let { keepNewsletters(AccountClient(http, it.key), afterSync = false) }
+            } catch (e: IOException) {
+                Log.w("RssReader", "Not settled", e)
+                null
+            } catch (e: SQLException) {
+                Log.w("RssReader", "Not settled", e)
+                null
+            }
+        }
 
     /** Removes newsletter address [code] (its tag was removed); nothing happens when signed out or offline. */
     /** Asks the feed loader to unsubscribe from newsletter email [emailId] of feed [feedUrl]; null when it couldn't be asked (offline, or a bad answer). */
@@ -497,6 +516,7 @@ class SyncManager(
         accountKey()?.let { key -> runCatching { AccountClient(http, key).deleteNewsletter(code) } }
     }
 
+    /** Whether [email] has a Content account, or null when it couldn't be asked. */
     suspend fun hasAccount(email: String): Boolean? = accountKey()?.let { key -> runCatching { AccountClient(http, key).hasAccount(email) }.getOrNull() }
 
     /** Shares with a Content user (#167): [ShareResult] says how it went. */

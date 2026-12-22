@@ -213,6 +213,36 @@ describe("storage that fails", () => {
 });
 
 describe("accounts in one browser", () => {
+  it("a shared article is saved in the account before it leaves the inbox", async () => {
+    signedIn();
+    const one = await openTab();
+    server.account("a").inbox = [{ id: "1", at: 5, from: { email: "ann@example.com", name: "" }, items: [{ url: "https://x.example/1", title: "One" }] }];
+    let rows = -1;
+    server.before = (_, path) => {
+      if (path === "/account/inbox/done") rows = server.account("a").rows.size;
+    };
+    await one.sync();
+    expect(rows).toBe(1);
+  });
+
+  it("what was synced with another account removes nothing from this one", async () => {
+    signedIn();
+    const one = await openTab();
+    one.importOpml(opml(A));
+    await settle();
+    await one.sync();
+    const base = storage.stores.kv.get("syncBase") as { account: string };
+    expect(base.account).toBe("a");
+    // Left over from another account, while this one's library isn't here yet.
+    storage.stores.kv.set("syncBase", { ...base, account: "z" });
+    storage.stores.kv.set("feeds", []);
+    Channel.open = [];
+    const two = await openTab();
+    await two.sync();
+    expect(server.feeds("a")).toEqual([A]);
+    expect(feeds(two)).toEqual([A]);
+  });
+
   it("signing out during a sync leaves nothing of the account's sync behind", async () => {
     signedIn();
     const one = await openTab();
