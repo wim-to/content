@@ -18,7 +18,7 @@ import { addHighlight, changeItem, itemOf, joinDuplicateItems, keyOfLink, remove
 import * as L from "../src/lib/library";
 import { applyChoice, choiceOf } from "../src/lib/saveChoice";
 import * as Saved from "../src/lib/saved";
-import { emptyServiceSyncState, importService, syncService, type ServiceSyncState } from "../src/lib/serviceSync";
+import { emptyServiceSyncState, importService, OwnNotes, syncService, type ServiceSyncState } from "../src/lib/serviceSync";
 import { entryIn, SharedNotes, type NotesTarget } from "../src/lib/sharedNotes";
 import * as S from "../src/lib/sync";
 import { emptyItemSyncState, itemData, localRows, syncItems, type ItemChange, type ItemRow, type ItemsPage, type ItemsWritten, type ItemSyncState } from "../src/lib/syncRows";
@@ -354,7 +354,8 @@ class Device {
       this.update(change, "service");
       return this.lib;
     };
-    const notes = new SharedNotes({
+    const old = w.options.old?.includes(this.id) ?? false;
+    const notes = old ? new OwnNotes(this.disk.service, update, (own) => store((d) => (d.service = structuredClone(own)))) : new SharedNotes({
       target: this.items(point),
       user: "1",
       own: this.disk.service,
@@ -364,7 +365,7 @@ class Device {
       keep: this.keepItems(store),
       clock: () => w.now,
     });
-    const wait = await notes.open().catch((e: unknown) => {
+    const wait = notes instanceof OwnNotes ? null : await notes.open().catch((e: unknown) => {
       if (!(e instanceof SyncError)) throw e;
       w.problems.push(e.problem);
       return -1;
@@ -375,7 +376,7 @@ class Device {
     if (!w.imported && Object.keys(notes.notes.rows).length === 0) {
       const imported = await importService(service, emptyServiceSyncState, true, update, w.now, notes);
       alive();
-      if (imported.problem) return notes.close();
+      if (imported.problem) return notes instanceof OwnNotes ? undefined : notes.close();
       w.imported = true;
     }
     const result = await syncService(service, emptyServiceSyncState, update, w.now, { ...this.editedAt }, new Set(), async () => null, false, notes);
@@ -383,7 +384,7 @@ class Device {
     const problem = result.problem ?? (await copyHighlights(service, INSTAPAPER_ID, notes, w.now, { has: () => look }));
     alive();
     if (problem) w.problems.push(problem);
-    await notes.close();
+    if (!(notes instanceof OwnNotes)) await notes.close();
     alive();
     await store((d) => (d.service = notes.notes));
   }
@@ -523,6 +524,8 @@ const viewOf = (i: Item | undefined): View | null =>
     : null;
 
 export interface SimOptions {
+  /** Devices with a version from before what was seen at Instapaper was shared: each keeps its own notes and takes no turn. */
+  old?: number[];
   devices: number;
   /** Highlights Instapaper takes a month. */
   limit?: number;

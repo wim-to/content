@@ -82,6 +82,8 @@ class SharedNotes(
         items.use { state, store ->
             val now = if (turn.items == state.version) state else ItemSync.readChanges(target, state, clock(), store)
             notes = notesIn(now.rows, user) ?: ServiceNotes(own)
+            // A link too long for the account has no record there: only this device knows it is at Instapaper.
+            for ((key, row) in own.rows) if (NOTES.length + key.length > ItemSync.MAX_KEY_LENGTH) notes.rows.getOrPut(key) { row }
         }
         return null
     }
@@ -145,6 +147,7 @@ class SharedNotes(
             val synced = Synced(state)
             for (attempt in 0 until MAX_ATTEMPTS) {
                 var again = false
+                setApart(notes)
                 for (batch in ItemSync.batches(recordChanges(notes, synced.rows, user, clock()))) if (save(batch, synced) != null) again = true
                 store.keep(synced.state())
                 if (!again) break
@@ -155,7 +158,11 @@ class SharedNotes(
 
     override suspend fun tick() {
         if (lost) throw ServiceException(ServiceProblem.Stopped)
-        if (clock() - asked < Keeper.STEP_MS) return
+        val since = clock() - asked
+        if (since < Keeper.STEP_MS) return
+        // Paused for longer than the turn lasts (Android froze the app): another device may have gone on, also
+        // when it is done by now, so what this one still wanted to do may be out of date.
+        if (since >= TURN_MS) stop()
         asked = clock()
         if (!target.turn().granted) stop()
         flush()
@@ -205,8 +212,7 @@ class SharedNotes(
             val key = row.key.removePrefix(SyncRows.ITEM)
             if (key !in have && key !in left) changed[key] = ItemChange(row.key, row.version, null)
         }
-        // The other devices don't have such an item: for them it isn't in step, so none of them removes it there.
-        for (key in left) next.rows[key]?.takeIf { it.inStep }?.let { next.rows[key] = it.copy(linked = false) }
+        setApart(next)
         val records = recordChanges(next, rows, user, clock())
         val out = ArrayList<ItemChange>()
         for (record in records) {
@@ -214,6 +220,11 @@ class SharedNotes(
             out += record
         }
         return if (records.isEmpty()) changed.values.toList() else out
+    }
+
+    /** The other devices don't have an item that is only here: for them it isn't in step, so none of them removes it there. */
+    private fun setApart(notes: ServiceNotes) {
+        for (key in left) notes.rows[key]?.takeIf { it.inStep }?.let { notes.rows[key] = it.copy(linked = false) }
     }
 
     /** Saves the rows all together; null when they were, else the rows in the way. */
@@ -236,6 +247,12 @@ class SharedNotes(
         }
         // Nothing came in between: no need to read this device's own rows back.
         if (written.version == synced.version + 1) synced.version = written.version
+        // The server found an item too large after all: its record, saved already, is put right by the next flush.
+        for (key in written.refused) {
+            if (!key.startsWith(SyncRows.ITEM)) continue
+            left += key.removePrefix(SyncRows.ITEM)
+            dirty = true
+        }
         return null
     }
 
@@ -247,7 +264,10 @@ class SharedNotes(
         private const val MAX_ATTEMPTS = 6
 
         /** Asked again after at most this long while another device has the turn: it may be done long before. */
-        private const val MAX_WAIT_MS = 20_000L
+        const val MAX_WAIT_MS = 20_000L
+
+        /** How long a turn lasts at the account (TURN_MS in worker/src/account.ts). */
+        private const val TURN_MS = 90_000L
 
         /** Whose Instapaper a sign-in is, the same in both apps. Never the whole token: this is stored where backups see it. */
         fun userOf(
@@ -374,14 +394,8 @@ class SharedNotes(
         private fun normal(data: Map<String, Any?>) = entryIn(data).let { (entry, links) -> recordOf(entry, null) to links }
 
         /** The changes in saves the account accepts, an item and its record never in two of them. */
-        private fun grouped(changes: List<ItemChange>): List<List<ItemChange>> {
-            val out = ItemSync.batches(changes).map { it.toMutableList() }
-            for (i in 0 until out.size - 1) {
-                val last = out[i].last()
-                if (last.key.startsWith(SyncRows.ITEM) && out[i + 1].first().key == NOTES + last.key.removePrefix(SyncRows.ITEM)) out[i + 1].add(0, out[i].removeAt(out[i].size - 1))
-            }
-            return out.filter { it.isNotEmpty() }
-        }
+        private fun grouped(changes: List<ItemChange>): List<List<ItemChange>> =
+            ItemSync.batches(changes) { item, record -> item.key.startsWith(SyncRows.ITEM) && record.key == NOTES + item.key.removePrefix(SyncRows.ITEM) }
 
         /**
          * [taken], what a sync made of [base], with what changed here since ([base] to [local]) on top:

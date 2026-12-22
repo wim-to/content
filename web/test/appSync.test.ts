@@ -654,6 +654,30 @@ describe("other devices", () => {
     expect(one.get().syncStatus.kind).toBe("idle");
   });
 
+  it("waits, and says so, when the account signed this browser out", async () => {
+    signedIn();
+    storage.stores.kv.set("instapaper", { token: "t", userId: 1, username: "a" });
+    const told = instapaperWith([]);
+    server.refused.add(KEY);
+    const one = await openTab();
+    await one.sync();
+    await settle();
+    expect(told).toEqual([]);
+    expect(one.get().syncStatus).toEqual({ kind: "failed", problem: "signedOut" });
+    expect(one.accountFailed()).toBe(true);
+  });
+
+  it("gives the turn back when a sync with Instapaper breaks off", async () => {
+    signedIn();
+    storage.stores.kv.set("instapaper", { token: "t", userId: 1, username: "a" });
+    instapaperWith([]);
+    const one = await openTab();
+    vi.spyOn(one as unknown as { instapaperRound: () => Promise<string | null> }, "instapaperRound").mockRejectedValue(new Error("broken"));
+    await one.sync();
+    await settle();
+    expect(server.account("a").turn).toBeNull();
+  });
+
   it("stores what a sync took in and what it was based on in one step", async () => {
     signedIn();
     const one = await openTab();

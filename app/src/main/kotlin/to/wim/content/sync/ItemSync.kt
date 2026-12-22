@@ -164,18 +164,29 @@ object ItemSync {
     fun readable(row: ItemRow): Boolean =
         row.data == null || !row.key.startsWith(SyncRows.ITEM) || SyncRows.itemOf(row.key.removePrefix(SyncRows.ITEM), row.data, null) != null
 
-    /** [changes] in saves the account accepts: at most [BATCH] rows and about [BATCH_BYTES] each. */
-    fun batches(changes: List<ItemChange>): List<List<ItemChange>> {
+    /**
+     * [changes] in saves the account accepts: at most [BATCH] rows and about [BATCH_BYTES] each. Two in
+     * a row that are [joined] always go in the same save.
+     */
+    fun batches(
+        changes: List<ItemChange>,
+        joined: (first: ItemChange, second: ItemChange) -> Boolean = { _, _ -> false },
+    ): List<List<ItemChange>> {
+        val units = ArrayList<MutableList<ItemChange>>()
+        for (change in changes) {
+            val unit = units.lastOrNull()
+            if (unit != null && joined(unit.last(), change)) unit += change else units += mutableListOf(change)
+        }
         val out = ArrayList<MutableList<ItemChange>>()
         var size = 0
-        for (change in changes) {
-            val bytes = change.key.length * 3 + Json.write(change.data).encodeToByteArray().size
+        for (unit in units) {
+            val bytes = unit.sumOf { it.key.length * 3 + Json.write(it.data).encodeToByteArray().size }
             val last = out.lastOrNull()
-            if (last == null || last.size >= BATCH || size + bytes > BATCH_BYTES) {
-                out += mutableListOf(change)
+            if (last == null || last.size + unit.size > BATCH || size + bytes > BATCH_BYTES) {
+                out += unit
                 size = bytes
             } else {
-                last += change
+                last += unit
                 size += bytes
             }
         }

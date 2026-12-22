@@ -27,6 +27,8 @@ class Account {
   rows = new Map<string, ItemRow>();
   saves: { keys: string[]; quiet: boolean }[] = [];
   turn: string | null = null;
+  /** A row the server finds too large. */
+  refuses = "";
   /** Runs before a save is looked at. */
   before: () => void = () => undefined;
 
@@ -42,10 +44,12 @@ class Account {
         this.before();
         const conflicts = changes.filter((c) => (this.rows.get(c.key)?.version ?? 0) !== c.baseVersion).map((c) => this.rows.get(c.key) ?? { key: c.key, version: 0, data: null });
         if (conflicts.length > 0) return { version: this.version, saved: {}, conflicts };
+        const refused = changes.filter((c) => c.key === this.refuses).map((c) => c.key);
+        changes = changes.filter((c) => !refused.includes(c.key));
         this.version++;
         for (const c of changes) this.rows.set(c.key, { key: c.key, version: this.version, data: c.data });
         this.saves.push({ keys: changes.map((c) => c.key), quiet: how.quiet === true });
-        return { version: this.version, saved: Object.fromEntries(changes.map((c) => [c.key, this.version])), conflicts: [] };
+        return { version: this.version, saved: Object.fromEntries(changes.map((c) => [c.key, this.version])), conflicts: [], refused };
       },
       turn: async (release = false): Promise<Turn> => {
         const granted = this.turn === null || this.turn === device;
@@ -238,5 +242,73 @@ describe("what was seen at Instapaper, shared by the account's devices", () => {
     }
     expect(account.saves.at(-1)?.keys.at(-1)).toBe(NOTES);
     expect(a.lib.items).toHaveLength(700);
+  });
+
+  it("keeps every save within what the server takes, wherever an article falls in it", async () => {
+    const account = new Account();
+    const a = device(account, "a");
+    await a.notes.open();
+    // Two are in the account already: only their records go, so an article falls on the last place of
+    // the first save and a record on that of the second.
+    await a.notes.take((lib) => add(add(lib, 1), 400));
+    account.saves = [];
+    await a.notes.take((lib, notes) => {
+      for (let n = 1; n <= 900; n++) notes.rows[`a.example/${n}`] = entry(String(n));
+      return Array.from({ length: 900 }, (_, i) => i + 1).filter((n) => n !== 1 && n !== 400).reduce(add, lib);
+    });
+    expect(account.saves.length).toBeGreaterThan(2);
+    for (const { keys } of account.saves) {
+      expect(keys.length).toBeLessThanOrEqual(500);
+      for (const key of keys.filter((k) => k.startsWith("item:"))) expect(keys).toContain(NOTES + key.slice("item:".length));
+    }
+  });
+
+  const big = (lib: Library) => changeItem(add(lib, 1), KEY, (i) => ({ ...i, note: "x".repeat(600_000) }));
+
+  it("an article too large for the account that is added at Instapaper isn't in step for the other devices", async () => {
+    const account = new Account();
+    const a = device(account, "a");
+    a.lib = big(a.lib);
+    await a.notes.open();
+    await a.notes.take((lib) => lib);
+    // Added there, and written down.
+    a.notes.note((notes) => (notes.rows[KEY] = entry("1", { linked: true })));
+    await a.notes.close();
+    expect(account.rows.has("item:" + KEY)).toBe(false);
+    expect(account.rows.get(NOTES + KEY)?.data).toMatchObject({ id: "1", linked: false });
+  });
+
+  it("an article the server finds too large isn't in step for the other devices either", async () => {
+    const account = new Account();
+    account.refuses = "item:" + KEY;
+    const a = device(account, "a");
+    await a.notes.open();
+    await a.notes.take((lib, notes) => ((notes.rows[KEY] = entry("1")), add(lib, 1)));
+    await a.notes.close();
+    expect(a.lib.items).toHaveLength(1);
+    expect(account.rows.get(NOTES + KEY)?.data).toMatchObject({ linked: false });
+  });
+
+  it("stops after a pause longer than its turn: another device may have gone on", async () => {
+    const account = new Account();
+    const a = device(account, "a");
+    await a.notes.open();
+    a.now += 10 * 60_000;
+    await expect(a.notes.tick()).rejects.toThrow(ServiceSyncError);
+    a.notes.note((notes) => (notes.rows[KEY] = entry("1")));
+    await a.notes.close();
+    expect(account.saves).toEqual([]);
+  });
+
+  it("knows from this browser what is at Instapaper of an article whose link is too long for the account", async () => {
+    const account = new Account();
+    const long = `a.example/${"x".repeat(3000)}`;
+    const a = device(account, "a");
+    await a.notes.open();
+    await a.notes.take((lib, notes) => ((notes.rows[long] = entry("7")), lib));
+    await a.notes.close();
+    const again = device(account, "a", { cursor: "c", rows: { [long]: entry("7"), [KEY]: entry("1") } });
+    await again.notes.open();
+    expect(Object.keys(again.notes.notes.rows).map((k) => k.length)).toEqual([long.length]);
   });
 });

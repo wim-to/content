@@ -411,18 +411,27 @@ export function itemChanges(lib: Library, base: Record<string, ItemRow>, keepSin
   return out;
 }
 
-/** The changes in saves the account accepts: at most BATCH rows and about BATCH_BYTES each. */
-export function batches(changes: ItemChange[]): ItemChange[][] {
+/**
+ * The changes in saves the account accepts: at most BATCH rows and about BATCH_BYTES each. Two in a
+ * row that are `joined` always go in the same save.
+ */
+export function batches(changes: ItemChange[], joined: (first: ItemChange, second: ItemChange) => boolean = () => false): ItemChange[][] {
+  const units: ItemChange[][] = [];
+  for (const change of changes) {
+    const unit = units[units.length - 1];
+    if (unit && joined(unit[unit.length - 1], change)) unit.push(change);
+    else units.push([change]);
+  }
   const out: ItemChange[][] = [];
   let size = 0;
-  for (const change of changes) {
-    const bytes = new TextEncoder().encode(JSON.stringify(change)).length;
+  for (const unit of units) {
+    const bytes = unit.reduce((sum, change) => sum + new TextEncoder().encode(JSON.stringify(change)).length, 0);
     const last = out[out.length - 1];
-    if (!last || last.length >= BATCH || size + bytes > BATCH_BYTES) {
-      out.push([change]);
+    if (!last || last.length + unit.length > BATCH || size + bytes > BATCH_BYTES) {
+      out.push([...unit]);
       size = bytes;
     } else {
-      last.push(change);
+      last.push(...unit);
       size += bytes;
     }
   }
