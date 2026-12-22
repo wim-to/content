@@ -45,7 +45,7 @@ export function GroupLink({ icon, title, summary, onClick }: { icon?: LucideIcon
 /** A row that holds a control (a segmented choice, buttons) or only says something. */
 export function GroupRow({ icon, title, summary, children, stacked = false }: { icon?: LucideIcon; title: string; summary?: ReactNode; children?: ReactNode; stacked?: boolean }) {
   return (
-    <div className={cn(rowBox, stacked ? "flex-wrap" : "flex-wrap sm:flex-nowrap")}>
+    <div className={cn(rowBox, "flex-wrap")}>
       <RowText icon={icon} title={title} summary={summary} />
       {children ? <div className={cn("flex shrink-0 flex-wrap items-center gap-2", stacked && "w-full")}>{children}</div> : null}
     </div>

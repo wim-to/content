@@ -21,7 +21,7 @@
   --accent-foreground: oklch(0.2 0.02 250);
   --secondary: oklch(0.94 0.007 250);
   --secondary-foreground: oklch(0.2 0.02 250);
-  --destructive: oklch(0.58 0.2 27);
+  --destructive: oklch(0.53 0.2 27);
   /* Alert bars that warn (ui/alert.tsx): the icon and the edge, never the text. */
   --warning: oklch(0.55 0.13 70);
   --ring: oklch(0.52 0.17 245);
@@ -120,7 +120,7 @@ body {
   :where(button, a[href], [role="button"], [role="tab"], summary, select, input:not([type="checkbox"], [type="radio"])) {
     min-height: 44px;
   }
-  :where(button, [role="button"]):has(> svg:only-child) {
+  :where(button, a[href], [role="button"]):has(> svg:only-child) {
     min-width: 44px;
   }
 }

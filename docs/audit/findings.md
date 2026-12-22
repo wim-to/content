@@ -50,3 +50,8 @@ pushTargetOf only requires https and checkTarget; endpoint not restricted to kno
 - Date parsing and sync row (de)serialisation match between web and Android; i18n complete in all languages; Playwright renders (320, 900, 2560 px, light/dark) show no overflow (docs/audit/screens).
 - Git history: no key-like secrets found.
 - Not checked: Android runtime behaviour (process death, rotation), ArticleBlocks/Compose rendering, real Cloudflare DNS behaviour, defuddle's index.full.js global-document use.
+
+# Second audit, 2026-12-21 and 22
+
+Four rounds, each fixed test-first where a test was possible, with a hostile review of rounds 1 to 3. What was
+decided is in `docs/decisions.md` (2026-12-21 and 2026-12-22); the status of each point is in `report.md`.

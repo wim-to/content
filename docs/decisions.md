@@ -2,6 +2,17 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-22: Web app: nothing covered or cut off, and Cloudflare follows the new repository
+
+Fourth round of the audit, the web app only (its layout; Android has no such problem):
+- On a touch screen, where a row's buttons always show, a picture and a card's title stop before them.
+- A settings row's control moves under its label when the two don't fit, at every width (it was cut
+  off in Aa on a computer). Dialogs have narrower margins on a phone.
+- Escape closes the dialog on top, and leaves the article under it open.
+- Red text in the light theme is darker (at least 4.9:1 on every tone; it was 4.0:1 to 4.8:1).
+- After the repository moved to another GitHub owner, Cloudflare's builds kept following the old one, so
+  nothing merged after 5 December went live. Reconnected; `worker/README.md` says how to notice it.
+
 ## 2026-12-22: The Android app keeps its screens when the phone turns, and gives up on what hangs
 
 Third round of the audit, almost all of it in the Android app only (the web app has no such problem):

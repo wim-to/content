@@ -26,7 +26,7 @@ export function Segmented<T extends string>({
           key={o.value}
           value={o.value}
           className={cn(
-            "inline-flex h-full cursor-pointer items-center justify-center rounded-md px-3 text-sm font-medium transition-colors hover:text-foreground",
+            "inline-flex h-full cursor-pointer items-center justify-center rounded-md px-2.5 text-sm sm:px-3 font-medium transition-colors hover:text-foreground",
             "data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm",
           )}
         >
