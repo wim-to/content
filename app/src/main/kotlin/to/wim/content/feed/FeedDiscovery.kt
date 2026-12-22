@@ -121,7 +121,7 @@ object FeedDiscovery {
     /** The attributes of every `<link>` tag in a page (names in lower case, values decoded). */
     internal fun linkTags(html: String): List<Map<String, String>> =
         linkTag
-            .findAll(html)
+            .hits(html)
             .map { tag ->
                 attribute.findAll(tag.value).associate { m ->
                     val value = m.groups[3]?.value ?: m.groups[4]?.value ?: m.groups[5]?.value.orEmpty()

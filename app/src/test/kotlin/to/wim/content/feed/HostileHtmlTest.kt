@@ -54,4 +54,18 @@ class HostileHtmlTest {
             blocks,
         )
     }
+
+    @Test
+    fun `hidden elements inside each other or without an end don't freeze an email`() {
+        val unclosed = "<div style=\"display:none\">x".repeat(20_000)
+        quick("unclosed") { assertEquals(unclosed, EmailCleanup.removeHidden(unclosed)) }
+        quick("nested") { EmailCleanup.removeHidden("<div style=\"opacity:0\">".repeat(20_000) + "x".repeat(600) + "</div>".repeat(20_000)) }
+    }
+
+    @Test
+    fun `a tag cut off at the end shows nowhere`() {
+        val blocks = TextLayout.blocks("<p>One</p><p>Two <td style=\"font-family:Ar")
+        assertEquals(listOf("One", "Two"), blocks.map { Html.toPlainText((it as ArticleBlock.Text).html) })
+        assertEquals("a < b", Html.toPlainText((TextLayout.blocks("<p>x</p>a < b").last() as ArticleBlock.Text).html))
+    }
 }

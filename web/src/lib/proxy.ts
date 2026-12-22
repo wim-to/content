@@ -73,16 +73,27 @@ async function fromWorker(url: string, page: boolean): Promise<Fetched> {
 /** The byte order mark a UTF-16 text begins with: what its declaration says can't be read before that. */
 const utf16 = (bytes: Uint8Array): string | null => (bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : null);
 
+const WESTERN = new Set(["iso-8859-1", "latin1", "us-ascii", "ascii", "windows-1252"]);
+
 /** Decodes with the charset from the header, the XML declaration or the HTML meta tag, else UTF-8. */
 export function decodeText(bytes: Uint8Array, contentType: string): string {
   const head = new TextDecoder("latin1").decode(bytes.slice(0, 1024));
+  const declared =
+    // Readable here and still saying UTF-16: it was saved as something else than it says.
+    /<\?xml[^>]*encoding=["']((?!utf-16)[\w-]+)["']/i.exec(head)?.[1] ?? /<meta[^>]+charset=["']?([\w-]+)/i.exec(head)?.[1];
   const charset =
     utf16(bytes) ??
     /charset=["']?([\w-]+)/i.exec(contentType)?.[1] ??
-    // Readable here and still saying UTF-16: it was saved as something else than it says.
-    /<\?xml[^>]*encoding=["']((?!utf-16)[\w-]+)["']/i.exec(head)?.[1] ??
-    /<meta[^>]+charset=["']?([\w-]+)/i.exec(head)?.[1] ??
+    declared ??
     "utf-8";
+  // Many servers say latin1 of everything. A file that is UTF-8, and doesn't say anything else itself, is UTF-8.
+  if (WESTERN.has(charset.toLowerCase()) && /^utf-?8$/i.test(declared ?? "utf-8")) {
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      // It isn't.
+    }
+  }
   try {
     return new TextDecoder(charset).decode(bytes);
   } catch {

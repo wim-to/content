@@ -23,6 +23,9 @@ const HIDEABLE = new Set(["div", "span", "p", "td", "center", "font"]);
 /** How much text a weakly hidden element may hold and still count as a preheader. */
 const PREHEADER_MAX = 500;
 
+/** And with its tags and invisible filler at most this much HTML. */
+const PREHEADER_SOURCE_MAX = 50_000;
+
 /** A "view in browser" link counts when at most this much text comes before it. */
 const TOP_TEXT = 400;
 
@@ -94,9 +97,26 @@ export function cleanEmail(html: string): string {
   return removeSpacers(removeViewInBrowser(removeHidden(html)));
 }
 
+/** For each opening tag the place in `tokens` of the closing tag that balances it, or -1. */
+function endsOf(tokens: RegExpExecArray[]): number[] {
+  const ends = tokens.map(() => -1);
+  const open = new Map<string, number[]>();
+  tokens.forEach((t, i) => {
+    if (t[0].endsWith("/>")) return;
+    const name = t[2].toLowerCase();
+    const same = open.get(name) ?? [];
+    open.set(name, same);
+    if (t[1] === "") return void same.push(i);
+    const start = same.pop();
+    if (start !== undefined) ends[start] = i;
+  });
+  return ends;
+}
+
 /** Hidden preheader text: elements hidden by their inline style, with what is in them. */
 export function removeHidden(html: string): string {
   const tokens = Array.from(html.matchAll(TAG));
+  const ends = endsOf(tokens);
   let out = "";
   let copied = 0;
   let i = 0;
@@ -111,17 +131,9 @@ export function removeHidden(html: string): string {
       continue;
     }
     // Its end: the closing tag of the same name that balances this one; none, and it stays.
-    let depth = 1;
-    let j = i + 1;
-    while (j < tokens.length) {
-      const t = tokens[j];
-      if (t[2].toLowerCase() === name && !t[0].endsWith("/>")) {
-        depth += t[1] === "" ? 1 : -1;
-        if (depth === 0) break;
-      }
-      j++;
-    }
-    if (j >= tokens.length) {
+    const j = ends[i];
+    // Hidden another way than "display:none", it is short: what is longer needs no reading.
+    if (j < 0 || (!strong && tokens[j].index! - open.index! > PREHEADER_SOURCE_MAX)) {
       i++;
       continue;
     }
@@ -160,7 +172,8 @@ function linkText(inner: string): string {
 
 /** `html` with head, styles and comments blanked out, at the same length. One without an end stays. */
 function blankSkipped(html: string): string {
-  const lower = html.toLowerCase();
+  // Only A to Z: "İ" becomes two characters, and every place after it would be off by one.
+  const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
   const start = /<head\b|<style\b|<!--/g;
   const without = new Set<string>();
   let out = "";

@@ -27,6 +27,9 @@ object EmailCleanup {
     /** How much text a weakly hidden element may hold and still count as a preheader. */
     private const val PREHEADER_MAX = 500
 
+    /** And with its tags and invisible filler at most this much HTML. */
+    private const val PREHEADER_SOURCE_MAX = 50_000
+
     /** A "view in browser" link counts when at most this much text comes before it. */
     private const val TOP_TEXT = 400
 
@@ -89,7 +92,8 @@ object EmailCleanup {
 
     /** Hidden preheader text: elements hidden by their inline style, with what is in them. */
     fun removeHidden(html: String): String {
-        val tokens = tag.findAll(html).toList()
+        val tokens = tag.hits(html).toList()
+        val ends = ends(tokens)
         val out = StringBuilder()
         var copied = 0
         var i = 0
@@ -105,17 +109,9 @@ object EmailCleanup {
                 continue
             }
             // Its end: the closing tag of the same name that balances this one; none, and it stays.
-            var depth = 1
-            var j = i + 1
-            while (j < tokens.size) {
-                val t = tokens[j]
-                if (t.groupValues[2].lowercase() == name && !t.value.endsWith("/>")) {
-                    depth += if (t.groupValues[1].isEmpty()) 1 else -1
-                    if (depth == 0) break
-                }
-                j++
-            }
-            if (j >= tokens.size) {
+            val j = ends[i]
+            // Hidden another way than "display:none", it is short: what is longer needs no reading.
+            if (j < 0 || (!strong && tokens[j].range.first - open.range.last > PREHEADER_SOURCE_MAX)) {
                 i++
                 continue
             }
@@ -133,11 +129,23 @@ object EmailCleanup {
         return out.toString()
     }
 
+    /** For each opening tag the place in [tokens] of the closing tag that balances it, or -1. */
+    private fun ends(tokens: List<Hit>): IntArray {
+        val ends = IntArray(tokens.size) { -1 }
+        val open = HashMap<String, ArrayDeque<Int>>()
+        tokens.forEachIndexed { i, t ->
+            if (t.value.endsWith("/>")) return@forEachIndexed
+            val same = open.getOrPut(t.groupValues[2].lowercase()) { ArrayDeque() }
+            if (t.groupValues[1].isEmpty()) same.addLast(i) else same.removeLastOrNull()?.let { ends[it] = i }
+        }
+        return ends
+    }
+
     /** A "View in browser" link (and "Having trouble viewing this email?" right before it) near the top. */
     fun removeViewInBrowser(html: String): String {
         // The same text with head, styles and comments blanked out, to measure how far down a link is.
         val scan = blankSkipped(html)
-        val tags = anchorTag.findAll(scan).toList()
+        val tags = anchorTag.hits(scan).toList()
         val found = ArrayList<IntRange>()
         for (i in 0 until tags.size - 1) {
             if (tags[i].value.startsWith("</") || !tags[i + 1].value.startsWith("</")) continue
@@ -171,8 +179,8 @@ object EmailCleanup {
         val out = StringBuilder(html.length)
         var copied = 0
         var from = 0
-        while (true) {
-            val m = skipped.find(lower, from) ?: break
+        for (m in skipped.hits(lower)) {
+            if (m.range.first < from) continue
             from = m.range.last + 1
             val end = if (m.value == "<!--") "-->" else "</" + m.value.drop(1)
             if (end in without) continue
@@ -204,7 +212,7 @@ object EmailCleanup {
 
     /** Spacer pictures: one named like spacer.gif, or sized 0 or 1 pixel in its style. */
     fun removeSpacers(html: String): String =
-        image.replace(html) { m ->
+        image.replaceHits(html) { m ->
             val text = m.value
             val src = srcAttr.find(text)?.let { it.groups[1]?.value ?: it.groups[2]?.value }?.lowercase().orEmpty()
             val style = styleAttr.find(text)?.let { it.groups[1]?.value ?: it.groups[2]?.value }

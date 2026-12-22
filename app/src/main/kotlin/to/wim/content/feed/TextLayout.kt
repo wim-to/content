@@ -8,6 +8,7 @@ package to.wim.content.feed
  */
 object TextLayout {
     private val token = Regex("""<(/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>|[^<]+|<""")
+    private val cutOffTag = Regex("""<[/!a-zA-Z]""")
 
     /** Elements that start and end a paragraph. */
     private val paragraphTags =
@@ -85,9 +86,10 @@ object TextLayout {
 
     fun blocks(html: String): List<ArticleBlock> {
         val b = Builder()
-        // After the last ">" there is no tag any more, only text.
+        // After the last ">" there is only text, and maybe a tag that was cut off: that shows nowhere, as in a browser.
         val end = html.lastIndexOf('>') + 1
-        val tokens = token.findAll(html.substring(0, end) + html.substring(end).replace("<", "&lt;")).toList()
+        val rest = html.substring(end).let { it.substring(0, cutOffTag.find(it)?.range?.first ?: it.length) }
+        val tokens = token.hits(html.substring(0, end) + rest.replace("<", "&lt;")).toList()
         var index = 0
         while (index < tokens.size) {
             val m = tokens[index]

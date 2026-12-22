@@ -141,3 +141,15 @@ it("cleans a hostile email in a moment", () => {
   // Each took from ten seconds to minutes before.
   expect(performance.now() - start).toBeLessThan(5000);
 });
+
+describe("odd emails", () => {
+  it("a Turkish title doesn't keep the View in browser link", () => {
+    expect(cleanEmail('<head><title>İstanbul Bülteni: İndirim, İlk</title></head><p><a href="https://x.example">View in browser</a></p><p>Hi</p>')).not.toContain("View in browser");
+  });
+
+  it("hidden elements inside each other or without an end don't freeze it", () => {
+    const began = performance.now();
+    for (const html of ['<div style="display:none">x'.repeat(18_000), '<div style="opacity:0">'.repeat(15_000) + "</div>".repeat(15_000)]) cleanEmail(html);
+    expect(performance.now() - began).toBeLessThan(3000);
+  });
+});

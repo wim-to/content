@@ -17,7 +17,7 @@ import { inboxItems } from "@/lib/inbox";
 import { savedArticleKeys, type Item, type SharedBy } from "@/lib/items";
 import { Avatar } from "./ShareWithUser";
 import { useShare } from "./useShare";
-import { arrivedAbove, firstWhere, MARK_AFTER_MS, moreRows, rowsShown, CAUGHT_UP_FADE_DISTANCE, CAUGHT_UP_POP_MS, caughtUpAlpha, caughtUpHeight, caughtUpProgress, reachedCaughtUp, scrolledPast, showsCaughtUpEnd } from "@/lib/scrollRead";
+import { arrivedAbove, FIRST_ROWS, firstWhere, MARK_AFTER_MS, moreRows, rowsShown, CAUGHT_UP_FADE_DISTANCE, CAUGHT_UP_POP_MS, caughtUpAlpha, caughtUpHeight, caughtUpProgress, reachedCaughtUp, scrolledPast, showsCaughtUpEnd } from "@/lib/scrollRead";
 import { FeedIcon } from "./FeedIcon";
 import { EmailLinkForm } from "./Dialogs";
 import { feedChipRow, sendersOf, showsFeedChip, topicIcons } from "@/lib/topics";
@@ -172,6 +172,11 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
   const openIndex = useMemo(() => (openKey === null ? -1 : articles.findIndex((a) => articleKey(a) === openKey)), [articles, openKey]);
   const [grown, setGrown] = useState(feedRows.current);
   const count = rowsShown(grown.list === listId ? grown.count : 0, openIndex, articles.length);
+  // Rows that came for the open article (j far down) stay when it closes, or the list would jump up.
+  if (count > FIRST_ROWS && (grown.list !== listId || grown.count < count)) setGrown({ list: listId, count });
+  useEffect(() => {
+    feedRows.current = grown;
+  }, [grown]);
   const more = count < articles.length;
   const days = useMemo(() => groupByDay(articles.slice(0, count)), [articles, count]);
   const endOfRows = useRef<HTMLDivElement>(null);
@@ -181,8 +186,7 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return;
-        feedRows.current = { list: listId, count: moreRows(count) };
-        setGrown(feedRows.current);
+        setGrown({ list: listId, count: moreRows(count) });
       },
       { root: listRef.current, rootMargin: "1500px" },
     );

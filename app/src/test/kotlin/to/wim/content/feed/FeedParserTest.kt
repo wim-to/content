@@ -287,4 +287,19 @@ class FeedParserTest {
         val feed = parse("<rss><channel><title>T</title><item><title>A</title><link>https://e.com/a</link></item></channel></rss>")
         assertNull(feed.items.single().publishedAt)
     }
+
+    @Test
+    fun `a server that calls everything latin1 is only believed when the file isn't UTF-8`() {
+        fun feed(encoding: String) = """<?xml version="1.0" encoding="$encoding"?><rss version="2.0"><channel><title>Café</title><item><title>It’s</title><link>https://x.example/1</link></item></channel></rss>"""
+        val utf8 = FeedParser.parse(feed("UTF-8").toByteArray(), "https://x.example/", "ISO-8859-1")
+        assertEquals("Café" to "It’s", utf8.title to utf8.items.single().title)
+        val windows = FeedParser.parse(feed("windows-1252").toByteArray(java.nio.charset.Charset.forName("windows-1252")), "https://x.example/", "ISO-8859-1")
+        assertEquals("Café" to "It’s", windows.title to windows.items.single().title)
+    }
+
+    @Test
+    fun `named entities become numbers, except XML's own, in CDATA and in comments`() {
+        assertEquals("&#233;&lt;&amp;nope; & b &x; <![CDATA[&eacute;]]><!--&eacute;-->&#8212;", FeedParser.replaceHtmlEntities("&eacute;&lt;&nope; & b &x; <![CDATA[&eacute;]]><!--&eacute;-->&mdash;"))
+        assertEquals("&#189; <!-- &eacute;", FeedParser.replaceHtmlEntities("&frac12; <!-- &eacute;"))
+    }
 }

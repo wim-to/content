@@ -9,7 +9,7 @@ import to.wim.content.feed.PageInfo
 fun Library.item(key: String): Item? = items.firstOrNull { it.key == key }
 
 /** The item of a link, whatever way the link is written. */
-fun Library.itemForLink(url: String?): Item? = ItemKeys.of(url)?.let(::item)
+fun Library.itemForLink(url: String?): Item? = ItemKeys.of(url)?.let { item(it) ?: itemsRespelled[it] }
 
 /** The item a feed article has once it is saved, tagged or annotated; null while it is only in its feed. */
 fun Library.itemFor(article: Article): Item? = itemForLink(article.link)
@@ -18,6 +18,7 @@ fun Library.itemFor(article: Article): Item? = itemForLink(article.link)
 fun Library.savedArticleKeys(): Set<String> {
     val saved = items.filter { it.readingList != null }.mapTo(HashSet()) { it.key }
     if (saved.isEmpty()) return emptySet()
+    itemsRespelled.forEach { (key, item) -> if (item.readingList != null) saved += key }
     return articles.filter { ItemKeys.of(it.link) in saved }.mapTo(HashSet()) { it.key }
 }
 

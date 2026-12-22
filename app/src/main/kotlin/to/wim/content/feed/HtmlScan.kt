@@ -16,9 +16,21 @@ internal object HtmlScan {
         val inner: String?,
     )
 
-    private val closings = HashMap<String, Regex>()
+    private val closingTags = HashMap<String, Regex>()
 
-    private fun closing(name: String): Regex = synchronized(closings) { closings.getOrPut(name) { Regex("""</$name\s*>""", RegexOption.IGNORE_CASE) } }
+    private fun closing(name: String): Regex = synchronized(closingTags) { closingTags.getOrPut(name) { Regex("""</$name\s*>""", RegexOption.IGNORE_CASE) } }
+
+    /** Closing tags in order: each question is about a place further on than the one before. */
+    private class Closings(
+        private val rest: Iterator<Hit>,
+    ) {
+        private var current: IntRange? = if (rest.hasNext()) rest.next().range else null
+
+        fun after(from: Int): IntRange? {
+            while (current != null && current!!.first < from) current = if (rest.hasNext()) rest.next().range else null
+            return current
+        }
+    }
 
     /** An opening tag of one of [names], for [elements]. */
     fun openingOf(vararg names: String): Regex = Regex("""<(${names.joinToString("|")})\b[^>]*>""", RegexOption.IGNORE_CASE)
@@ -34,18 +46,19 @@ internal object HtmlScan {
     ): List<Element> {
         val scanned = upToLastTag(html)
         val found = ArrayList<Element>()
-        val unclosed = HashSet<String>()
+        // Per kind its closing tags, looked for only forwards.
+        val closings = HashMap<String, Closings>()
         var from = 0
-        while (from < scanned.length) {
-            val m = opening.find(scanned, from) ?: break
+        for (m in opening.hits(scanned)) {
+            // Inside the element before.
+            if (m.range.first < from) continue
             from = m.range.last + 1
             val name = m.groupValues[1].lowercase()
-            val close = if (name in unclosed || name == "img") null else closing(name).find(scanned, from)
+            val close = if (name == "img") null else closings.getOrPut(name) { Closings(closing(name).hits(scanned).iterator()) }.after(from)
             if (close != null) {
-                found += Element(name, m.range.first, close.range.last + 1, m.value, scanned.substring(from, close.range.first))
-                from = close.range.last + 1
+                found += Element(name, m.range.first, close.last + 1, m.value, scanned.substring(from, close.first))
+                from = close.last + 1
             } else {
-                if (name != "img") unclosed += name
                 if (name in alone) found += Element(name, m.range.first, from, m.value, null)
             }
         }
@@ -76,11 +89,11 @@ internal object HtmlScan {
     fun replaceTags(
         html: String,
         pattern: Regex,
-        with: (MatchResult) -> String,
+        with: (Hit) -> String,
     ): String {
         val end = html.lastIndexOf('>') + 1
         if (end == 0) return html
-        return pattern.replace(html.substring(0, end), with) + html.substring(end)
+        return pattern.replaceHits(html.substring(0, end), with) + html.substring(end)
     }
 
     /** [html] without its comments; one that never ends stays. */

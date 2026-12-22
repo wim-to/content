@@ -83,7 +83,7 @@ object Html {
 
     fun decodeEntities(text: String): String {
         if ('&' !in text) return text
-        return entity.replace(text) { m ->
+        return entity.replaceHits(text) { m ->
             val name = m.groupValues[1]
             val codePoint =
                 when {

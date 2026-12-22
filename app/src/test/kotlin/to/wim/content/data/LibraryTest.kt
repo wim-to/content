@@ -447,4 +447,15 @@ class LibraryTest {
         assertEquals(1, counts[FeedSelection.InFolder("f")])
         assertEquals(1, counts[FeedSelection.Tagged("News")])
     }
+
+    @Test
+    fun `an article stored under its link as the feed wrote it is the same one now links are written as browsers do`() {
+        fun link(id: String) = item(id, 100).copy(link = id)
+        val old = Library().addFeed(Feed(a, "A")).merge(a, parsed(link("https://x.example/café"), link("https://x.example/a b")), now = 5)
+        val read = old.setRead(Article.keyOf(a, "https://x.example/café"), true).addToReadingList("https://x.example/café", null, 6).first
+        val merged = read.merge(a, parsed(link("https://x.example/caf%C3%A9"), link("https://x.example/a%20b")), now = 9)
+        assertEquals(listOf("https://x.example/caf%C3%A9" to true, "https://x.example/a%20b" to false), merged.articles.map { it.id to it.read })
+        assertEquals(setOf(Article.keyOf(a, "https://x.example/caf%C3%A9")), merged.savedArticleKeys())
+        assertEquals(1, merged.addToReadingList("https://x.example/caf%C3%A9", null, 10).first.items.size)
+    }
 }

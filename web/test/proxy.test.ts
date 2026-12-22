@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchViaProxy, FetchError } from "../src/lib/proxy";
+import { decodeText, fetchViaProxy, FetchError } from "../src/lib/proxy";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -29,5 +29,13 @@ describe("loading through the feed loader (proxy.ts)", () => {
     await expect(fetchViaProxy("https://a.example/story")).rejects.toMatchObject({ kind: "notFound" });
     answer(502);
     await expect(fetchViaProxy("https://a.example/story")).rejects.toBeInstanceOf(FetchError);
+  });
+});
+
+describe("a server that calls everything latin1", () => {
+  const feed = (encoding: string) => `<?xml version="1.0" encoding="${encoding}"?><rss><title>Café</title></rss>`;
+  it("is only believed when the file isn't UTF-8", () => {
+    expect(decodeText(new TextEncoder().encode(feed("UTF-8")), "text/xml; charset=ISO-8859-1")).toContain("Café");
+    expect(decodeText(Uint8Array.from(feed("UTF-8"), (c) => c.charCodeAt(0)), "text/xml; charset=ISO-8859-1")).toContain("Café");
   });
 });

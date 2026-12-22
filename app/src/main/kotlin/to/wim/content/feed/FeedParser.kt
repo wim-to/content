@@ -7,6 +7,7 @@ import org.xml.sax.InputSource
 import org.xml.sax.SAXParseException
 import java.io.ByteArrayInputStream
 import java.io.StringReader
+import java.nio.ByteBuffer
 import java.nio.charset.Charset
 import javax.xml.parsers.DocumentBuilder
 import javax.xml.parsers.DocumentBuilderFactory
@@ -96,8 +97,17 @@ object FeedParser {
     ): String? {
         val mark = bytes.take(3).joinToString("") { "%02x".format(it) }
         val marked = mark == "efbbbf" || mark.startsWith("fffe") || mark.startsWith("feff")
-        return served?.takeIf { !marked && runCatching { Charset.isSupported(it) }.getOrDefault(false) }
+        val charset = served?.takeIf { !marked && runCatching { Charset.isSupported(it) }.getOrDefault(false) } ?: return null
+        if (charset.lowercase() !in WESTERN) return charset
+        // What many servers say of everything. A file that says it is UTF-8, and is, knows better.
+        if (declaredCharset(bytes) == Charsets.UTF_8 && isUtf8(bytes)) return null
+        // Browsers read these as windows-1252, which has the curly quotes.
+        return "windows-1252"
     }
+
+    private val WESTERN = setOf("iso-8859-1", "iso8859-1", "latin1", "us-ascii", "ascii", "windows-1252", "cp1252")
+
+    private fun isUtf8(bytes: ByteArray): Boolean = runCatching { Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)) }.isSuccess
 
     private fun withoutDeclaration(
         bytes: ByteArray,
@@ -118,7 +128,6 @@ object FeedParser {
         return if (fixed == text) bytes else fixed.toByteArray(Charsets.ISO_8859_1)
     }
 
-    private val entityOrLiteral = Regex("""<!\[CDATA\[|<!--|&([a-zA-Z][a-zA-Z0-9]{1,31});""")
     private val declaredEntity = Regex("""<!ENTITY\s+([^\s%"'>]+)\s""")
 
     /**
@@ -131,20 +140,41 @@ object FeedParser {
         val out = StringBuilder(text.length)
         var copied = 0
         var from = 0
-        while (true) {
-            val m = entityOrLiteral.find(text, from) ?: break
-            from = m.range.last + 1
-            val name = m.groupValues[1]
-            if (name.isEmpty()) {
-                val end = text.indexOf(if (m.value == "<!--") "-->" else "]]>", from)
+        // By hand: escaped HTML has an entity at every tag, and a pattern would start again at each (Hits.kt).
+        while (from < text.length) {
+            val c = text[from]
+            val closing = if (c != '<') null else if (text.startsWith("<!--", from)) "-->" else if (text.startsWith("<![CDATA[", from)) "]]>" else null
+            if (closing != null) {
+                val end = text.indexOf(closing, from + 4)
                 if (end < 0) break
                 from = end + 3
-            } else if (name !in own) {
-                out.append(text, copied, m.range.first).append(Html.namedEntities[name]?.let { "&#$it;" } ?: "&amp;$name;")
-                copied = from
+                continue
             }
+            if (c == '&') {
+                val name = entityName(text, from + 1)
+                if (name != null) {
+                    val after = from + name.length + 2
+                    if (name !in own) {
+                        out.append(text, copied, from).append(Html.namedEntities[name]?.let { "&#$it;" } ?: "&amp;$name;")
+                        copied = after
+                    }
+                    from = after
+                    continue
+                }
+            }
+            from++
         }
         return out.append(text, copied, text.length).toString()
+    }
+
+    /** The entity's name that starts at [from] and ends in ";", or null when none does. */
+    private fun entityName(
+        text: String,
+        from: Int,
+    ): String? {
+        var end = from
+        while (end < text.length && end - from <= 32 && (text[end] in 'a'..'z' || text[end] in 'A'..'Z' || (end > from && text[end] in '0'..'9'))) end++
+        return if (end - from in 2..32 && end < text.length && text[end] == ';') text.substring(from, end) else null
     }
 
     private val xmlEntities = setOf("amp", "lt", "gt", "quot", "apos")

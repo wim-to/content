@@ -98,7 +98,7 @@ object ArticleBlocks {
     fun firstImage(
         html: String,
         baseUrl: String,
-    ): String? = img.findAll(HtmlScan.upToLastTag(html)).firstNotNullOfOrNull { imageFor(it.value, baseUrl) }
+    ): String? = img.hits(HtmlScan.upToLastTag(html)).firstNotNullOfOrNull { imageFor(it.value, baseUrl) }
 
     /**
      * True when two addresses show the same picture, also in another size (sites serve
@@ -143,7 +143,7 @@ object ArticleBlocks {
                 ?.ifEmpty { null }
         iframe.find(HtmlScan.upToLastTag(figureHtml))?.let { m -> frameEmbed(m.value, baseUrl)?.let { return listOf(it) } }
         HtmlScan.elements(figureHtml, video).firstOrNull()?.let { videoBlock(it, baseUrl)?.let { return listOf(it) } }
-        val image = img.findAll(HtmlScan.upToLastTag(figureHtml)).firstNotNullOfOrNull { imageFor(it.value, baseUrl) }
+        val image = img.hits(HtmlScan.upToLastTag(figureHtml)).firstNotNullOfOrNull { imageFor(it.value, baseUrl) }
         return when {
             image != null -> listOf(ArticleBlock.Image(image, caption))
             caption != null -> listOf(ArticleBlock.Text("<p>${Html.escape(caption)}</p>"))
@@ -156,7 +156,7 @@ object ArticleBlocks {
         baseUrl: String,
     ): ArticleBlock? {
         val attrs = attributes(element.tag)
-        val src = attrs["src"] ?: source.findAll(HtmlScan.upToLastTag(element.inner.orEmpty())).firstNotNullOfOrNull { attributes(it.value)["src"] }
+        val src = attrs["src"] ?: source.hits(HtmlScan.upToLastTag(element.inner.orEmpty())).firstNotNullOfOrNull { attributes(it.value)["src"] }
         val url = src?.let { WebAddress.resolve(baseUrl, it) } ?: return null
         return Embeds.video(url, attrs["poster"]?.let { imageUrl(it, baseUrl) })
     }

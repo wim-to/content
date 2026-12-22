@@ -852,6 +852,8 @@ class AppStore {
       if (fromFeed && !fromFeed.read) this.setRead(new Set([L.articleKey(fromFeed)]), true);
       // Opening an unread newsletter reads it, however it was opened.
       if (item?.unread) this.markNewsletterRead(item.key);
+      // In the inbox too, also with j and k.
+      if (item) this.markInboxRead(item.key);
       return;
     }
     const key = L.articleKey(article);

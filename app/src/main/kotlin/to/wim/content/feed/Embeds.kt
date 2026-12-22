@@ -97,7 +97,7 @@ object Embeds {
      * it knows. A quote it can't read stays a quote. The same as the web app's `postQuotesToFrames`.
      */
     fun postQuotesToFrames(html: String): String {
-        val tags = quoteTag.findAll(html).toList()
+        val tags = quoteTag.hits(html).toList()
         val out = StringBuilder()
         var copied = 0
         for ((i, open) in tags.withIndex()) {
