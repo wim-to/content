@@ -6,6 +6,7 @@ import to.wim.content.data.changeItem
 import to.wim.content.data.item
 import to.wim.content.sync.Json
 import to.wim.content.sync.SyncException
+import kotlin.math.abs
 
 /**
  * What became of one highlight at a service: its copy there ([remoteId]) with the note it was last
@@ -35,10 +36,11 @@ object HighlightCopy {
     /** Before the service's id: the link of a copy there whose highlight has a newer one, to be deleted. */
     private const val REPLACED = "replaced:"
 
+    /** Either way, as the device that wrote it may have had a clock that was far ahead. */
     private fun waits(
         link: HighlightLink,
         now: Long,
-    ) = link.refusedAt != null && now - link.refusedAt < RETRY_MS
+    ) = link.refusedAt != null && abs(now - link.refusedAt) < RETRY_MS
 
     /** Ids of highlights that came from a service start like this ("instapaper-501"). */
     fun idFor(

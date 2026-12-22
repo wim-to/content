@@ -37,7 +37,8 @@ export const RETRY_MS = 24 * 60 * 60 * 1000;
 /** Before the service's id: the link of a copy there whose highlight has a newer one, to be deleted. */
 const REPLACED = "replaced:";
 
-const waits = (link: HighlightLink, now: number) => link.refusedAt !== null && now - link.refusedAt < RETRY_MS;
+/** Either way, as the device that wrote it may have had a clock that was far ahead. */
+const waits = (link: HighlightLink, now: number) => link.refusedAt !== null && Math.abs(now - link.refusedAt) < RETRY_MS;
 
 /** Whether an article's highlights need sending: one new, with a changed note, deleted here, or due for a retry. */
 export function pendingCopy(highlights: Highlight[], links: Record<string, HighlightLink>, now: number): boolean {

@@ -143,6 +143,8 @@ describe("syncing highlights with a service (#164)", () => {
     const synced = await service.sync(all, {}, 1000);
     expect(synced.problem).toBeNull();
     expect(notCopied(synced.links)).toEqual(new Set(["b", "c"]));
+    // Refused on a device whose clock is months ahead: it doesn't wait until then.
+    expect(pendingCopy(all, synced.links, 1000 - 90 * RETRY_MS)).toBe(true);
     expect(pendingCopy(all, synced.links, 1000 + RETRY_MS - 1)).toBe(false);
     expect(pendingCopy(all, synced.links, 1000 + RETRY_MS)).toBe(true);
     service.limit = 3;

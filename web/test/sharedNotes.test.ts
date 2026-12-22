@@ -4,7 +4,7 @@ import { addToReadingList, changeItem } from "../src/lib/items";
 import { emptyLibrary, type Library } from "../src/lib/library";
 import { emptyServiceSyncState, ServiceSyncError, syncService, type RemoteEntry, type ServiceSyncState } from "../src/lib/serviceSync";
 import { entryIn, NOTES, notesIn, recordChanges, recordOf, SharedNotes } from "../src/lib/sharedNotes";
-import { itemData, type ItemChange, type ItemRow, type ItemSyncState } from "../src/lib/syncRows";
+import { itemData, readChanges, type ItemChange, type ItemRow, type ItemSyncState } from "../src/lib/syncRows";
 
 const entry = (id: string, more: Partial<RemoteEntry> = {}): RemoteEntry => ({
   remoteId: id,
@@ -372,5 +372,23 @@ describe("what was seen at Instapaper, shared by the account's devices", () => {
     await expect(b.notes.flush()).rejects.toThrow(ServiceSyncError);
     await b.notes.close();
     expect([...account.rows.values()].filter((row) => row.key.startsWith(NOTES) && row.data)).toEqual([]);
+  });
+
+  it("a device frozen for longer than its turn writes nothing over the next one's, also once it read the account again", async () => {
+    const account = new Account();
+    const [a, b] = [device(account, "a"), device(account, "b")];
+    await a.notes.open();
+    await a.notes.take((lib, notes) => ((notes.rows[KEY] = entry("1")), (notes.cursor = "100"), add(lib, 1)));
+    a.notes.note((notes) => (notes.rows[KEY] = entry("1", { tags: ["old"] })));
+    account.turn = null;
+    await b.notes.open();
+    await b.notes.take((lib, notes) => ((notes.rows["a.example/2"] = entry("2")), (notes.cursor = "900"), add(lib, 2)));
+    await b.notes.close();
+    // The account's own sync runs first, so no save would conflict any more.
+    a.state.version = await readChanges(account.target("a"), a.state, a.now, (change) => (a.lib = change(a.lib)), async () => undefined);
+    await expect(a.notes.flush()).rejects.toThrow(ServiceSyncError);
+    await expect(a.notes.take((lib) => lib)).rejects.toThrow(ServiceSyncError);
+    expect(account.rows.get(NOTES + "a.example/2")?.data).toBeTruthy();
+    expect(account.rows.get(NOTES)?.data).toMatchObject({ cursor: "900" });
   });
 });

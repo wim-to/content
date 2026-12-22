@@ -125,6 +125,11 @@ class SharedNotesTest {
                 },
                 clock = { now },
             )
+
+        /** The account's own sync of the items, outside [notes]. */
+        suspend fun read(account: Account) {
+            ItemSync.readChanges(account.target("own"), state, now, store)
+        }
     }
 
     private fun add(
@@ -520,5 +525,29 @@ class SharedNotesTest {
         assertThrows(ServiceException::class.java) { runBlocking { b.notes.flush() } }
         runBlocking { b.notes.close() }
         assertTrue(account.rows.values.none { it.key.startsWith(SharedNotes.NOTES) && it.data != null })
+    }
+
+    @Test
+    fun `a device frozen for longer than its turn writes nothing over the next one's, also once it read the account again`() {
+        val account = Account()
+        val a = Device(account, "a")
+        val b = Device(account, "b")
+        val second = "a.example/2"
+        runBlocking {
+            a.notes.open()
+            a.notes.take { library, notes -> library.also { notes.rows[key] = entry("1").also { notes.cursor = "100" } } }
+            a.notes.note { it.rows[key] = entry("1").copy(tags = listOf("old")) }
+            account.turn = null
+            b.notes.open()
+            b.notes.take { library, notes -> library.also { notes.rows[second] = entry("2").also { notes.cursor = "900" } } }
+            b.notes.close()
+            // The account's own sync runs first, so no save would conflict any more.
+            a.read(account)
+        }
+        val e = assertThrows(ServiceException::class.java) { runBlocking { a.notes.flush() } }
+        assertEquals(ServiceProblem.Stopped, e.problem)
+        assertThrows(ServiceException::class.java) { runBlocking { a.notes.take { library, _ -> library } } }
+        assertNotNull(account.rows[SharedNotes.NOTES + second]?.data)
+        assertEquals("900", account.rows[SharedNotes.NOTES]?.data?.get("cursor"))
     }
 }

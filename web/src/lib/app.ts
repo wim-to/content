@@ -1259,7 +1259,13 @@ class AppStore {
       const notes = this.instapaperNotes(session, own, goesOn);
       try {
         if (notes instanceof SharedNotes && (await notes.open()) !== null) return;
-        notes.note(({ rows }) => rows[key] && (rows[key] = { ...rows[key], remoteId: id }));
+        notes.note(({ rows, links }) => {
+          if (!rows[key] || rows[key].remoteId === id) return;
+          rows[key] = { ...rows[key], remoteId: id };
+          // Removed there meanwhile, so it is a new one without the highlights: with the old links they
+          // would look deleted there, and be deleted here. Without them they are sent again.
+          delete links[key];
+        });
         await notes.flush();
       } finally {
         if (notes instanceof SharedNotes) await notes.close();
@@ -1493,13 +1499,13 @@ class AppStore {
       const goesOn = () => !this.frozen && this.emptied === emptied && this.state.instapaper?.token === session.token;
       const notes = this.instapaperNotes(session, own, goesOn);
       try {
-        if (notes instanceof SharedNotes) {
-          const wait = await notes.open();
-          // Another device does it now, and saves what it takes in: this one goes on after it.
-          if (wait !== null) return this.syncAfter(wait);
-        }
         let problem: string | null;
         try {
+          if (notes instanceof SharedNotes) {
+            const wait = await notes.open();
+            // Another device does it now, and saves what it takes in: this one goes on after it.
+            if (wait !== null) return this.syncAfter(wait);
+          }
           problem = await this.instapaperRound(service, notes, goesOn);
         } finally {
           if (notes instanceof SharedNotes) await notes.close();

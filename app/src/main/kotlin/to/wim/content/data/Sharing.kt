@@ -88,7 +88,8 @@ object Sharing {
                 val base = existing ?: lib.newItem(shared.url, shared.title, now, shared.description, shared.imageUrl) ?: continue
                 val at = message.at ?: now
                 // Taken in before (another device was first, or the server didn't hear it was): read stays read.
-                if (existing?.sharedBy?.let { it.at == at && it.email == message.from.email } == true) continue
+                // An older one of someone else too: the newest is the one that shows.
+                if (existing?.sharedBy?.let { it.at > at || (it.at == at && it.email == message.from.email) } == true) continue
                 val updated = base.copy(sharedBy = message.from.copy(at = at, inInbox = true, read = false))
                 if (updated != existing) {
                     lib = lib.putItem(updated)

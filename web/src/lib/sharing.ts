@@ -51,7 +51,9 @@ export function takeInShared(lib: Library, messages: InboxMessage[], now: number
       if (!base) continue;
       const at = message.at ?? now;
       // Taken in before (another device was first, or the server didn't hear it was): read stays read.
-      if (existing?.sharedBy?.at === at && existing.sharedBy.email === message.from.email) continue;
+      // An older one of someone else too: the newest is the one that shows.
+      const last = existing?.sharedBy;
+      if (last?.at !== undefined && (last.at > at || (last.at === at && last.email === message.from.email))) continue;
       const updated: Item = { ...base, sharedBy: { ...message.from, at, waits: true, read: false } };
       if (JSON.stringify(updated) !== JSON.stringify(existing)) {
         result = putItem(result, updated);

@@ -141,6 +141,8 @@ export class SharedNotes implements Keeper {
   /** A save got no answer: whether it arrived shows when the account is read again (open). */
   private unsure = false;
   private asked = 0;
+  /** The newest record this browser read or saved; another one since is another device's. */
+  private seen: number | null = null;
   /** Items the account doesn't take (too large, or changed by a newer version): in this browser only. */
   private readonly left = new Set<string>();
   private readonly o: SharedNotesOptions;
@@ -163,6 +165,7 @@ export class SharedNotes implements Keeper {
       this.notes = notesIn(state.rows, this.o.user) ?? own;
       // A link too long for the account has no record there: only this browser knows it is at Instapaper.
       for (const [key, row] of Object.entries(own.rows)) if (NOTES.length + key.length > MAX_KEY_LENGTH) this.notes.rows[key] ??= row;
+      this.seen = newestRecord(state.rows);
     });
     return null;
   }
@@ -171,6 +174,7 @@ export class SharedNotes implements Keeper {
 
   take(change: (lib: Library, notes: ServiceNotes) => Library): Promise<Library> {
     return this.o.items(async (state) => {
+      this.checkMine(state);
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
         let before = this.current();
         const notes = notesOf(this.notes);
@@ -219,6 +223,7 @@ export class SharedNotes implements Keeper {
   async flush() {
     if (!this.dirty || this.lost || this.unsure) return;
     await this.o.items(async (state) => {
+      this.checkMine(state);
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
         let again = false;
         this.setApart(this.notes);
@@ -246,6 +251,14 @@ export class SharedNotes implements Keeper {
   async close() {
     await this.flush().catch(() => undefined);
     if (!this.lost) await this.o.target.turn(true).catch(() => undefined);
+  }
+
+  /**
+   * This browser was frozen, another device had the turn, and the account's own sync already read what
+   * that one wrote: no save would conflict any more, and the old notes would go over the newer ones.
+   */
+  private checkMine(state: ItemSyncState) {
+    if (this.seen !== null && newestRecord(state.rows) !== this.seen) this.stop();
   }
 
   /** Another device goes on: what this one still knows is older than what that one writes. */
@@ -313,6 +326,7 @@ export class SharedNotes implements Keeper {
         if (row.data === null && !state.rows[row.key]?.data) state.rows[row.key] = row;
         else this.stop();
       }
+      this.seen = newestRecord(state.rows);
       return written.conflicts;
     }
     for (const change of batch) {
@@ -321,6 +335,7 @@ export class SharedNotes implements Keeper {
       if (change.data === null) delete state.rows[change.key];
       else state.rows[change.key] = { key: change.key, version, data: change.data };
     }
+    this.seen = newestRecord(state.rows);
     // Nothing came in between: no need to read this browser's own rows back.
     if (written.version === state.version + 1) state.version = written.version;
     // The server found an item too large after all: its record, saved already, is put right by the next flush.
@@ -331,6 +346,13 @@ export class SharedNotes implements Keeper {
     }
     return null;
   }
+}
+
+/** The version of the newest of Instapaper's records in [rows]; 0 without any. */
+function newestRecord(rows: Record<string, ItemRow>): number {
+  let newest = 0;
+  for (const key in rows) if (key.startsWith(NOTES) && rows[key].version > newest) newest = rows[key].version;
+  return newest;
 }
 
 /** The changes in saves the account accepts, an item and its record never in two of them. */
