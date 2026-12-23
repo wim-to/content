@@ -481,4 +481,18 @@ class LibraryTest {
         val saved = Library().addToReadingList("https://x.example/caf%C3%A9", "T", 5).first
         assertEquals(1, saved.addToReadingList("https://x.example/café", "T", 6).first.items.size)
     }
+
+    @Test
+    fun `old articles without a date don't come back from a feed with more than it keeps`() {
+        val items = (1..300).map { item("i$it") }
+        var library = Library().addFeed(Feed("u", "Feed")).merge("u", ParsedFeed("Feed", null, items), now = 10)
+        val first = library.articles.map { it.id }.toSet()
+        library = library.merge("u", ParsedFeed("Feed", null, items), now = 20)
+        assertEquals(first, library.articles.map { it.id }.toSet())
+        library = library.merge("u", ParsedFeed("Feed", null, listOf(items[0].copy(id = "new")) + items), now = 30)
+        assertEquals(listOf("new"), library.articles.filter { it.fetchedAt == 30L }.map { it.id })
+        // None of them known: the site gave them all other ids.
+        library = library.merge("u", ParsedFeed("Feed", null, items.map { it.copy(id = "x${it.id}") }), now = 40)
+        assertTrue(library.articles.count { it.fetchedAt == 40L } > 100)
+    }
 }

@@ -55,6 +55,15 @@ const FOLD: Record<string, string> = {
   "﻿": "",
 };
 
+/** In lower case with every character staying one: "İ" would become two, and every place after it be off. */
+function lowerCase(text: string): string {
+  const lower = text.toLowerCase();
+  if (lower.length === text.length) return lower;
+  let kept = "";
+  for (let i = 0; i < text.length; i++) kept += text[i].toLowerCase().length === 1 ? text[i].toLowerCase() : text[i];
+  return kept;
+}
+
 /** A text with its typographic variants folded, and where each folded character came from. */
 class Folded {
   readonly text: string;
@@ -141,7 +150,7 @@ export function resolve(highlight: Highlight, text: string): Anchor {
   const quote = fold(highlight.quote);
   if (!quote) return { kind: "notFound" };
   // Letter case as a last resort for the quote itself (a heading in capitals, for example).
-  return exact(folded, folded.text, quote, highlight) ?? exact(folded, folded.text.toLowerCase(), quote.toLowerCase(), highlight) ?? approximate(folded, quote, highlight);
+  return exact(folded, folded.text, quote, highlight) ?? exact(folded, lowerCase(folded.text), lowerCase(quote), highlight) ?? approximate(folded, quote, highlight);
 }
 
 function allIndexes(haystack: string, needle: string): number[] {
@@ -160,9 +169,9 @@ function exact(folded: Folded, haystack: string, quote: string, highlight: Highl
   let start = starts[0];
   if (starts.length > 1) {
     // Several: the one whose surroundings fit best; on a tie, the one counted when it was made.
-    const prefix = new Folded(highlight.prefix).text.toLowerCase();
-    const suffix = new Folded(highlight.suffix).text.toLowerCase();
-    const lower = haystack.toLowerCase();
+    const prefix = lowerCase(new Folded(highlight.prefix).text);
+    const suffix = lowerCase(new Folded(highlight.suffix).text);
+    const lower = lowerCase(haystack);
     const scores = starts.map((s) => commonSuffix(lower.slice(0, s), prefix) + commonPrefix(lower.slice(s + quote.length), suffix));
     const best = Math.max(...scores);
     const bestOnes = starts.map((_, i) => i).filter((i) => scores[i] === best);
@@ -173,10 +182,10 @@ function exact(folded: Folded, haystack: string, quote: string, highlight: Highl
 
 /** The text changed inside the quote: its surroundings, or its first and last words, mark where it most likely is. */
 function approximate(folded: Folded, quote: string, highlight: Highlight): Anchor {
-  const text = folded.text.toLowerCase();
-  const q = quote.toLowerCase();
-  const prefix = fold(highlight.prefix).toLowerCase().slice(-CONTEXT).trim();
-  const suffix = fold(highlight.suffix).toLowerCase().slice(0, CONTEXT).trim();
+  const text = lowerCase(folded.text);
+  const q = lowerCase(quote);
+  const prefix = lowerCase(fold(highlight.prefix)).slice(-CONTEXT).trim();
+  const suffix = lowerCase(fold(highlight.suffix)).slice(0, CONTEXT).trim();
   const maxLength = q.length * 2 + CONTEXT;
   // Between its surroundings.
   if (prefix.length >= MIN_PIECE && suffix.length >= MIN_PIECE) {

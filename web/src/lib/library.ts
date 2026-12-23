@@ -149,6 +149,13 @@ export function feedFoldersToTags(lib: Library): Library {
 }
 
 /** The names of the feeds at `urls` (a refresh's failures), in the library's order, for the message that names them. */
+/** Every feed failed for want of a connection: that is one problem, not one per feed (as Android's FailedFeeds). */
+export const allOffline = (lib: Library, problems: ReadonlyMap<string, string>): boolean =>
+  problems.size > 0 && problems.size >= lib.feeds.length && [...problems.values()].every((kind) => kind === "offline");
+
+/** Feed names for a message, at most three: with all of them, a long feed list left no room for the articles. */
+export const someNames = (titles: string[]): string => titles.slice(0, 3).join(", ") + (titles.length > 3 ? ", …" : "");
+
 export function feedTitles(lib: Library, urls: Iterable<string>): string[] {
   const wanted = new Set(urls);
   return lib.feeds.filter((f) => wanted.has(f.url)).map((f) => f.title);
@@ -307,9 +314,13 @@ export function mergeFeed(lib: Library, feedUrl: string, parsed: ParsedFeed, now
   const existing = new Map(lib.articles.filter((a) => a.feedUrl === feedUrl).map((a) => [a.id, a]));
   const seen = new Set<string>();
   const incoming: Article[] = [];
-  for (const full of parsed.items) {
+  // Without dates only the feed's own order says what is new. In a full feed, what stands after the last
+  // article known here was left out before (MAX_ARTICLES_PER_FEED): not new, or it came back at every refresh.
+  const lastKnown = existing.size < MAX_ARTICLES_PER_FEED ? -1 : parsed.items.findLastIndex((i) => existing.has(i.id));
+  for (const [place, full] of parsed.items.entries()) {
     const item = bounded(full);
     if (!item || seen.has(item.id)) continue;
+    if (item.publishedAt === null && lastKnown >= 0 && place > lastKnown) continue;
     seen.add(item.id);
     const old = existing.get(item.id);
     const published = item.publishedAt ?? old?.publishedAt ?? null;

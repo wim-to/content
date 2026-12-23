@@ -308,4 +308,16 @@ class FeedParserTest {
         assertEquals("&#233;&lt;&amp;nope; & b &x; <![CDATA[&eacute;]]><!--&eacute;-->&#8212;", FeedParser.replaceHtmlEntities("&eacute;&lt;&nope; & b &x; <![CDATA[&eacute;]]><!--&eacute;-->&mdash;"))
         assertEquals("&#189; <!-- &eacute;", FeedParser.replaceHtmlEntities("&frac12; <!-- &eacute;"))
     }
+
+    @Test
+    fun `curly quotes survive in a file that calls itself ISO-8859-1`() {
+        val feed = "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><rss><channel><title>F</title><item><title>\u201Ccaf\u00E9\u201D \u2013 it\u2019s</title></item></channel></rss>"
+        assertEquals("\u201Ccaf\u00E9\u201D \u2013 it\u2019s", FeedParser.parse(feed.toByteArray(charset("windows-1252")), "https://a.example/").items.single().title)
+    }
+
+    @Test
+    fun `entities of old editors show as in a browser`() {
+        assertEquals("Land 12", Html.toPlainText("<table><tr><th>Land</th><td>12</td></tr></table>"))
+        assertEquals("it\u2019s \u2013 \u20AC5 \u0160 \u2265 \u221E \u2665", Html.toPlainText("it&#146;s &#x96; &#128;5 &Scaron; &ge; &infin; &hearts;"))
+    }
 }

@@ -44,7 +44,7 @@ export function SearchPanel({ openKey, onOpen, onClose, onListed }: { openKey: s
 
   return (
     <section className="flex h-full min-w-0 flex-col" aria-label={t("search")}>
-      <header className="flex items-center gap-1 px-2 pt-2 pb-1">
+      <header className="mx-2 mt-2 mb-1 flex items-center gap-1 rounded-lg has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring">
         <Search className="mx-2 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <input
           ref={input}
@@ -54,7 +54,7 @@ export function SearchPanel({ openKey, onOpen, onClose, onListed }: { openKey: s
           onKeyDown={(e) => e.key === "Escape" && (query ? setQuery("") : onClose())}
           placeholder={t("searchHint")}
           aria-label={t("searchHint")}
-          className="h-10 min-w-0 flex-1 bg-transparent px-2 text-base outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+          className="h-10 min-w-0 flex-1 bg-transparent px-2 text-base outline-none placeholder:text-muted-foreground focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {query ? (
           <Button
@@ -142,9 +142,9 @@ function FilterRow({ filters, onChange }: { filters: SearchFilters; onChange: (f
   const saved = filters.scope === "saved";
   const feedsOn = filters.scope === "feeds";
   const feeds = feedsOn ? menuFeeds(library, filters.topic) : [];
-  const row = "flex shrink-0 items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none]";
+  const row = "flex shrink-0 items-center gap-2 overflow-x-auto px-4 -my-1 py-1 [scrollbar-width:none]";
   return (
-    <div role="group" aria-label={t("filter")} className="space-y-2 pt-1 pb-3">
+    <div role="group" aria-label={t("filter")} className="flex flex-col gap-2 pt-1 pb-3">
       <div className={row}>
         {library.feeds.length > 0 ? (
           <FilterChip selected={feedsOn} onClick={() => onChange(withScope(filters, feedsOn ? "all" : "feeds"))}>

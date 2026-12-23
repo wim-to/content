@@ -1060,6 +1060,8 @@ private fun MetaLine(
         )
         // In Saved (Feeds): a tonal label, the same kind as Search's Feed / Saved one, with Saved's icon.
         if (saved) {
+            // With very large text only its icon: the word pushed the feed's name off the row.
+            val word = LocalDensity.current.fontScale < 1.5f
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1070,16 +1072,18 @@ private fun MetaLine(
             ) {
                 Icon(
                     painterResource(R.drawable.ic_list),
-                    contentDescription = null,
+                    contentDescription = if (word) null else stringResource(R.string.article_saved),
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(12.dp),
+                    modifier = Modifier.size(if (word) 12.dp else 20.dp),
                 )
-                Text(
-                    text = stringResource(R.string.article_saved),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    maxLines = 1,
-                )
+                if (word) {
+                    Text(
+                        text = stringResource(R.string.article_saved),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        maxLines = 1,
+                    )
+                }
             }
         }
         if (label != null) {

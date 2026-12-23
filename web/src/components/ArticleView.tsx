@@ -1,4 +1,4 @@
-import { ALargeSmall, ArrowLeft, Circle, CircleCheck, EllipsisVertical, ExternalLink, FileText, Flag, MailMinus, Plus, Quote, Trash2 } from "lucide-react";
+import { ALargeSmall, ArrowLeft, Circle, CircleCheck, EllipsisVertical, ExternalLink, FileText, Flag, MailMinus, Plus, Quote, Tag, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { positionOf, progressToStore, scrollFor } from "@/lib/readingProgress";
 import { app, useApp } from "@/lib/app";
@@ -16,7 +16,7 @@ import { sanitizeArticle } from "@/lib/sanitize";
 import { FeedIcon } from "./FeedIcon";
 import { HighlightDialog, HighlightedText, HighlightsDialog } from "./Highlights";
 import { useAnchors } from "./useAnchors";
-import { LibraryBar, RemoveDialog } from "./SavedActions";
+import { LibraryBar, NARROW_ONLY, RemoveDialog } from "./SavedActions";
 import { chip } from "./TopicChips";
 import { readerMenu } from "@/lib/readerMenu";
 import { pageClass, textStyle, useAppDark } from "./readerPage";
@@ -92,17 +92,26 @@ export function ArticleView({
       );
       if (html) void keep(link, html);
       if (!cancelled) setFull({ link, html });
-      // With the extension: the whole article, loaded with the user's sign-ins, replaces a preview (#467, #468).
-      const better = savedKey ? await app.upgradeWithSignIns(savedKey, link) : null;
-      if (better) {
-        void keep(link, better);
-        if (!cancelled) setFull({ link, html: better });
-      }
     })().catch((e) => !cancelled && setFull({ link, html: null, blocked: e instanceof FetchError && e.kind === "blocked" }));
     return () => {
       cancelled = true;
     };
   }, [useFull, link, loaded, savedKey]);
+  // With the extension: the whole article, loaded with the user's sign-ins, replaces a preview (#467, #468).
+  // On its own: showing the first text ends the effect above.
+  const textShown = loaded !== null;
+  useEffect(() => {
+    if (!useFull || !link || !savedKey || !textShown) return;
+    let cancelled = false;
+    void app.upgradeWithSignIns(savedKey, link).then((better) => {
+      if (!better) return;
+      void keep(link, better);
+      if (!cancelled) setFull({ link, html: better });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [useFull, link, savedKey, textShown]);
   const fullHtml = useFull ? loaded?.html : undefined;
 
   const siteUrl = feed?.siteUrl ?? null;
@@ -191,7 +200,7 @@ export function ArticleView({
 
   return (
     <article className="relative flex h-full min-w-0 flex-col" aria-label={article.title}>
-      <div className="flex items-center gap-1 border-b px-2 py-2">
+      <div className="flex flex-wrap items-center justify-end gap-1 border-b px-2 py-2">
         <Button variant="ghost" size="icon" onClick={onBack} aria-label={t("back")} className="lg:hidden">
           <ArrowLeft />
         </Button>
@@ -220,6 +229,7 @@ export function ArticleView({
             <>
               <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} aria-hidden="true" />
               <div role="menu" ref={menu} onKeyDown={menuKeys} className="absolute right-0 z-30 mt-1 w-60 max-w-[calc(100vw-1rem)] rounded-md border bg-card p-1 shadow-md">
+                {saved ? <MenuItem icon={<Tag />} label={t("tags")} onClick={() => app.openTopics(saved.key)} close={() => setMenuOpen(false)} className={NARROW_ONLY} /> : null}
                 {/* What it offers follows readerMenu: a saved article's menu as soon as it is saved. */}
                 {readerMenu({ feedArticle: !fromSaved, saved: !!saved, hasLink: !!article.link, canLoad, newsletter: newsletter || isNewsletterEmail(article.link), canUnsubscribe: canUnsubscribe(current) && !!sender }).map((entry) => {
                   const close = () => setMenuOpen(false);
@@ -426,7 +436,7 @@ export function ArticleView({
   );
 }
 
-function MenuItem({ icon, label, onClick, close }: { icon: React.ReactNode; label: string; onClick: () => void; close: () => void }) {
+function MenuItem({ icon, label, onClick, close, className }: { icon: React.ReactNode; label: string; onClick: () => void; close: () => void; className?: string }) {
   return (
     <button
       type="button"
@@ -435,7 +445,7 @@ function MenuItem({ icon, label, onClick, close }: { icon: React.ReactNode; labe
         close();
         onClick();
       }}
-      className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+      className={cn("flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground", className)}
     >
       {icon}
       {label}

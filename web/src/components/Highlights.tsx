@@ -212,7 +212,7 @@ export function HighlightDialog({
               }}
             >
               <Trash2 />
-              {t("highlightRemove")}
+              <span className="max-sm:sr-only">{t("highlightRemove")}</span>
             </Button>
           ) : null}
           <Button
@@ -229,7 +229,7 @@ export function HighlightDialog({
       <div className="space-y-3">
         <Quote text={highlight.quote} lines={8} />
         <Status anchor={anchor} />
-        <label className="block space-y-1 text-sm">
+        <label className="block space-y-2 text-sm">
           <span className="font-medium">{t("note")}</span>
           <textarea
             autoFocus

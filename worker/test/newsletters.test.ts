@@ -331,6 +331,17 @@ describe("unsubscribing", () => {
     expect(link('<a href="https://x.example/read">Read more</a>')).toBeNull();
   });
 
+  it("isn't kept busy by an email with thousands of unfinished links", () => {
+    const start = Date.now();
+    for (const bit of ["<a>", "<a ", "<", "</a", "</abbr>", "<a href=x>"]) {
+      const many = bit.repeat(Math.ceil(400_000 / bit.length));
+      expect(unsubscribeLinkOf(many, checkTarget)).toBeNull();
+      unsubscribeLinkOf(`${many}</a>`, checkTarget);
+      expect(unsubscribeLinkOf(`<a href="https://x.example/u">Unsubscribe</a >${many}`, checkTarget)).toBe("https://x.example/u");
+    }
+    expect(Date.now() - start).toBeLessThan(5000);
+  }, 60_000);
+
   it("chooses: one-click done, else open, else mailto, else the HTML's link, else none", async () => {
     const sent: string[] = [];
     const ok = async (url: string) => {

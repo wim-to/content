@@ -16,25 +16,42 @@ object Opml {
     /** Every feed in the file, folders included. Empty when the file isn't OPML. */
     fun parse(bytes: ByteArray): List<Entry> {
         // A character XML has no place for in one name makes the whole file unreadable: then without them.
-        val root = root(bytes) ?: root(bytes.filterNot { it in 0..31 && it.toInt() !in XML_CONTROLS }.toByteArray()) ?: return emptyList()
+        // So does an empty first line, or a "&" on its own in a name or an address.
+        val root = root(bytes) ?: root(repaired(bytes)) ?: return emptyList()
         if (!root.nodeName.equals("opml", ignoreCase = true)) return emptyList()
-        val outlines = root.getElementsByTagNameNS("*", "outline")
-        return (0 until outlines.length)
-            .map { outlines.item(it) as Element }
+        val elements = root.getElementsByTagNameNS("*", "*")
+        return (0 until elements.length)
+            .map { elements.item(it) as Element }
+            .filter { it.isOutline() }
             .mapNotNull { outline ->
-                val url = FeedDiscovery.normalizeUrl(outline.getAttribute("xmlUrl")) ?: return@mapNotNull null
+                val url = FeedDiscovery.normalizeUrl(outline.named("xmlUrl")) ?: return@mapNotNull null
                 val title = outline.title()
                 // The nearest enclosing outline without a feed address is the feed's folder.
                 var parent = outline.parentNode as? Element
-                while (parent != null && (parent.localName ?: parent.nodeName) == "outline" && parent.getAttribute("xmlUrl").isNotBlank()) {
+                while (parent != null && parent.isOutline() && parent.named("xmlUrl").isNotBlank()) {
                     parent = parent.parentNode as? Element
                 }
-                val folder = parent?.takeIf { (it.localName ?: it.nodeName) == "outline" }?.title()?.ifBlank { null }
+                val folder = parent?.takeIf { it.isOutline() }?.title()?.ifBlank { null }
                 Entry(url, title, folder)
             }.distinctBy { it.url }
     }
 
     private fun root(bytes: ByteArray): Element? = parseXml(InputSource(ByteArrayInputStream(FeedParser.withNumericEntities(bytes))))
+
+    private fun repaired(bytes: ByteArray): ByteArray =
+        String(bytes, Charsets.ISO_8859_1)
+            .filterNot { it.code in 0..31 && it.code !in XML_CONTROLS }
+            .trimStart()
+            .replace(LONE_AMPERSAND, "&amp;")
+            .toByteArray(Charsets.ISO_8859_1)
+
+    private val LONE_AMPERSAND = Regex("&(?!(?:[a-zA-Z][a-zA-Z0-9]{1,31}|#\\d{1,7}|#x[0-9a-fA-F]{1,6});)")
+
+    /** Names may be in other capitals (OUTLINE, xmlurl), as in the web app. */
+    private fun Element.isOutline(): Boolean = (localName ?: nodeName).equals("outline", ignoreCase = true)
+
+    private fun Element.named(name: String): String =
+        getAttribute(name).ifEmpty { (0 until attributes.length).map { attributes.item(it) }.firstOrNull { it.nodeName.equals(name, ignoreCase = true) }?.nodeValue.orEmpty() }
 
     /** The control characters XML does have: tab, new line and return. */
     private val XML_CONTROLS = setOf(9, 10, 13)
@@ -71,5 +88,5 @@ object Opml {
         append("\" xmlUrl=\"").append(Html.escape(entry.url)).append("\"/>\n")
     }
 
-    private fun Element.title(): String = getAttribute("title").ifBlank { getAttribute("text") }.trim()
+    private fun Element.title(): String = named("title").ifBlank { named("text") }.trim()
 }

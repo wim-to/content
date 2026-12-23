@@ -7,8 +7,8 @@ import { useListedLibrary, useSenderRules } from "./useListed";
 import { senderChips, senderFeed, senderOfArticle, senderSelection, shownSender, type SenderRule } from "@/lib/newsletterSenders";
 import { snippet } from "@/lib/html";
 import { dayLabel, plural, t } from "@/lib/i18n";
-import { articleKey, articlesInTab, chipTag, feedTabOf, refreshFailures, sameSelection, showsUnreadDot, sortTime, unreadByFeed, unreadInTag, unreadKeys, type Article, type Feed, type Library, type Selection } from "@/lib/library";
-import { chipTags, isPlainFilter, itemArticle, noteOf, savedItems, showsLiked, showsNewsletters, showsNotes, sourceOf, withoutChips, type NoteContent } from "@/lib/saved";
+import { allOffline, articleKey, articlesInTab, chipTag, feedTabOf, refreshFailures, sameSelection, showsUnreadDot, someNames, sortTime, unreadByFeed, unreadInTag, unreadKeys, type Article, type Feed, type Library, type Selection } from "@/lib/library";
+import { chipTags, isPlainFilter, itemArticle, itemArticleKey, noteOf, savedItems, showsLiked, showsNewsletters, showsNotes, sourceOf, withoutChips, type NoteContent } from "@/lib/saved";
 import { hasUnreadNewsletter } from "@/lib/newsletters";
 import { hasEnvelopeBadge, isNewsletterFeed } from "@/lib/newsletterAddresses";
 import { NewDot } from "./NewDot";
@@ -86,6 +86,39 @@ const feedListToTop = { current: false };
 
 /** How many rows of which list were shown, so coming back finds the list as long as it was. */
 const feedRows: { current: { list: string; count: number } } = { current: { list: "", count: 0 } };
+/** The same for Saved. */
+const savedRows: typeof feedRows = { current: { list: "", count: 0 } };
+
+const keepRows = (kept: typeof feedRows, rows: (typeof feedRows)["current"]) => {
+  kept.current = rows;
+};
+
+/** How many rows of a list are drawn: it grows while you scroll (put `endOfRows` after the last row). */
+function useGrowingRows(keptRows: typeof feedRows, listId: string, openIndex: number, total: number, listRef: React.RefObject<HTMLDivElement | null>) {
+  const [grown, setGrown] = useState(keptRows.current);
+  const count = rowsShown(grown.list === listId ? grown.count : 0, openIndex, total);
+  // Rows that came for the open article (j far down) stay when it closes, or the list would jump up.
+  if (count > FIRST_ROWS && (grown.list !== listId || grown.count < count)) setGrown({ list: listId, count });
+  useEffect(() => {
+    keepRows(keptRows, grown);
+  }, [keptRows, grown]);
+  const more = count < total;
+  const endOfRows = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const end = endOfRows.current;
+    if (!end || !more) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setGrown({ list: listId, count: moreRows(count) });
+      },
+      { root: listRef.current, rootMargin: "1500px" },
+    );
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [more, count, listId, listRef]);
+  return { count, more, endOfRows };
+}
 
 interface RowActions {
   onOpen: (a: Article) => void;
@@ -170,29 +203,8 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
   // The list grows while you scroll (rowsShown): thousands of rows at once made the page slow.
   const listId = `${JSON.stringify(selection)} ${tab}`;
   const openIndex = useMemo(() => (openKey === null ? -1 : articles.findIndex((a) => articleKey(a) === openKey)), [articles, openKey]);
-  const [grown, setGrown] = useState(feedRows.current);
-  const count = rowsShown(grown.list === listId ? grown.count : 0, openIndex, articles.length);
-  // Rows that came for the open article (j far down) stay when it closes, or the list would jump up.
-  if (count > FIRST_ROWS && (grown.list !== listId || grown.count < count)) setGrown({ list: listId, count });
-  useEffect(() => {
-    feedRows.current = grown;
-  }, [grown]);
-  const more = count < articles.length;
+  const { count, more, endOfRows } = useGrowingRows(feedRows, listId, openIndex, articles.length, listRef);
   const days = useMemo(() => groupByDay(articles.slice(0, count)), [articles, count]);
-  const endOfRows = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const end = endOfRows.current;
-    if (!end || !more) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        setGrown({ list: listId, count: moreRows(count) });
-      },
-      { root: listRef.current, rootMargin: "1500px" },
-    );
-    observer.observe(end);
-    return () => observer.disconnect();
-  }, [more, count, listId]);
   // The rows keep the same actions, so only the rows that changed are drawn again.
   const latest = useRef({ onOpen, onSaved, share });
   useEffect(() => {
@@ -542,7 +554,10 @@ function SavedArticles({
   const newsletterUnread = hasUnreadNewsletter(library);
   const header = useCollapsingHeader();
   const listRef = useRef<HTMLDivElement>(null);
-  useListPlace(listRef, "saved", JSON.stringify(filter));
+  const listId = JSON.stringify(filter);
+  const openIndex = useMemo(() => (openKey === null ? -1 : items.findIndex((i) => itemArticleKey(i) === openKey)), [items, openKey]);
+  const { count, more, endOfRows } = useGrowingRows(savedRows, listId, openIndex, items.length, listRef);
+  useListPlace(listRef, "saved", listId);
   return (
     <section className="flex h-full min-w-0 flex-col" aria-label={t("saved")}>
       <CollapsingHeader hidden={header.hidden} onShow={header.show}>
@@ -630,7 +645,7 @@ function SavedArticles({
               </ul>
             ) : (
               <ul className="space-y-1">
-                {items.map((item) => {
+                {items.slice(0, count).map((item) => {
                   const article = itemArticle(item, library);
                   return (
                     <li key={item.key}>
@@ -649,6 +664,7 @@ function SavedArticles({
                 })}
               </ul>
             )}
+            {more && !showsNotes(filter.tab) ? <div ref={endOfRows} aria-hidden="true" /> : null}
           </>
         )}
         {/* Mark all as read under the last item while an unread newsletter is in the list, as in Feeds and the Inbox. */}
@@ -1123,7 +1139,7 @@ export function Row({
   /** In Saved: a small Saved label on its top line (Feeds). */
   saved?: boolean;
 }) {
-  const row = <RowButton article={article} feed={feed} open={open} onOpen={onOpen} noReadState={noReadState} label={label} onFeedClick={onFeedClick} source={source} saved={saved} />;
+  const row = <RowButton article={article} feed={feed} open={open} onOpen={onOpen} noReadState={noReadState} label={label} onFeedClick={onFeedClick} source={source} saved={saved} buttons={!!onToggleRead || !!article.link} />;
   if (!onToggleRead && !article.link) return row;
   const toggle = article.read ? t("markUnread") : t("markRead");
   const hoverButton =
@@ -1158,6 +1174,7 @@ function RowButton({
   onFeedClick,
   source,
   saved,
+  buttons,
 }: {
   article: Article;
   feed: Feed | undefined;
@@ -1168,6 +1185,8 @@ function RowButton({
   onFeedClick?: () => void;
   source?: React.ReactNode;
   saved?: boolean;
+  /** Has its own buttons (open the page, read or unread) in its corner. */
+  buttons: boolean;
 }) {
   const settings = useSettings();
   const rules = useSenderRules();
@@ -1194,7 +1213,7 @@ function RowButton({
       <div className={cn("min-w-0 flex-1", view === "large" && "px-3 pb-3", view === "large" && !image && "pt-3")}>
         {feed || label || source || saved ? (
           // On a touch screen the row's buttons always show: the name and a label stop before them.
-          <div className={cn("mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground", !image && "[@media(hover:none)]:pr-24")}>
+          <div className={cn("mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground", !image && "[@media(hover:none)]:pr-24", buttons && !image && "[@media(hover:none)]:min-h-9.5")}>
             {source ? (
               <span className="flex min-w-0 items-center gap-1.5">{source}</span>
             ) : feed && onFeedClick ? (
@@ -1339,11 +1358,17 @@ function groupByDay(articles: Article[]): [string, Article[]][] {
 /** Under the search bar after a refresh: the feeds that failed, those a site blocks on a line of their own with what helps. */
 function RefreshFailures({ library, problems }: { library: Library; problems: ReadonlyMap<string, string> }) {
   if (problems.size === 0) return null;
+  if (allOffline(library, problems))
+    return (
+      <div className="px-4 pb-2">
+        <Alert tone="warning">{t("syncOffline")}</Alert>
+      </div>
+    );
   const { blocked, failed } = refreshFailures(library, problems, extensionPresent());
   return (
     <div className="space-y-2 px-4 pb-2 empty:hidden">
-      {failed.length > 0 ? <Alert tone="warning">{plural("feedsFailed", failed.length).replace("{names}", failed.join(", "))}</Alert> : null}
-      {blocked.length > 0 ? <Alert tone="warning">{plural("feedsBlocked", blocked.length).replace("{names}", blocked.join(", "))}</Alert> : null}
+      {failed.length > 0 ? <Alert tone="warning">{plural("feedsFailed", failed.length).replace("{names}", someNames(failed))}</Alert> : null}
+      {blocked.length > 0 ? <Alert tone="warning">{plural("feedsBlocked", blocked.length).replace("{names}", someNames(blocked))}</Alert> : null}
     </div>
   );
 }

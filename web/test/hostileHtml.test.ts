@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { cleanEmail } from "../src/lib/emailCleanup";
+import { parseFeed } from "../src/lib/feedParser";
+import { escapeHtml, toPlainText } from "../src/lib/html";
+import { parsePageInfo } from "../src/lib/pageInfo";
+import { sanitizeArticle } from "../src/lib/sanitize";
+
+const BASE = "https://site.example/a";
+
+/** A feed, email or page made to freeze the app: the same unfinished bit, thousands of times. */
+const SNIPPETS = ["<script>", "<style>", "<script", "<p ", "<br", "</div ", "<a href='", "<!--", "<![CDATA[", "&", "&amp", "&#", "<img src=", "\u200c\u00a0", "style=\"", "url(", " ", "\n", "<x"];
+const SIZE = 200_000;
+
+describe("texts made to freeze the app", () => {
+  const feed = (html: string) => `<rss><channel><title>F</title><item><guid>1</guid><title>${escapeHtml(html)}</title><description>${escapeHtml(html)}</description></item></channel></rss>`;
+  const readers: Record<string, (html: string) => unknown> = {
+    toPlainText,
+    cleanEmail,
+    parseFeed: (html) => parseFeed(feed(html), BASE),
+    parsePageInfo: (html) => parsePageInfo(html, BASE),
+  };
+  for (const [name, read] of Object.entries(readers)) {
+    it(`${name} takes time in step with the length`, () => {
+      const slow: string[] = [];
+      for (const snippet of SNIPPETS) {
+        const html = snippet.repeat(Math.ceil(SIZE / snippet.length));
+        const start = performance.now();
+        read(html);
+        const took = performance.now() - start;
+        if (took > 3000) slow.push(`${JSON.stringify(snippet)}: ${Math.round(took)} ms`);
+      }
+      expect(slow).toEqual([]);
+    }, 60_000);
+  }
+
+  it("still leaves scripts and styles out of a title", () => {
+    expect(toPlainText("One<script>alert(1)</script>two <style>p{}</style><p>three</p><br/>four")).toBe("One two three four");
+    expect(toPlainText("<table><tr><th>Land</th><td>12</td></tr></table>")).toBe("Land 12");
+    expect(toPlainText("a < b and 1<2")).toBe("a < b and 1<2");
+  });
+});
+
+describe("what an article can't do from inside a drawing or an image map", () => {
+  const clean = (html: string) => sanitizeArticle(html, BASE, false);
+
+  it("has no links that open in place of the app", () => {
+    const svg = clean('<p>x</p><svg><a xlink:href="https://evil.example/"><text>Tap</text></a><use xlink:href="https://evil.example/a.svg#x"/></svg>');
+    expect(svg).not.toContain("evil.example");
+    expect(clean('<img src="https://x.example/a.png" usemap="#m"><map name="m"><area shape="default" href="https://evil.example/"></map>')).not.toMatch(/evil\.example|usemap|<area/i);
+  });
+
+  it("loads nothing through paint", () => {
+    for (const value of ["url(https://evil.example/x)", "URL( 'https://evil.example/x')", "u\\72l(https://evil.example/x)", "url(#a) url(https://evil.example/x)", "image-set('https://evil.example/x' 1x)"])
+      for (const name of ["fill", "stroke", "mask", "filter", "clip-path", "marker-end"]) expect(clean(`<svg><rect width="9" ${name}="${value}"/></svg>`), `${name}=${value}`).not.toContain("evil.example");
+  });
+
+  it("keeps a drawing's own colors and references", () => {
+    expect(clean('<svg><defs><linearGradient id="g"></linearGradient></defs><rect fill="url(#g)" stroke="red" transform="rotate(3)"/></svg>')).toMatch(/fill="url\(#g\)".*stroke="red".*transform="rotate\(3\)"/);
+  });
+});

@@ -8,10 +8,10 @@
  *    service worker shows "Shared with you" and opens Saved › Shared with me. Nothing about what was
  *    shared goes through the browser's push service.
  *  - an Android phone through Firebase Cloud Messaging, with a data-only message ({"kind": "shared"}
- *    and, so the notification can show it, a preview: the first article's title, intro and picture
- *    address, who shared it and how many articles) sent with the service account in the secret
+ *    and, so the notification can show it, a preview: the first article's title, intro,
+ *    who shared it and how many articles) sent with the service account in the secret
  *    FCM_SERVICE_ACCOUNT (its JSON key file). Firebase sees that preview; the app shows the
- *    notification in its own language and downloads the picture itself.
+ *    notification in its own language and downloads nothing for it.
  *
  * Without the keys, nothing is sent and devices are told there are no notifications.
  */

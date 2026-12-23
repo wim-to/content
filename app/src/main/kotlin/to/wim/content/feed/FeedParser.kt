@@ -85,7 +85,7 @@ object FeedParser {
     ): Element? {
         val trimmed = withNumericEntities(trimLeadingWhitespace(bytes))
         val source = InputSource(ByteArrayInputStream(trimmed))
-        servedCharset(bytes, served)?.let { source.encoding = it }
+        (servedCharset(bytes, served) ?: declaredWestern(bytes))?.let { source.encoding = it }
         // Hand-made feeds sometimes only parse as text, without the encoding they declare.
         return parseXml(source) ?: parseXml(InputSource(StringReader(withoutDeclaration(trimmed, source.encoding))))
     }
@@ -95,9 +95,7 @@ object FeedParser {
         bytes: ByteArray,
         served: String?,
     ): String? {
-        val mark = bytes.take(3).joinToString("") { "%02x".format(it) }
-        val marked = mark == "efbbbf" || mark.startsWith("fffe") || mark.startsWith("feff")
-        val charset = served?.takeIf { !marked && runCatching { Charset.isSupported(it) }.getOrDefault(false) } ?: return null
+        val charset = served?.takeIf { !hasMark(bytes) && runCatching { Charset.isSupported(it) }.getOrDefault(false) } ?: return null
         // Called UTF-8 while it isn't: a file that names another charset knows better.
         if (charset.equals("utf-8", ignoreCase = true) && declaredCharset(bytes) != Charsets.UTF_8 && !isUtf8(bytes)) return null
         if (charset.lowercase() !in WESTERN) return charset
@@ -105,6 +103,16 @@ object FeedParser {
         if (declaredCharset(bytes) == Charsets.UTF_8 && isUtf8(bytes)) return null
         // Browsers read these as windows-1252, which has the curly quotes.
         return "windows-1252"
+    }
+
+    /** "windows-1252" for a file that calls itself ISO-8859-1: browsers read it so, or its curly quotes are lost. */
+    private fun declaredWestern(bytes: ByteArray): String? =
+        "windows-1252".takeIf { !hasMark(bytes) && declaredCharset(bytes) in listOf(Charsets.ISO_8859_1, Charsets.US_ASCII) }
+
+    /** Whether the text begins with the mark of UTF-8 or UTF-16. */
+    private fun hasMark(bytes: ByteArray): Boolean {
+        val mark = bytes.take(3).joinToString("") { "%02x".format(it) }
+        return mark == "efbbbf" || mark.startsWith("fffe") || mark.startsWith("feff")
     }
 
     private val WESTERN = setOf("iso-8859-1", "iso8859-1", "latin1", "us-ascii", "ascii", "windows-1252", "cp1252")

@@ -1,10 +1,12 @@
 /** Plain text of an HTML fragment, with whitespace collapsed (like Html.toPlainText on Android). */
 export function toPlainText(html: string): string {
   if (!/[<&]/.test(html)) return html.replace(/\s+/g, " ").trim();
-  const spaced = html
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<(br|\/?p|\/?div|\/?li|\/?h[1-6]|\/?blockquote|\/?tr)\b[^>]*>/gi, " ");
+  // Only up to the last ">": past it there is no whole tag, and every "<p" would be searched to the end for one.
+  const end = html.lastIndexOf(">") + 1;
+  const spaced = html.slice(0, end).replace(/<(br|\/?p|\/?div|\/?li|\/?h[1-6]|\/?blockquote|\/?tr|\/t[dh])\b[^>]*>/gi, " ") + html.slice(end);
   const doc = new DOMParser().parseFromString(`<body>${spaced}</body>`, "text/html");
+  // Taken out here, not with a pattern: thousands of unclosed ones would each be searched to the end (a frozen page).
+  for (const hidden of Array.from(doc.body.querySelectorAll("script, style"))) hidden.replaceWith(" ");
   return (doc.body.textContent ?? "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
 }
 

@@ -310,9 +310,21 @@ export function sourceOf(i: Item, lib: Library): Feed | undefined {
   const host = hostOf(i.url);
   if (!host) return undefined;
   const fromFeed = feedArticleOf(i, lib);
-  const feed = (fromFeed && lib.feeds.find((f) => f.url === fromFeed.feedUrl)) ?? lib.feeds.find((f) => hostOf(f.siteUrl) === host || hostOf(f.url) === host);
+  const feed = (fromFeed && lib.feeds.find((f) => f.url === fromFeed.feedUrl)) ?? feedByHost(lib.feeds).get(host);
   if (feed) return feed;
   return { ...siteOf(host), iconUrl: `https://${new URL(i.url).hostname}/favicon.ico` };
+}
+
+/** The first feed of each website, made once per list of feeds: Saved asks for every row. */
+const hostFeeds = new WeakMap<Feed[], Map<string, Feed>>();
+function feedByHost(feeds: Feed[]): Map<string, Feed> {
+  let map = hostFeeds.get(feeds);
+  if (!map) {
+    map = new Map();
+    for (const f of feeds) for (const host of [hostOf(f.siteUrl), hostOf(f.url)]) if (host && !map.has(host)) map.set(host, f);
+    hostFeeds.set(feeds, map);
+  }
+  return map;
 }
 
 /** The website of a link, without "www.", or empty. */

@@ -338,10 +338,15 @@ data class Library(
         }
         val replaced = HashSet<String>()
         val seen = HashSet<String>()
+        // Without dates only the feed's own order says what is new. In a full feed, what stands after the
+        // last article known here was left out before (MAX_ARTICLES_PER_FEED): not new, or it came back at every refresh.
+        val lastKnown =
+            if (existing.size < MAX_ARTICLES_PER_FEED) -1 else parsed.items.indexOfLast { it.id in existing || (it.id == it.link && it.id in respelled) }
         val incoming =
-            parsed.items.mapNotNull { full ->
+            parsed.items.mapIndexedNotNull { place, full ->
                 val item = bounded(full)
-                if (item == null || !seen.add(item.id)) return@mapNotNull null
+                if (item == null || !seen.add(item.id)) return@mapIndexedNotNull null
+                if (item.publishedAt == null && lastKnown in 0..<place) return@mapIndexedNotNull null
                 val old = existing[item.id] ?: item.takeIf { it.id == it.link }?.let { respelled[it.id] }?.also { replaced += it.id }
                 // A date in the future (a wrong clock or time zone) would stick to the top.
                 // Such an article keeps the moment it was first seen, or it would be the newest again at every refresh.

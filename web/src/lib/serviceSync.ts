@@ -15,7 +15,7 @@
  */
 
 import { instapaperBookmarkId } from "./instapaperLinks";
-import { changeItem, cleanKey, cleanTags, itemOf, keyOfLink, looseKeyOfLink, newItem, putItem, type Item } from "./items";
+import { changeItem, cleanKey, cleanTags, itemForLink, itemOf, keyOfLink, looseKeyOfLink, newItem, putItem, type Item } from "./items";
 import type { Library } from "./library";
 import { isNewsletter } from "./newsletters";
 import { mergeTags } from "./syncRows";
@@ -616,7 +616,7 @@ export function keyFor(lib: Library, rows: Record<string, RemoteEntry>, loose: M
   if (!exact) return null;
   if (itemOf(lib, exact) || rows[exact]) return exact;
   const looseKey = looseKeyOfLink(url);
-  const match = looseKey ? loose.get(looseKey) : undefined;
+  const match = (looseKey ? loose.get(looseKey) : undefined) ?? itemForLink(lib, url)?.key;
   return match && !isLinked(rows[match]) ? match : exact;
 }
 

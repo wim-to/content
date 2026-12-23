@@ -146,7 +146,35 @@ export const itemOf = (lib: Library, key: string): Item | undefined => lib.items
 
 export function itemForLink(lib: Library, url: string | null | undefined): Item | undefined {
   const key = keyOfLink(url);
-  return key ? itemOf(lib, key) : undefined;
+  if (!key) return undefined;
+  return itemOf(lib, key) ?? respelledItems(lib.items).get(key) ?? itemOf(lib, respelledKey(url!, key) ?? "");
+}
+
+/** The key of a link as browsers write it ("é" as %C3%A9), when that is another one; else null. */
+function respelledKey(url: string, key: string): string | null {
+  // Written that way already: nearly every link.
+  if (!/[^!-~]/.test(url.trim())) return null;
+  try {
+    const written = keyOfLink(new URL(url.trim()).href);
+    return written !== key ? written : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The items whose link was stored with its accents as typed, by the key it has now (as Android's itemsRespelled). */
+const respelled = new WeakMap<Item[], Map<string, Item>>();
+function respelledItems(items: Item[]): Map<string, Item> {
+  let map = respelled.get(items);
+  if (!map) {
+    map = new Map();
+    for (const item of items) {
+      const key = respelledKey(item.url, item.key);
+      if (key && !map.has(key)) map.set(key, item);
+    }
+    respelled.set(items, map);
+  }
+  return map;
 }
 
 export const itemForArticle = (lib: Library, a: Article) => itemForLink(lib, a.link);
@@ -155,7 +183,15 @@ export const itemForArticle = (lib: Library, a: Article) => itemForLink(lib, a.l
 export function savedArticleKeys(lib: Library): Set<string> {
   const saved = new Set(lib.items.filter((i) => i.readingList !== null).map((i) => i.key));
   if (saved.size === 0) return new Set();
-  return new Set(lib.articles.filter((a) => saved.has(keyOfLink(a.link) ?? "")).map(articleKey));
+  for (const [key, item] of respelledItems(lib.items)) if (item.readingList !== null) saved.add(key);
+  return new Set(
+    lib.articles
+      .filter((a) => {
+        const key = keyOfLink(a.link);
+        return key !== null && (saved.has(key) || saved.has(respelledKey(a.link!, key) ?? ""));
+      })
+      .map(articleKey),
+  );
 }
 
 /**
@@ -170,7 +206,10 @@ function byLink(articles: Article[]): Map<string, Article> {
     map = new Map();
     for (const a of articles) {
       const key = keyOfLink(a.link);
-      if (key && !map.has(key)) map.set(key, a);
+      if (!key) continue;
+      if (!map.has(key)) map.set(key, a);
+      const written = respelledKey(a.link!, key);
+      if (written && !map.has(written)) map.set(written, a);
     }
     articlesByLink.set(articles, map);
   }
@@ -180,7 +219,9 @@ function byLink(articles: Article[]): Map<string, Article> {
 /** The feed article with this link, while the library still has it. */
 export function feedArticleFor(lib: Library, url: string | null | undefined): Article | undefined {
   const key = keyOfLink(url);
-  return key ? byLink(lib.articles).get(key) : undefined;
+  if (!key) return undefined;
+  const known = byLink(lib.articles);
+  return known.get(key) ?? known.get(respelledKey(url!, key) ?? "");
 }
 
 /**

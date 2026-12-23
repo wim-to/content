@@ -1,3 +1,4 @@
+import { httpsUrl } from "./embeds";
 import { useSyncExternalStore } from "react";
 import { t } from "./i18n";
 import { codeOfFeed, missingTags, orphans, reconcile, tagHashes, type NewsletterAddress } from "./newsletterAddresses";
@@ -719,8 +720,13 @@ class AppStore {
         const icon = new URL(best?.getAttribute("href") ?? "/favicon.ico", page.url);
         icon.protocol = "https:";
         this.updateLibrary((lib) => L.setFeedIcon(lib, feed.url, icon.toString()));
-      } catch {
-        // No icon; the first letter is shown.
+      } catch (e) {
+        // No connection, or no room at the feed loader: at the next refresh.
+        if (e instanceof FetchError && (e.kind === "offline" || e.kind === "busy")) return;
+        // A page the feed loader can't have: the usual address, or it was asked for again at every start.
+        // Without a picture there, the first letter is shown.
+        const usual = httpsUrl("/favicon.ico", feed.siteUrl!);
+        if (usual) this.updateLibrary((lib) => L.setFeedIcon(lib, feed.url, usual));
       }
     }
   }

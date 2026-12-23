@@ -81,6 +81,18 @@ describe("anchoring highlights by quote", () => {
   });
 });
 
+describe("texts with letters that grow in lower case", () => {
+  it("finds a passage after a Turkish İ in its own place", () => {
+    const text = `${"İ".repeat(40)} stad. The quick brown fox jumps over the lazy dog, and then it sleeps.`;
+    const h = highlight(text, "quick brown fox jumps over the lazy dog");
+    expect(found(resolve(h, text), text)).toBe("quick brown fox jumps over the lazy dog");
+    const changed = text.replace("The quick", "THE QUICK").replace("lazy", "LAZY");
+    expect(found(resolve(h, changed), changed).replace("~", "")).toBe("QUICK brown fox jumps over the LAZY dog");
+    const edited = text.replace("brown fox jumps", "brown foxes jump");
+    expect(found(resolve(h, edited), edited)).toContain("foxes jump over the lazy dog");
+  });
+});
+
 describe("highlights on an item", () => {
   it("saves a feed article to To read with its first highlight; notes change and highlights go", () => {
     const h = bare("Story", 0);

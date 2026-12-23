@@ -452,9 +452,11 @@ fun RssReaderNavigation(
     // set at once so it doesn't spring back and drop down again when the download starts.
     var refreshRunning by remember { mutableStateOf(false) }
 
-    fun refresh() {
-        refreshRunning = true
-        if (section != HomeSection.Feeds) {
+    /** Pulling down refreshes the tab that is open; [feeds]: download the feeds whatever tab that is (app start, an import). */
+    fun refresh(feeds: Boolean = section == HomeSection.Feeds) {
+        // The indicator is the open tab's: not while feeds load behind another one.
+        refreshRunning = !feeds || section == HomeSection.Feeds
+        if (!feeds) {
             app.appScope.launch {
                 try {
                     app.sync.sync()
@@ -465,7 +467,7 @@ fun RssReaderNavigation(
             }
             return
         }
-        readThisVisit = emptySet()
+        if (section == HomeSection.Feeds) readThisVisit = emptySet()
         app.appScope.launch {
             try {
                 // Read marks and feeds from other devices first, so they apply to the new articles.
@@ -522,7 +524,7 @@ fun RssReaderNavigation(
                     added == 0 -> showMessage(resources.getString(R.string.import_nothing_new))
                     else -> {
                         showMessage(resources.getQuantityString(R.plurals.import_added, added, added))
-                        refresh()
+                        refresh(feeds = true)
                     }
                 }
             }
@@ -551,7 +553,7 @@ fun RssReaderNavigation(
         }
         if (libraryOrNull != null && !app.refreshedThisSession && library.feeds.isNotEmpty()) {
             app.refreshedThisSession = true
-            refresh()
+            refresh(feeds = true)
         }
     }
 

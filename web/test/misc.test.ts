@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { feedLinks, findFeed, normalizeUrl, substackPublication } from "../src/lib/discovery";
 import { searchIcons, parseIcons } from "../src/lib/icons";
-import { emptyLibrary, articlesFor, articlesInTab, feedTabOf, reorderFeedsIn, moveFeedInto, setRead, removeFolder, addFolder, addFeed, newFeed, moveFeed, renameFeed, mergeFeed, reorder, unreadKeys, selectionForUnread, removeFeed, sameSelection, MAX_ARTICLES_PER_FEED, READ_MARKS_KEPT_MS, moveWithinFolder, chipTag, choosesFolder, feedTags, feedTitles, refreshFailures } from "../src/lib/library";
+import { emptyLibrary, articlesFor, articlesInTab, feedTabOf, reorderFeedsIn, moveFeedInto, setRead, removeFolder, addFolder, addFeed, newFeed, moveFeed, renameFeed, mergeFeed, reorder, unreadKeys, selectionForUnread, removeFeed, sameSelection, MAX_ARTICLES_PER_FEED, READ_MARKS_KEPT_MS, moveWithinFolder, chipTag, choosesFolder, feedTags, feedTitles, refreshFailures, allOffline, someNames } from "../src/lib/library";
 import { importOpml, parseOpml, writeOpml } from "../src/lib/opml";
 import { decodeText, FetchError } from "../src/lib/proxy";
 import { sanitizeArticle } from "../src/lib/sanitize";
@@ -64,6 +64,32 @@ describe("library", () => {
     expect(refreshFailures(lib, problems, false)).toEqual({ blocked: ["B", "C"], failed: ["A"] });
     expect(refreshFailures(lib, problems, true)).toEqual({ blocked: [], failed: ["A", "B", "C"] });
     expect(refreshFailures(lib, new Map(), false)).toEqual({ blocked: [], failed: [] });
+  });
+
+  it("says it once when there is no connection, and names at most three feeds", () => {
+    let lib = emptyLibrary();
+    for (const url of ["a", "b", "c", "d"]) lib = addFeed(lib, newFeed(url, url.toUpperCase()));
+    const offline = new Map(["a", "b", "c", "d"].map((url) => [url, "offline"]));
+    expect(allOffline(lib, offline)).toBe(true);
+    expect(allOffline(lib, new Map([...offline, ["b", "notFound"]]))).toBe(false);
+    expect(allOffline(lib, new Map([["a", "offline"]]))).toBe(false);
+    expect(allOffline(emptyLibrary(), new Map())).toBe(false);
+    expect(someNames(["A", "B", "C"])).toBe("A, B, C");
+    expect(someNames(["A", "B", "C", "D"])).toBe("A, B, C, …");
+  });
+
+  it("doesn't bring old articles without a date back from a feed with more than it keeps", () => {
+    const items = Array.from({ length: 300 }, (_, i) => ({ id: `i${i}`, title: `T${i}`, link: null, author: null, html: "", publishedAt: null, imageUrl: null }));
+    const feed = (list: typeof items) => ({ title: "A", siteUrl: null, items: list });
+    let lib = mergeFeed(addFeed(emptyLibrary(), newFeed("a", "A")), "a", feed(items), 10);
+    const first = lib.articles.map((a) => a.id).sort();
+    lib = mergeFeed(lib, "a", feed(items), 20);
+    expect(lib.articles.map((a) => a.id).sort()).toEqual(first);
+    lib = mergeFeed(lib, "a", feed([{ ...items[0], id: "new" }, ...items]), 30);
+    expect(lib.articles.filter((a) => a.fetchedAt === 30).map((a) => a.id)).toEqual(["new"]);
+    // None of them known: the site gave them all other ids.
+    lib = mergeFeed(lib, "a", feed(items.map((i) => ({ ...i, id: `x${i.id}` }))), 40);
+    expect(lib.articles.filter((a) => a.fetchedAt === 40).length).toBeGreaterThan(100);
   });
 
   it("keeps absurdly long titles and addresses of a broken feed out of storage", () => {
@@ -230,6 +256,9 @@ describe("opml", () => {
     expect(added).toBe(2);
     expect(parseOpml(writeOpml("Reader", lib))).toEqual(entries);
     expect(parseOpml("<html/>")).toEqual([]);
+    // Hand-made files: an empty first line, HTML's entities, a bare "&", names in capitals.
+    const loose = `\n  <?xml version="1.0"?><OPML><BODY><OUTLINE text="Caf&eacute; &amp; B&B" xmlurl="https://a.example/feed?a=1&b=2"/></BODY></OPML>`;
+    expect(parseOpml(loose)).toMatchObject([{ title: "Café & B&B", url: "https://a.example/feed?a=1&b=2" }]);
   });
 });
 

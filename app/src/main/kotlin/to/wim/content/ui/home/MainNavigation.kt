@@ -1,6 +1,7 @@
 package to.wim.content.ui.home
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -10,6 +11,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -20,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import to.wim.content.R
 
 /**
@@ -86,7 +89,7 @@ fun MainNavigationBar(
                 selected = selected == tab,
                 onClick = { if (selected != tab) onSelect(tab) },
                 icon = { TabIcon(tab, inboxUnread, savedDot) },
-                label = { Text(stringResource(tab.label)) },
+                label = { TabLabel(tab) },
                 modifier = Modifier.tabDescription(tab, inboxUnread, savedDot),
             )
         }
@@ -108,11 +111,17 @@ fun MainNavigationRail(
                 selected = selected == tab,
                 onClick = { if (selected != tab) onSelect(tab) },
                 icon = { TabIcon(tab, inboxUnread, savedDot) },
-                label = { Text(stringResource(tab.label)) },
+                label = { TabLabel(tab) },
                 modifier = Modifier.tabDescription(tab, inboxUnread, savedDot),
             )
         }
     }
+}
+
+/** On one line: with very large text it gets smaller rather than breaking inside a word ("Save-d"). */
+@Composable
+private fun TabLabel(tab: MainTab) {
+    Text(stringResource(tab.label), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = LocalTextStyle.current.fontSize, stepSize = 0.5.sp))
 }
 
 /** The Inbox read out as "Inbox, something new" while its badge shows; Saved as "Saved, a newsletter waits". */

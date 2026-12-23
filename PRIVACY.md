@@ -3,7 +3,7 @@
 _Last updated: 2026-11-15 (a new newsletter address)_
 
 Reader has no analytics, advertising or crash reporting. It works without an account. If you sign
-in (with your email address, or with Instapaper), Reader keeps your feed list,
+in with your email address, Reader keeps your feed list,
 read articles, saved articles (with their folders, notes, tags and highlights) and settings on its own
 server (the owner's Cloudflare Worker), encrypted, so your devices stay the same.
 
@@ -95,9 +95,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   page in your browser, where you approve Reader; Reader never sees your Instapaper password.
   Instapaper then sends back a one-time code, which the app gives to the owner's feed loader (a
   Cloudflare Worker, built from `worker/`). The loader adds Reader's client secret, swaps the code
-  for an access token at Instapaper and hands the token back without keeping it. From Instapaper's
-  answer it also takes your Instapaper user number to find your Reader account and give this device
-  its key (see Sync above); nothing is logged, and Cloudflare sees your IP address, under
+  for an access token at Instapaper and hands the token back without keeping it. Nothing is logged, and Cloudflare sees your IP address, under
   Cloudflare's privacy policy. With the token the
   app talks to www.instapaper.com (the Android app directly, the web app through the feed loader,
   because browsers aren't allowed to call Instapaper), under Instapaper's privacy policy. The
@@ -189,11 +187,9 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   registers with Firebase, which gives it a token, and the token goes to the feed loader, kept like a
   browser's push address. When someone shares with you, the feed loader asks Firebase to deliver a
   message to that token with a preview, so the notification can show it: the first shared article's
-  title, its intro (or the sender's message), the address of its picture, the sender's name (or
-  address) and how many articles were shared. **Google's Firebase sees that preview**, as well as
+  title, its intro (or the sender's message), the sender's name (or address) and how many articles were shared. **Google's Firebase sees that preview**, as well as
   the token, your IP address and that a message came; it doesn't see the article's link. The phone
-  then downloads the picture from the article's site (as when you open the article) and shows the
-  notification silently. Turning it off or signing out deletes the token. Until you turn it on, Firebase
+  shows the notification silently, as text only: it downloads nothing for it. Turning it off or signing out deletes the token. Until you turn it on, Firebase
   isn't contacted at all. Firebase Analytics is not in the app.
 - **Reporting a badly cleaned-up article** (⋮ › Report a problem with this article, #181): Send
   opens a pre-filled "new issue" page on github.com in your browser, with the article's link, what
@@ -260,7 +256,7 @@ Save button, and only when you pick Content in the share menu.
 The web version (built from `web/`, published by the owner on Cloudflare at
 `https://content.wim.to`) runs in your browser and keeps your feed list, articles, read state and settings in the
 browser's storage on that device (IndexedDB). There are no analytics; the only account is the
-Reader account that signing in with Instapaper opens.
+Content account you sign in to with your email address.
 
 - **Feeds and article pages** go through the owner's feed loader (a Cloudflare Worker, built
   from `worker/`), because browsers don't let a web page load most feeds directly. It loads

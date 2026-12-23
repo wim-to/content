@@ -158,6 +158,17 @@ object TextLayout {
                     b.inPre = !closing
                 }
 
+                name == "tr" && !closing -> {
+                    b.flush()
+                    var end = index
+                    while (end < tokens.size && !tokens[end].groupValues[2].let { it.equals("tr", true) || it.equals("table", true) }) end++
+                    tableRow(tokens.subList(index, end))?.let {
+                        b.buffer.append(it)
+                        b.flush()
+                        index = end
+                    }
+                }
+
                 name in paragraphTags -> b.flush()
 
                 else -> b.buffer.append(m.value)
@@ -167,6 +178,42 @@ object TextLayout {
         b.endGroups()
         return b.blocks
     }
+
+    /**
+     * A table's row as one line, its cells apart by a dot: each on a line of its own, nobody could tell
+     * which number belongs to which name. Null for a row that only lays out a page (one cell, or cells
+     * with paragraphs of text, lists or headings): that stays as it is.
+     */
+    private fun tableRow(tokens: List<Hit>): String? {
+        val cells = mutableListOf<StringBuilder>()
+        var close = ""
+        for (token in tokens) {
+            val name = token.groupValues[2].lowercase()
+            val closing = token.groupValues[1] == "/"
+            when {
+                name == "td" || name == "th" -> {
+                    cells.lastOrNull()?.append(close)
+                    close = ""
+                    if (!closing) {
+                        cells += StringBuilder(if (name == "th") "<b>" else "")
+                        if (name == "th") close = "</b>"
+                    }
+                }
+                name in CELL_BREAKS -> cells.lastOrNull()?.append(' ')
+                name in paragraphTags || name in NOT_IN_A_ROW -> return null
+                else -> cells.lastOrNull()?.append(token.value)
+            }
+        }
+        cells.lastOrNull()?.append(close)
+        val filled = cells.map { it.toString().trim() to Html.toPlainText(it.toString()) }.filter { it.second.isNotEmpty() }
+        if (filled.size < 2 || filled.any { it.second.length > LONGEST_CELL }) return null
+        return filled.joinToString(" · ") { it.first }
+    }
+
+    /** Inside a cell these only start a new line. */
+    private val CELL_BREAKS = setOf("p", "div", "br")
+    private val NOT_IN_A_ROW = setOf("ul", "ol", "li", "blockquote", "pre", "h1", "h2", "h3", "h4", "h5", "h6")
+    private const val LONGEST_CELL = 100
 
     private fun bullet(depth: Int): String = if (depth % 2 == 1) "•" else "◦"
 

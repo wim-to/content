@@ -74,7 +74,7 @@ export async function handleInstapaper(request: Request, env: Env, fetcher: Fetc
 
   if (env.LIMITER) {
     const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
-    const { success } = await env.LIMITER.limit({ key: ip });
+    const { success } = await env.LIMITER.limit({ key: `instapaper:${ip}` });
     if (!success) return plain(429, "Too many requests", cors);
   }
 
