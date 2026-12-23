@@ -12,7 +12,7 @@ import { articleKey, sortTime, type Article } from "@/lib/library";
 import { feedArticleOf, hostOf, isItemArticle, siteOf, sourceOf } from "@/lib/saved";
 import { FetchError } from "@/lib/proxy";
 import { resolveText } from "@/lib/sharedText";
-import { sanitizeArticle } from "@/lib/sanitize";
+import { sanitizeArticle, showsPicture } from "@/lib/sanitize";
 import { FeedIcon } from "./FeedIcon";
 import { HighlightDialog, HighlightedText, HighlightsDialog } from "./Highlights";
 import { useAnchors } from "./useAnchors";
@@ -125,7 +125,7 @@ export function ArticleView({
   const feedHtml = article.html;
   const showImages = settings.showImages;
   const html = useSanitized(fullHtml ?? feedHtml, base, showImages, newsletter || isNewsletterEmail(link));
-  const showHero = settings.showImages && article.imageUrl && !html.includes(article.imageUrl);
+  const showHero = settings.showImages && article.imageUrl && !showsPicture(html, article.imageUrl);
 
   // Share (#246): Send with Content and the people shared with before, then Other apps.
   const [share, shareDialog] = useShare((text) => onMessage(text));
@@ -134,7 +134,7 @@ export function ArticleView({
   // One tap, as on Android: saved to To read, a message with Undo; the toolbar then has Archive, Like and Tags.
   const saveArticle = () => {
     const saved = article.link ? app.saveArticle(article.link, article.title, false) : null;
-    if (saved) onMessage(t("savedTo").replace("{place}", t("toRead")), { label: t("undo"), run: () => app.undoSave(saved.key, saved.undo) });
+    if (saved) onMessage(t("savedTo").replace("{place}", () => t("toRead")), { label: t("undo"), run: () => app.undoSave(saved.key, saved.undo) });
   };
   const [menuOpen, setMenuOpen] = useState(false);
   // Remove from Saved, from ⋮: asks first; once removed, the reader closes.
@@ -234,7 +234,7 @@ export function ArticleView({
           {menuOpen ? (
             <>
               <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} aria-hidden="true" />
-              <div role="menu" ref={menu} onKeyDown={menuKeys} className="absolute right-0 z-30 mt-1 w-60 max-w-[calc(100vw-1rem)] rounded-md border bg-card p-1 shadow-md">
+              <div role="menu" ref={menu} onKeyDown={(e) => (e.key === "Tab" ? setMenuOpen(false) : menuKeys(e))} className="absolute right-0 z-30 mt-1 w-60 max-w-[calc(100vw-1rem)] rounded-md border bg-card p-1 shadow-md">
                 {saved ? <MenuItem icon={<Tag />} label={t("tags")} onClick={() => app.openTopics(saved.key)} close={() => setMenuOpen(false)} className={NARROW_ONLY} /> : null}
                 {/* What it offers follows readerMenu: a saved article's menu as soon as it is saved. */}
                 {readerMenu({ feedArticle: !fromSaved, saved: !!saved, hasLink: !!article.link, canLoad, newsletter: newsletter || isNewsletterEmail(article.link), canUnsubscribe: canUnsubscribe(current) && !!sender }).map((entry) => {
@@ -298,7 +298,7 @@ export function ArticleView({
               <button
                 type="button"
                 className="flex min-w-0 cursor-pointer items-center gap-2 rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                aria-label={t("newsletterSenderAbout").replace("{name}", sender.title)}
+                aria-label={t("newsletterSenderAbout").replace("{name}", () => sender.title)}
                 onClick={() => {
                   const own = senderOfArticle(rules, app.libraryNow().articles, article);
                   if (own) app.openSenderPage(own);

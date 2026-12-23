@@ -59,3 +59,18 @@ decided is in `docs/decisions.md` (2026-12-21 and 2026-12-22); the status of eac
 # Full audit, 2026-12-22 and 23
 
 The findings with their severity and status are in the first table of `report.md`; how each was decided is in `docs/decisions.md`.
+
+# Full audit 4, 2026-12-23
+
+| id | area | title | sev | status | where |
+|---|---|---|---|---|---|
+| D-1 | security | Any host's `/@name/id/embed` counted as a Mastodon embed and loaded with scripts on opening the article | High | FIXED (loads after a tap) | web/src/lib/embeds.ts, embedPlayer.ts; app/.../feed/Embeds.kt, ui/reader/ArticleBlocksView.kt |
+| D-2 | functional | Expired read marks were deleted from the account by any device's clock, turning articles unread elsewhere | Medium | FIXED | web/src/lib/syncRows.ts; app/.../sync/ItemSync.kt |
+| D-3 | functional | Inbox message taken in again when `inbox/done` failed, bringing back a removed article | Medium | FIXED | web/src/lib/app.ts takeInShared; app/.../data/Sharing.kt TakenIn, sync/SyncManager.kt |
+| D-4 | functional | Android: uncaught exception ended the sync collectors; `rows.getValue` on a twin listed twice | Medium | FIXED | app/.../sync/SyncManager.kt, services/ServiceManager.kt, services/ServiceSync.kt |
+| D-5 | functional | Android: `readThisVisit` in saved state without a bound | Medium | FIXED | app/.../ui/ReadThisVisit.kt |
+| D-6 | security | Unasked sign-in link signs an empty device in silently | Medium | PROPOSAL | web/src/lib/app.ts finishEmailLink; app/.../sync/AccountSwitch.kt question |
+| D-7 | parity | Deletion at Instapaper: like, tags and folder differed | Low | FIXED | web/src/lib/serviceSync.ts; app/.../services/ServiceSync.kt |
+| D-8 | functional | Instapaper paging without an end when a page repeats | Low | SUSPECTED, guarded | instapaperSync.ts; InstapaperReadingList.kt |
+| D-9 | functional | `$` in names through `String.replace`; hero picture twice with `&` | Low | FIXED | web/src (replace calls), web/src/lib/sanitize.ts showsPicture |
+| D-10 | ci | Fork branch named `claude/` skipped checks | Low | FIXED | .github/workflows/ci.yml |

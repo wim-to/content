@@ -53,13 +53,17 @@ export class InstapaperSync implements SavedSyncService, HighlightService {
       const since = this.api.answeredAt && known > time ? 1 : known;
       const entries: RemoteEntry[] = [];
       const deleted: string[] = [];
+      const seen = new Set<string>();
+      const isNew = (id: string) => seen.size !== seen.add(id).size;
       for (let offset = 0; ; ) {
         const page = await this.api.changesSince(since, offset, PAGE);
-        for (const b of page.bookmarks) entries.push(this.entryOf(b));
-        deleted.push(...page.deleted_ids.map(String));
+        const before = seen.size;
+        for (const b of page.bookmarks.map((b) => this.entryOf(b))) if (isNew(b.remoteId)) entries.push(b);
+        for (const id of page.deleted_ids.map(String)) if (isNew(`deleted ${id}`)) deleted.push(id);
         const count = page.bookmarks.length + page.deleted_ids.length;
         offset += count;
-        if (count < PAGE) break;
+        // A page with nothing new ends it too: the same answer over and over would never end.
+        if (count < PAGE || seen.size === before) break;
       }
       return { entries, deleted, cursor: CURSOR_PREFIX + Math.max(1, asked) };
     });

@@ -75,7 +75,7 @@ function senderMenu(rules: SenderRule[], feed: Feed | undefined, article: Articl
   const name = shownSender(rules, feed, article)?.title;
   if (!name) return [];
   const senderNow = () => senderOfArticle(rules, app.libraryNow().articles, article);
-  return [{ icon: <Mail />, label: t("newsletterSenderAbout").replace("{name}", name), onClick: () => app.openSenderPage(senderNow()) }];
+  return [{ icon: <Mail />, label: t("newsletterSenderAbout").replace("{name}", () => name), onClick: () => app.openSenderPage(senderNow()) }];
 }
 
 /** What the feed list showed and what was on screen, for new articles arriving above (#394). */
@@ -368,7 +368,7 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
       const shown = senderFeed(sender, feed);
       return (
         // Right-click or press and hold: the sender's page, as Android's long press.
-        <WithRowMenu key={`${sender.feedUrl} ${sender.key}`} items={[{ icon: <Mail />, label: t("newsletterSenderAbout").replace("{name}", sender.name), onClick: () => app.openSenderPage(sender) }]}>
+        <WithRowMenu key={`${sender.feedUrl} ${sender.key}`} items={[{ icon: <Mail />, label: t("newsletterSenderAbout").replace("{name}", () => sender.name), onClick: () => app.openSenderPage(sender) }]}>
           <FilterChip selected={on} onClick={() => app.select(on ? back : senderSelection(sender))}>
             <FeedIcon feed={shown} className="size-4" envelopeBadge={!isNewsletterFeed(shown.url)} />
             <span className="max-w-48 truncate">{sender.name}</span>
@@ -1370,8 +1370,8 @@ function RefreshFailures({ library, problems }: { library: Library; problems: Re
   const { blocked, failed } = refreshFailures(library, problems, extensionPresent());
   return (
     <div className="space-y-2 px-4 pb-2 empty:hidden">
-      {failed.length > 0 ? <Alert tone="warning">{plural("feedsFailed", failed.length).replace("{names}", someNames(failed))}</Alert> : null}
-      {blocked.length > 0 ? <Alert tone="warning">{plural("feedsBlocked", blocked.length).replace("{names}", someNames(blocked))}</Alert> : null}
+      {failed.length > 0 ? <Alert tone="warning">{plural("feedsFailed", failed.length).replace("{names}", () => someNames(failed))}</Alert> : null}
+      {blocked.length > 0 ? <Alert tone="warning">{plural("feedsBlocked", blocked.length).replace("{names}", () => someNames(blocked))}</Alert> : null}
     </div>
   );
 }

@@ -343,8 +343,13 @@ class ItemSyncTest {
         assertEquals(sends, account.sent.size)
     }
 
+    private fun Device.syncAt(
+        account: FakeItems,
+        time: Long,
+    ) = runBlocking { state = ItemSync.run(account, state, time) { change -> change(library).also { library = it } } }
+
     @Test
-    fun `old read marks leave the account without making anything unread`() {
+    fun `old read marks are forgotten on the device and stay in the account, so nothing turns unread`() {
         val account = FakeItems()
         val old = now - SyncRows.KEEP_READ_MS + day
         val phone = Device(libraryWith(article("1", read = true, date = old)))
@@ -353,13 +358,59 @@ class ItemSyncTest {
         laptop.sync(account)
         assertTrue(laptop.library.article("$feed 1")!!.read)
 
-        // Two days later the mark is older than kept: the phone drops it from the account.
-        val later = Device(phone.library).apply { state = phone.state }
-        runBlocking { later.state = ItemSync.run(account, later.state, now + 2 * day) { change -> change(later.library).also { later.library = it } } }
-        assertNull(account.rows["read:$feed 1"]?.data)
-        assertTrue(later.library.article("$feed 1")!!.read)
-        runBlocking { laptop.state = ItemSync.run(account, laptop.state, now + 2 * day) { change -> change(laptop.library).also { laptop.library = it } } }
+        val sends = account.sent.size
+        phone.syncAt(account, now + 2 * day)
+        assertEquals(sends, account.sent.size)
+        assertNotNull(account.rows["read:$feed 1"]?.data)
+        assertNull(phone.state.rows["read:$feed 1"])
+        assertTrue(phone.library.article("$feed 1")!!.read)
+        laptop.syncAt(account, now + 2 * day)
         assertTrue(laptop.library.article("$feed 1")!!.read)
+    }
+
+    @Test
+    fun `a device whose clock is a year ahead makes nothing unread on the others`() {
+        val account = FakeItems()
+        val date = now - 400 * day
+        val tablet = Device(libraryWith(article("1", read = true, date = date)))
+        val phone = Device(libraryWith(article("1", read = true, date = date)))
+        tablet.sync(account)
+        phone.sync(account)
+        tablet.syncAt(account, now + 365 * day)
+        phone.syncAt(account, now + day)
+        assertTrue(phone.library.article("$feed 1")!!.read)
+        // Its clock put right, the tablet finds the mark in the account again.
+        tablet.syncAt(account, now + 2 * day)
+        phone.syncAt(account, now + 2 * day)
+        assertTrue(tablet.library.article("$feed 1")!!.read)
+        assertTrue(phone.library.article("$feed 1")!!.read)
+    }
+
+    @Test
+    fun `an undated article stays read on the device that downloaded it later`() {
+        val account = FakeItems()
+        val first = Device(libraryWith(article("1", read = true, date = now)))
+        first.sync(account)
+        val later = Device(libraryWith(article("1", date = now + 100 * day)))
+        later.syncAt(account, now + 100 * day)
+        assertTrue(later.library.article("$feed 1")!!.read)
+        first.syncAt(account, now + SyncRows.KEEP_READ_MS + day)
+        later.syncAt(account, now + SyncRows.KEEP_READ_MS + day)
+        assertTrue(later.library.article("$feed 1")!!.read)
+    }
+
+    @Test
+    fun `unread again on an old article still follows to the other device`() {
+        val account = FakeItems()
+        val date = now - 400 * day
+        val tablet = Device(libraryWith(article("1", read = true, date = date)))
+        val phone = Device(libraryWith(article("1", read = true, date = date)))
+        tablet.sync(account)
+        phone.sync(account)
+        tablet.library = tablet.library.setRead("$feed 1", false)
+        tablet.sync(account)
+        phone.sync(account)
+        assertFalse(phone.library.article("$feed 1")!!.read)
     }
 
     @Test

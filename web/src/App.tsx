@@ -97,7 +97,7 @@ export default function App() {
     (accountNotice ? { text: t(accountMessages[accountNotice]) } : null) ??
     (received
       ? {
-          text: t("shareUserReceived").replace("{names}", received.from.map(sharedByLabel).join(", ")).replace("{count}", plural("articleCount", received.count)),
+          text: t("shareUserReceived").replace("{names}", () => received.from.map(sharedByLabel).join(", ")).replace("{count}", () => plural("articleCount", received.count)),
           // Open goes to the inbox (#246).
           action: { label: t("open"), run: () => app.showInbox(true) },
         }
@@ -284,7 +284,7 @@ export default function App() {
                 setManageFeedsKind("newsletter");
               }}
               onMessage={(text, action) => setMessage({ text, action })}
-              onSaved={(key) => setMessage({ text: t("savedTo").replace("{place}", t("toRead")), action: { label: t("open"), run: () => openSaved(key) } })}
+              onSaved={(key) => setMessage({ text: t("savedTo").replace("{place}", () => t("toRead")), action: { label: t("open"), run: () => openSaved(key) } })}
             />
           )}
         </div>

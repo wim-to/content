@@ -255,7 +255,7 @@ function EditFeedDialog({ feed, onClose }: { feed: Feed; onClose: () => void }) 
       <ConfirmRemove
         open={confirming}
         title={t("removeFeedTitle")}
-        body={t("removeFeedBody").replace("{name}", feed.title)}
+        body={t("removeFeedBody").replace("{name}", () => feed.title)}
         onConfirm={() => {
           app.removeFeed(feed.url);
           onClose();
@@ -401,8 +401,8 @@ function TagAddresses({ onSignIn, initialTag }: { onSignIn: () => void; initialT
         />
       </section>
       <section className="space-y-3 rounded-lg border p-4" aria-live="polite">
-        <p className="text-xs text-muted-foreground">{t("newsletterAddressFor").replace("{name}", tagName)}</p>
-        <p className="text-sm text-muted-foreground">{t("newsletterAddressExplained").replace("{name}", tagName)}</p>
+        <p className="text-xs text-muted-foreground">{t("newsletterAddressFor").replace("{name}", () => tagName)}</p>
+        <p className="text-sm text-muted-foreground">{t("newsletterAddressExplained").replace("{name}", () => tagName)}</p>
         {addresses === undefined ? (
           <p className="text-sm text-muted-foreground">…</p>
         ) : addresses === null ? (
@@ -497,7 +497,7 @@ function senderFacts(sender: NewsletterSender): string {
   const cadenceKeys = { daily: "newsletterCadenceDaily", weekly: "newsletterCadenceWeekly", twoWeeks: "newsletterCadenceTwoWeeks", monthly: "newsletterCadenceMonthly", nowAndThen: "newsletterCadenceNowAndThen" } as const;
   const cadenceText = cadence === null ? null : t(cadenceKeys[cadence]);
   const unread = sender.unread === 0 ? t("newsletterSenderAllRead") : plural("unreadCount", sender.unread);
-  return [t("newsletterSenderNewest").replace("{when}", formatRelative(sender.newestAt)), cadenceText, unread].filter((part) => part !== null).join(" · ");
+  return [t("newsletterSenderNewest").replace("{when}", () => formatRelative(sender.newestAt)), cadenceText, unread].filter((part) => part !== null).join(" · ");
 }
 
 /** One sender's page: facts on it with Open newest, its name, and Unsubscribe. */
@@ -603,7 +603,7 @@ function AddressActions({ address, onRenewed }: { address: NewsletterAddress; on
         <Mail className="size-4" aria-hidden />
         {status}
       </p>
-      {oldUntil !== null ? <p className="text-sm text-muted-foreground">{t("newsletterOldAddressUntil").replace("{date}", formatDate(oldUntil))}</p> : null}
+      {oldUntil !== null ? <p className="text-sm text-muted-foreground">{t("newsletterOldAddressUntil").replace("{date}", () => formatDate(oldUntil))}</p> : null}
       <Button variant="ghost" size="sm" className="-ml-3 text-muted-foreground" disabled={renewing} onClick={() => setConfirming(true)}>
         <RefreshCw />
         {t("newsletterNewAddress")}
@@ -725,7 +725,7 @@ export function FolderDialog({
         <ConfirmRemove
           open={confirming}
           title={t("removeFolderTitle")}
-          body={t("removeFolderBody").replace("{name}", folder.title)}
+          body={t("removeFolderBody").replace("{name}", () => folder.title)}
           onConfirm={() => {
             void app.removeFolder(folder.id).then((removed) => removed && onRemoved?.(folder.title));
             onClose();
@@ -805,7 +805,7 @@ export function SettingsDialog({
               <GroupLink
                 icon={Palette}
                 title={titles.appearance}
-                summary={t("appearanceSummary").replace("{theme}", themeNames[settings.theme]).replace("{view}", viewNames[settings.listView])}
+                summary={t("appearanceSummary").replace("{theme}", () => themeNames[settings.theme]).replace("{view}", () => viewNames[settings.listView])}
                 onClick={() => setPage("appearance")}
               />
             </Group>
@@ -1110,7 +1110,7 @@ export function EmailLinkForm({ id = "account-email" }: { id?: string } = {}) {
       <Button type="submit" disabled={!valid || sending}>
         {t("accountEmailSend")}
       </Button>
-      {sentTo ? <p className="text-sm">{t("accountEmailSent").replace("{email}", sentTo)}</p> : null}
+      {sentTo ? <p className="text-sm">{t("accountEmailSent").replace("{email}", () => sentTo)}</p> : null}
       {failed ? (
         <p className="text-sm text-destructive" role="alert">
           {t("accountEmailFailed")}

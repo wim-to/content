@@ -40,7 +40,7 @@ export function ShareWithUserDialog({
     setSending(false);
     const outcome = outcomeOf(results);
     if (!outcome) return;
-    if ("sent" in outcome) setSent(outcome.sent.length === 1 ? t("shareUserSent").replace("{email}", outcome.sent[0]) : plural("sentPeople", outcome.sent.length));
+    if ("sent" in outcome) setSent(outcome.sent.length === 1 ? t("shareUserSent").replace("{email}", () => outcome.sent[0]) : plural("sentPeople", outcome.sent.length));
     else {
       setProblem(outcome.status);
       // Send again is only for those it didn't reach.
@@ -227,7 +227,7 @@ export function ManagePeopleDialog({ onAdded, onForgot, onClose }: { onAdded: (e
           {settings.recipients.map((email) => {
             const name = names[email] ?? null;
             const label = name ?? email;
-            const forgetLabel = t("recipientForget").replace("{name}", label);
+            const forgetLabel = t("recipientForget").replace("{name}", () => label);
             return (
               <li key={email} className="flex items-center gap-3 rounded-md px-2 py-1.5">
                 <Avatar email={email} label={label} images={settings.showImages} className="size-8" />

@@ -2,6 +2,20 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-23: What the fourth full audit changed
+
+Details in `docs/audit/report.md`. The choices:
+- **Old read marks stay in the account.** Each device forgets marks older than two years for itself and removes a mark from the
+  account only when its own article is unread. Rejected: removing them by date, as before, since one device with a wrong clock
+  turned articles unread on all others. They are small; the server could clear them by its own clock later.
+- **A Mastodon post loads after a tap.** Its address has no fixed website (any server can be one), so a feed could make the
+  reader load any page with scripts as soon as an article opened. The other services have fixed addresses and still show at once.
+- **A shared article that was taken in isn't taken in twice** when telling the account failed; remembered while the app is open.
+- **An error nobody foresaw during a sync on Android ends that sync**, not all syncing until the app restarts.
+- **CI tests a `claude/` branch from someone else's copy of the repository** like any other pull request.
+- **Kept as it is, for the owner to decide:** a sign-in link nobody asked for on an empty device still signs in without a question
+  (it asks only when there is something on the device to take along, as decided 2026-12-21).
+
 ## 2026-12-23: What the third full audit changed
 
 Details in `docs/audit/report.md`. The choices:

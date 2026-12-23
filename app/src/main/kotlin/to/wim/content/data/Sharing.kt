@@ -35,6 +35,37 @@ data class InboxMessage(
     val at: Long? = null,
 )
 
+/**
+ * The messages taken in whose removal from the account's inbox didn't get through, per account: they
+ * are not taken in a second time, which would bring back an article the user removed since. Kept
+ * while the app runs.
+ */
+class TakenIn {
+    private var account = ""
+    private val ids = HashSet<String>()
+
+    /** The messages of [inbox] not taken in yet, for [account]. */
+    fun fresh(
+        account: String,
+        inbox: List<InboxMessage>,
+    ): List<InboxMessage> {
+        if (account != this.account) {
+            this.account = account
+            ids.clear()
+        }
+        return inbox.filter { it.id !in ids }
+    }
+
+    fun took(messages: List<InboxMessage>) {
+        messages.mapTo(ids) { it.id }
+    }
+
+    /** The account's inbox no longer holds these. */
+    fun done(messages: List<InboxMessage>) {
+        for (message in messages) ids.remove(message.id)
+    }
+}
+
 /** What taking in the inbox brought: from whom, and how many articles. */
 data class Received(
     val from: List<SharedBy>,

@@ -934,6 +934,29 @@ class ServiceSyncTest {
         }
 
     @Test
+    fun `a second copy listed twice in one answer, while its turn comes, stops nothing`() =
+        runBlocking {
+            val service = FakeService()
+            var lib = Library().addToReadingList("https://a.example/1", "One", 1).first
+            var state = ServiceState("0")
+
+            suspend fun sync() {
+                state = ServiceSync.run(service, state) { change -> change(lib).also { lib = it } }.state
+            }
+            sync()
+            val copy = RemoteEntry("7", "https://a.example/1?utm_source=x", "One", addedAt = 9, archived = false, liked = false, tags = emptyList())
+            service.put(copy)
+            sync()
+            lib = Saved.remove(lib, "a.example/1")
+            sync()
+            // A list read in pages while it changes can name an article on two pages.
+            val changed = copy.copy(liked = true)
+            val rows = HashMap(state.rows)
+            lib = ServiceSync.takeIn(lib, rows, RemoteChanges(listOf(changed, changed), emptyList(), "1"), progress = false)
+            assertEquals(listOf("a.example/1"), lib.items.filter { it.readingList != null }.map { it.key })
+        }
+
+    @Test
     fun `an article saved before links were written as browsers write them is found by the service's link`() {
         val lib = Library().addToReadingList("https://x.example/café", "T", 5).first
         val key = ServiceSync.keyFor(lib, emptyMap(), ServiceSync.looseIndex(lib, emptyMap()), "https://x.example/caf%C3%A9")

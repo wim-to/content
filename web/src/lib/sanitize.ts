@@ -215,6 +215,7 @@ function replaceWithCard(element: Element, embed: Embed | null) {
     card.setAttribute("data-player", embed.player);
     card.setAttribute("data-kind", embed.kind);
     if (service) card.setAttribute("data-service", service);
+    if (embed.waits) card.setAttribute("data-waits", "true");
     const size = embed.size;
     if (size?.height) card.setAttribute("data-height", String(size.height));
     if (size?.fitsContent) card.setAttribute("data-fits", "true");
@@ -255,4 +256,9 @@ function absolute(href: string, base: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** Whether cleaned article [html] already shows the picture at [url]. An address is written with `&amp;` there. */
+export function showsPicture(html: string, url: string): boolean {
+  return html.includes(url) || html.includes(url.replace(/&/g, "&amp;"));
 }

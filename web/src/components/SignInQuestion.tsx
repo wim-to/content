@@ -9,14 +9,15 @@ import { Dialog } from "./ui/dialog";
 export function SignInQuestionDialog() {
   const { signInQuestion: question } = useApp();
   if (!question) return null;
+  const { replaces } = question;
   const body =
-    question.replaces === null ? t("signInAdds") : question.replaces ? t("signInReplaces").replace("{account}", question.replaces) : t("signInReplacesOther");
+    replaces === null ? t("signInAdds") : replaces ? t("signInReplaces").replace("{account}", () => replaces) : t("signInReplacesOther");
   return (
     <Dialog
       popup
       open
       onOpenChange={(open) => !open && app.confirmSignIn(false)}
-      title={t("signInTitle").replace("{email}", question.email)}
+      title={t("signInTitle").replace("{email}", () => question.email)}
       closeLabel={t("close")}
       footer={
         <>

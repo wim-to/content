@@ -521,7 +521,8 @@ object ServiceSync {
             if (key.startsWith(TWIN)) {
                 // A second copy there: it waits, until it changes while the first is gone.
                 val main = ItemKeys.of(remote.url) ?: continue
-                val twin = rows.getValue(key)
+                // Listed twice in one answer (pages of a list that changed meanwhile): the first one settled it.
+                val twin = rows[key] ?: continue
                 val item = result.item(main)?.takeIf { it.readingList != null }
                 if (rows[main].inStep || sameCore(twin, remote, progress)) {
                     // What changed on it there counts for the article all the same.
@@ -604,7 +605,7 @@ object ServiceSync {
             if (!sameCore(base, entryOf(item, base.remoteId, base.note != null), progress)) continue
             // Another service keeps it in step: it stays in Saved, and nothing is deleted there.
             if (key in elsewhere) continue
-            result = result.putItem(if (item.bookmark != null) item.copy(readingList = null) else item.copy(readingList = null, liked = false, tags = emptyList()))
+            result = result.putItem(if (item.bookmark != null) item.copy(readingList = null, folder = null) else item.copy(readingList = null, folder = null, liked = false, tags = emptyList()))
         }
         // What was being sent and doesn't show there never arrived: it is looked at afresh.
         rows.values.removeAll { it.adding }

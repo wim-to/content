@@ -6,3 +6,6 @@ Locale key sets: Android values-{de,es,fr,it,nl} each have all 362 base keys (sc
 
 # Full audit of 2026-12-22, before and after
 Before (main 073338f): all checks pass. After: web 592 tests (without the simulator), worker 169, Android 750 unit tests; lint, type checks and builds clean.
+
+# Full audit 4 of 2026-12-23, before and after
+Before (main 9702bc7): web 57 files / 653 tests, lint clean, build ok (JS 1,113.63 kB, 336.36 kB gzip); worker 176 tests, typecheck clean; scripts 39 tests; Android `testDebugUnitTest lintDebug` passes (778 tests). After: web 659, worker 176, scripts 39, Android 785; lint, types and build clean; simulator seeds 1000 to 1299 pass.

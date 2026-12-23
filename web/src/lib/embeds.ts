@@ -45,6 +45,12 @@ export interface Embed {
   thumbnailUrl: string | null;
   /** What plays in the card's place once clicked, or null. */
   player?: string | null;
+  /**
+   * The player loads only once the card is clicked. For a service anyone can run on a host of
+   * their own (Mastodon): shown straight away, any site could have its page loaded just by an
+   * article being opened, which pictures can't do either.
+   */
+  waits?: boolean;
   size?: EmbedSize;
 }
 
@@ -248,7 +254,7 @@ export function embedOf(url: string, statedHeight: number | null = null): Embed 
   m = BLUESKY.exec(url);
   if (m) return { kind: "bluesky", url: `https://bsky.app/profile/${m[1]}/post/${m[2]}`, thumbnailUrl: null, player: m[0], size: post(400) };
   m = MASTODON.exec(url);
-  if (m) return { kind: "mastodon", url: `https://${m[1]}/@${m[2]}/${m[3]}`, thumbnailUrl: null, player: m[0], size: post(400) };
+  if (m) return { kind: "mastodon", url: `https://${m[1]}/@${m[2]}/${m[3]}`, thumbnailUrl: null, player: m[0], size: post(400), waits: true };
   m = THREADS.exec(url);
   if (m) {
     const page = `https://www.threads.net/@${m[1]}/post/${m[2]}`;

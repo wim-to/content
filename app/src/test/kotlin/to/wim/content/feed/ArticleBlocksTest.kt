@@ -278,6 +278,9 @@ class ArticleBlocksTest {
         assertEquals(EmbedKind.Mastodon, mastodon.kind)
         assertEquals("https://mastodon.social/@Gargron/112345678901234567", mastodon.url)
         assertTrue(mastodon.size.fitsContent)
+        // Any website can be a Mastodon server: its page loads only after a tap.
+        assertTrue(mastodon.waits)
+        assertTrue(!bluesky.waits)
         val threads = Embeds.of("https://www.threads.com/@zuck/post/C8abc_1/embed")
         assertEquals(EmbedKind.Threads, threads.kind)
         assertEquals("https://www.threads.net/@zuck/post/C8abc_1", threads.url)

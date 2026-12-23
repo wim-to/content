@@ -589,13 +589,13 @@ class AppStore {
     const say = (text: string, action?: { label: string; run: () => void }) => this.messageHandler?.(text, action);
     const email = newestEmailOf(this.state.library.articles, sender);
     const id = emailIdOf(email?.id);
-    const none = t("newsletterUnsubscribeNone").replace("{name}", sender.name);
+    const none = t("newsletterUnsubscribeNone").replace("{name}", () => sender.name);
     if (!id) return say(none);
     const answer = await unsubscribe(email?.feedUrl ?? sender.feedUrl, id);
     if (!answer) return say(t("newsletterUnsubscribeFailed"));
     switch (answer.kind) {
       case "done":
-        return say(t("newsletterUnsubscribeDone").replace("{name}", sender.name));
+        return say(t("newsletterUnsubscribeDone").replace("{name}", () => sender.name));
       case "open": {
         // Opened without its opener (noopener). Blocked as a pop-up (the answer took a while): Open, a fresh click, opens it.
         const opened = window.open(answer.url, "_blank");
@@ -603,7 +603,7 @@ class AppStore {
           opened.opener = null;
           return;
         }
-        return say(t("newsletterUnsubscribeOpen").replace("{name}", sender.name), { label: t("open"), run: () => void window.open(answer.url, "_blank", "noopener,noreferrer") });
+        return say(t("newsletterUnsubscribeOpen").replace("{name}", () => sender.name), { label: t("open"), run: () => void window.open(answer.url, "_blank", "noopener,noreferrer") });
       }
       case "mailto":
         window.location.href = answer.uri;
@@ -829,7 +829,7 @@ class AppStore {
     // Its newsletters are deleted with its address: the text of the saved ones is in the account first.
     if (!(await this.keepNewsletterTexts(savedNewsletters(this.state.library, id)))) {
       const name = this.state.library.folders.find((f) => f.id === id)?.title ?? "";
-      this.messageHandler?.(t("removeFolderFailed").replace("{name}", name));
+      this.messageHandler?.(t("removeFolderFailed").replace("{name}", () => name));
       return false;
     }
     const codes = this.state.library.feeds.filter((f) => f.folderId === id).flatMap((f) => codeOfFeed(f.url) ?? []);
@@ -1091,22 +1091,40 @@ class AppStore {
     this.answerSignIn = null;
   }
 
+  /**
+   * Messages taken in whose removal from the account's inbox didn't get through, by the account's
+   * key: they are not taken in a second time, which would bring back one the user removed since.
+   */
+  private takenIn: { key: string; ids: Set<string> } = { key: "", ids: new Set() };
+
   /** What other Content users shared (#167): into the app's inbox (#246), then out of the account's; says what arrived. `syncAgain` saves them as items in the account. */
   private async takeInShared(client: AccountClient, syncAgain: () => Promise<void>) {
     const inbox = await client.inbox().catch(() => [] as InboxMessage[]);
     if (inbox.length === 0) return;
     if (this.frozen) return;
-    let received: Received | null = null;
-    this.updateLibrary((lib) => {
-      const result = takeInShared(lib, inbox, Date.now());
-      received = result.received;
-      return result.library;
-    });
-    if (received && (received as Received).count > 0) this.set({ received });
-    // Stored here and saved in the account first: taken out of the inbox before that, they would be in this browser only.
-    await this.flush();
+    const key = this.accountKey() ?? "";
+    if (this.takenIn.key !== key) this.takenIn = { key, ids: new Set() };
+    const taken = this.takenIn.ids;
+    const fresh = inbox.filter((m) => !taken.has(m.id));
+    if (fresh.length > 0) {
+      let received: Received | null = null;
+      this.updateLibrary((lib) => {
+        const result = takeInShared(lib, fresh, Date.now());
+        received = result.received;
+        return result.library;
+      });
+      if (received && (received as Received).count > 0) this.set({ received });
+      // Stored here and saved in the account first: taken out of the inbox before that, they would be in this browser only.
+      await this.flush();
+      for (const m of fresh) taken.add(m.id);
+    }
     await syncAgain();
-    await client.inboxDone(inbox.map((m) => m.id)).catch(() => undefined);
+    const ids = inbox.map((m) => m.id);
+    const done = await client.inboxDone(ids).then(
+      () => true,
+      () => false,
+    );
+    if (done) for (const id of ids) taken.delete(id);
   }
 
   clearReceived() {

@@ -88,6 +88,17 @@ class InstapaperReadingListTest {
         }
 
     @Test
+    fun `an answer that repeats the same full page ends the reading`() =
+        runBlocking {
+            val full = (1..500).joinToString(",") { bookmark(it.toLong(), "https://a.example/$it") }
+            answer = { _, path, _ -> if (path.startsWith("/bookmarks")) 200 to """{"bookmarks":[$full],"deleted_ids":[900]}""" else 200 to """{"folders":[],"tags":[]}""" }
+            val changes = service.changes("p2:1755000000")
+            assertEquals(2, calls.count { it.startsWith("GET /bookmarks") })
+            assertEquals(500, changes.entries.size)
+            assertEquals(listOf("900"), changes.deleted)
+        }
+
+    @Test
     fun `a cursor from before emails came in reads everything once`() =
         runBlocking {
             answer = { _, path, _ -> if (path.startsWith("/bookmarks")) 200 to """{"bookmarks":[],"deleted_ids":[]}""" else 200 to """{"folders":[],"tags":[]}""" }

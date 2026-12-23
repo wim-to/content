@@ -17,6 +17,7 @@ import to.wim.content.sync.SyncProblem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -231,6 +232,11 @@ class ServiceManager(
         } catch (e: SQLException) {
             stopped(e)
         } catch (e: IOException) {
+            stopped(e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Anything unforeseen ends this sync only: thrown on, it would end the watching for changes with it.
             stopped(e)
         }
     }

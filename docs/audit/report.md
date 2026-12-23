@@ -1,3 +1,54 @@
+# Full audit 4, 2026-12-23 (one round by Fable)
+
+One round over all five areas, by seven reviewers who read the code before the earlier findings. Nothing Critical. One High.
+
+**Counts:** Critical 0, High 1, Medium 5, Low about 40. The High and Medium points are fixed, but for one Medium that is a proposal.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Security | An article could make the reader load any web page, with its scripts, as soon as it opened: an address shaped like a Mastodon post counts as one on any website (both). A Mastodon post now loads after a tap | High | FIXED |
+| Bugs | A device with a wrong clock, or one that dated an article differently, turned articles unread on every other device, by clearing "old" read marks from the account (both). Old marks now stay in the account | Medium | FIXED |
+| Bugs | An article someone shared, which you removed, came back when the app couldn't tell the account it had taken it in (both) | Medium | FIXED |
+| Bugs | Android: one error nobody foresaw during a sync stopped all syncing until the app restarted; one known way was Instapaper answering with the same article twice | Medium | FIXED |
+| Bugs | Android: reading thousands of articles in one visit could close the app when it went to the background (too much saved screen state) | Medium | FIXED |
+| Security | A sign-in link nobody asked for signs an empty device in without a question; what you add later is then in the sender's account (both) | Medium | PROPOSAL |
+| Bugs | An article deleted at Instapaper lost its like and tags on the web and kept its folder on Android; now the same in both | Low | FIXED |
+| Bugs | Instapaper answering with the same full page again would never end the reading (both). Not seen happening | Low (suspected) | FIXED |
+| Bugs | Web: a name with "$" in it (feed, tag, sender) was shown wrongly in messages; the article's picture showed twice when its address has "&" | Low | FIXED |
+| Screens | Web: a menu stayed open when Tab left it; Save and Archive in an article were 36 px wide on a phone, now 44 | Low | FIXED |
+| CI | A pull request from someone else's copy with a branch named `claude/…` skipped tests and lint | Low | FIXED |
+
+**Compared with the earlier audits:** the High point and the read marks were not found before. The share and push points
+(a flood of shares from many accounts pushing out real ones, whether an address has an account, a push address on any host) and the
+extension fetching pages with your cookies were known (C-1, C-2, C-3, C-5 in `findings.md`) and are unchanged.
+
+**Proposals, not changed:**
+- Ask before any sign-in link that wasn't asked for on this device, also on an empty one (it changes what people see; decided otherwise on 2026-12-21).
+- Read marks older than two years now stay in the account; the server could clear them by its own clock. They are small (the limit is 500 MB).
+- The release workflow: actions named by version, not by exact commit, while the signing key is on the build machine.
+- The extension follows redirects with your cookies to any site; `?save=<address>` on the web app saves without proof it came from the extension.
+- Limits per account at the server for sign-in emails and for Instaparser; share limits per pair of sender and receiver.
+- Android sends a site's sign-in cookie to every subdomain of that site (wrong for sites that host other people's pages).
+- Speed: the web app as one 1.1 MB file (336 kB packed; proposed before); Android's search index and the web lists redo work for the whole library on every change.
+- Reading time in Saved exists on Android only.
+
+**Not changed, small:** pictures hidden with `display:none` in an article still load (removing them would also remove pictures that
+fade in); Escape from a search result doesn't close search; Cancel in Add feed while it is adding doesn't stop it; a nested
+question is hard to tell from the dialog under it; the page language of the web app; a few comments and docs that lag behind.
+
+**Scanners:** gitleaks on the 50 newest commits found two keys, both made-up test keys (`web/test/notifications.test.ts`,
+`worker/test/push.test.ts`). `npm audit`: 4 High and 1 Moderate as before, all in what Defuddle uses outside a browser. Semgrep,
+OSV-Scanner and zizmor could not run here (not installed, their servers are blocked).
+
+**Reviews of the fixes:** the two reviewer agents planned for the critical review could not start (usage limit), so that review
+was done by the author of the fixes alone. It is the weakest part of this round.
+
+**Not checked:** a real phone, a real Instapaper account, the live server. Remaining edge: a shared article taken in, then the app
+closed before the account heard of it, can still come back once.
+
+**Checks at the end:** web 659, server 176, scripts 39 and Android 785 tests pass (before: 653, 176, 39 and 778); lint, types and
+build clean; 300 runs of the random-device simulator pass.
+
 # Full audit 3, 2026-12-23
 
 All five areas again, by five new reviewers, then two critical reviews of the fixes. Nothing Critical or High, so the rounds end here.

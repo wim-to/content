@@ -58,7 +58,7 @@ function Sheet({
   const name = (place: Place) => (place.kind === "toread" ? t("toRead") : place.kind === "archive" ? t("archiveTab") : place.name);
   const save = (picked: SaveChoice) => {
     const chosen = withTyped(picked, "", "", savedFolders(library));
-    const savedTo = t("savedTo").replace("{place}", name(chosen.place));
+    const savedTo = t("savedTo").replace("{place}", () => name(chosen.place));
     if (saved && itemKey) {
       if (JSON.stringify(chosen) !== JSON.stringify(opened)) app.organise(itemKey, chosen, opened);
       // Saved by the browser extension a moment ago: the message says where it went.
