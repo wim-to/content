@@ -271,7 +271,7 @@ Round 8 (all six came with #491; nothing older was found):
 | Web: a sync that broke off unexpectedly kept the other devices waiting for up to 90 seconds | Low |
 
 Made-up devices with older versions next to new ones (three devices, dropped connections) found no problem. (Corrected 2026-12-23: other
-random runs, seeds 800368, 811035 and 820925, do show the known, accepted mix with app 6.18 and older: an article archived there shows as to read.)
+random runs, seeds 800368, 811035, 820925 and 930000, do show the known, accepted mix with app 6.18 and older: an article archived there shows as to read, or keeps a tag taken off at Instapaper.)
 
 Round 7:
 
