@@ -51,7 +51,7 @@ the branch `emulator-results/<branch>`, linked as "Results" in the run's summary
 
 ## Signing key
 
-Releases are signed with your own key, stored as four **repository secrets**. You need a
+Releases are signed with your own key, stored as four **secrets** on GitHub. You need a
 computer with Java once (any JDK, or Android Studio, which includes one).
 
 **Create the keystore.** Pick a strong password and use it for both prompts (with a PKCS12
@@ -78,17 +78,23 @@ It asks for your name etc. Any values are fine; they are visible in the APK's ce
 | macOS | `base64 -i upload.jks \| pbcopy` |
 | Linux | `base64 -w 0 upload.jks \| xclip -selection clipboard` (or `base64 -w 0 upload.jks > upload.b64` and copy the file's content) |
 
-**Add the secrets.** In the repository: **Settings → Secrets and variables → Actions →
-New repository secret**, four times:
+**Limit the key to `main`.** In the repository: **Settings → Environments → New environment**, named
+`release`. Under **Deployment branches and tags** choose **Selected branches and tags** and add the
+branch `main`, nothing else. Do this before adding the key.
+
+**Add the secrets.** The key itself goes in that environment: **Settings → Environments → release →
+Add environment secret**. Never add it as a repository secret, because every branch can read those.
+The other three go in **Settings → Secrets and variables → Actions → New repository secret**; they
+are useless without the key.
 
 | Secret | Value |
 |---|---|
-| `ANDROID_KEYSTORE_BASE64` | the base64 text from the clipboard |
+| `ANDROID_KEYSTORE_BASE64` (environment) | the base64 text from the clipboard |
 | `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
 | `ANDROID_KEY_ALIAS` | `upload` (the `-alias` you used) |
 | `ANDROID_KEY_PASSWORD` | the key password (same as the keystore password for PKCS12) |
 
-Or with the GitHub CLI: `gh secret set ANDROID_KEYSTORE_BASE64 < upload.b64`, and
+Or with the GitHub CLI: `gh secret set ANDROID_KEYSTORE_BASE64 --env release < upload.b64`, and
 `gh secret set ANDROID_KEYSTORE_PASSWORD` (it prompts for the value), and so on.
 
 The release workflow is forgiving about copy/paste mistakes in the base64 secret (line breaks,
@@ -114,7 +120,7 @@ any other copies on your computer that aren't backups.
 3. When it finishes, the new release (with the APK) is on the **Releases** page.
 
 The first `patch`/`minor`/`major` release becomes `0.0.1` / `0.1.0` / `1.0.0`.
-Pushing a tag (`git tag v1.2.3 && git push origin v1.2.3`) also releases.
+GitHub refuses a run on any other branch than `main`, also with `none`, and pushing a tag does nothing.
 
 The workflow **refuses** to publish when you're not on `main`, when the tag already exists, when the
 version would not be higher than the last one, or when nothing changed since the last release.
@@ -174,7 +180,12 @@ Apply these once per repository (**Settings**):
    shows ✅/❌ on every pull request, but GitHub won't *stop* you merging a red one, so only
    merge when the checks are green.
 
-The same settings with the [GitHub CLI](https://cli.github.com/):
+4. **Rules → Rulesets → New tag ruleset** for `v*`: restrict updates and deletions and block force
+   pushes, so a released version can never be moved to other code. Don't restrict creations: the
+   Release workflow makes the tag itself.
+5. **Environments → `release`**, limited to `main`: see [Signing key](#signing-key).
+
+The first three settings with the [GitHub CLI](https://cli.github.com/):
 ```sh
 gh repo edit wimvdon/content --enable-squash-merge --delete-branch-on-merge
 gh api -X PUT repos/wimvdon/content/branches/main/protection --input - <<'JSON'
