@@ -326,7 +326,7 @@ fun SettingsPageScreen(
                         SettingsBlock {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 // At a large text size, under each other instead of words cut in two.
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(onClick = actions.onImportOpml, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.feeds_import)) }
                                     OutlinedButton(onClick = actions.onExportOpml, enabled = state.hasFeeds, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.feeds_export)) }
                                 }

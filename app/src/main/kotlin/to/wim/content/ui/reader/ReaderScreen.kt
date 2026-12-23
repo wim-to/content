@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -197,8 +198,10 @@ fun ReaderScreen(
     val toolbarShown by remember {
         derivedStateOf { ReaderToolbarVisibility.shown(scrollBehavior.state.collapsedFraction, atEnd = !scrollState.canScrollForward) }
     }
+    // Whether the text on screen is the one to show: a long one is made ready in the background first.
+    var textShown by remember(article?.key) { mutableStateOf(false) }
     // The position is worked out on the text that stays: not while the full text is still loading (#270).
-    if (item != null && onList) ReadingProgress(scrollState, item.item.progress, ready = fullText !is FullTextState.Loading, item.onProgress)
+    if (item != null && onList) ReadingProgress(scrollState, item.item.progress, ready = textShown && fullText !is FullTextState.Loading, item.onProgress)
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -301,6 +304,7 @@ fun ReaderScreen(
                 onSignInAgain = actions.onSignIn?.takeIf { actions.signedIn },
                 onOpenSender = actions.onOpenSender,
                 scrollState = scrollState,
+                onTextShown = { textShown = it },
                 highlights = highlights,
                 highlightsOpen = highlightsOpen,
                 onHighlightsOpenChange = { highlightsOpen = it },
@@ -412,6 +416,7 @@ private fun ArticleBody(
     /** Signed in to the site: a full article that didn't load offers to sign in again (its sign-in may have run out). */
     onSignInAgain: (() -> Unit)?,
     scrollState: ScrollState,
+    onTextShown: (Boolean) -> Unit,
     /** A newsletter: tapping its sender opens the sender's page. */
     onOpenSender: (() -> Unit)? = null,
     highlights: ReaderHighlights?,
@@ -430,7 +435,10 @@ private fun ArticleBody(
     val baseUrl = article.link ?: article.feedUrl
     val hero = article.imageUrl?.takeIf { showImages }
     // Nothing until it is ready: the place in the article would be lost in a shorter page.
-    val prepared = preparedArticle(article.key, ArticleSource(html, baseUrl, hero, showImages, newsletter)) ?: return
+    val source = ArticleSource(html, baseUrl, hero, showImages, newsletter)
+    val prepared = preparedArticle(article.key, source)
+    SideEffect { onTextShown(prepared?.source == source) }
+    if (prepared == null) return
     val blocks = prepared.blocks
     val links = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
     val bodyStyle = readerBodyStyle(style)
@@ -726,7 +734,7 @@ private fun ReadingProgress(
         // Scrolled by hand meanwhile: that is where the reader is.
         var byHand = false
         val watch = launch { byHand = snapshotFlow { scrollState.isScrollInProgress }.first { it } }
-        val max = snapshotFlow { scrollState.maxValue }.debounce(ReadingPosition.SETTLE_MS).first { it > 0 }
+        val max = snapshotFlow { scrollState.maxValue }.debounce(ReadingPosition.SETTLE_MS).first { it in 1 until Int.MAX_VALUE }
         watch.cancel()
         if (!byHand) place.scrollTo(max)?.let { scrollState.scrollTo(it) }
         place.found(ReadingPosition.of(scrollState.value, scrollState.maxValue), byHand)

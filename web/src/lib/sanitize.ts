@@ -2,6 +2,7 @@ import DOMPurify from "dompurify";
 import { EMBED_SERVICES, embedFor, postQuotesToFrames, statedHeight, videoEmbed, type Embed } from "./embeds";
 import { cleanEmail, isPixelStyle } from "./emailCleanup";
 import { t, type Key } from "./i18n";
+import { isPixel, isTracker, pixels } from "./pixels";
 import { chosenSource, parseSrcset } from "./srcset";
 
 /**
@@ -93,28 +94,6 @@ function withoutHiddenAddresses(root: DocumentFragment) {
 /** Pictures at most this wide (in CSS pixels) are icons or emoji: they stay small, in the line. */
 export const SMALL_IMAGE = 48;
 
-/** Parts of addresses that belong to tracking pixels and share buttons, not pictures (as on Android). */
-const TRACKERS = [
-  "feeds.feedburner.com/~r/",
-  "/~ff/",
-  "stats.wordpress.com",
-  "pixel.wp.com",
-  "/pixel.",
-  "doubleclick.net",
-  // Mail platforms' open tracking (2026-11-15): addresses that only count that an email was opened.
-  "list-manage.com/track",
-  "/track/open",
-  "mandrillapp.com/track",
-  "sendgrid.net/wf/open",
-  "eotrx.substackcdn.com",
-  "beehiiv.com/ss/o/",
-  "open.convertkit-mail",
-  "pstmrk.it/open",
-  "customeriomail.com/e/o/",
-  "hubspotemail.net/e2t/o/",
-  "/o.gif",
-];
-
 /**
  * Pictures and videos whose inline style makes them 0 or 1 pixel wide or high are tracking pixels (as on
  * Android). A video has more than its tag, so that one keeps its size for `isPixel`.
@@ -126,9 +105,6 @@ function withoutStylePixels(html: string): string {
     return /^<img/i.test(tag) ? "" : tag.replace(/^<video/i, '<video width="1"');
   });
 }
-
-/** Whether a picture or video says it is at most 2 pixels wide or high: a tracking pixel. */
-const isPixel = (element: Element) => ["width", "height"].some((name) => (pixels(element.getAttribute(name)) ?? 3) <= 2);
 
 /**
  * A picture fit to show, or removed: the largest version a lazy-loading page offers (like the
@@ -158,7 +134,7 @@ function fixImage(img: Element, baseUrl: string) {
 /** An address a picture, a video or a sound may load from: https, and not one that only counts who opened it. Else null. */
 function loadable(address: string | null, baseUrl: string): string | null {
   const url = address ? absolute(address, baseUrl) : null;
-  return url && url.startsWith("https:") && !TRACKERS.some((t) => url.toLowerCase().includes(t)) ? url : null;
+  return url && url.startsWith("https:") && !isTracker(url) ? url : null;
 }
 
 /** Another version of a picture (`<picture><source srcset>`): kept when every address in it may load. */
@@ -198,12 +174,6 @@ function fixAudio(audio: Element, baseUrl: string) {
   audio.setAttribute("controls", "");
   audio.setAttribute("preload", "none");
   audio.removeAttribute("autoplay");
-}
-
-/** A size attribute in pixels ("40", "40px"), or null when absent or relative ("100%"). */
-function pixels(value: string | null): number | null {
-  const match = value?.trim().match(/^(\d+(?:\.\d+)?)(px)?$/i);
-  return match ? Math.round(Number(match[1])) : null;
 }
 
 /**

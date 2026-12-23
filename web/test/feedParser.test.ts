@@ -161,4 +161,11 @@ describe("html", () => {
     expect(toPlainText("<p>One</p><p>Two&nbsp;three</p><script>x()</script>")).toBe("One Two three");
     expect(snippet("<p>" + "word ".repeat(50) + "</p>", 20)).toBe("word word word word…");
   });
+
+  it("never takes a tracking pixel as an article's picture", () => {
+    const picture = (img: string) => parseFeed(`<rss><channel><title>F</title><item><guid>1</guid><title>T</title><description><![CDATA[${img}<p>x</p>]]></description></item></channel></rss>`, "https://x.example/").items[0].imageUrl;
+    for (const img of ['<img src="https://x.example/a.gif" width="0">', '<img src="https://x.example/a.gif" height="1">', '<img src="https://x.example/a.gif" style="width:1px;height:1px">', '<img src="https://x.list-manage.com/track/open.php?u=1">'])
+      expect(picture(img), img).toBeNull();
+    expect(picture('<img src="https://x.example/a.gif" height="1"><img src="https://x.example/b.jpg">')).toBe("https://x.example/b.jpg");
+  });
 });

@@ -278,6 +278,26 @@ describe("signing in with an email link (#166)", () => {
     expect((await signIn()).split(".")[0]).toBe(first.split(".")[0]);
   });
 
+  it("keeps a sign-in link usable when the account is restarting", async () => {
+    const { env, post, lastToken } = setup();
+    const instapaperKey = (await addDeviceKey(env, await accountIdOf(MASTER, "instapaper", 42)))!;
+    await post("/account/email/add", { email: "me@example.com" }, instapaperKey);
+    await post("/account/email/finish", { token: lastToken() }, instapaperKey);
+    await post("/account/email/start", { email: "me@example.com" });
+    const token = lastToken();
+    const ns = env.ACCOUNTS as unknown as { get: (id: string) => { fetch: (input: string, init?: RequestInit) => Promise<Response> } };
+    const get = ns.get;
+    ns.get = (id) => ({
+      fetch: async (input, init) => {
+        if (input.endsWith("/holds")) throw new Error("Durable Object reset");
+        return get(id).fetch(input, init);
+      },
+    });
+    expect((await post("/account/email/finish", { token })).status).toBe(503);
+    ns.get = get;
+    expect((await post("/account/email/finish", { token })).status).toBe(200);
+  });
+
   it("doesn't add an address to an account that was deleted after the link was sent", async () => {
     const { env, post, lastToken } = setup();
     const instapaperKey = (await addDeviceKey(env, await accountIdOf(MASTER, "instapaper", 42)))!;

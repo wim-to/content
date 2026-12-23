@@ -159,22 +159,27 @@ async function finish(request: Request, env: Env, claims: LinkClaims, cors: Reco
   if (claim.status === 409) return plain(409, "This address belongs to another account", cors);
   if (!claim.ok) return plain(503, "Try again", cors);
   let { account } = (await claim.json()) as { account: string };
+  // Nobody was signed in, so the link isn't used up: opening it again works.
+  const release = async () => {
+    await directory.fetch("https://account/emailClaim", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ ...body, release: true }) }).catch(() => undefined);
+    return plain(503, "Try again", cors);
+  };
+  const ownAccountIfDeleted = async (current: string): Promise<string | null> => {
+    const held = await ns.get(ns.idFromName(current)).fetch("https://account/holds", { method: "POST", headers: { "X-Account": current } });
+    if (held.status !== 404) return current;
+    const moved = await directory.fetch("https://account/emailClaim", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ ...body, leave: current }) });
+    return moved.ok ? ((await moved.json()) as { account: string }).account : null;
+  };
   if (!claims.account && account !== body.account) {
     // The address was added to another account. When that one was deleted, the address has an account of its own again.
-    const held = await ns.get(ns.idFromName(account)).fetch("https://account/holds", { method: "POST", headers: { "X-Account": account } });
-    if (held.status === 404) {
-      const moved = await directory.fetch("https://account/emailClaim", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ ...body, leave: account }) });
-      if (moved.ok) account = ((await moved.json()) as { account: string }).account;
-    }
+    const opened = await ownAccountIfDeleted(account).catch(() => null);
+    if (!opened) return release();
+    account = opened;
   }
   if (claims.account) return json({ email: claims.email }, cors);
   // An overloaded or restarting object throws instead of answering.
   const key = await addDeviceKey(env, account).catch(() => null);
-  if (!key) {
-    // Nobody was signed in, so the link isn't used up: opening it again works.
-    await directory.fetch("https://account/emailClaim", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ ...body, release: true }) }).catch(() => undefined);
-    return plain(503, "Try again", cors);
-  }
+  if (!key) return release();
   return json({ key, email: claims.email }, cors);
 }
 
