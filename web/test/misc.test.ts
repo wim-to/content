@@ -180,6 +180,36 @@ describe("read marks that leave this browser (#157)", () => {
       expect(lib.articles.length).toBe(MAX_ARTICLES_PER_FEED);
     }
   });
+  it("a full feed without dates: what was left out stays away, new articles come, whatever its order", () => {
+    const listed = (ids: number[]) => ({ title: "A", siteUrl: null, items: ids.map((n) => ({ ...items([`n${n}`, 1])[0], publishedAt: null })) });
+    const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+    const cap = MAX_ARTICLES_PER_FEED;
+    for (const newestFirst of [true, false]) {
+      const order = (ids: number[]) => listed(newestFirst ? ids.toReversed() : ids);
+      let lib = addFeed(emptyLibrary(), newFeed("a", "A"));
+      for (const n of [cap - 1, cap, cap + 1, cap + 2]) lib = mergeFeed(lib, "a", order(upTo(n)), n);
+      const ids = () => new Set(lib.articles.map((a) => a.id));
+      expect(ids().has(`n${cap + 2}`)).toBe(true);
+      const before = ids();
+      expect(before.size).toBe(cap);
+      lib = mergeFeed(lib, "a", order(upTo(cap + 2)), 9000);
+      expect(ids()).toEqual(before);
+    }
+  });
+  it("a feed without dates that lists only its latest keeps bringing new articles once it is full", () => {
+    const listed = (ids: string[]) => ({ title: "A", siteUrl: null, items: ids.map((id) => ({ ...items([id, 1])[0], publishedAt: null })) });
+    const range = (from: number, count: number) => Array.from({ length: count }, (_, i) => `n${from + i}`);
+    for (const newestFirst of [true, false]) {
+      let lib = addFeed(emptyLibrary(), newFeed("a", "A"));
+      for (let turn = 0; turn < 20; turn++) {
+        // A pinned one on top, and 20 others that are all new since the last refresh.
+        const latest = range(turn * 20, 20);
+        lib = mergeFeed(lib, "a", listed(["pinned", ...(newestFirst ? latest.toReversed() : latest)]), 100 + turn);
+        const ids = new Set(lib.articles.map((a) => a.id));
+        expect(latest.every((id) => ids.has(id))).toBe(true);
+      }
+    }
+  });
   it("drops marks older than the sync keeps", () => {
     const day = 24 * 60 * 60 * 1000;
     const lib = addFeed({ ...emptyLibrary(), readElsewhere: { "x 1": 10 * day, "x 2": 800 * day } }, newFeed("a", "A"));

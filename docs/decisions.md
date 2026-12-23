@@ -2,6 +2,19 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-23: What the second full audit changed
+
+Details in `docs/audit/report.md`. The choices:
+- **A table on Android is one line per row**, its cells joined by " · " and headings bold, when it holds data (short cells). A
+  table used for layout stays paragraphs. For highlights the dot counts as a space in both apps, so they meet in either.
+- **A feed without dates that lists more than 200 articles** goes by its own order: what stands past the oldest article known here
+  isn't new. A feed that adds at its end is recognised by when its articles came in.
+- **The server counts loading feeds, syncing and Instapaper apart**, each with the same limit per address.
+- **On a narrow window Tags is in the ⋮ menu** (web), so the reader's buttons fit.
+- **When everything fails to load because there is no connection, one message says so** (web, as on Android).
+- **Signed out from another device, the account page asks for your email again** (web), and Delete synced data isn't offered there.
+- Rejected: letting browsers keep the web app's files for a year. A missing file answers with the app's page, which would be kept as well.
+
 ## 2026-12-23: Only the user's own change keeps a feed that was removed elsewhere
 
 Found in the focused round after the full audit (`docs/audit/report.md`):

@@ -1,6 +1,6 @@
 # Privacy policy
 
-_Last updated: 2026-11-15 (a new newsletter address)_
+_Last updated: 2026-12-23 (what a notification holds, and signing in)_
 
 Reader has no analytics, advertising or crash reporting. It works without an account. If you sign
 in with your email address, Reader keeps your feed list,

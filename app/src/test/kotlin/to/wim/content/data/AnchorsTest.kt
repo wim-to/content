@@ -113,6 +113,14 @@ class AnchorsTest {
     }
 
     @Test
+    fun `a table's cells count the same with the dots here and the blank lines of the web app`() {
+        val phone = "Ploeg · Punten\n\nBelgië · 12\n\nBrazilië · 9"
+        val web = "Ploeg\n\nPunten\n\nBelgië\n\n12\n\nBrazilië\n\n9"
+        assertEquals("België\n\n12", found(Anchors.resolve(highlight(phone, "België · 12"), web), web))
+        assertEquals("België · 12", found(Anchors.resolve(highlight(web, "België\n\n12"), phone), phone))
+    }
+
+    @Test
     fun `a passage after a Turkish İ is found in its own place`() {
         val text = "İ".repeat(40) + " stad. The quick brown fox jumps over the lazy dog, and then it sleeps."
         val h = highlight(text, "quick brown fox jumps over the lazy dog")

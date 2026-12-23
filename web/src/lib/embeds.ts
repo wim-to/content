@@ -296,7 +296,7 @@ function query(url: string, name: string): string | null {
 }
 
 /** An absolute https address (http is upgraded), or null. */
-export function httpsUrl(href: string | null | undefined, baseUrl: string): string | null {
+function httpsUrl(href: string | null | undefined, baseUrl: string): string | null {
   if (!href?.trim()) return null;
   try {
     const url = new URL(href.trim(), baseUrl);

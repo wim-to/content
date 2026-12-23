@@ -10,7 +10,3 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
-
-# These files have a code of their contents in their names: a new version has a new name.
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable

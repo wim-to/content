@@ -259,6 +259,8 @@ object Anchors {
             '\uFB02' to "fl",
             '\uFB03' to "ffi",
             '\uFB04' to "ffl",
+            // Between the cells of a table (feed/TextLayout.kt); the web app has a blank line there.
+            '·' to " ",
             // Invisible: soft hyphen, zero-width spaces and joiners, byte order mark.
             '\u00AD' to "",
             '\u200B' to "",

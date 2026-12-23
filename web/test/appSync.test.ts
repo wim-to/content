@@ -270,6 +270,16 @@ describe("accounts in one browser", () => {
     expect(one.get().syncStatus).toEqual({ kind: "idle" });
   });
 
+  it("signed out on another device, it can ask for a new sign-in link", async () => {
+    signedIn();
+    const one = await openTab();
+    server.refused.add(KEY);
+    await one.sync();
+    expect(one.get().syncStatus).toMatchObject({ kind: "failed", problem: "signedOut" });
+    expect(await one.sendEmailLink(ME)).toBe(true);
+    expect(server.calls.at(-1)).toBe("POST /account/email/start");
+  });
+
   it("another account starts empty, after asking, and nothing of the first goes to it", async () => {
     signedIn();
     const one = await openTab();

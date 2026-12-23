@@ -128,6 +128,7 @@ export class FakeServer {
       const link = this.links.get(body.token);
       return link ? json(200, link) : json(410, null);
     }
+    if (url.pathname === "/account/email/start") return json(204, null);
     if (!url.pathname.startsWith("/account")) return json(502, null);
     const key = (headers.get("Authorization") ?? "").replace("Bearer ", "");
     const account = this.accounts.get(key.split(".")[0]);

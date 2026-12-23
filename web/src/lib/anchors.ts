@@ -46,6 +46,8 @@ const FOLD: Record<string, string> = {
   "ﬂ": "fl",
   "ﬃ": "ffi",
   "ﬄ": "ffl",
+  // Between the cells of a table in the Android app; the web app has a blank line there.
+  "·": " ",
   // Invisible: soft hyphen, zero-width spaces and joiners, byte order mark.
   "­": "",
   "​": "",

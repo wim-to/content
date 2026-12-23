@@ -1,4 +1,3 @@
-import { httpsUrl } from "./embeds";
 import { useSyncExternalStore } from "react";
 import { t } from "./i18n";
 import { codeOfFeed, missingTags, orphans, reconcile, tagHashes, type NewsletterAddress } from "./newsletterAddresses";
@@ -707,9 +706,12 @@ class AppStore {
     }
   }
 
+  /** Feeds whose home page couldn't be read since this page was opened, so they aren't asked for at every refresh. */
+  private readonly iconsTried = new Set<string>();
+
   /** Website icons: the icon the home page names, else /favicon.ico (loaded by the browser). */
   private async findIcons() {
-    for (const feed of this.state.library.feeds.filter((f) => !f.iconUrl && f.siteUrl)) {
+    for (const feed of this.state.library.feeds.filter((f) => !f.iconUrl && f.siteUrl && !this.iconsTried.has(f.url))) {
       try {
         const page = await this.fetch(feed.siteUrl!);
         const doc = new DOMParser().parseFromString(page.text, "text/html");
@@ -723,10 +725,8 @@ class AppStore {
       } catch (e) {
         // No connection, or no room at the feed loader: at the next refresh.
         if (e instanceof FetchError && (e.kind === "offline" || e.kind === "busy")) return;
-        // A page the feed loader can't have: the usual address, or it was asked for again at every start.
-        // Without a picture there, the first letter is shown.
-        const usual = httpsUrl("/favicon.ico", feed.siteUrl!);
-        if (usual) this.updateLibrary((lib) => L.setFeedIcon(lib, feed.url, usual));
+        // The first letter is shown. Nothing is stored: that would go to the phone too, which may have the page.
+        this.iconsTried.add(feed.url);
       }
     }
   }
@@ -967,7 +967,11 @@ class AppStore {
   /** Emails a sign-in link to email (signed in: a link that adds it to this account). False when it couldn't be sent. */
   sendEmailLink = async (email: string): Promise<boolean> => {
     try {
-      await sendEmailLink(email, this.accountKey());
+      // Signed out on another device: this browser's key says nothing any more, so an ordinary sign-in link.
+      await sendEmailLink(email, this.accountKey()).catch((e) => {
+        if (!(e instanceof SyncError) || e.problem !== "signedOut" || !this.accountKey()) throw e;
+        return sendEmailLink(email, null);
+      });
       await save(LINK_ASKED_KEY, email.trim().toLowerCase()).catch(() => undefined);
       return true;
     } catch {

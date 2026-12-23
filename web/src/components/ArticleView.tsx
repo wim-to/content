@@ -26,7 +26,7 @@ import { cn } from "./ui/cn";
 import { Alert } from "./ui/alert";
 import { Dialog } from "./ui/dialog";
 import { Group } from "./ui/group";
-import { giveFocusBack, menuKeys } from "./ui/focus";
+import { giveFocusBack, menuEntries, menuKeys } from "./ui/focus";
 import { useEscape } from "./ui/useEscape";
 import { kindOf } from "@/lib/feedKinds";
 import { hasEnvelopeBadge, isNewsletterEmail } from "@/lib/newsletterAddresses";
@@ -138,7 +138,7 @@ export function ArticleView({
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!menuOpen) return;
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    if (menu.current) menuEntries(menu.current)[0]?.focus();
     return () => {
       if (!document.activeElement || document.activeElement === document.body) giveFocusBack(null);
     };

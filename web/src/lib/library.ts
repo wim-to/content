@@ -308,19 +308,28 @@ export function keptBeyondCap(lib: Library, feedUrl: string): (a: Article) => bo
 /** A date in the future counts as now, and stays the moment it was first seen, or the article would be the newest again at every refresh. */
 const noLaterThan = (published: number, before: number | null, now: number): number => (published <= now ? published : Math.min(before ?? now, now));
 
+/**
+ * Whether a feed adds at its end (a serial's chapters) instead of at its start. `arrived` says, in the
+ * feed's order, when each known article came in: then what came in later stands lower.
+ */
+export const addsAtTheEnd = (arrived: number[]): boolean => arrived.slice(1).reduce((sum, time, i) => sum + Math.sign(time - arrived[i]), 0) > 0;
+
 export function mergeFeed(lib: Library, feedUrl: string, parsed: ParsedFeed, now: number): Library {
   const feed = lib.feeds.find((f) => f.url === feedUrl);
   if (!feed) return lib;
   const existing = new Map(lib.articles.filter((a) => a.feedUrl === feedUrl).map((a) => [a.id, a]));
   const seen = new Set<string>();
   const incoming: Article[] = [];
-  // Without dates only the feed's own order says what is new. In a full feed, what stands after the last
-  // article known here was left out before (MAX_ARTICLES_PER_FEED): not new, or it came back at every refresh.
-  const lastKnown = existing.size < MAX_ARTICLES_PER_FEED ? -1 : parsed.items.findLastIndex((i) => existing.has(i.id));
+  // A feed that lists more than fits: without dates only its own order says what is new. What stands past
+  // the oldest article known here was left out before: not new, or it came back at every refresh.
+  const places = parsed.items.flatMap((i, place) => (existing.has(i.id) ? [place] : []));
+  const over = existing.size >= MAX_ARTICLES_PER_FEED && parsed.items.length > MAX_ARTICLES_PER_FEED && places.length > 0;
+  const upwards = over && addsAtTheEnd(places.map((place) => existing.get(parsed.items[place].id)!.fetchedAt));
+  const leftOut = (place: number) => over && (upwards ? place < places[0] : place > places[places.length - 1]);
   for (const [place, full] of parsed.items.entries()) {
     const item = bounded(full);
     if (!item || seen.has(item.id)) continue;
-    if (item.publishedAt === null && lastKnown >= 0 && place > lastKnown) continue;
+    if (item.publishedAt === null && leftOut(place)) continue;
     seen.add(item.id);
     const old = existing.get(item.id);
     const published = item.publishedAt ?? old?.publishedAt ?? null;
@@ -342,7 +351,8 @@ export function mergeFeed(lib: Library, feedUrl: string, parsed: ParsedFeed, now
   }
   const kept = [...existing.values()].filter((a) => !seen.has(a.id));
   const keeps = keptBeyondCap(lib, feedUrl);
-  const feedArticles = [...incoming, ...kept].sort((a, b) => sortTime(b) - sortTime(a)).filter((a, i) => i < MAX_ARTICLES_PER_FEED || keeps(a));
+  // Of articles that came in together, the ones that go first are the feed's oldest.
+  const feedArticles = [...(upwards ? incoming.toReversed() : incoming), ...kept].sort((a, b) => sortTime(b) - sortTime(a)).filter((a, i) => i < MAX_ARTICLES_PER_FEED || keeps(a));
   const updated: Feed = {
     ...feed,
     title: feed.renamed ? feed.title : parsed.title.trim().slice(0, MAX_NAME_LENGTH) || feed.title,

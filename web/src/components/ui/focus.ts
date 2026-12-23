@@ -27,9 +27,13 @@ export function giveFocusBack(closing: Element | null) {
   }
 }
 
+/** The entries of a menu that show: one can be there for narrow windows only. */
+export const menuEntries = (menu: HTMLElement): HTMLElement[] =>
+  Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).filter((entry) => getComputedStyle(entry).display !== "none");
+
 /** The arrow keys, Home and End in a menu (`role="menu"`) go along its entries. */
 export function menuKeys(e: React.KeyboardEvent<HTMLElement>) {
-  const entries = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+  const entries = menuEntries(e.currentTarget);
   const at = entries.indexOf(document.activeElement as HTMLElement);
   const to = { ArrowDown: at + 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: -1 }[e.key];
   if (to === undefined || entries.length === 0) return;
