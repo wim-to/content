@@ -17,6 +17,7 @@ import to.wim.content.data.ListView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import to.wim.content.data.ArticleDays
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import androidx.compose.animation.AnimatedContent
@@ -78,6 +79,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import to.wim.content.ui.LocalNow
 import to.wim.content.ui.MessageHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -837,7 +839,7 @@ private fun CaughtUpEnd(
 @Composable
 private fun DayHeader(day: LocalDate) {
     val context = LocalContext.current
-    val today = LocalDate.now()
+    val today = Instant.ofEpochMilli(LocalNow.current).atZone(ZoneId.systemDefault()).toLocalDate()
     val label =
         when (day) {
             today -> stringResource(R.string.day_today)
@@ -951,12 +953,14 @@ internal fun ArticleRow(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val shown = if (showReadState) article else article.copy(read = false)
+    val now = LocalNow.current
     val time =
-        remember(shown.sortTime) {
+        remember(shown.sortTime, now) {
             DateUtils
                 .getRelativeTimeSpanString(
                     shown.sortTime,
-                    System.currentTimeMillis(),
+                    // An article that came in since the last minute isn't from the future.
+                    maxOf(now, minOf(shown.sortTime, now + DateUtils.MINUTE_IN_MILLIS)),
                     DateUtils.MINUTE_IN_MILLIS,
                     DateUtils.FORMAT_ABBREV_RELATIVE,
                 ).toString()

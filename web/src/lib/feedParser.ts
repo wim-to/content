@@ -125,7 +125,7 @@ function parseRss(channel: Element, root: Element, baseUrl: string): ParsedFeed 
       id: guid ?? link ?? fallbackId(title, date, html),
       title: title || snippet(html, 80),
       link,
-      author: authorText ? toPlainText(authorText) || null : null,
+      author: authorText ? toPlainText(authorText).replace(ADDRESS_AND_NAME, "$1") || null : null,
       html,
       publishedAt: date,
       imageUrl: itemImage(item, html, link ?? linkBase),
@@ -240,6 +240,12 @@ function atomText(element: Element): string {
   return escapeHtml((element.textContent ?? "").trim()).replace(/\n/g, "<br>");
 }
 
+/** Never hold anything: "</br>" is read as one more line break. */
+const EMPTY = new Set(["area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+
+/** RSS's own way to write an author: "ann@site.example (Ann)". The name is what readers want. */
+const ADDRESS_AND_NAME = /^\S+@\S+ ?\((.*[^\s)].*)\)$/;
+
 function serialize(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) return escapeHtml(node.nodeValue ?? "");
   if (node.nodeType !== Node.ELEMENT_NODE) return "";
@@ -248,6 +254,7 @@ function serialize(node: Node): string {
     .filter((a) => !a.name.startsWith("xmlns"))
     .map((a) => ` ${a.localName}="${escapeHtml(a.value)}"`)
     .join("");
+  if (EMPTY.has(el.localName)) return `<${el.localName}${attrs}>`;
   return `<${el.localName}${attrs}>${Array.from(el.childNodes).map(serialize).join("")}</${el.localName}>`;
 }
 

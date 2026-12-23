@@ -1,9 +1,9 @@
 import DOMPurify from "dompurify";
-import { EMBED_SERVICES, embedFor, postQuotesToFrames, statedHeight, videoEmbed, type Embed } from "./embeds";
+import { EMBED_SERVICES, embedFor, frameAddress, postQuotesToFrames, statedHeight, videoEmbed, type Embed } from "./embeds";
 import { cleanEmail, isPixelStyle } from "./emailCleanup";
 import { t, type Key } from "./i18n";
-import { isPixel, isTracker, pixels } from "./pixels";
-import { shallow } from "./shallow";
+import { isEmoji, isPixel, isTracker, pixels } from "./pixels";
+import { shallow, tagsIn } from "./shallow";
 import { chosenSource, parseSrcset } from "./srcset";
 
 /**
@@ -14,11 +14,6 @@ import { chosenSource, parseSrcset } from "./srcset";
  * https. With `showImages` off (Settings), pictures and embed previews are left out. A newsletter
  * (`newsletter`, 2026-11-15) first loses the email's own chrome (`cleanEmail`).
  */
-// Both patterns stop at the next "<" or the next "<iframe", so a feed that repeats an unclosed
-// tag thousands of times can't make them start over from every one (which froze the page).
-const IFRAME_WITH_FALLBACK = /(<iframe\b[^<>]*>)(?:(?!<iframe\b)[\s\S])*?<\/iframe\s*>/gi;
-const PIXEL_TAG = /<(?:img|video)\b[^<>]*>/gi;
-
 export function sanitizeArticle(html: string, baseUrl: string, showImages = true, newsletter = false): string {
   // Styles are removed below, so a picture that is 0 or 1 pixel by its style (a tracking pixel) goes first.
   html = withoutStylePixels(newsletter ? cleanEmail(html) : html);
@@ -26,19 +21,22 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
   // iframe (and so its card).
   // Posts written for a service's script (Bluesky, Mastodon, Threads, Reddit) become their iframes.
   // The height a site gives an iframe in its style is kept as data-stated-height (styles are removed).
-  const clean = DOMPurify.sanitize(shallow(postQuotesToFrames(html).replace(IFRAME_WITH_FALLBACK, (_, tag: string) => `${withStatedHeight(tag)}</iframe>`)), {
+  const clean = DOMPurify.sanitize(shallow(withEmptyFrames(postQuotesToFrames(html))), {
     // An SVG's pictures (image, feImage) would load past the rules for pictures below.
     FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "object", "embed", "image", "feimage", "map", "area"],
     // width and height stay for now: they say how big a picture is meant to be (see below).
     // background: a table's picture, which would load past those rules too.
-    FORBID_ATTR: ["style", "class", "id", "background", "usemap"],
+    FORBID_ATTR: ["style", "id", "background", "usemap"],
     ADD_TAGS: ["iframe"],
     RETURN_DOM_FRAGMENT: true,
     // DOMPurify 3.5 types the fragment as possibly null (no DOM to build it in): an empty one then.
   }) ?? document.createDocumentFragment();
+  for (const img of Array.from(clean.querySelectorAll("img"))) if (isEmoji(img)) img.replaceWith(img.getAttribute("alt")!.trim());
+  // Only for that: a site's classes would get this app's own styles.
+  for (const element of Array.from(clean.querySelectorAll("[class]"))) element.removeAttribute("class");
   for (const frame of Array.from(clean.querySelectorAll("iframe"))) {
     const height = Number(frame.getAttribute("data-stated-height")) || statedHeight(frame.getAttribute("height"), null);
-    replaceWithCard(frame, embedFor(frame.getAttribute("src"), baseUrl, height));
+    replaceWithCard(frame, embedFor(frameAddress(frame), baseUrl, height));
   }
   for (const video of Array.from(clean.querySelectorAll("video"))) {
     // Under the pictures' rules: a video can count who opened the page as well as a picture can.
@@ -71,11 +69,12 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
   // What is left of these belonged to something that is gone.
   for (const stray of Array.from(clean.querySelectorAll("source, track"))) if (!stray.closest("audio, picture")) stray.remove();
   for (const element of Array.from(clean.querySelectorAll("[width], [height]"))) {
-    if (element.tagName !== "IMG") {
+    if (element.tagName !== "IMG" && element.namespaceURI !== SVG) {
       element.removeAttribute("width");
       element.removeAttribute("height");
     }
   }
+  for (const drawing of Array.from(clean.querySelectorAll("svg"))) if (!drawing.parentElement?.closest("svg")) fixDrawing(drawing);
   separateParagraphs(clean);
   setDirections(clean);
   const holder = document.createElement("div");
@@ -99,6 +98,8 @@ function withoutHiddenAddresses(root: DocumentFragment) {
   }
 }
 
+const SVG = "http://www.w3.org/2000/svg";
+
 /** Pictures at most this wide (in CSS pixels) are icons or emoji: they stay small, in the line. */
 export const SMALL_IMAGE = 48;
 
@@ -107,11 +108,55 @@ export const SMALL_IMAGE = 48;
  * Android). A video has more than its tag, so that one keeps its size for `isPixel`.
  */
 function withoutStylePixels(html: string): string {
-  return html.replace(PIXEL_TAG, (tag) => {
+  return replaceTags(html, ["img", "video"], (tag) => {
     const style = /\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
     if (!style || !isPixelStyle(style[1] ?? style[2] ?? "")) return tag;
     return /^<img/i.test(tag) ? "" : tag.replace(/^<video/i, '<video width="1"');
   });
+}
+
+/** [html] with every opening tag of [names] replaced by what [change] makes of it. */
+function replaceTags(html: string, names: string[], change: (tag: string) => string): string {
+  const out: string[] = [];
+  let at = 0;
+  for (const { start, end } of tagsIn(html, ...names)) {
+    out.push(html.slice(at, start), change(html.slice(start, end)));
+    at = end;
+  }
+  return out.join("") + html.slice(at);
+}
+
+/** Iframes without what is in them, for browsers that can't show one, and with the height their style gives them. One without an end stays. */
+function withEmptyFrames(html: string): string {
+  const out: string[] = [];
+  let at = 0;
+  const closing = /<\/iframe\s*>/gi;
+  let close: RegExpExecArray | null = null;
+  const tags = Array.from(tagsIn(html, "iframe"));
+  for (const [i, { start, end }] of tags.entries()) {
+    if (!close || close.index < end) {
+      closing.lastIndex = end;
+      close = closing.exec(html);
+      if (!close) break;
+    }
+    if (close.index > (tags[i + 1]?.start ?? html.length)) continue;
+    out.push(html.slice(at, start), withStatedHeight(html.slice(start, end)), "</iframe>");
+    at = close.index + close[0].length;
+  }
+  return out.join("") + html.slice(at);
+}
+
+/** A small drawing (an icon) keeps its size and stays in the line of text; a larger one is as wide as the text. */
+function fixDrawing(drawing: Element) {
+  const size = ["width", "height"].map((name) => pixels(drawing.getAttribute(name)));
+  const [width, height] = size.some((s) => s !== null) ? size : (drawing.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/).slice(2).map(pixels);
+  drawing.removeAttribute("width");
+  drawing.removeAttribute("height");
+  const largest = Math.max(width ?? 0, height ?? 0);
+  if (largest <= 0 || largest > SMALL_IMAGE) return;
+  drawing.setAttribute("class", "small");
+  if (width) drawing.setAttribute("width", String(width));
+  if (height) drawing.setAttribute("height", String(height));
 }
 
 /**

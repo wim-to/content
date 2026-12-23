@@ -232,6 +232,7 @@ object FeedParser {
                     author =
                         (item.childText("creator", setOf(DC_NS)) ?: item.childText("author", rssNamespaces))
                             ?.let(Html::toPlainText)
+                            ?.replace(addressAndName, "$1")
                             ?.ifEmpty { null },
                     html = html,
                     publishedAt = date,
@@ -385,12 +386,19 @@ object FeedParser {
                     out.append(' ').append(attributeName).append("=\"").append(Html.escape(attribute.nodeValue)).append('"')
                 }
                 out.append('>')
+                if (name in EMPTY) return
                 val children = node.childNodes
                 for (i in 0 until children.length) serialize(children.item(i), out)
                 out.append("</").append(name).append('>')
             }
         }
     }
+
+    /** Never hold anything: "</br>" is read as one more line break. */
+    private val EMPTY = setOf("area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
+
+    /** RSS's own way to write an author: "ann@site.example (Ann)". The name is what readers want. */
+    private val addressAndName = Regex("""^\S+@\S+ ?\((.*[^\s)].*)\)$""")
 
     private fun Element.children(
         localName: String,

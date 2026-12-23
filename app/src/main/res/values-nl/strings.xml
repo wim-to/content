@@ -133,6 +133,7 @@
     <string name="reader_full_articles_title">Volledige artikels laden</string>
     <string name="reader_full_articles_summary">Als een feed alleen een samenvatting heeft, het hele artikel van de website halen</string>
     <string name="reader_image_view">Afbeelding bekijken</string>
+    <string name="reader_image_failed">De afbeelding kon niet geladen worden.</string>
     <string name="action_close">Sluiten</string>
     <string name="reader_show_images_title">Afbeeldingen tonen</string>
     <string name="reader_show_images_summary">In artikels en de lijst</string>
@@ -221,7 +222,7 @@
     </plurals>
     <plurals name="marked_read">
         <item quantity="one">%d artikel als gelezen gemarkeerd</item>
-        <item quantity="other">%d artikelen als gelezen gemarkeerd</item>
+        <item quantity="other">%d artikels als gelezen gemarkeerd</item>
     </plurals>
     <string name="sync_now">Nu synchroniseren</string>
     <string name="sync_syncing">Bezig met synchroniseren…</string>
@@ -245,7 +246,7 @@
     <string name="account_summary">Houdt je feeds, gelezen en bewaarde artikels en instellingen gelijk op al je toestellen.</string>
     <string name="sync_failed_signed_out">Dit apparaat is uitgelogd uit je account. Log opnieuw in.</string>
     <string name="account_delete_data">Account voor Content verwijderen</string>
-    <string name="account_delete_confirm">Je feeds, gelezen artikelen en instellingen van de server van Content verwijderen? Ze blijven op dit apparaat, en je wordt overal uitgelogd.</string>
+    <string name="account_delete_confirm">Je feeds, gelezen artikels en instellingen van de server van Content verwijderen? Ze blijven op dit apparaat, en je wordt overal uitgelogd.</string>
     <string name="account_deleted">Gesynchroniseerde gegevens verwijderd</string>
     <string name="action_delete">Verwijderen</string>
     <string name="action_search">Zoeken</string>

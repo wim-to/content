@@ -40,6 +40,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.produceState
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.derivedStateOf
@@ -72,6 +74,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import to.wim.content.R
+import to.wim.content.ui.ExternalApps
 import to.wim.content.data.ArticleReport
 import androidx.compose.ui.res.pluralStringResource
 import java.util.UUID
@@ -460,7 +463,7 @@ private fun ArticleBody(
             Highlighting(
                 marks = placed.marks,
                 onCreate = { index, selected, withNote ->
-                    articleText.locate(index, selected)?.let { range ->
+                    articleText.locate(index, selected.text, selected.from)?.let { range ->
                         val made = Anchors.create(articleText.text, range.first, range.last + 1, UUID.randomUUID().toString(), System.currentTimeMillis())
                         if (withNote) draft = made else highlights.onAdd(made)
                     }
@@ -575,15 +578,19 @@ private fun ArticleBody(
 
                 else -> Unit
             }
-            for (block in blocks) {
-                when (block) {
-                    is ArticleBlock.Text -> TextBlock(block.html, bodyStyle, links, paragraph = paragraph()) { openLink(it) }
-                    is ArticleBlock.Heading -> HeadingBlock(block, bodyStyle, links, paragraph()) { openLink(it) }
-                    is ArticleBlock.Quote -> QuoteBlock(block, bodyStyle, links, paragraph(block.paragraphs.size)) { openLink(it) }
-                    is ArticleBlock.Code -> CodeBlock(block, bodyStyle)
-                    is ArticleBlock.ListBlock -> ListBlockView(block, bodyStyle, links, paragraph(block.items.size)) { openLink(it) }
-                    is ArticleBlock.Image -> InlineImage(block.url, block.caption)
-                    is ArticleBlock.Embed -> EmbedBlock(block, showThumbnail = showImages, onOpen = openLink)
+            // Off the main thread: Android looks at every app for them.
+            val textApps by produceState(emptyList<ExternalApps.TextApp>(), context) { value = withContext(Dispatchers.IO) { ExternalApps.processTextApps(context) } }
+            CompositionLocalProvider(LocalTextApps provides textApps) {
+                for (block in blocks) {
+                    when (block) {
+                        is ArticleBlock.Text -> TextBlock(block.html, bodyStyle, links, paragraph = paragraph()) { openLink(it) }
+                        is ArticleBlock.Heading -> HeadingBlock(block, bodyStyle, links, paragraph()) { openLink(it) }
+                        is ArticleBlock.Quote -> QuoteBlock(block, bodyStyle, links, paragraph(block.paragraphs.size)) { openLink(it) }
+                        is ArticleBlock.Code -> CodeBlock(block, bodyStyle, paragraph())
+                        is ArticleBlock.ListBlock -> ListBlockView(block, bodyStyle, links, paragraph(block.items.size)) { openLink(it) }
+                        is ArticleBlock.Image -> InlineImage(block.url, block.caption, if (block.caption == null) null else paragraph())
+                        is ArticleBlock.Embed -> EmbedBlock(block, showThumbnail = showImages, onOpen = openLink)
+                    }
                 }
             }
         }
@@ -627,13 +634,15 @@ private class PreparedArticle(
             blocks
                 .flatMap { b ->
                     when (b) {
-                        is ArticleBlock.Text -> listOf(b.html)
-                        is ArticleBlock.Heading -> listOf(b.html)
-                        is ArticleBlock.Quote -> b.paragraphs
-                        is ArticleBlock.ListBlock -> b.items.map { it.html }
-                        else -> emptyList()
+                        is ArticleBlock.Text -> listOf(paragraphText(b.html))
+                        is ArticleBlock.Heading -> listOf(paragraphText(b.html))
+                        is ArticleBlock.Quote -> b.paragraphs.map(::paragraphText)
+                        is ArticleBlock.ListBlock -> b.items.map { paragraphText(it.html) }
+                        is ArticleBlock.Code -> listOf(b.text)
+                        is ArticleBlock.Image -> listOfNotNull(b.caption)
+                        is ArticleBlock.Embed -> emptyList()
                     }
-                }.map(::paragraphText),
+                },
         )
 }
 

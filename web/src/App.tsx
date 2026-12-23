@@ -365,24 +365,27 @@ export default function App() {
           e.target.value = "";
         }}
       />
-      {shown ? (
-        // A toast (shadcn/ui's Sonner look): bottom right on a wide window, above the bottom bars on a phone.
-        <div ref={toast} role="status" className="fixed inset-x-4 bottom-20 z-50 flex items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm text-foreground shadow-lg sm:left-auto sm:w-[22rem] lg:right-6 lg:bottom-6">
-          <span className="min-w-0 flex-1">{shown.text}</span>
-          {shown.action ? (
-            <Button
-              size="sm"
-              className="shrink-0"
-              onClick={() => {
-                shown.action?.run();
-                setMessage(null);
-              }}
-            >
-              {shown.action.label}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+      {/* Always there: a screen reader only reads what changes in it, and an open dialog hides everything from it but this. */}
+      <div aria-live="polite" data-toast>
+        {shown ? (
+          // A toast (shadcn/ui's Sonner look): bottom right on a wide window, above the bottom bars on a phone. Over an open dialog too.
+          <div ref={toast} className="pointer-events-auto fixed inset-x-4 bottom-20 z-60 flex items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm text-foreground shadow-lg sm:left-auto sm:w-[22rem] lg:right-6 lg:bottom-6">
+            <span className="min-w-0 flex-1">{shown.text}</span>
+            {shown.action ? (
+              <Button
+                size="sm"
+                className="shrink-0"
+                onClick={() => {
+                  shown.action?.run();
+                  setMessage(null);
+                }}
+              >
+                {shown.action.label}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

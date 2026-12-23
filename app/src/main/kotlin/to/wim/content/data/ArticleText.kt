@@ -30,17 +30,18 @@ class ArticleText(
         }
 
     /**
-     * Where [selected] is in paragraph [index], in the whole text: its first occurrence there, without
-     * spaces at either end. Null when it isn't there.
+     * Where [selected] is in paragraph [index], in the whole text: its first occurrence there at or after
+     * [from], without spaces at either end. Null when it isn't there.
      */
     fun locate(
         index: Int,
         selected: String,
+        from: Int = 0,
     ): IntRange? {
         val paragraph = paragraphs.getOrNull(index) ?: return null
         val quote = selected.trim()
         if (quote.isEmpty()) return null
-        val at = paragraph.indexOf(quote).takeIf { it >= 0 } ?: return null
+        val at = paragraph.indexOf(quote, from).takeIf { it >= 0 } ?: paragraph.indexOf(quote).takeIf { it >= 0 } ?: return null
         return (starts[index] + at) until (starts[index] + at + quote.length)
     }
 

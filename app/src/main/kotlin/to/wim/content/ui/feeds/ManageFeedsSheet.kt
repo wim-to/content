@@ -193,23 +193,23 @@ fun ManageFeedsSheet(
             }
         }
         addFeed()
-    }
-    feeds.firstOrNull { it.url == editing }?.let { feed ->
-        FeedSheet(
-            feed = feed,
-            topics = topics,
-            problem = problems[feed.url]?.let { problemText(it) },
-            onSave = { edit ->
-                editing = null
-                actions.onEditFeed(feed, edit)
-            },
-            onRemove = {
-                editing = null
-                actions.onRemoveFeed(feed)
-            },
-            onDismiss = { editing = null },
-            topicActions = topicActions,
-        )
+        feeds.firstOrNull { it.url == editing }?.let { feed ->
+            FeedSheet(
+                feed = feed,
+                topics = topics,
+                problem = problems[feed.url]?.let { problemText(it) },
+                onSave = { edit ->
+                    editing = null
+                    actions.onEditFeed(feed, edit)
+                },
+                onRemove = {
+                    editing = null
+                    actions.onRemoveFeed(feed)
+                },
+                onDismiss = { editing = null },
+                topicActions = topicActions,
+            )
+        }
     }
 }
 

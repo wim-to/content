@@ -114,7 +114,9 @@ export function parseCallback(search: string): Callback {
 }
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
-const browserFetch: Fetch = (input, init) => fetch(input, init);
+/** Longer than the feed loader waits for Instapaper itself. Without a limit one that never answers holds up the account's sync too. */
+const TIMEOUT_MS = 60_000;
+const browserFetch: Fetch = (input, init) => fetch(input, { signal: AbortSignal.timeout(TIMEOUT_MS), ...init });
 
 /**
  * The text of an Instapaper article without a web address (a forwarded email: instapaperLinks.ts),
@@ -197,7 +199,9 @@ export class InstapaperApi {
     }
     this.answeredAt = Date.parse(response.headers.get("Date") ?? "") || null;
     if (!response.ok) throw new InstapaperError(problemOf(response.status));
-    const text = await response.text();
+    const text = await response.text().catch(() => {
+      throw new InstapaperError("offline");
+    });
     if (!text) return undefined as T;
     try {
       return JSON.parse(text) as T;

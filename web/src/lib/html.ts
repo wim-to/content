@@ -1,11 +1,14 @@
 import { shallow } from "./shallow";
 
+/** A "<" in text without a tag's end after it ("Is x<y?"), unless it starts a tag that was cut off (`<a href="…`): that shows nowhere. */
+const LONE_LESS = /<(?!\/|!|[a-z][a-z0-9]*(?:\s+[\w-]+\s*=|\s*$))/gi;
+
 /** Plain text of an HTML fragment, with whitespace collapsed (like Html.toPlainText on Android). */
 export function toPlainText(html: string): string {
   if (!/[<&]/.test(html)) return html.replace(/\s+/g, " ").trim();
   // Only up to the last ">": past it there is no whole tag, and every "<p" would be searched to the end for one.
   const end = html.lastIndexOf(">") + 1;
-  const spaced = html.slice(0, end).replace(/<(br|\/?p|\/?div|\/?li|\/?h[1-6]|\/?blockquote|\/?tr|\/t[dh])\b[^>]*>/gi, " ") + html.slice(end);
+  const spaced = html.slice(0, end).replace(/<(br|hr|\/?(?:p|div|li|[uod]l|d[td]|h[1-6]|blockquote|tr|table|section|article|figure|figcaption|pre)|\/t[dh])\b[^>]*>/gi, " ") + html.slice(end).replace(LONE_LESS, "&lt;");
   const doc = new DOMParser().parseFromString(`<body>${shallow(spaced)}</body>`, "text/html");
   // Taken out here, not with a pattern: thousands of unclosed ones would each be searched to the end (a frozen page).
   for (const hidden of Array.from(doc.body.querySelectorAll("script, style, title"))) hidden.replaceWith(" ");

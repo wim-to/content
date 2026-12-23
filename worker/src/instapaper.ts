@@ -217,6 +217,7 @@ async function forward(request: Request, fetcher: Fetcher, url: URL, cors: Recor
   }
 
   let upstream: Response;
+  let answer: string;
   try {
     upstream = await fetcher(target.toString(), {
       method: request.method,
@@ -229,12 +230,15 @@ async function forward(request: Request, fetcher: Fetcher, url: URL, cors: Recor
       body,
       // The token must never follow a redirect to somewhere else.
       redirect: "manual",
+      // One that never answers would hold up the whole sync of the app that waits for it.
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    answer = await upstream.text();
   } catch {
     return plain(502, "Couldn't reach Instapaper", cors);
   }
   if (upstream.status >= 300 && upstream.status < 400) return plain(502, "Bad redirect", cors);
-  return new Response(await upstream.text(), {
+  return new Response(answer, {
     status: upstream.status,
     // The time goes along: the web app asks what changed since then, and a device's own clock may be wrong.
     headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", Date: new Date().toUTCString(), "Access-Control-Expose-Headers": "Date" },

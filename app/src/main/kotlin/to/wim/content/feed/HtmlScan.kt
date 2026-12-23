@@ -96,6 +96,62 @@ internal object HtmlScan {
         return pattern.replaceHits(html.substring(0, end), with) + html.substring(end)
     }
 
+    private val raw = setOf("script", "style", "textarea", "title", "xmp")
+
+    /**
+     * [html] with every "<" and ">" in an attribute written as an entity (`alt="a > b"`), so that the
+     * patterns for tags, which end at the first ">", read the whole tag as a browser does.
+     */
+    fun withPlainAttributes(html: String): String {
+        var out: StringBuilder? = null
+        var copied = 0
+        var at = html.indexOf('<')
+        while (at >= 0) {
+            var i = at + 1
+            if (html.startsWith("!--", i)) {
+                i = html.indexOf("-->", i + 3)
+                if (i < 0) break
+            } else if (i < html.length && html[i].isAsciiLetter()) {
+                while (i < html.length && !html[i].endsName()) i++
+                val name = html.substring(at + 1, i).lowercase()
+                while (i < html.length && html[i] != '>') {
+                    if (html[i++] != '=') continue
+                    while (i < html.length && html[i].isHtmlSpace()) i++
+                    if (i >= html.length) break
+                    if (html[i] != '"' && html[i] != '\'') {
+                        while (i < html.length && !html[i].isHtmlSpace() && html[i] != '>') i++
+                        continue
+                    }
+                    val end = html.indexOf(html[i], i + 1)
+                    // A quote that never ends: as if it were none.
+                    if (end < 0) {
+                        i++
+                        continue
+                    }
+                    val value = html.substring(i, end)
+                    if ('<' in value || '>' in value) {
+                        val to = out ?: StringBuilder(html.length + 64).also { out = it }
+                        to.append(html, copied, i).append(value.replace("<", "&lt;").replace(">", "&gt;"))
+                        copied = end
+                    }
+                    i = end + 1
+                }
+                if (name in raw) {
+                    i = closing(name).toPattern().matcher(html).let { if (it.find(minOf(i, html.length))) it.start() else -1 }
+                    if (i < 0) break
+                }
+            }
+            at = html.indexOf('<', i)
+        }
+        return out?.append(html, copied, html.length)?.toString() ?: html
+    }
+
+    private fun Char.isAsciiLetter() = this in 'a'..'z' || this in 'A'..'Z'
+
+    private fun Char.isHtmlSpace() = this == ' ' || this == '\n' || this == '\t' || this == '\r' || this == '\u000C'
+
+    private fun Char.endsName() = isHtmlSpace() || this == '/' || this == '>'
+
     /** [html] without its comments; one that never ends stays. */
     fun withoutComments(html: String): String {
         var at = html.indexOf("<!--")

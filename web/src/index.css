@@ -185,7 +185,7 @@ body {
   cursor: zoom-in;
 }
 /* Icons and emoji (lib/sanitize.ts): small and in the line of text, not a picture of their own. */
-.article img.small {
+.article :is(img, svg).small {
   cursor: inherit;
   display: inline-block;
   margin: 0 0.1em;

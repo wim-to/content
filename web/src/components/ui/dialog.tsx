@@ -61,6 +61,17 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
   const content = useRef<HTMLDivElement>(null);
   // The field being typed in, once something was changed in it.
   const typing = useRef<Element | null>(null);
+  // Whether a field here had the focus when the mouse went down: by the time Radix says so, the browser has moved it.
+  const wasTypingIn = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = () => {
+      const active = document.activeElement;
+      wasTypingIn.current = active instanceof HTMLElement && active.matches("input, textarea, [contenteditable]") && content.current?.contains(active) ? active : null;
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [open]);
   // A page that closed took the focus with it: back to what opened it.
   const hadPages = useRef(0);
   useEffect(() => {
@@ -80,11 +91,13 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
           // While typing in it, a click beside the dialog only ends the typing, as on Android (where it
           // closes the keyboard first): what was typed isn't lost by a stray click. A second click closes it.
           onPointerDownOutside={(e) => {
-            const active = document.activeElement;
-            if (active instanceof HTMLElement && active.matches("input, textarea, [contenteditable]") && content.current?.contains(active)) {
-              e.preventDefault();
-              active.blur();
-            }
+            if (!wasTypingIn.current) return;
+            e.preventDefault();
+            wasTypingIn.current.blur();
+          }}
+          // A message (App's toast) and its Undo lie over the dialog: using them leaves it open.
+          onInteractOutside={(e) => {
+            if (e.target instanceof Element && e.target.closest("[data-toast]")) e.preventDefault();
           }}
           onCloseAutoFocus={(e) => {
             e.preventDefault();

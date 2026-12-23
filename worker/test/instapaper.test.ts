@@ -399,3 +399,14 @@ describe("unknown /instapaper paths", () => {
     expect(response.status).toBe(404);
   });
 });
+
+it("gives up on an Instapaper that never answers, or stops halfway", async () => {
+  const signals: (AbortSignal | null | undefined)[] = [];
+  const stopped = (_: string, init?: RequestInit) => {
+    signals.push(init?.signal);
+    return Promise.resolve(new Response(new ReadableStream({ start: (c) => c.error(new DOMException("Timed out", "TimeoutError")) })));
+  };
+  const answer = await handle(apiRequest("/bookmarks", { headers: BEARER }), env, stopped);
+  expect(answer.status).toBe(502);
+  expect(signals).toEqual([expect.any(AbortSignal)]);
+});

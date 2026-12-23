@@ -221,6 +221,18 @@ function moreThan(count: number, html: string): boolean {
   return true;
 }
 
+/** Every opening tag of [names] in [html], in order, read as a browser does: a ">" in an attribute is part of it. Not those in comments. */
+export function* tagsIn(html: string, ...names: string[]): Generator<{ start: number; end: number }> {
+  const pattern = new RegExp(`<!--|<(?:${names.join("|")})(?=[\\s/>])`, "gi");
+  for (let found = pattern.exec(html); found; found = pattern.exec(html)) {
+    const start = found.index;
+    // Without an end nothing after it is a tag either.
+    const end = found[0] === "<!--" ? afterComment(html, start) : (readTag(html, start + 1)?.end ?? html.length);
+    if (found[0] !== "<!--" && html[end - 1] === ">") yield { start, end };
+    pattern.lastIndex = end;
+  }
+}
+
 const isLetter = (c: number) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
 const isSpace = (c: number) => c === 32 || c === 9 || c === 10 || c === 12 || c === 13;
 
