@@ -1,5 +1,6 @@
 import { escapeHtml } from "./html";
 import { normalizeUrl } from "./discovery";
+import { replaceHtmlEntities } from "./feedParser";
 import { isNewsletterFeed } from "./newsletterAddresses";
 import { addFeed, addFolder, newFeed, type Library } from "./library";
 
@@ -15,19 +16,28 @@ export interface OpmlEntry {
  */
 export const xmlText = (text: string) => text.replace(/[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu, "");
 
+/** An attribute whose name may be written in other capitals (xmlurl). */
+const named = (el: Element, name: string) => el.getAttribute(name) ?? Array.from(el.attributes).find((a) => a.name.toLowerCase() === name.toLowerCase())?.value;
+
 /** Reads the feeds of an OPML file, with the folder (the nearest outline around it that isn't a feed, as on Android) each is in. */
 export function parseOpml(text: string): OpmlEntry[] {
-  const doc = new DOMParser().parseFromString(xmlText(text), "application/xml");
-  if (doc.getElementsByTagName("parsererror").length > 0 || doc.documentElement.localName !== "opml") return [];
-  const body = doc.getElementsByTagName("body")[0];
+  const parse = (xml: string) => {
+    const doc = new DOMParser().parseFromString(xml, "application/xml");
+    return doc.getElementsByTagName("parsererror").length > 0 ? null : doc.documentElement;
+  };
+  const clean = xmlText(text).trimStart();
+  // Hand-made files: HTML's entities, and a "&" that belongs to a name or an address.
+  const root = parse(clean) ?? parse(replaceHtmlEntities(clean.replace(/&(?!(?:[a-z][a-z0-9]{1,31}|#\d{1,7}|#x[0-9a-f]{1,6});)/gi, "&amp;")));
+  if (root?.localName.toLowerCase() !== "opml") return [];
+  const body = Array.from(root.children).find((c) => c.localName.toLowerCase() === "body");
   if (!body) return [];
   const entries: OpmlEntry[] = [];
   const walk = (el: Element, folder: string | null) => {
-    for (const outline of Array.from(el.children).filter((c) => c.localName === "outline")) {
-      const written = outline.getAttribute("xmlUrl")?.trim();
+    for (const outline of Array.from(el.children).filter((c) => c.localName.toLowerCase() === "outline")) {
+      const written = named(outline, "xmlUrl")?.trim();
       // As when adding a feed: only https loads (http:// and feed:// addresses become it).
       const url = written ? normalizeUrl(written) : null;
-      const title = (outline.getAttribute("title")?.trim() || outline.getAttribute("text")?.trim()) ?? "";
+      const title = (named(outline, "title")?.trim() || named(outline, "text")?.trim()) ?? "";
       if (url) entries.push({ url, title, folder });
       // Feeds can also be inside another feed's outline: they are in the folder that one is in.
       walk(outline, written ? folder : title || null);

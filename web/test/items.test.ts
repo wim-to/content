@@ -17,6 +17,9 @@ import {
   setReadingState,
   setTags,
 } from "../src/lib/items";
+import { feedArticleFor, itemForLink } from "../src/lib/items";
+import { saveLink } from "../src/lib/saved";
+import { keyFor, looseIndex } from "../src/lib/serviceSync";
 import { addFeed, articleKey, emptyLibrary, mergeFeed, newFeed, removeFeed, setRead, type Library } from "../src/lib/library";
 import { allOf, changesBetween, isEmpty, libraryOf } from "../src/lib/libraryStore";
 
@@ -184,5 +187,21 @@ describe("the Saved mark in Feeds", () => {
     const key = lib.items[0].key;
     expect([...savedArticleKeys(setReadingState(lib, key, "archived"))]).toEqual([article]);
     expect(savedArticleKeys(setReadingState(lib, key, null)).size).toBe(0);
+  });
+});
+
+describe("a link stored with its accents as typed", () => {
+  const typed = "https://nl.example/wiki/Café";
+  const written = "https://nl.example/wiki/Caf%C3%A9";
+
+  it.each([[typed, written], [written, typed]])("%s is the same article as %s", (stored, other) => {
+    let [lib] = addToReadingList(emptyLibrary(), stored, "Café", 5);
+    lib = mergeFeed(addFeed(lib, newFeed("f", "F")), "f", { title: "F", siteUrl: null, items: [{ id: "1", title: "Café", link: other, author: null, html: "", publishedAt: 5, imageUrl: null }] }, 10);
+    expect(itemForLink(lib, other)?.url).toBe(stored);
+    expect(itemForArticle(lib, lib.articles[0])?.url).toBe(stored);
+    expect(savedArticleKeys(lib).size).toBe(1);
+    expect(feedArticleFor(lib, stored)?.id).toBe("1");
+    expect(keyFor(lib, {}, looseIndex(lib, {}), other)).toBe(lib.items[0].key);
+    expect(saveLink(lib, other, "Café", 20)[0].items).toHaveLength(1);
   });
 });

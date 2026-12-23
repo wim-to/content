@@ -73,7 +73,7 @@ object Anchors {
         if (quote.isEmpty()) return Anchor.NotFound
         exact(folded, folded.text, quote, highlight)?.let { return it }
         // Letter case as a last resort for the quote itself (a heading in capitals, for example).
-        exact(folded, folded.text.lowercase(), quote.lowercase(), highlight)?.let { return it }
+        exact(folded, lowerCase(folded.text), lowerCase(quote), highlight)?.let { return it }
         return approximate(folded, quote, highlight)
     }
 
@@ -90,9 +90,9 @@ object Anchors {
                 starts[0]
             } else {
                 // Several: the one whose surroundings fit best; on a tie, the one counted when it was made.
-                val prefix = foldKeepingSpaces(highlight.prefix).lowercase()
-                val suffix = foldKeepingSpaces(highlight.suffix).lowercase()
-                val lower = haystack.lowercase()
+                val prefix = lowerCase(foldKeepingSpaces(highlight.prefix))
+                val suffix = lowerCase(foldKeepingSpaces(highlight.suffix))
+                val lower = lowerCase(haystack)
                 val scores = starts.map { s -> commonSuffix(lower.substring(0, s), prefix) + commonPrefix(lower.substring(s + quote.length), suffix) }
                 val best = scores.max()
                 val bestOnes = starts.indices.filter { scores[it] == best }
@@ -110,10 +110,10 @@ object Anchors {
         quote: String,
         highlight: Highlight,
     ): Anchor {
-        val text = folded.text.lowercase()
-        val q = quote.lowercase()
-        val prefix = fold(highlight.prefix).lowercase().takeLast(CONTEXT).trim()
-        val suffix = fold(highlight.suffix).lowercase().take(CONTEXT).trim()
+        val text = lowerCase(folded.text)
+        val q = lowerCase(quote)
+        val prefix = lowerCase(fold(highlight.prefix)).takeLast(CONTEXT).trim()
+        val suffix = lowerCase(fold(highlight.suffix)).take(CONTEXT).trim()
         val maxLength = q.length * 2 + CONTEXT
         // Between its surroundings.
         if (prefix.length >= MIN_PIECE && suffix.length >= MIN_PIECE) {
@@ -161,6 +161,9 @@ object Anchors {
         while (b > a && folded.text[b - 1] == ' ') b--
         return Anchor.Approximate(folded.originalIndex(a), folded.originalEnd(b))
     }
+
+    /** In lower case with every character staying one: "İ" would become two, and every place after it be off. */
+    private fun lowerCase(text: String): String = String(CharArray(text.length) { text[it].lowercaseChar() })
 
     private fun commonPrefix(
         a: String,
@@ -256,6 +259,8 @@ object Anchors {
             '\uFB02' to "fl",
             '\uFB03' to "ffi",
             '\uFB04' to "ffl",
+            // Between the cells of a table (feed/TextLayout.kt); the web app has a blank line there.
+            '·' to " ",
             // Invisible: soft hyphen, zero-width spaces and joiners, byte order mark.
             '\u00AD' to "",
             '\u200B' to "",

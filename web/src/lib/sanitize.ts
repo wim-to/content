@@ -26,10 +26,10 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
   // The height a site gives an iframe in its style is kept as data-stated-height (styles are removed).
   const clean = DOMPurify.sanitize(postQuotesToFrames(html).replace(IFRAME_WITH_FALLBACK, (_, tag: string) => `${withStatedHeight(tag)}</iframe>`), {
     // An SVG's pictures (image, feImage) would load past the rules for pictures below.
-    FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "object", "embed", "image", "feimage"],
+    FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "object", "embed", "image", "feimage", "map", "area"],
     // width and height stay for now: they say how big a picture is meant to be (see below).
     // background: a table's picture, which would load past those rules too.
-    FORBID_ATTR: ["style", "class", "id", "background"],
+    FORBID_ATTR: ["style", "class", "id", "background", "usemap"],
     ADD_TAGS: ["iframe"],
     RETURN_DOM_FRAGMENT: true,
     // DOMPurify 3.5 types the fragment as possibly null (no DOM to build it in): an empty one then.
@@ -42,6 +42,7 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
     const src = video.getAttribute("src") ?? video.querySelector("source[src]")?.getAttribute("src");
     replaceWithCard(video, videoEmbed(src, video.getAttribute("poster"), baseUrl));
   }
+  withoutHiddenAddresses(clean);
   for (const a of Array.from(clean.querySelectorAll("a[href]"))) {
     a.setAttribute("href", absolute(a.getAttribute("href")!, baseUrl) ?? "#");
     a.setAttribute("target", "_blank");
@@ -69,6 +70,22 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
   const holder = document.createElement("div");
   holder.appendChild(clean);
   return holder.innerHTML;
+}
+
+/**
+ * Addresses in SVG and MathML that the rules for links and pictures don't see: `xlink:href` (a link that
+ * would open in place of the app) and paint such as `fill="url(https://…)"` (a picture that loads, also
+ * with pictures off). What points inside the drawing itself stays.
+ */
+function withoutHiddenAddresses(root: DocumentFragment) {
+  for (const element of Array.from(root.querySelectorAll("*"))) {
+    if (element.namespaceURI === "http://www.w3.org/1999/xhtml") continue;
+    for (const { name, value } of Array.from(element.attributes)) {
+      const link = name === "xlink:href" || (name === "href" && element.localName !== "a");
+      const loads = /\\|\b(url|src|image|image-set)\s*\(/i.test(value) && !/^\s*url\(\s*["']?#[^()\\]*\)\s*\w*\s*$/i.test(value);
+      if (loads || (link && (element.localName === "a" || !value.trim().startsWith("#")))) element.removeAttribute(name);
+    }
+  }
 }
 
 /** Pictures at most this wide (in CSS pixels) are icons or emoji: they stay small, in the line. */

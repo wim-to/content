@@ -338,10 +338,24 @@ data class Library(
         }
         val replaced = HashSet<String>()
         val seen = HashSet<String>()
+        // A feed that lists more than fits: without dates only its own order says what is new. What stands past
+        // the oldest article known here was left out before: not new, or it came back at every refresh.
+        val known =
+            if (existing.size < MAX_ARTICLES_PER_FEED || parsed.items.size <= MAX_ARTICLES_PER_FEED) {
+                emptyList()
+            } else {
+                parsed.items.mapIndexedNotNull { place, item ->
+                    (existing[item.id] ?: if (item.id == item.link) respelled[item.id] else null)?.let { place to it.fetchedAt }
+                }
+            }
+        val upwards = addsAtTheEnd(known.map { it.second })
+
+        fun leftOut(place: Int) = known.isNotEmpty() && if (upwards) place < known.first().first else place > known.last().first
         val incoming =
-            parsed.items.mapNotNull { full ->
+            parsed.items.mapIndexedNotNull { place, full ->
                 val item = bounded(full)
-                if (item == null || !seen.add(item.id)) return@mapNotNull null
+                if (item == null || !seen.add(item.id)) return@mapIndexedNotNull null
+                if (item.publishedAt == null && leftOut(place)) return@mapIndexedNotNull null
                 val old = existing[item.id] ?: item.takeIf { it.id == it.link }?.let { respelled[it.id] }?.also { replaced += it.id }
                 // A date in the future (a wrong clock or time zone) would stick to the top.
                 // Such an article keeps the moment it was first seen, or it would be the newest again at every refresh.
@@ -367,7 +381,8 @@ data class Library(
         val kept = existing.values.filter { it.id !in seen && it.id !in replaced }
         val keeps = keptBeyondCap(feedUrl)
         val feedArticles =
-            (incoming + kept)
+            // Of articles that came in together, the ones that go first are the feed's oldest.
+            ((if (upwards) incoming.asReversed() else incoming) + kept)
                 .sortedByDescending { it.sortTime }
                 .filterIndexed { i, article -> i < MAX_ARTICLES_PER_FEED || keeps(article) }
         val updatedFeed =
@@ -525,6 +540,12 @@ data class Library(
 
         /** Longer than any real address. */
         private const val MAX_LINK_LENGTH = 8_000
+
+        /**
+         * Whether a feed adds at its end (a serial's chapters) instead of at its start. [arrived] says, in
+         * the feed's order, when each known article came in: then what came in later stands lower.
+         */
+        internal fun addsAtTheEnd(arrived: List<Long>): Boolean = arrived.zipWithNext { above, below -> below.compareTo(above) }.sum() > 0
 
         /**
          * An article of a broken feed within bounds, or null when even its id is absurdly long: a row

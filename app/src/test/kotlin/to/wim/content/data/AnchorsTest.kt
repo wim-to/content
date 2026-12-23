@@ -111,4 +111,26 @@ class AnchorsTest {
     fun `typographic variants fold to one form`() {
         assertTrue(Anchors.fold(" a — b ") == "a - b")
     }
+
+    @Test
+    fun `a table's cells count the same with the dots here and the blank lines of the web app`() {
+        val phone = "Ploeg · Punten\n\nBelgië · 12\n\nBrazilië · 9"
+        val web = "Ploeg\n\nPunten\n\nBelgië\n\n12\n\nBrazilië\n\n9"
+        assertEquals("België\n\n12", found(Anchors.resolve(highlight(phone, "België · 12"), web), web))
+        assertEquals("België · 12", found(Anchors.resolve(highlight(web, "België\n\n12"), phone), phone))
+    }
+
+    @Test
+    fun `a passage after a Turkish İ is found in its own place`() {
+        val text = "İ".repeat(40) + " stad. The quick brown fox jumps over the lazy dog, and then it sleeps."
+        val h = highlight(text, "quick brown fox jumps over the lazy dog")
+        assertEquals("quick brown fox jumps over the lazy dog", found(Anchors.resolve(h, text), text))
+        val changed = text.replace("The quick", "THE QUICK").replace("lazy", "LAZY")
+        assertEquals("QUICK brown fox jumps over the LAZY dog", found(Anchors.resolve(h, changed), changed))
+        val edited = text.replace("brown fox jumps", "brown foxes jump")
+        assertTrue(found(Anchors.resolve(h, edited), edited).contains("foxes jump over the lazy dog"))
+        // At the end of the text, a place too far to the right was past it: a crash.
+        val end = "İ".repeat(40) + " THE LAST WORDS OF IT"
+        assertEquals("THE LAST WORDS OF IT", found(Anchors.resolve(highlight("x the last words of it", "the last words of it"), end), end))
+    }
 }

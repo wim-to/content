@@ -1,3 +1,44 @@
+# Full audit 2, 2026-12-23
+
+All five areas again, by five new reviewers, then two critical reviews of the fixes. Because one finding was High, a new
+focused round (sync, accounts, lost data) and a new full audit follow.
+
+**Counts:** Critical 0, High 1, Medium 11, Low about 18. Fixed, or listed under "Not changed".
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Security | Web: one article made for it could freeze the web app at every start (plain text of its HTML) | High | FIXED |
+| Security | Server: an email with thousands of unclosed links kept the server busy for half a minute | Medium | FIXED |
+| Security | Web: links and pictures inside drawings (SVG) and image maps passed the rules for articles | Medium | FIXED |
+| Bugs | A link saved in the old spelling (accents) showed no Saved mark, or could be saved twice, on the web | Medium | FIXED |
+| Bugs | Large feeds without dates brought their old articles back as new at every refresh (both) | Medium | FIXED |
+| Bugs | OPML files with a bare `&`, a blank first line or other capitals weren't read (both) | Medium | FIXED |
+| Bugs | Android: older Western feeds without a named charset had garbled letters | Medium | FIXED |
+| Bugs | Loading many feeds used up the room for syncing at the server | Medium | FIXED |
+| Bugs | Web: signed out from another device, the account page gave no way to sign in again | Medium | FIXED |
+| Speed | Web: Saved drew every article at once | Medium | FIXED |
+| Screens | Android: a data table lost its rows; it is now one line per row, cells joined by a dot | Medium | FIXED |
+| Screens | Android: at double text size tab names and choices broke in the middle of a word | Medium | FIXED |
+| Screens | Web: offline, a message listed every feed by name; the reader's buttons fell off narrow windows; row buttons covered titles on touch screens; double focus rings | Low | FIXED |
+| Bugs | HTML 4 letters and signs from old Windows editors (Android); feeds added during a refresh waited for the next one (Android) | Low | FIXED |
+
+The critical reviews found mistakes in these fixes before they went out, all corrected: the focus of a menu, the sign-in
+link of a signed-out browser, highlights across table cells between phone and web, a guessed icon that would have
+gone to the phone, a cache rule that could keep a wrong file for a year (taken out), and new articles skipped in feeds without dates.
+
+**Not changed, proposals:** let Android ask a site whether a feed changed before downloading it again (needs a change of its database); split
+the web app's code so the first load is smaller; let the browser keep the app's files without asking (needs a real "not found" for missing ones).
+
+**Not changed, small:** articles with neither an id nor a link get another id on the phone than on the web; Add feed says "no feed found"
+when the server is busy during its search; the list moves a little while loading at 390 px; the save sheet open while the
+item is removed elsewhere keeps the shortcuts off; a feed without dates that lists more than 200 articles with the oldest first when it is
+added shows none of the later ones.
+
+**Checked and sound:** two accounts can't reach each other's data; article HTML can't run code; workflows, permissions and backup rules as before.
+OSV-Scanner and Semgrep couldn't run (servers blocked in the cloud session).
+
+**Tests:** web 592, now 610; server 172; Android 754, now 764. All pass, lint is clean. 100 runs of made-up devices without a failure.
+
 # Full audit of 2026-12-22 and 23
 
 All five areas (bugs, screens, structure, security, speed), by five new reviewers, then three reviews of the fixes.

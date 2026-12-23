@@ -137,6 +137,34 @@ class LibraryTest {
     }
 
     @Test
+    fun `a full feed without dates, what was left out stays away and new articles come, whatever its order`() {
+        val cap = Library.MAX_ARTICLES_PER_FEED
+        for (newestFirst in listOf(true, false)) {
+            fun order(n: Int) = parsed(*(1..n).map { item("n$it") }.let { if (newestFirst) it.reversed() else it }.toTypedArray())
+            var library = Library().addFeed(Feed(a, "A"))
+            for (n in listOf(cap - 1, cap, cap + 1, cap + 2)) library = library.merge(a, order(n), now = n.toLong())
+            val before = library.articles.mapTo(HashSet()) { it.id }
+            assertTrue("n${cap + 2}" in before)
+            assertEquals(cap, before.size)
+            assertEquals(before, library.merge(a, order(cap + 2), now = 9_000).articles.mapTo(HashSet()) { it.id })
+        }
+    }
+
+    @Test
+    fun `a feed without dates that lists only its latest keeps bringing new articles once it is full`() {
+        for (newestFirst in listOf(true, false)) {
+            var library = Library().addFeed(Feed(a, "A"))
+            for (turn in 0 until 20) {
+                // A pinned one on top, and 20 others that are all new since the last refresh.
+                val latest = (0 until 20).map { item("n${turn * 20 + it}") }
+                library = library.merge(a, parsed(item("pinned"), *(if (newestFirst) latest.reversed() else latest).toTypedArray()), now = 100L + turn)
+                val ids = library.articles.mapTo(HashSet()) { it.id }
+                assertTrue(latest.all { it.id in ids })
+            }
+        }
+    }
+
+    @Test
     fun `undated articles sort by when they were first seen`() {
         val library = Library().addFeed(Feed(a, "A")).merge(a, parsed(item("old", 500), item("undated")), now = 900)
         assertEquals("undated", library.articlesFor(FeedSelection.All, unreadOnly = false).first().id)
@@ -480,5 +508,19 @@ class LibraryTest {
     fun `a link shared with an accent finds the article saved from its feed`() {
         val saved = Library().addToReadingList("https://x.example/caf%C3%A9", "T", 5).first
         assertEquals(1, saved.addToReadingList("https://x.example/café", "T", 6).first.items.size)
+    }
+
+    @Test
+    fun `old articles without a date don't come back from a feed with more than it keeps`() {
+        val items = (1..300).map { item("i$it") }
+        var library = Library().addFeed(Feed("u", "Feed")).merge("u", ParsedFeed("Feed", null, items), now = 10)
+        val first = library.articles.map { it.id }.toSet()
+        library = library.merge("u", ParsedFeed("Feed", null, items), now = 20)
+        assertEquals(first, library.articles.map { it.id }.toSet())
+        library = library.merge("u", ParsedFeed("Feed", null, listOf(items[0].copy(id = "new")) + items), now = 30)
+        assertEquals(listOf("new"), library.articles.filter { it.fetchedAt == 30L }.map { it.id })
+        // None of them known: the site gave them all other ids.
+        library = library.merge("u", ParsedFeed("Feed", null, items.map { it.copy(id = "x${it.id}") }), now = 40)
+        assertTrue(library.articles.count { it.fetchedAt == 40L } > 100)
     }
 }

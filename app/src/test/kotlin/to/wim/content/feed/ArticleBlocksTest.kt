@@ -349,4 +349,24 @@ class ArticleBlocksTest {
         assertEquals("https://vimeo.com/12345/abcdef12", Embeds.of("https://vimeo.com/12345/abcdef12").url)
         assertEquals("https://player.vimeo.com/video/12345", Embeds.of("https://vimeo.com/12345").player)
     }
+
+    @Test
+    fun `a table has a line for each row, its cells apart`() {
+        val table =
+            "<p>Before</p><table><thead><tr><th>Land</th><th>Score</th></tr></thead><tbody><tr><td><p>België</p></td><td>12</td><td></td></tr>" +
+                "<tr><td><a href=\"https://a.example\">Spanje</a></td>\n<td>9<br>8</td></tr></tbody></table><p>After</p>"
+        assertEquals(
+            listOf("<p>Before", "<b>Land</b> · <b>Score</b>", "België · 12", "<a href=\"https://a.example\">Spanje</a> · 9 8", "After"),
+            TextLayout.blocks(table).map { (it as ArticleBlock.Text).html }.mapIndexed { i, html -> if (i == 0) "<p>$html" else html },
+        )
+    }
+
+    @Test
+    fun `a table that only lays out a page keeps its paragraphs`() {
+        val long = "A paragraph of text that goes on. ".repeat(5).trim()
+        assertEquals(listOf(long, "Aside"), TextLayout.blocks("<table><tr><td>$long</td><td>Aside</td></tr></table>").map { (it as ArticleBlock.Text).html })
+        assertEquals(listOf("One", "Two"), TextLayout.blocks("<table><tr><td><p>One</p><p>Two</p></td></tr></table>").map { (it as ArticleBlock.Text).html })
+        val nested = TextLayout.blocks("<table><tr><td><table><tr><td>A</td><td>1</td></tr></table></td><td><h2>B</h2></td></tr></table>")
+        assertEquals(listOf(ArticleBlock.Text("A · 1"), ArticleBlock.Heading(2, "B")), nested)
+    }
 }

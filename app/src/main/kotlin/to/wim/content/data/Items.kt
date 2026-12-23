@@ -103,6 +103,10 @@ data class Item(
 
 /** Item keys: one per link, whatever way the link is written. Plain Kotlin, the same as the web app's. */
 object ItemKeys {
+    // Made once: a library has a key for every article.
+    private val scheme = Regex("^https?://", RegexOption.IGNORE_CASE)
+    private val www = Regex("^www\\.", RegexOption.IGNORE_CASE)
+
     /**
      * An address without what doesn't change the page (http(s), www., a trailing slash, the #part,
      * tracking parameters such as utm_…), lower case. Tracking parameters count since #253: a link
@@ -114,8 +118,8 @@ object ItemKeys {
             url
                 .trim()
                 .substringBefore('#')
-                .replaceFirst(Regex("^https?://", RegexOption.IGNORE_CASE), "")
-                .replaceFirst(Regex("^www\\.", RegexOption.IGNORE_CASE), "")
+                .replaceFirst(scheme, "")
+                .replaceFirst(www, "")
                 .trimEnd('/')
                 .lowercase()
         return clean(key).ifEmpty { null }

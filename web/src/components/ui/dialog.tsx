@@ -98,7 +98,7 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
           <PageHost.Provider value={host}>
             <div className={cn("flex min-h-0 flex-1 flex-col", top && "hidden")}>
               <div className="flex items-start gap-2 px-4 sm:px-6 pt-5 pb-3">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 pointer-coarse:pt-2">
                   <D.Title className="text-xl font-bold tracking-tight wrap-break-word">{title}</D.Title>
                   {description ? <D.Description className="mt-1 text-sm text-muted-foreground">{description}</D.Description> : <D.Description className="sr-only">{title}</D.Description>}
                 </div>
@@ -163,7 +163,7 @@ function DialogPage({ host, open, onOpenChange, title, description, children, fo
         <button type="button" onClick={() => back.current()} className="mt-0.5 shrink-0 cursor-pointer rounded-md p-2 hover:bg-accent" aria-label={backLabel ?? t("back")}>
           <ArrowLeft className="size-4" />
         </button>
-        <div className="min-w-0 flex-1 pt-0.5">
+        <div className="min-w-0 flex-1 pt-0.5 pointer-coarse:pt-2.5">
           <h2 className="text-xl font-bold tracking-tight wrap-break-word">{title}</h2>
           {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
         </div>

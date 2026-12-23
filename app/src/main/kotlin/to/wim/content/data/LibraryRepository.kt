@@ -329,25 +329,31 @@ class LibraryRepository(
     /**
      * Downloads every feed (a few at a time) and then merges all results at once, so the list
      * changes in one step, in date order. Returns the number of feeds that failed. A refresh that
-     * is already running is not started twice.
+     * is already running is not started twice: it also takes the feeds that were added meanwhile.
      */
     suspend fun refreshAll(): Int {
         if (!refreshLock.tryLock()) return 0
         try {
             _refreshing.value = true
-            val feeds = current().feeds
-            val permits = Semaphore(PARALLEL_DOWNLOADS)
-            val results =
-                coroutineScope {
-                    feeds
-                        .map { feed -> async { permits.withPermit { feed.url to download(feed.url) } } }
-                        .awaitAll()
-                }
-            val downloads = results.mapNotNull { (url, result) -> result.getOrNull()?.let { url to it } }.toMap()
-            if (downloads.isNotEmpty()) edit { it.mergeAll(downloads, clock()) }
-            findMissingIcons()
-            val problems = results.mapNotNull { (url, result) -> result.exceptionOrNull()?.let { url to (it as ProblemException).problem } }.toMap()
-            _problems.value = problems
+            val tried = HashSet<String>()
+            val problems = HashMap<String, FeedProblem>()
+            while (true) {
+                val feeds = current().feeds.filter { tried.add(it.url) }
+                if (feeds.isEmpty() && tried.isNotEmpty()) break
+                val permits = Semaphore(PARALLEL_DOWNLOADS)
+                val results =
+                    coroutineScope {
+                        feeds
+                            .map { feed -> async { permits.withPermit { feed.url to download(feed.url) } } }
+                            .awaitAll()
+                    }
+                val downloads = results.mapNotNull { (url, result) -> result.getOrNull()?.let { url to it } }.toMap()
+                if (downloads.isNotEmpty()) edit { it.mergeAll(downloads, clock()) }
+                findMissingIcons()
+                results.forEach { (url, result) -> result.exceptionOrNull()?.let { problems[url] = (it as ProblemException).problem } }
+                _problems.value = problems.toMap()
+                if (feeds.isEmpty()) break
+            }
             return problems.size
         } finally {
             _refreshing.value = false

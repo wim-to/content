@@ -97,9 +97,10 @@ export async function handleAccount(request: Request, env: Env, url: URL): Promi
   if (!route) return plain(KNOWN_PATHS.includes(url.pathname) ? 405 : 404, "Not available", cors);
   if (!env.ACCOUNTS || !env.ACCOUNT_KEY) return plain(503, "Accounts aren't set up on this server", cors);
 
+  // Counted apart from loading feeds: refreshing many of those must not keep read marks from syncing.
   if (env.LIMITER) {
     const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
-    const { success } = await env.LIMITER.limit({ key: ip });
+    const { success } = await env.LIMITER.limit({ key: `account:${ip}` });
     if (!success) return plain(429, "Too many requests", cors);
   }
 

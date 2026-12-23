@@ -81,6 +81,27 @@ describe("anchoring highlights by quote", () => {
   });
 });
 
+describe("texts with letters that grow in lower case", () => {
+  it("finds a passage after a Turkish İ in its own place", () => {
+    const text = `${"İ".repeat(40)} stad. The quick brown fox jumps over the lazy dog, and then it sleeps.`;
+    const h = highlight(text, "quick brown fox jumps over the lazy dog");
+    expect(found(resolve(h, text), text)).toBe("quick brown fox jumps over the lazy dog");
+    const changed = text.replace("The quick", "THE QUICK").replace("lazy", "LAZY");
+    expect(found(resolve(h, changed), changed).replace("~", "")).toBe("QUICK brown fox jumps over the LAZY dog");
+    const edited = text.replace("brown fox jumps", "brown foxes jump");
+    expect(found(resolve(h, edited), edited)).toContain("foxes jump over the lazy dog");
+  });
+});
+
+describe("a table's cells", () => {
+  it("count the same with the dots of the phone and the blank lines of the web app", () => {
+    const phone = "Ploeg · Punten\n\nBelgië · 12\n\nBrazilië · 9";
+    const web = "Ploeg\n\nPunten\n\nBelgië\n\n12\n\nBrazilië\n\n9";
+    expect(found(resolve(highlight(phone, "België · 12"), web), web)).toBe("België\n\n12");
+    expect(found(resolve(highlight(web, "België\n\n12"), phone), phone)).toBe("België · 12");
+  });
+});
+
 describe("highlights on an item", () => {
   it("saves a feed article to To read with its first highlight; notes change and highlights go", () => {
     const h = bare("Story", 0);

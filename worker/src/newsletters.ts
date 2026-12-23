@@ -410,11 +410,15 @@ const decodeEntities = (text: string) =>
  * address on a public host ([isPublicHttps]). Null when there is none.
  */
 export function unsubscribeLinkOf(html: string, isPublicHttps: (url: string) => string | null): string | null {
-  for (const match of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
+  // Only up to the last link's end: past it every "<a" would be searched to the end for one (an email with
+  // thousands of them took the server half a minute).
+  let end = 0;
+  for (const close of html.matchAll(/<\/a\s*>/gi)) end = close.index + close[0].length;
+  for (const match of html.slice(0, end).matchAll(/<a\b([^<>]*)>([\s\S]*?)<\/a\s*>/gi)) {
     const href = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(match[1]);
     const address = decodeEntities((href?.[1] ?? href?.[2] ?? href?.[3] ?? "").trim());
     if (!address) continue;
-    const text = decodeEntities(match[2].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ");
+    const text = decodeEntities(match[2].replace(/<[^<>]*>/g, " ")).replace(/\s+/g, " ");
     let readable = address;
     try {
       readable = decodeURIComponent(address);

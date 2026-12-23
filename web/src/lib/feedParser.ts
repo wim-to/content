@@ -60,7 +60,8 @@ function parseXml(text: string): Element | null {
   return parse(trimmed) ?? parse(replaceHtmlEntities(trimmed));
 }
 
-function replaceHtmlEntities(text: string): string {
+/** HTML's named entities as numbers, which XML knows too. */
+export function replaceHtmlEntities(text: string): string {
   const decoder = document.createElement("textarea");
   return text.replace(/&([a-zA-Z][a-zA-Z0-9]{1,31});/g, (whole, name: string) => {
     if (["amp", "lt", "gt", "quot", "apos"].includes(name)) return whole;

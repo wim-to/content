@@ -167,7 +167,7 @@ export function ManageFeedsDialog({ open, onOpenChange, onAddFeed, children }: P
             }}
           >
             <h3 className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
-              {topic ? <FolderIcon name={topic.icon} className="size-4" /> : null}
+              {topic ? <FolderIcon name={topic.icon} className="size-4 shrink-0" /> : null}
               <span className="min-w-0 wrap-anywhere">{topic?.title ?? t("noFolder")}</span>
             </h3>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -268,7 +268,7 @@ function EditFeedDialog({ feed, onClose }: { feed: Feed; onClose: () => void }) 
 function heading(Icon: typeof Rss, title: string) {
   return (
     <h3 className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
-      <Icon className="size-4" aria-hidden="true" />
+      <Icon className="size-4 shrink-0" aria-hidden="true" />
       {title}
     </h3>
   );
@@ -935,6 +935,8 @@ function AccountSection() {
           ? t("lastSynced").replace("{when}", formatRelative(settings.lastSyncedAt))
           : t("notSyncedYet");
   const failed = syncStatus.kind === "failed";
+  // Signed out from another device: the way back in is right here.
+  const signedOutThere = syncStatus.kind === "failed" && syncStatus.problem === "signedOut";
   return (
     <section className="space-y-5">
       <Group label={t("accountTitle")}>
@@ -950,8 +952,9 @@ function AccountSection() {
                 </div>
               </div>
               {failed ? <Alert tone="error">{statusText}</Alert> : null}
+              {signedOutThere ? <EmailLinkForm /> : null}
               <div className="flex flex-wrap gap-2">
-                {!(syncStatus.kind === "failed" && syncStatus.problem === "signedOut") ? (
+                {!signedOutThere ? (
                   <Button variant="secondary" onClick={() => void app.sync()} disabled={syncStatus.kind === "syncing"}>
                     <RefreshCw />
                     {t("syncNow")}
@@ -960,14 +963,16 @@ function AccountSection() {
                 <Button variant="ghost" onClick={() => void app.signOutAccount()}>
                   {t("accountSignOut")}
                 </Button>
-                {!(syncStatus.kind === "failed" && syncStatus.problem === "signedOut") ? (
+                {!signedOutThere ? (
                   <Button variant="ghost" onClick={() => setConfirmOthers(true)}>
                     {t("accountSignOutOthers")}
                   </Button>
                 ) : null}
-                <Button variant="ghost" className="text-destructive" onClick={() => setConfirmDelete(true)}>
-                  {t("deleteAccountData")}
-                </Button>
+                {signedOutThere ? null : (
+                  <Button variant="ghost" className="text-destructive" onClick={() => setConfirmDelete(true)}>
+                    {t("deleteAccountData")}
+                  </Button>
+                )}
               </div>
               {deleteFailed || othersSignedOut === false ? <Alert tone="error">{t("syncOffline")}</Alert> : null}
               {othersSignedOut ? (
@@ -977,7 +982,7 @@ function AccountSection() {
               ) : null}
             </GroupBody>
             <NotificationsSwitch />
-            {account.email ? null : (
+            {account.email || signedOutThere ? null : (
               <GroupBody>
                 <p className="text-sm font-medium">{t("accountAddEmail")}</p>
                 <EmailLinkForm />

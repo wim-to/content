@@ -79,4 +79,10 @@ class OpmlTest {
         val other = "<opml><body><outline text=\"A\u0008B\" xmlUrl=\"https://a.example.com/feed\"/></body></opml>"
         assertEquals(listOf("AB"), Opml.parse(other.toByteArray()).map { it.title })
     }
+
+    @Test
+    fun `a file made by hand is read too`() {
+        val file = "\n  <?xml version=\"1.0\"?><OPML><BODY><OUTLINE text=\"Caf&eacute; &amp; B&B\" xmlurl=\"https://a.example/feed?a=1&b=2\"/></BODY></OPML>"
+        assertEquals(listOf(Opml.Entry("https://a.example/feed?a=1&b=2", "Café & B&B")), Opml.parse(file.toByteArray()))
+    }
 }

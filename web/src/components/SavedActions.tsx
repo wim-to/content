@@ -83,7 +83,7 @@ export function LibraryBar({
       <Button variant="ghost" size="icon" aria-pressed={item.liked} aria-label={t("like")} title={t("like")} onClick={() => app.likeItem(item.key, !item.liked)}>
         <Heart className={cn(item.liked && "fill-current")} />
       </Button>
-      <Button variant="ghost" size="icon" aria-label={t("tags")} title={t("tags")} onClick={() => app.openTopics(item.key)}>
+      <Button variant="ghost" size="icon" aria-label={t("tags")} title={t("tags")} onClick={() => app.openTopics(item.key)} className={NARROW_HIDDEN}>
         <Tag />
       </Button>
       {highlights}
@@ -92,10 +92,14 @@ export function LibraryBar({
   );
 }
 
+/** On the narrowest windows (or with large text) Tags is in the reader's ⋮ instead, or the buttons lay over each other. */
+const NARROW_HIDDEN = "max-[23.5rem]:hidden";
+export const NARROW_ONLY = "min-[23.5rem]:hidden";
+
 /** The actions in the top bar, set apart from Aa and ⋮ by a line. */
 function Group({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 items-center gap-0.5 border-r pr-1 mr-1">
+    <div className="flex shrink-0 items-center gap-0.5 border-r pr-1 mr-1">
       {children}
     </div>
   );
