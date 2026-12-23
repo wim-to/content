@@ -12,6 +12,13 @@ export class FakeStorage {
   /** Reads fail while set. */
   unreadable = false;
 
+  /**
+   * The transaction asked for last: as in a browser, whoever comes after it waits until it is done, also
+   * when the page that asked for it has closed meanwhile. Without that a page that let go of its lock
+   * could still write under one that had read already.
+   */
+  private last: Promise<void> = Promise.resolve();
+
   /** Stands in for src/lib/storage.ts. */
   module() {
     const read = () => {
@@ -25,10 +32,11 @@ export class FakeStorage {
       ITEMS: "items",
       SYNC_ROWS: "syncRows",
       db: async () => ({ transaction: () => this.transaction() }),
-      load: async (key: string) => (read(), structuredClone(this.stores.kv.get(key))),
-      save: async (key: string, value: unknown) => (write(), void this.stores.kv.set(key, structuredClone(value))),
-      remove: async (key: string) => (write(), void this.stores.kv.delete(key)),
+      load: async (key: string) => (await this.last, read(), structuredClone(this.stores.kv.get(key))),
+      save: async (key: string, value: unknown) => (await this.last, write(), void this.stores.kv.set(key, structuredClone(value))),
+      remove: async (key: string) => (await this.last, write(), void this.stores.kv.delete(key)),
       removeAll: async (prefix: string) => {
+        await this.last;
         for (const key of [...this.stores.kv.keys()]) if (key.startsWith(prefix)) this.stores.kv.delete(key);
       },
     };
@@ -37,11 +45,15 @@ export class FakeStorage {
   private transaction() {
     const tx = { error: null as Error | null, oncomplete: null as (() => void) | null, onerror: null as (() => void) | null, onabort: null as (() => void) | null, objectStore: (name: string) => store(name) };
     const pending: (() => void)[] = [];
+    const before = this.last;
+    let done = () => undefined as void;
+    this.last = new Promise((resolve) => (done = resolve));
+    const next = (run: () => void) => void before.then(() => setTimeout(run));
     let asked = 0;
     const answer = (read: () => unknown) => {
       const request = { result: undefined as unknown, error: null as Error | null, onsuccess: null as (() => void) | null, onerror: null as (() => void) | null };
       asked++;
-      setTimeout(() => {
+      next(() => {
         asked--;
         if (this.unreadable) {
           request.error = new Error("unreadable");
@@ -64,12 +76,14 @@ export class FakeStorage {
       if (asked > 0) return void setTimeout(finish);
       if (this.full && pending.length > 0) {
         tx.error = new Error("full");
+        done();
         return tx.onabort?.();
       }
       pending.forEach((run) => run());
+      done();
       tx.oncomplete?.();
     };
-    setTimeout(finish);
+    next(finish);
     return tx;
   }
 }

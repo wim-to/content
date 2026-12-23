@@ -83,8 +83,7 @@ object Sharing {
         val from = LinkedHashSet<SharedBy>()
         for (message in messages) {
             for (shared in message.items) {
-                val key = ItemKeys.of(shared.url) ?: continue
-                val existing = lib.item(key)
+                val existing = lib.itemForLink(shared.url)
                 val base = existing ?: lib.newItem(shared.url, shared.title, now, shared.description, shared.imageUrl) ?: continue
                 val at = message.at ?: now
                 // Taken in before (another device was first, or the server didn't hear it was): read stays read.

@@ -19,7 +19,7 @@ export function Alert({ tone = "info", children, action, className }: { tone?: T
   return (
     <div role={tone === "error" ? "alert" : "status"} className={cn("flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm", box, className)}>
       <Icon className={cn("size-4 shrink-0", icon)} aria-hidden="true" />
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1 wrap-anywhere">{children}</div>
       {action}
     </div>
   );

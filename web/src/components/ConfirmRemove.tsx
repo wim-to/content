@@ -30,7 +30,7 @@ export function ConfirmRemove({ open, title, body, onConfirm, onClose }: { open:
         </>
       }
     >
-      <p className="text-sm">{body}</p>
+      <p className="text-sm wrap-anywhere">{body}</p>
     </Dialog>
   );
 }

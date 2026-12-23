@@ -3,8 +3,8 @@
 import { PROXY_URL } from "./config";
 import { extensionPresent, fetchViaExtension } from "./extension";
 
-/** "blocked": the site refuses the feed loader (a bot check or a block of data centers). */
-export type FetchProblem = "offline" | "notFound" | "server" | "tooLarge" | "blocked";
+/** "blocked": the site refuses the feed loader (a bot check or a block of data centers). "busy": the feed loader itself takes no more for a moment. */
+export type FetchProblem = "offline" | "notFound" | "server" | "tooLarge" | "blocked" | "busy";
 
 export class FetchError extends Error {
   readonly kind: FetchProblem;
@@ -24,8 +24,10 @@ export interface Fetched {
  * Loads `url`; `page` asks for an article page as a browser would. With the browser extension
  * installed (#168), an article page comes from the user's own browser (their sign-ins included),
  * and a feed the feed loader is refused comes that way too; otherwise through the Worker.
+ * An http address is loaded over https, as on Android: the feed loader only takes those.
  */
-export async function fetchViaProxy(url: string, page = false): Promise<Fetched> {
+export async function fetchViaProxy(address: string, page = false): Promise<Fetched> {
+  const url = address.trim().replace(/^http:\/\//i, "https://");
   if (page && extensionPresent()) {
     const own = await fromExtension(url);
     if (own) return own;
@@ -62,6 +64,7 @@ async function fromWorker(url: string, page: boolean): Promise<Fetched> {
   if (response.status === 404) throw new FetchError("notFound");
   if (response.status === 403) throw new FetchError("blocked");
   if (response.status === 413) throw new FetchError("tooLarge");
+  if (response.status === 429) throw new FetchError("busy");
   if (!response.ok) throw new FetchError("server");
   const bytes = new Uint8Array(await response.arrayBuffer());
   return { text: decodeText(bytes, response.headers.get("Content-Type") ?? ""), url: response.headers.get("X-Final-Url") ?? url };
@@ -70,16 +73,32 @@ async function fromWorker(url: string, page: boolean): Promise<Fetched> {
 /** The byte order mark a UTF-16 text begins with: what its declaration says can't be read before that. */
 const utf16 = (bytes: Uint8Array): string | null => (bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : null);
 
+const WESTERN = new Set(["iso-8859-1", "latin1", "us-ascii", "ascii", "windows-1252"]);
+
+function isUtf8(bytes: Uint8Array): boolean {
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Decodes with the charset from the header, the XML declaration or the HTML meta tag, else UTF-8. */
 export function decodeText(bytes: Uint8Array, contentType: string): string {
   const head = new TextDecoder("latin1").decode(bytes.slice(0, 1024));
-  const charset =
+  const declared =
+    // Readable here and still saying UTF-16: it was saved as something else than it says.
+    /<\?xml[^>]*encoding=["']((?!utf-16)[\w-]+)["']/i.exec(head)?.[1] ?? /<meta[^>]+charset=["']?([\w-]+)/i.exec(head)?.[1];
+  let charset =
     utf16(bytes) ??
     /charset=["']?([\w-]+)/i.exec(contentType)?.[1] ??
-    // Readable here and still saying UTF-16: it was saved as something else than it says.
-    /<\?xml[^>]*encoding=["']((?!utf-16)[\w-]+)["']/i.exec(head)?.[1] ??
-    /<meta[^>]+charset=["']?([\w-]+)/i.exec(head)?.[1] ??
+    declared ??
     "utf-8";
+  // Called UTF-8 while it isn't: a file that names another charset knows better.
+  if (/^utf-?8$/i.test(charset) && declared && !isUtf8(bytes)) charset = declared;
+  // Many servers say latin1 of everything. A file that is UTF-8, and doesn't say anything else itself, is UTF-8.
+  if (WESTERN.has(charset.toLowerCase()) && /^utf-?8$/i.test(declared ?? "utf-8") && isUtf8(bytes)) charset = "utf-8";
   try {
     return new TextDecoder(charset).decode(bytes);
   } catch {

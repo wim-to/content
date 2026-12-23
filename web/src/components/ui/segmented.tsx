@@ -19,14 +19,14 @@ export function Segmented<T extends string>({
       value={value}
       onValueChange={(v) => v && onChange(v as T)}
       aria-label={label}
-      className="inline-flex h-9 items-center rounded-lg bg-muted p-[3px] text-muted-foreground"
+      className="inline-flex min-h-9 max-w-full flex-wrap items-stretch rounded-lg bg-muted p-[3px] text-muted-foreground"
     >
       {options.map((o) => (
         <T.Item
           key={o.value}
           value={o.value}
           className={cn(
-            "inline-flex h-full cursor-pointer items-center justify-center rounded-md px-2.5 text-sm sm:px-3 font-medium transition-colors hover:text-foreground",
+            "inline-flex min-h-7.5 cursor-pointer items-center justify-center rounded-md px-2.5 text-sm sm:px-3 font-medium transition-colors hover:text-foreground",
             "data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm",
           )}
         >

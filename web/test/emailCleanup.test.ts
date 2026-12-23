@@ -134,3 +134,22 @@ describe("sanitizeArticle for newsletters and pixels", () => {
     expect(sanitizeArticle('<img src="https://a.example/photo.jpg">', base)).toContain("<img");
   });
 });
+
+it("cleans a hostile email in a moment", () => {
+  const start = performance.now();
+  for (const [piece, times] of [["<a>", 66_000], ["<style>", 28_000], ["<!--", 50_000], ['<p style="display:none">', 8_300], ["<", 200_000]] as const) cleanEmail(piece.repeat(times));
+  // Each took from ten seconds to minutes before.
+  expect(performance.now() - start).toBeLessThan(5000);
+});
+
+describe("odd emails", () => {
+  it("a Turkish title doesn't keep the View in browser link", () => {
+    expect(cleanEmail('<head><title>İstanbul Bülteni: İndirim, İlk</title></head><p><a href="https://x.example">View in browser</a></p><p>Hi</p>')).not.toContain("View in browser");
+  });
+
+  it("hidden elements inside each other or without an end don't freeze it", () => {
+    const began = performance.now();
+    for (const html of ['<div style="display:none">x'.repeat(18_000), '<div style="opacity:0">'.repeat(15_000) + "</div>".repeat(15_000)]) cleanEmail(html);
+    expect(performance.now() - began).toBeLessThan(3000);
+  });
+});

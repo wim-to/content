@@ -164,6 +164,40 @@ class FeedParserTest {
     }
 
     @Test
+    fun `gives HTML entities to the parser as numbers, since Android drops the ones it doesn't know`() {
+        val fixed = { xml: String -> String(FeedParser.withNumericEntities(xml.toByteArray()), Charsets.UTF_8) }
+        assertEquals("<t>Expos&#233; &amp; &#8212; é &amp;bogus; &#60;</t>", fixed("<t>Expos&eacute; &amp; &mdash; é &bogus; &#60;</t>"))
+        // In CDATA it is the article's own HTML, and a name the file explains itself keeps its meaning.
+        assertEquals("<t><![CDATA[&eacute;]]>&#233;<!-- &eacute; --></t>", fixed("<t><![CDATA[&eacute;]]>&eacute;<!-- &eacute; --></t>"))
+        val declared = "<!DOCTYPE rss [<!ENTITY eacute \"E\">]><rss>&eacute;</rss>"
+        assertEquals(declared, fixed(declared))
+        val latin = "<t>caf\u00e9 &eacute;</t>".toByteArray(Charsets.ISO_8859_1)
+        assertEquals("<t>caf\u00e9 &#233;</t>", String(FeedParser.withNumericEntities(latin), Charsets.ISO_8859_1))
+    }
+
+    @Test
+    fun `reads a feed in the charset the server names`() {
+        val bytes = "<rss><channel><title>Caf\u00e9</title></channel></rss>".toByteArray(Charsets.ISO_8859_1)
+        assertEquals("Caf\u00e9", FeedParser.parse(bytes, "https://example.com/", "ISO-8859-1").title)
+        val marked = "\uFEFF<rss><channel><title>Caf\u00e9</title></channel></rss>".toByteArray()
+        assertEquals("Caf\u00e9", FeedParser.parse(marked, "https://example.com/", "ISO-8859-1").title)
+        val own = "<rss><channel><title>Caf\u00e9</title></channel></rss>".toByteArray()
+        assertEquals("Caf\u00e9", FeedParser.parse(own, "https://example.com/", "no-such-charset").title)
+    }
+
+    @Test(expected = NotAFeedException::class)
+    fun `a feed nested thousands of levels deep is no feed, not a crash`() {
+        val depth = 200_000
+        parse("<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>T</title><entry><content type=\"xhtml\">" + "<b>".repeat(depth) + "</b>".repeat(depth) + "</content></entry></feed>")
+    }
+
+    @Test
+    fun `links other than web pages are no link`() {
+        val item = parse("<rss><channel><title>T</title><item><title>A</title><link>mailto:me@example.com</link></item></channel></rss>").items.single()
+        assertNull(item.link)
+    }
+
+    @Test
     fun `gives items without guid or link a stable id`() {
         val xml = "<rss><channel><title>T</title><item><title>Only a title</title></item></channel></rss>"
         assertEquals(parse(xml).items.single().id, parse(xml).items.single().id)
@@ -252,5 +286,26 @@ class FeedParserTest {
     fun `keeps a missing date empty`() {
         val feed = parse("<rss><channel><title>T</title><item><title>A</title><link>https://e.com/a</link></item></channel></rss>")
         assertNull(feed.items.single().publishedAt)
+    }
+
+    @Test
+    fun `a server that calls a latin1 file UTF-8 isn't believed`() {
+        val bytes = "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><rss><channel><title>Caf\u00e9</title></channel></rss>".toByteArray(Charsets.ISO_8859_1)
+        assertEquals("Caf\u00e9", FeedParser.parse(bytes, "https://example.com/", "UTF-8").title)
+    }
+
+    @Test
+    fun `a server that calls everything latin1 is only believed when the file isn't UTF-8`() {
+        fun feed(encoding: String) = """<?xml version="1.0" encoding="$encoding"?><rss version="2.0"><channel><title>Café</title><item><title>It’s</title><link>https://x.example/1</link></item></channel></rss>"""
+        val utf8 = FeedParser.parse(feed("UTF-8").toByteArray(), "https://x.example/", "ISO-8859-1")
+        assertEquals("Café" to "It’s", utf8.title to utf8.items.single().title)
+        val windows = FeedParser.parse(feed("windows-1252").toByteArray(java.nio.charset.Charset.forName("windows-1252")), "https://x.example/", "ISO-8859-1")
+        assertEquals("Café" to "It’s", windows.title to windows.items.single().title)
+    }
+
+    @Test
+    fun `named entities become numbers, except XML's own, in CDATA and in comments`() {
+        assertEquals("&#233;&lt;&amp;nope; & b &x; <![CDATA[&eacute;]]><!--&eacute;-->&#8212;", FeedParser.replaceHtmlEntities("&eacute;&lt;&nope; & b &x; <![CDATA[&eacute;]]><!--&eacute;-->&mdash;"))
+        assertEquals("&#189; <!-- &eacute;", FeedParser.replaceHtmlEntities("&frac12; <!-- &eacute;"))
     }
 }

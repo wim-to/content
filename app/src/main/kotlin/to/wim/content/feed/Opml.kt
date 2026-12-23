@@ -1,9 +1,8 @@
 package to.wim.content.feed
 
 import org.w3c.dom.Element
-import org.xml.sax.SAXException
+import org.xml.sax.InputSource
 import java.io.ByteArrayInputStream
-import java.io.IOException
 
 /** OPML, the file format feed readers use to move subscriptions between apps. */
 object Opml {
@@ -35,14 +34,7 @@ object Opml {
             }.distinctBy { it.url }
     }
 
-    private fun root(bytes: ByteArray): Element? =
-        try {
-            xmlDocumentBuilder().parse(ByteArrayInputStream(bytes)).documentElement
-        } catch (_: SAXException) {
-            null
-        } catch (_: IOException) {
-            null
-        }
+    private fun root(bytes: ByteArray): Element? = parseXml(InputSource(ByteArrayInputStream(FeedParser.withNumericEntities(bytes))))
 
     /** The control characters XML does have: tab, new line and return. */
     private val XML_CONTROLS = setOf(9, 10, 13)

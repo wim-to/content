@@ -41,7 +41,7 @@ object FeedDiscovery {
      * Java's older rules turn these into another name ("ß" into "ss"), which can be someone else's
      * site; a browser keeps them. Such a name can be added in its xn-- form.
      */
-    private const val MAPPED_AWAY = "\u00DF\u1E9E\u03C2\u200C\u200D"
+    internal const val MAPPED_AWAY = "\u00DF\u1E9E\u03C2\u200C\u200D"
 
     /** Underscores aren't allowed in host names, but some sites have them, and browsers open those. */
     private val hostName = Regex("""[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*\.?""")
@@ -121,7 +121,7 @@ object FeedDiscovery {
     /** The attributes of every `<link>` tag in a page (names in lower case, values decoded). */
     internal fun linkTags(html: String): List<Map<String, String>> =
         linkTag
-            .findAll(html)
+            .hits(html)
             .map { tag ->
                 attribute.findAll(tag.value).associate { m ->
                     val value = m.groups[3]?.value ?: m.groups[4]?.value ?: m.groups[5]?.value.orEmpty()

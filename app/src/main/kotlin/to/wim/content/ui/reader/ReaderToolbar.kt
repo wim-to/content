@@ -106,7 +106,8 @@ internal fun ReaderToolbar(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HorizontalFloatingToolbar(
                 expanded = true,
-                modifier = Modifier.height(ReaderToolbarHeight),
+                // Share beside it keeps its size; with very large text the pill takes what is left.
+                modifier = Modifier.weight(1f, fill = false).height(ReaderToolbarHeight),
                 colors = FloatingToolbarDefaults.standardFloatingToolbarColors(toolbarContentColor = MaterialTheme.colorScheme.onSurfaceVariant),
                 expandedShadowElevation = 3.dp,
                 content = content,

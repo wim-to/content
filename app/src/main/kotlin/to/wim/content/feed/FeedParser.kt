@@ -4,12 +4,10 @@ import org.w3c.dom.Element
 import org.w3c.dom.Node
 import org.xml.sax.ErrorHandler
 import org.xml.sax.InputSource
-import org.xml.sax.SAXException
 import org.xml.sax.SAXParseException
 import java.io.ByteArrayInputStream
-import java.io.IOException
 import java.io.StringReader
-import java.net.URI
+import java.nio.ByteBuffer
 import java.nio.charset.Charset
 import javax.xml.parsers.DocumentBuilder
 import javax.xml.parsers.DocumentBuilderFactory
@@ -58,57 +56,130 @@ object FeedParser {
     private val atomNamespaces = setOf(ATOM_NS, "http://purl.org/atom/ns#", null, "")
 
     /**
-     * Parses [bytes] downloaded from [baseUrl] (used to resolve relative links).
+     * Parses [bytes] downloaded from [baseUrl] (used to resolve relative links). [served]: the
+     * charset the server names, which counts before the one in the file, as in the web app.
      *
      * @throws NotAFeedException when the bytes are not a feed.
      */
     fun parse(
         bytes: ByteArray,
         baseUrl: String,
+        served: String? = null,
     ): ParsedFeed {
-        val root = parseXml(bytes) ?: throw NotAFeedException("Not XML")
-        return when (root.localName ?: root.nodeName) {
-            "rss" -> parseRss(root.child("channel", rssNamespaces) ?: root, root, baseUrl)
-            "RDF" -> parseRss(root.child("channel", rssNamespaces) ?: root, root, baseUrl)
-            "feed" -> parseAtom(root, baseUrl)
-            else -> throw NotAFeedException("Unknown root element ${root.nodeName}")
-        }
-    }
-
-    private fun parseXml(bytes: ByteArray): Element? {
-        val trimmed = trimLeadingWhitespace(bytes)
+        val root = parseXml(bytes, served) ?: throw NotAFeedException("Not XML")
         return try {
-            xmlDocumentBuilder().parse(ByteArrayInputStream(trimmed)).documentElement
-        } catch (_: SAXException) {
-            // Hand-made feeds often use HTML entities XML doesn't know (&nbsp;, &mdash;, …).
-            retryWithFixedEntities(trimmed)
-        } catch (_: IOException) {
-            null
-        }
-    }
-
-    private fun retryWithFixedEntities(bytes: ByteArray): Element? {
-        val text = String(bytes, declaredCharset(bytes))
-        val fixed = replaceHtmlEntities(text).replaceFirst(Regex("""^<\?xml[^>]*\?>"""), "")
-        return try {
-            xmlDocumentBuilder().parse(InputSource(StringReader(fixed))).documentElement
-        } catch (_: SAXException) {
-            null
-        } catch (_: IOException) {
-            null
-        }
-    }
-
-    /** Replaces HTML-only named entities with numeric references, which XML always accepts. */
-    internal fun replaceHtmlEntities(text: String): String =
-        Regex("""&([a-zA-Z][a-zA-Z0-9]{1,31});""").replace(text) { m ->
-            val name = m.groupValues[1]
-            if (name in setOf("amp", "lt", "gt", "quot", "apos")) {
-                m.value
-            } else {
-                Html.namedEntities[name]?.let { "&#$it;" } ?: "&amp;$name;"
+            when (root.localName ?: root.nodeName) {
+                "rss", "RDF" -> parseRss(root.child("channel", rssNamespaces) ?: root, root, baseUrl)
+                "feed" -> parseAtom(root, baseUrl)
+                else -> throw NotAFeedException("Unknown root element ${root.nodeName}")
             }
+        } catch (_: StackOverflowError) {
+            // Thousands of elements inside each other: no feed, and it may not stop the other feeds.
+            throw NotAFeedException("Nested too deeply")
         }
+    }
+
+    private fun parseXml(
+        bytes: ByteArray,
+        served: String?,
+    ): Element? {
+        val trimmed = withNumericEntities(trimLeadingWhitespace(bytes))
+        val source = InputSource(ByteArrayInputStream(trimmed))
+        servedCharset(bytes, served)?.let { source.encoding = it }
+        // Hand-made feeds sometimes only parse as text, without the encoding they declare.
+        return parseXml(source) ?: parseXml(InputSource(StringReader(withoutDeclaration(trimmed, source.encoding))))
+    }
+
+    /** The charset the server names, when Java has it; the mark a UTF-8 or UTF-16 text begins with says more. */
+    private fun servedCharset(
+        bytes: ByteArray,
+        served: String?,
+    ): String? {
+        val mark = bytes.take(3).joinToString("") { "%02x".format(it) }
+        val marked = mark == "efbbbf" || mark.startsWith("fffe") || mark.startsWith("feff")
+        val charset = served?.takeIf { !marked && runCatching { Charset.isSupported(it) }.getOrDefault(false) } ?: return null
+        // Called UTF-8 while it isn't: a file that names another charset knows better.
+        if (charset.equals("utf-8", ignoreCase = true) && declaredCharset(bytes) != Charsets.UTF_8 && !isUtf8(bytes)) return null
+        if (charset.lowercase() !in WESTERN) return charset
+        // What many servers say of everything. A file that says it is UTF-8, and is, knows better.
+        if (declaredCharset(bytes) == Charsets.UTF_8 && isUtf8(bytes)) return null
+        // Browsers read these as windows-1252, which has the curly quotes.
+        return "windows-1252"
+    }
+
+    private val WESTERN = setOf("iso-8859-1", "iso8859-1", "latin1", "us-ascii", "ascii", "windows-1252", "cp1252")
+
+    private fun isUtf8(bytes: ByteArray): Boolean = runCatching { Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)) }.isSuccess
+
+    private fun withoutDeclaration(
+        bytes: ByteArray,
+        served: String?,
+    ): String {
+        val charset = served?.let { runCatching { Charset.forName(it) }.getOrNull() } ?: declaredCharset(bytes)
+        return replaceHtmlEntities(String(bytes, charset)).replaceFirst(Regex("""^<\?xml[^>]*\?>"""), "")
+    }
+
+    /**
+     * [bytes] with the named entities of HTML (&eacute; &mdash; …) as numbers. XML doesn't know them,
+     * and Android's parser drops what it doesn't know without a word: "Expos&eacute;" became "Expos".
+     * So it happens before parsing. Entities are plain ASCII, so the text keeps its own encoding.
+     */
+    internal fun withNumericEntities(bytes: ByteArray): ByteArray {
+        val text = String(bytes, Charsets.ISO_8859_1)
+        val fixed = replaceHtmlEntities(text)
+        return if (fixed == text) bytes else fixed.toByteArray(Charsets.ISO_8859_1)
+    }
+
+    private val declaredEntity = Regex("""<!ENTITY\s+([^\s%"'>]+)\s""")
+
+    /**
+     * Replaces HTML-only named entities with numeric references, which XML always accepts. Text in
+     * CDATA and comments stays, and so do entities the document declares itself.
+     */
+    internal fun replaceHtmlEntities(text: String): String {
+        if ('&' !in text) return text
+        val own = xmlEntities + if ("<!ENTITY" in text) declaredEntity.findAll(text).map { it.groupValues[1] } else emptySequence()
+        val out = StringBuilder(text.length)
+        var copied = 0
+        var from = 0
+        // By hand: escaped HTML has an entity at every tag, and a pattern would start again at each (Hits.kt).
+        while (from < text.length) {
+            val c = text[from]
+            val closing = if (c != '<') null else if (text.startsWith("<!--", from)) "-->" else if (text.startsWith("<![CDATA[", from)) "]]>" else null
+            if (closing != null) {
+                val end = text.indexOf(closing, from + 4)
+                if (end < 0) break
+                from = end + 3
+                continue
+            }
+            if (c == '&') {
+                val name = entityName(text, from + 1)
+                if (name != null) {
+                    val after = from + name.length + 2
+                    if (name !in own) {
+                        out.append(text, copied, from).append(Html.namedEntities[name]?.let { "&#$it;" } ?: "&amp;$name;")
+                        copied = after
+                    }
+                    from = after
+                    continue
+                }
+            }
+            from++
+        }
+        return out.append(text, copied, text.length).toString()
+    }
+
+    /** The entity's name that starts at [from] and ends in ";", or null when none does. */
+    private fun entityName(
+        text: String,
+        from: Int,
+    ): String? {
+        var end = from
+        while (end < text.length && end - from <= 32 && (text[end] in 'a'..'z' || text[end] in 'A'..'Z' || (end > from && text[end] in '0'..'9'))) end++
+        return if (end - from in 2..32 && end < text.length && text[end] == ';') text.substring(from, end) else null
+    }
+
+    private val xmlEntities = setOf("amp", "lt", "gt", "quot", "apos")
 
     private fun declaredCharset(bytes: ByteArray): Charset {
         val head = String(bytes, 0, minOf(bytes.size, 200), Charsets.ISO_8859_1)
@@ -129,7 +200,7 @@ object FeedParser {
         root: Element,
         baseUrl: String,
     ): ParsedFeed {
-        val siteUrl = channel.childText("link", rssNamespaces)?.let { resolve(baseUrl, it) }
+        val siteUrl = channel.childText("link", rssNamespaces)?.let { webLink(baseUrl, it) }
         val linkBase = siteUrl ?: baseUrl
         // RSS 2.0 puts items inside the channel, RSS 1.0 next to it.
         val itemElements = channel.children("item", rssNamespaces).ifEmpty { root.children("item", rssNamespaces) }
@@ -139,7 +210,7 @@ object FeedParser {
                 val guid = guidElement?.textContent?.trim()?.takeIf { it.isNotEmpty() }
                 val guidIsLink = guidElement?.getAttribute("isPermaLink")?.equals("false", ignoreCase = true) != true
                 val link =
-                    item.childText("link", rssNamespaces)?.let { resolve(linkBase, it) }
+                    item.childText("link", rssNamespaces)?.let { webLink(linkBase, it) }
                         ?: guid?.takeIf { guidIsLink && it.startsWith("http") }
                 val description = item.childText("description", rssNamespaces).orEmpty()
                 val content = item.childText("encoded", setOf(CONTENT_NS)).orEmpty()
@@ -175,7 +246,7 @@ object FeedParser {
         val items =
             feed.children("entry", atomNamespaces).map { entry ->
                 val entryBase = xmlBase(entry, feedBase)
-                val link = alternateLink(entry)?.let { resolve(entryBase, it) }
+                val link = alternateLink(entry)?.let { webLink(entryBase, it) }
                 val content = entry.child("content", atomNamespaces)?.let(::atomText).orEmpty()
                 val summary = entry.child("summary", atomNamespaces)?.let(::atomText).orEmpty()
                 val html = content.ifEmpty { summary }
@@ -199,7 +270,7 @@ object FeedParser {
             }
         return ParsedFeed(
             title = feed.child("title", atomNamespaces)?.let(::atomText)?.let(Html::toPlainText).orEmpty(),
-            siteUrl = alternateLink(feed)?.let { resolve(feedBase, it) },
+            siteUrl = alternateLink(feed)?.let { webLink(feedBase, it) },
             items = items,
             nextUrl =
                 feed
@@ -207,7 +278,7 @@ object FeedParser {
                     .firstOrNull { it.getAttribute("rel") == "next" }
                     ?.getAttribute("href")
                     ?.takeIf { it.isNotBlank() }
-                    ?.let { resolve(feedBase, it) },
+                    ?.let { webLink(feedBase, it) },
         )
     }
 
@@ -272,20 +343,14 @@ object FeedParser {
         parentBase: String,
     ): String {
         val base = element.getAttributeNS("http://www.w3.org/XML/1998/namespace", "base")
-        return if (base.isNullOrBlank()) parentBase else resolve(parentBase, base)
+        return if (base.isNullOrBlank()) parentBase else WebAddress.resolve(parentBase, base) ?: parentBase
     }
 
-    private fun resolve(
+    /** The web address of a link in the feed, written as in the web app; null for anything else (mailto:). */
+    private fun webLink(
         base: String,
         href: String,
-    ): String {
-        val trimmed = href.trim()
-        return try {
-            URI(base).resolve(URI(trimmed)).toString()
-        } catch (_: Exception) {
-            trimmed
-        }
-    }
+    ): String? = WebAddress.resolve(base, href) ?: href.trim().takeIf { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
 
     private fun fallbackId(
         title: String,
@@ -348,6 +413,19 @@ object FeedParser {
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
 }
+
+/**
+ * The document's root element, or null when it isn't XML. Android's parser also throws DOMException
+ * (text after the last tag) and others: whatever it trips over, the file just isn't readable.
+ */
+internal fun parseXml(source: InputSource): Element? =
+    try {
+        xmlDocumentBuilder().parse(source).documentElement
+    } catch (_: Exception) {
+        null
+    } catch (_: StackOverflowError) {
+        null
+    }
 
 /**
  * A namespace-aware XML parser that never reads files or URLs named in the document and keeps

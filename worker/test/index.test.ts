@@ -42,17 +42,21 @@ describe("handle", () => {
     expect((await handle(ask("https://a.example/feed", { method: "POST" }), env, fetcher)).status).toBe(405);
   });
 
-  it("follows redirects, but only to https", async () => {
+  it("follows redirects, over https only", async () => {
     const { fetcher } = site({
       "https://a.example/old": () => new Response(null, { status: 301, headers: { Location: "/new" } }),
       "https://a.example/new": feed,
+      "https://a.example/feed": feed,
       "https://a.example/bad": () => new Response(null, { status: 302, headers: { Location: "http://a.example/feed" } }),
       "https://a.example/garbled": () => new Response(null, { status: 302, headers: { Location: "https://[" } }),
     });
     const moved = await handle(ask("https://a.example/old"), env, fetcher);
     expect(moved.status).toBe(200);
     expect(moved.headers.get("X-Final-Url")).toBe("https://a.example/new");
-    expect((await handle(ask("https://a.example/bad"), env, fetcher)).status).toBe(502);
+    // One to http:// is asked for over https: this site list has nothing at its http address.
+    const upgraded = await handle(ask("https://a.example/bad"), env, fetcher);
+    expect(upgraded.status).toBe(200);
+    expect(upgraded.headers.get("X-Final-Url")).toBe("https://a.example/feed");
     // A Location that isn't an address is a bad redirect, not a crash (which would lose the CORS headers).
     const garbled = await handle(ask("https://a.example/garbled"), env, fetcher);
     expect(garbled.status).toBe(502);

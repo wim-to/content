@@ -2,6 +2,7 @@ package to.wim.content.feed
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SiteSignInsTest {
@@ -88,5 +89,16 @@ class SiteSignInsTest {
         // Only sign-ins on the site itself count as signed in.
         assertNull(SiteSignIns.forUrl("https://login.mediahuis.be/authorize", listOf(signIn)))
         assertEquals(listOf(signIn), SiteSignIns.decode(SiteSignIns.encode(listOf(signIn))))
+    }
+
+    @Test
+    fun `removing a site takes away its secure cookies and those of the folders signing in used`() {
+        val signIn = SiteSignIn("example.com", "a=1", 0, renewUrl = "https://www.example.com/account/login?x=1")
+        val live = mapOf("https://www.example.com/account/login" to "__Host-sid=2; a=1")
+        val removals = SiteSignIns.removals(signIn) { live[it] }
+        assertTrue(removals.all { "Max-Age=0" in it.setCookie && it.setCookie.contains("; Secure") })
+        assertTrue(SiteSignIns.CookieRemoval("https://www.example.com/", "__Host-sid=; Max-Age=0; Path=/; Secure") in removals)
+        assertTrue(SiteSignIns.CookieRemoval("https://example.com/", "a=; Max-Age=0; Path=/; Secure; Domain=example.com") in removals)
+        assertTrue(removals.any { it.setCookie == "a=; Max-Age=0; Path=/account; Secure" })
     }
 }

@@ -2,6 +2,25 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-22: What the full audit changed
+
+Details in `docs/audit/report.md`. The choices:
+- **An account holds at most 500 MB, and no new article texts past 250 MB**; a newsletter address at most 40 MB, the
+  oldest emails going first. Without a limit one person could fill the server. Normal use stays far below. A full
+  account still takes removals, and then gives back the room of the texts too. Rejected: saying that a save worked while
+  the server kept nothing.
+- **Addresses in feeds are written as browsers write them**, the same on the phone and the web
+  (`feed/WebAddress.kt`, tested with the same list, `testdata/addresses.txt`). Articles and saved links from before keep their read state and place.
+- **Which charset:** the server's word counts first, except when it says latin1 and the file is UTF-8, or says UTF-8 and the
+  file isn't and names another one itself.
+- **A redirect to http:// is followed over https.** Nothing is ever loaded without encryption.
+- **Hostile HTML is read in one pass.** Android's own patterns copy the whole text for every match, so long texts go
+  through `feed/Hits.kt` and `feed/HtmlScan.kt`. Use those for anything that searches a whole article.
+- **Long lists grow while you scroll** (web, 2026-12-22), and Mark as read on scroll marks once the scrolling rests.
+- **What closes gives the keyboard back to what opened it** (web).
+- **Large text on Android:** buttons wrap or show only their icon when the words don't fit; nothing is cut off.
+- **A sender's name with an @ in it isn't shown**; the address is.
+
 ## 2026-12-22: Save in a dialog stores only what was changed in it
 
 Found in the next two checks of sync and accounts, in both apps:

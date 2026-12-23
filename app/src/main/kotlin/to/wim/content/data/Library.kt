@@ -3,6 +3,7 @@ package to.wim.content.data
 import to.wim.content.feed.Opml
 import to.wim.content.feed.ParsedFeed
 import to.wim.content.feed.ParsedItem
+import to.wim.content.feed.WebAddress
 
 /** A subscribed feed. [url] is the feed's own address and identifies it. */
 data class Feed(
@@ -151,7 +152,21 @@ data class Library(
      */
     val readElsewhere: Map<String, Long> = emptyMap(),
 ) {
-    fun feed(url: String): Feed? = feeds.firstOrNull { it.url == url }
+    /** Made once per library, on first use: with thousands of articles, searching a list for each of them takes seconds. */
+    private val feedsByUrl by lazy { feeds.asReversed().associateBy { it.url } }
+    private val articlesByKey by lazy { articles.asReversed().associateBy { it.key } }
+    internal val articlesByLink by lazy {
+        buildMap<String, Article> { articles.forEach { article -> ItemKeys.of(article.link)?.let { putIfAbsent(it, article) } } }
+    }
+
+    /** Saved links from before links were written as browsers write them ("é" as %C3%A9), by the key they would have now. */
+    internal val itemsRespelled by lazy {
+        buildMap<String, Item> {
+            items.forEach { item -> ItemKeys.of(WebAddress.resolve(item.url, item.url))?.takeIf { it != item.key }?.let { putIfAbsent(it, item) } }
+        }
+    }
+
+    fun feed(url: String): Feed? = feedsByUrl[url]
 
     /** The names of the feeds at `urls` (a refresh's failures), in the library's order, for the message that names them. */
     fun feedTitles(urls: Collection<String>): List<String> = feeds.filter { it.url in urls }.map { it.title }
@@ -261,7 +276,7 @@ data class Library(
     /** The feeds of a folder, or the feeds in no folder for null. */
     fun feedsIn(folderId: String?): List<Feed> = feeds.filter { it.folderId == folderId }
 
-    fun article(key: String): Article? = articles.firstOrNull { it.key == key }
+    fun article(key: String): Article? = articlesByKey[key]
 
     /** Adds [feed] at the end, unless a feed with the same address is already there. */
     fun addFeed(feed: Feed): Library = if (feed(feed.url) != null) this else copy(feeds = feeds + feed)
@@ -292,6 +307,7 @@ data class Library(
         if (!NewsletterAddresses.isNewsletterFeed(feedUrl)) return { false }
         val keptIds = items.filter { it.feedUrl == feedUrl && it.articleId != null && it.kept }.mapTo(HashSet()) { it.articleId }
         val keptLinks = items.filter { it.kept }.mapTo(HashSet()) { it.key }
+        itemsRespelled.forEach { (key, item) -> if (item.kept) keptLinks += key }
         return { !it.read || it.id in keptIds || ItemKeys.of(it.link) in keptLinks }
     }
 
@@ -311,14 +327,21 @@ data class Library(
     ): Library {
         val feed = feed(feedUrl) ?: return this
         val existing = articles.filter { it.feedUrl == feedUrl }.associateBy { it.id }
+        // Links are written as browsers write them now ("é" as %C3%A9). An article whose id is
+        // its link, stored before, is the same one: it stays read and doesn't come twice.
+        val respelled by lazy {
+            buildMap { existing.values.forEach { a -> if (a.id == a.link) WebAddress.resolve(a.id, a.id)?.takeIf { it != a.id }?.let { putIfAbsent(it, a) } } }
+        }
+        val replaced = HashSet<String>()
         val seen = HashSet<String>()
         val incoming =
             parsed.items.mapNotNull { full ->
                 val item = bounded(full)
                 if (item == null || !seen.add(item.id)) return@mapNotNull null
-                val old = existing[item.id]
+                val old = existing[item.id] ?: item.takeIf { it.id == it.link }?.let { respelled[it.id] }?.also { replaced += it.id }
                 // A date in the future (a wrong clock or time zone) would stick to the top.
-                val published = (item.publishedAt ?: old?.publishedAt)?.coerceAtMost(now)
+                // Such an article keeps the moment it was first seen, or it would be the newest again at every refresh.
+                val published = (item.publishedAt ?: old?.publishedAt)?.let { if (it <= now) it else minOf(old?.publishedAt ?: now, now) }
                 Article(
                     feedUrl = feedUrl,
                     id = item.id,
@@ -333,7 +356,7 @@ data class Library(
                     authorUrl = item.authorUrl,
                 )
             }
-        val kept = existing.values.filter { it.id !in seen }
+        val kept = existing.values.filter { it.id !in seen && it.id !in replaced }
         val keeps = keptBeyondCap(feedUrl)
         val feedArticles =
             (incoming + kept)
@@ -449,10 +472,13 @@ data class Library(
     /** Unread counts for All, every folder and every feed, for the drawer. */
     fun unreadCounts(): Map<FeedSelection, Int> =
         buildMap {
-            put(FeedSelection.All, unreadCount(FeedSelection.All))
-            folders.forEach { put(FeedSelection.InFolder(it.id), unreadCount(FeedSelection.InFolder(it.id))) }
-            feeds.forEach { put(FeedSelection.Single(it.url), unreadCount(FeedSelection.Single(it.url))) }
-            feedTags().forEach { put(FeedSelection.Tagged(it), unreadCount(FeedSelection.Tagged(it))) }
+            // One pass over the articles, then the feeds' counts added up.
+            val perFeed = articles.filterNot { it.read }.groupingBy { it.feedUrl }.eachCount()
+            fun sum(of: (Feed) -> Boolean) = feeds.sumOf { if (of(it)) perFeed[it.url] ?: 0 else 0 }
+            put(FeedSelection.All, sum { true })
+            folders.forEach { folder -> put(FeedSelection.InFolder(folder.id), sum { it.folderId == folder.id }) }
+            feeds.forEach { put(FeedSelection.Single(it.url), perFeed[it.url] ?: 0) }
+            feedTags().forEach { tag -> put(FeedSelection.Tagged(tag), sum { feed -> feed.tags.any { it.equals(tag, ignoreCase = true) } }) }
         }
 
     fun unreadCount(selection: FeedSelection): Int = articles.count { selection.includes(it) && !it.read }

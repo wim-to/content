@@ -308,7 +308,7 @@
     <string name="saved_remove">Aus Gespeichert entfernen</string>
     <string name="saved_remove_body">Diesen Eintrag mit Notiz, Tags und Markierungen entfernen? Archivieren hält ihn durchsuchbar.</string>
     <string name="saved_removed">Aus Gespeichert entfernt</string>
-    <string name="saved_empty_body">Wische einen Feed-Artikel nach links, tippe in einem Artikel auf Speichern, teile einen Link mit Content oder füge hier einen hinzu.</string>
+    <string name="saved_empty_body">Halte einen Feed-Artikel gedrückt, tippe in einem Artikel auf Speichern, teile einen Link mit Content oder füge hier einen hinzu.</string>
     <string name="account_title">Content-Konto</string>
     <string name="account_email">E-Mail-Adresse</string>
     <string name="account_email_send">Anmeldelink per E-Mail senden</string>

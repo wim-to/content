@@ -194,4 +194,11 @@ class SharingTest {
         assertEquals("c@example.com", to.wim.content.sync.SyncRows.mergeItems(was, phone, pc).sharedBy!!.email)
         assertEquals("c@example.com", to.wim.content.sync.SyncRows.mergeItems(was, pc, phone).sharedBy!!.email)
     }
+
+    @Test
+    fun `an article saved before links were written as browsers write them isn't taken in twice`() {
+        val (old, _) = Sharing.takeIn(Library(), listOf(InboxMessage("m", ann, listOf(SharedArticle("https://a.example/caf\u00e9", "One")))), 100)
+        val (lib, _) = Sharing.takeIn(old, listOf(InboxMessage("n", ann, listOf(SharedArticle("https://a.example/caf%C3%A9", "One")))), 200)
+        assertEquals(1, lib.items.size)
+    }
 }

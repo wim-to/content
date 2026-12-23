@@ -95,6 +95,26 @@ export const emptyLibrary = (): Library => ({ feeds: [], folders: [], articles: 
 
 export const keyOf = (feedUrl: string, id: string) => `${feedUrl} ${id}`;
 export const articleKey = (a: Article) => keyOf(a.feedUrl, a.id);
+
+/** What a list is looked up by, made once per list: the library never changes one in place. */
+function lookup<T>(keyOfEntry: (entry: T) => string): (list: T[]) => Map<string, T> {
+  const made = new WeakMap<T[], Map<string, T>>();
+  return (list) => {
+    let map = made.get(list);
+    if (!map) {
+      map = new Map();
+      for (const entry of list) if (!map.has(keyOfEntry(entry))) map.set(keyOfEntry(entry), entry);
+      made.set(list, map);
+    }
+    return map;
+  };
+}
+
+/** The feeds by address. */
+export const feedsByUrl = lookup<Feed>((f) => f.url);
+/** The articles by articleKey. */
+export const articlesByKey = lookup<Article>(articleKey);
+
 export const sortTime = (a: Article) => a.publishedAt ?? a.fetchedAt;
 
 /**
@@ -278,6 +298,9 @@ export function keptBeyondCap(lib: Library, feedUrl: string): (a: Article) => bo
  * doesn't make them unread elsewhere. Marks older than READ_MARKS_KEPT_MS go, and articles that old
  * the feed lists are read (#317).
  */
+/** A date in the future counts as now, and stays the moment it was first seen, or the article would be the newest again at every refresh. */
+const noLaterThan = (published: number, before: number | null, now: number): number => (published <= now ? published : Math.min(before ?? now, now));
+
 export function mergeFeed(lib: Library, feedUrl: string, parsed: ParsedFeed, now: number): Library {
   const feed = lib.feeds.find((f) => f.url === feedUrl);
   if (!feed) return lib;
@@ -297,7 +320,7 @@ export function mergeFeed(lib: Library, feedUrl: string, parsed: ParsedFeed, now
       link: item.link,
       author: item.author,
       html: item.html.slice(0, MAX_HTML_LENGTH),
-      publishedAt: published === null ? null : Math.min(published, now),
+      publishedAt: published === null ? null : noLaterThan(published, old?.publishedAt ?? null, now),
       fetchedAt: old?.fetchedAt ?? now,
       // Too old to have a read mark (#317): read, or it would come back unread on every new device;
       // one that already came back is read at the next refresh.
@@ -342,9 +365,9 @@ export function setRead(lib: Library, keys: Set<string>, read: boolean): Library
 export function includes(lib: Library, selection: Selection, a: Article): boolean {
   switch (selection.kind) {
     case "all":
-      return lib.feeds.some((f) => f.url === a.feedUrl);
+      return feedsByUrl(lib.feeds).has(a.feedUrl);
     case "folder":
-      return lib.feeds.find((f) => f.url === a.feedUrl)?.folderId === selection.folderId;
+      return feedsByUrl(lib.feeds).get(a.feedUrl)?.folderId === selection.folderId;
     case "feed":
       return a.feedUrl === selection.feedUrl;
     case "sender": {
@@ -352,7 +375,7 @@ export function includes(lib: Library, selection: Selection, a: Article): boolea
       return a.feedUrl === selection.feedUrl && key !== null && selection.members.includes(key);
     }
     case "tag":
-      return (lib.feeds.find((f) => f.url === a.feedUrl)?.tags ?? []).some((t) => t.toLowerCase() === selection.tag.toLowerCase());
+      return (feedsByUrl(lib.feeds).get(a.feedUrl)?.tags ?? []).some((t) => t.toLowerCase() === selection.tag.toLowerCase());
     case "saved":
       return false;
   }
@@ -407,6 +430,10 @@ export function unreadByFeed(lib: Library): Map<string, number> {
   for (const a of lib.articles) if (!a.read) counts.set(a.feedUrl, (counts.get(a.feedUrl) ?? 0) + 1);
   return counts;
 }
+
+/** How many articles of a tag's feeds are unread, from the counts per feed. */
+export const unreadInTag = (lib: Library, counts: ReadonlyMap<string, number>, tag: string): number =>
+  lib.feeds.reduce((n, f) => (f.tags?.some((x) => x.toLowerCase() === tag.toLowerCase()) ? n + (counts.get(f.url) ?? 0) : n), 0);
 
 /** The same feed, folder, All or Saved. */
 export function sameSelection(a: Selection, b: Selection): boolean {

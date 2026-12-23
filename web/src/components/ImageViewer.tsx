@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { clamped, doubleTap, fitted, keyZoom, NO_ZOOM, transform, type Extent, type Zoom } from "@/lib/imageZoom";
 import { t } from "@/lib/i18n";
 import { Button } from "./ui/button";
+import { giveFocusBack } from "./ui/focus";
 
 type Point = { x: number; y: number };
 
@@ -70,6 +71,10 @@ export function ImageViewer({ src, alt, onClose }: { src: string; alt: string; o
         <D.Content
           className="fixed inset-0 z-50 focus:outline-none"
           aria-describedby={undefined}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            giveFocusBack(e.currentTarget as Element);
+          }}
           onKeyDown={(e) => {
             if (e.ctrlKey || e.metaKey || e.altKey) return;
             const next = keyZoom(e.key, zoom, shown, screen);

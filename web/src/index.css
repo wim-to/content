@@ -265,7 +265,8 @@ body {
   font-size: 0.9rem;
 }
 .article code { font-size: 0.9em; }
-.article table { display: block; overflow-x: auto; font-size: 0.95rem; }
+/* Whole words in a table: with "anywhere" its columns shrink to a letter each instead of scrolling. */
+.article table { display: block; overflow-x: auto; font-size: 0.95rem; overflow-wrap: break-word; }
 .article td, .article th { border: 1px solid var(--border); padding: 0.3em 0.5em; }
 
 /* Highlights (#102): a marker yellow that reads on the light, sepia and dark pages; lighter and underlined when only found roughly. */
@@ -275,7 +276,15 @@ body {
   border-radius: 2px;
   cursor: pointer;
 }
-.article mark[data-approximate] {
+.dark .article mark[data-highlight] {
+  background: rgb(255 213 79 / 0.28);
+}
+.dark .reader-sepia .article mark[data-highlight] {
+  background: rgb(255 213 79 / 0.45);
+}
+.article mark[data-approximate],
+.dark .reader-sepia .article mark[data-approximate],
+.dark .article mark[data-approximate] {
   background: rgb(255 213 79 / 0.18);
   text-decoration: underline;
 }

@@ -24,7 +24,7 @@ function RowText({ icon: Icon, title, summary }: { icon?: LucideIcon; title: str
     <>
       {Icon ? <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" /> : null}
       {/* A width of its own, so a wide control moves under the text and never squeezes it. */}
-      <span className="min-w-32 flex-1">
+      <span className="min-w-[min(8rem,100%)] flex-1 wrap-anywhere">
         <span className="block text-sm font-medium">{title}</span>
         {summary ? <span className="block text-sm text-muted-foreground">{summary}</span> : null}
       </span>
@@ -47,7 +47,7 @@ export function GroupRow({ icon, title, summary, children, stacked = false }: { 
   return (
     <div className={cn(rowBox, "flex-wrap")}>
       <RowText icon={icon} title={title} summary={summary} />
-      {children ? <div className={cn("flex shrink-0 flex-wrap items-center gap-2", stacked && "w-full")}>{children}</div> : null}
+      {children ? <div className={cn("flex max-w-full shrink-0 flex-wrap items-center gap-2", stacked && "w-full")}>{children}</div> : null}
     </div>
   );
 }

@@ -115,6 +115,38 @@ object SiteSignIns {
         return if (forUrl(url, signIns) == null) own else own ?: signIn.cookie.takeIf { it.isNotBlank() }
     }
 
+    /** A Set-Cookie header for [url] that takes a cookie away. */
+    data class CookieRemoval(
+        val url: String,
+        val setCookie: String,
+    )
+
+    /**
+     * What to set so [signIn]'s cookies are gone from the sign-in browser ([live]: what it has for an
+     * address). A cookie only goes with the same path and domain it came with, which the browser
+     * doesn't tell, so each is tried for the site, for its subdomains and for every folder of the
+     * page signing in started from. Secure, or the ones named __Secure- and __Host- would stay.
+     */
+    fun removals(
+        signIn: SiteSignIn,
+        live: (String) -> String?,
+    ): List<CookieRemoval> {
+        val site = signIn.site
+        val renew = signIn.renewUrl?.takeIf { isOn(it, site) }?.let { runCatching { URI(it) }.getOrNull() }
+        val hosts = listOfNotNull(site, "www.$site", renew?.host?.lowercase()).distinct()
+        val folders = renew?.rawPath.orEmpty().split('/').filter { it.isNotEmpty() }.runningFold("/") { path, part -> path.trimEnd('/') + "/" + part }
+        val paths = folders.flatMap { if (it == "/") listOf(it) else listOf(it, "$it/") }
+        return hosts.flatMap { host ->
+            val names = (listOf(signIn.cookie) + paths.map { live("https://$host$it").orEmpty() }).flatMap(::cookieNames).distinct()
+            names.flatMap { name ->
+                paths.flatMap { path ->
+                    val gone = "$name=; Max-Age=0; Path=$path; Secure"
+                    listOf(gone, "$gone; Domain=$site", "$gone; Domain=$host").distinct().map { CookieRemoval("https://$host$path", it) }
+                }
+            }
+        }
+    }
+
     /** The names of the cookies in a Cookie header, to remove them from the sign-in browser. */
     fun cookieNames(cookie: String): List<String> = cookie.split(';').mapNotNull { part -> part.substringBefore('=').trim().takeIf { it.isNotEmpty() } }
 

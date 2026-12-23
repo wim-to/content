@@ -1,0 +1,24 @@
+# base | link | the address browsers make of it. Read by the tests of the phone and the web app.
+https://example.com/blog/ | https://example.com/café | https://example.com/caf%C3%A9
+https://example.com/blog/ | https://example.com/caf%c3%a9 | https://example.com/caf%c3%a9
+https://example.com/blog/ | a b.html | https://example.com/blog/a%20b.html
+https://example.com/blog/index.html | post/1 | https://example.com/blog/post/1
+https://example.com/blog/index.html | ../post/./2 | https://example.com/post/2
+https://example.com/blog/index.html | ?p=12 | https://example.com/blog/index.html?p=12
+https://example.com/?feed=rss2 | ?p=12&q=é | https://example.com/?p=12&q=%C3%A9
+https://example.com/blog/ | #top | https://example.com/blog/#top
+https://example.com?x=1 | #top | https://example.com/?x=1#top
+https://example.com/blog/ | /a/../b | https://example.com/b
+https://example.com/blog/ | //other.example/x | https://other.example/x
+https://example.com/blog/ | HTTPS://Example.COM:443/Path | https://example.com/Path
+https://example.com/blog/ | http://example.com:80 | http://example.com/
+https://example.com/blog/ | http://example.com:8080/a | http://example.com:8080/a
+https://example.com/blog/ | https://example.com | https://example.com/
+https://example.com/blog/ | https://example.com?a=[1]&b='x' | https://example.com/?a=[1]&b=%27x%27
+https://example.com/blog/ | https://example.com/a{1}[2] | https://example.com/a%7B1%7D[2]
+https://example.com/blog/ | https://bücher.example/lesen | https://xn--bcher-kva.example/lesen
+https://example.com/blog/ | https:page | https://example.com/blog/page
+https://example.com/blog/ | https://example.com/100% | https://example.com/100%
+https://example.com/blog/ | https://example.com/a?u=https://b.example/c?d#e?f | https://example.com/a?u=https://b.example/c?d#e?f
+https://example.com/blog/ | mailto:me@example.com | -
+https://example.com/blog/ | javascript:alert(1) | -

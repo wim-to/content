@@ -193,10 +193,16 @@ export function checkTarget(raw: string | null): string | null {
   return url.toString();
 }
 
-/** A redirect's Location against the address that sent it, or null when it isn't an address at all. */
+/**
+ * A redirect's Location against the address that sent it, or null when it isn't an address at all.
+ * One to http:// is followed over https, as the apps do with the addresses they get themselves.
+ */
 function resolveLocation(location: string, base: string): string | null {
   try {
-    return new URL(location, base).toString();
+    const url = new URL(location, base);
+    // Setting the protocol keeps a port 80 that was left out, left out.
+    if (url.protocol === "http:") url.protocol = "https:";
+    return url.toString();
   } catch {
     return null;
   }

@@ -77,6 +77,7 @@ import to.wim.content.data.SharedText
 import to.wim.content.data.SavedFilter
 import to.wim.content.data.SavedTab
 import to.wim.content.data.ReadingLists
+import to.wim.content.data.ReadingTimes
 import to.wim.content.data.ReadingState
 import to.wim.content.data.addToReadingList
 import to.wim.content.data.addHighlight
@@ -533,7 +534,8 @@ fun RssReaderNavigation(
                 val opml = repository.exportOpml(resources.getString(R.string.app_name))
                 val written =
                     withContext(Dispatchers.IO) {
-                        runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(opml.toByteArray()) } }.isSuccess
+                        // "wt" empties an existing file first, or the end of a longer old one stays behind the new text.
+                        runCatching { checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(opml.toByteArray()) } }.isSuccess
                     }
                 showMessage(resources.getString(if (written) R.string.export_done else R.string.export_failed))
             }
@@ -856,7 +858,7 @@ fun RssReaderNavigation(
                 }
             },
             onRemoveSiteSignIn = { site ->
-                siteSignIns.firstOrNull { it.site == site }?.let { SiteCookieJar.forget(it.site, it.cookie) }
+                siteSignIns.firstOrNull { it.site == site }?.let { SiteCookieJar.forget(it) }
                 app.appScope.launch { app.siteSignIns.remove(site) }
             },
             onNotifyShared = { on, result ->
@@ -930,8 +932,9 @@ fun RssReaderNavigation(
                         val newsletterDot = remember(library) { Newsletters.hasUnread(library) }
                         // What others shared arrives with a sync (#167): take it in when the Inbox shows, not only at the next one.
                         LaunchedEffect(section) { if (section == HomeSection.Inbox) app.appScope.launch { app.sync.syncIfDue() } }
+                        val readingTimes = remember { ReadingTimes() }
                         val minutes by produceState(emptyMap<String, Int>(), library.items, library.articles, textWords) {
-                            value = withContext(Dispatchers.Default) { readingMinutes(library, textWords) }
+                            value = withContext(Dispatchers.Default) { readingTimes.minutes(library, textWords) }
                         }
                         HomeScreen(
                             state =
@@ -1637,20 +1640,6 @@ fun RssReaderNavigation(
     // Manage feeds for RSS feeds has Add feed as its page.
     if (manageFeedsKind != FeedKind.Rss) addFeedSheet()
 }
-
-/**
- * About how many minutes each reading-list item takes to read: from the longest text known, the
- * feed's own (when it isn't a summary) or a text kept for the item.
- */
-private fun readingMinutes(
-    library: Library,
-    textWords: Map<String, Int>,
-): Map<String, Int> =
-    library.items.filter { it.readingList != null }.associate { item ->
-        val feedText = ReadingLists.feedArticle(item, library)?.html?.takeIf { !needsFullText(it, item.url) }
-        val words = maxOf(feedText?.let { ReadingLists.words(it) } ?: 0, textWords[item.key] ?: 0)
-        item.key to ReadingLists.minutes(words)
-    }
 
 /** Saved's tab, Liked, tags and type, kept across rotation and process death. */
 private val SavedFilterSaver =

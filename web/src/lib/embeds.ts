@@ -79,7 +79,8 @@ const fixed = (height: number): EmbedSize => ({ aspect: 16 / 9, height });
 const post = (height: number): EmbedSize => ({ aspect: 16 / 9, height, fitsContent: true });
 
 const YOUTUBE_ID = /(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})/;
-const VIMEO_ID = /vimeo\.com\/(?:video\/)?(\d+)/;
+const YOUTUBE_PLAYLIST = /youtube(?:-nocookie)?\.com\/(?:embed\/?(?:videoseries)?|playlist)\?(?:.*&)?list=([A-Za-z0-9_-]+)/;
+const VIMEO_ID = /vimeo\.com\/(?:video\/)?(\d+)(?:\/([0-9a-f]{6,20})(?![\w-]))?/;
 const SPOTIFY = /open\.spotify\.com\/(?:embed(?:-podcast)?\/)?(?:intl-[a-z-]+\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/;
 const DAILYMOTION = /(?:dailymotion\.com\/(?:embed\/)?video\/|dai\.ly\/|dailymotion\.com\/player\.html\?(?:.*&)?video=)([A-Za-z0-9]+)/;
 const APPLE = /^https:\/\/embed\.(music|podcasts)\.apple\.com\/(.+)$/;
@@ -175,7 +176,17 @@ function bandcampHeight(url: string): number {
  * where the address doesn't say it (Bandcamp).
  */
 export function embedOf(url: string, statedHeight: number | null = null): Embed {
-  let m = YOUTUBE_ID.exec(url);
+  let m = YOUTUBE_PLAYLIST.exec(url);
+  if (m) {
+    return {
+      kind: "youtube",
+      url: `https://www.youtube.com/playlist?list=${m[1]}`,
+      thumbnailUrl: null,
+      player: `https://www.youtube-nocookie.com/embed/videoseries?list=${m[1]}&rel=0&playsinline=1`,
+      size: VIDEO_SIZE,
+    };
+  }
+  m = YOUTUBE_ID.exec(url);
   if (m) {
     const id = m[1];
     return {
@@ -187,7 +198,17 @@ export function embedOf(url: string, statedHeight: number | null = null): Embed 
     };
   }
   m = VIMEO_ID.exec(url);
-  if (m) return { kind: "vimeo", url: `https://vimeo.com/${m[1]}`, thumbnailUrl: null, player: `https://player.vimeo.com/video/${m[1]}`, size: VIDEO_SIZE };
+  if (m) {
+    // An unlisted video only plays with the code its address carries.
+    const code = m[2] ?? /^[0-9a-f]+$/i.exec(query(url, "h") ?? "")?.[0];
+    return {
+      kind: "vimeo",
+      url: `https://vimeo.com/${m[1]}${code ? `/${code}` : ""}`,
+      thumbnailUrl: null,
+      player: `https://player.vimeo.com/video/${m[1]}${code ? `?h=${code}` : ""}`,
+      size: VIDEO_SIZE,
+    };
+  }
   m = SPOTIFY.exec(url);
   if (m) {
     const [, type, id] = m;

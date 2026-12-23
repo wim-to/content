@@ -339,4 +339,14 @@ class ArticleBlocksTest {
         assertNull(Embeds.statedHeight("5", null))
         assertNull(Embeds.statedHeight(null, null))
     }
+
+    @Test
+    fun `playlists and unlisted videos keep what they need to play`() {
+        val list = Embeds.of("https://www.youtube.com/embed/videoseries?list=PL12_ab-c")
+        assertEquals("https://www.youtube.com/playlist?list=PL12_ab-c", list.url)
+        assertEquals("https://www.youtube-nocookie.com/embed/videoseries?list=PL12_ab-c&rel=0&playsinline=1", list.player)
+        assertEquals("https://player.vimeo.com/video/12345?h=abcdef12", Embeds.of("https://player.vimeo.com/video/12345?h=abcdef12&dnt=1").player)
+        assertEquals("https://vimeo.com/12345/abcdef12", Embeds.of("https://vimeo.com/12345/abcdef12").url)
+        assertEquals("https://player.vimeo.com/video/12345", Embeds.of("https://vimeo.com/12345").player)
+    }
 }

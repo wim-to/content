@@ -226,6 +226,16 @@ describe("accounts in one browser", () => {
     expect(rows).toBe(1);
   });
 
+  it("opening a shared article reads it in the inbox, however it is opened", async () => {
+    signedIn();
+    const one = await openTab();
+    server.account("a").inbox = [{ id: "1", at: 5, from: { email: "ann@example.com", name: "" }, items: [{ url: "https://x.example/1", title: "One" }] }];
+    await one.sync();
+    const { itemArticle } = await import("../src/lib/saved");
+    one.open(itemArticle(one.get().library.items[0], one.get().library));
+    expect(one.get().library.items[0].sharedBy?.read).toBe(true);
+  });
+
   it("what was synced with another account removes nothing from this one", async () => {
     signedIn();
     const one = await openTab();

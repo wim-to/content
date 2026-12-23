@@ -99,4 +99,13 @@ class SearchResultsTest {
         assertEquals(true, SearchResults.showsNotes(SearchFilter.All))
         assertEquals(true, SearchResults.showsNotes(SearchFilter.Saved))
     }
+
+    @Test
+    fun `a filter finds matches behind hundreds of newer ones elsewhere`() {
+        val many = (1..300).map { article("n$it", news, 1_000L + it, title = "Green $it") } + article("old", tech, 1, title = "Green too")
+        val full = library.copy(articles = many)
+        val hits = SearchResults.of("green", full, ArticleSearch(full).search("green"), emptyList(), SearchFilters().toggleFeed(tech))
+        assertEquals(listOf("old"), names(hits))
+        assertEquals(ArticleSearch.MAX_RESULTS, SearchResults.of("green", full, ArticleSearch(full).search("green"), emptyList(), SearchFilters()).size)
+    }
 }

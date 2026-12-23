@@ -5,6 +5,7 @@ import to.wim.content.feed.FetchError
 import to.wim.content.feed.FetchException
 import to.wim.content.feed.Fetched
 import to.wim.content.feed.Html
+import to.wim.content.feed.hits
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -39,7 +40,7 @@ private fun linksTo(
     fun String.normalized() =
         Html.decodeEntities(trim()).substringBefore('#').removeSuffix("/").substringAfter("://").removePrefix("www.").lowercase()
     val target = link.normalized()
-    return target.isNotEmpty() && hrefs.findAll(html).any { it.groupValues[1].normalized() == target }
+    return target.isNotEmpty() && hrefs.hits(html).any { it.groupValues[1].normalized() == target }
 }
 
 /**

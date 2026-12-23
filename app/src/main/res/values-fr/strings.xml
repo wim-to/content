@@ -319,7 +319,7 @@
     <string name="saved_remove">Retirer des enregistrés</string>
     <string name="saved_remove_body">Supprimer cet élément, avec sa note, ses tags et ses surlignages ? L\'archiver le garde trouvable.</string>
     <string name="saved_removed">Retiré des enregistrés</string>
-    <string name="saved_empty_body">Balayez un article de flux vers la gauche, touchez Enregistrer dans un article, partagez un lien avec Content ou ajoutez-en un ici.</string>
+    <string name="saved_empty_body">Appuyez longuement sur un article de flux, touchez Enregistrer dans un article, partagez un lien avec Content ou ajoutez-en un ici.</string>
     <string name="account_title">Compte Content</string>
     <string name="account_email">Adresse e-mail</string>
     <string name="account_email_send">M’envoyer un lien de connexion</string>

@@ -55,6 +55,16 @@ export const MAX_ITEMS_BODY = 4 * 1024 * 1024;
 export const MAX_TEXT_BYTES = 1024 * 1024;
 const MAX_TEXT_BODY = MAX_TEXT_BYTES + MAX_KEY_LENGTH + 1024;
 
+/**
+ * What one account may hold in all, so nobody can use up the server's storage: past the first,
+ * no more article texts are stored (each device then loads them itself); past the second, no
+ * more items. Thousands of saved articles with their texts take a few tens of megabytes.
+ */
+export const MAX_ACCOUNT_BYTES_WITH_TEXTS = 250 * 1024 * 1024;
+export const MAX_ACCOUNT_BYTES = 500 * 1024 * 1024;
+/** What the key of an item's row begins with (docs/sync.md); its text is stored under the rest. */
+const ITEM = "item:";
+
 /** The largest document a device may save (its JSON text). */
 export const MAX_DOCUMENT_BYTES = 8 * 1024 * 1024;
 /** Durable Object storage takes values up to 2 MiB; the compressed, encrypted document must fit. */
@@ -165,6 +175,8 @@ export interface Storage {
   /** Entries in key order, from start on, only those with the prefix, at most limit. */
   list<T>(options: { prefix: string; start?: string; limit?: number }): Promise<Map<string, T>>;
   deleteAll(): Promise<void>;
+  /** What the object holds in all, in bytes; missing in tests that don't need it. */
+  readonly sql?: { readonly databaseSize: number };
   /** When the object's alarm goes (Account.alarm); missing in tests that don't need it. */
   getAlarm?(): Promise<number | null>;
   setAlarm?(at: number): Promise<void>;
@@ -277,6 +289,8 @@ export class AccountData {
       return run();
     });
   }
+
+  private size = () => this.storage.sql?.databaseSize ?? 0;
 
   /** The hashes of the devices that are signed in. */
   async deviceHashes(): Promise<Set<string>> {
@@ -496,7 +510,7 @@ export class AccountData {
       const next = current + 1;
       const saved: { key: string; version: number }[] = [];
       const conflicts: ItemRow[] = [];
-      const accepted: { change: ItemChange; id: string; previous: number }[] = [];
+      let accepted: { change: ItemChange; id: string; previous: number }[] = [];
       for (const change of changes) {
         const id = await this.rowId(change.key);
         const previous = (await this.storage.get<number>("r:" + id)) ?? 0;
@@ -508,6 +522,15 @@ export class AccountData {
         }
       }
       if (accepted.length === 0 || (together && conflicts.length > 0)) return { version: current, saved, conflicts };
+      // Full: what was deleted goes, also when something new came along; that is refused after it.
+      const full = this.size() > MAX_ACCOUNT_BYTES && accepted.some(({ change }) => change.data !== null);
+      if (full) {
+        accepted = together ? [] : accepted.filter(({ change }) => change.data === null);
+        if (accepted.length === 0) throw new TooLarge();
+      }
+      // An article's text stays after it is removed (it may be put back), until the account has no room for new ones.
+      const texts = this.size() > MAX_ACCOUNT_BYTES_WITH_TEXTS ? accepted.filter(({ change }) => change.data === null && change.key.startsWith(ITEM)) : [];
+      const goneTexts = await Promise.all(texts.map(({ change }) => this.textId(change.key.slice(ITEM.length))));
       const sealed = await Promise.all(accepted.map(({ change, id }) => this.sealRow(next, id, change.key, change.data)));
       // All asked for at once, with nothing awaited in between: Durable Object storage then writes all or
       // nothing. A save cut off halfway would leave rows newer than itemsVersion, which no device would get.
@@ -517,8 +540,10 @@ export class AccountData {
         writes.push(this.storage.put(versionKey(next, id), sealed[i]), this.storage.put("r:" + id, next));
         saved.push({ key: change.key, version: next });
       }
+      for (const id of goneTexts) writes.push(this.storage.delete("t:" + id));
       writes.push(this.storage.put("itemsVersion", next));
       await Promise.all(writes);
+      if (full) throw new TooLarge();
       return { version: next, saved, conflicts };
     });
   }
@@ -547,6 +572,7 @@ export class AccountData {
         const stored = await this.openText(id, existing);
         if (!replace || !isFuller(html, stored)) return { stored: false, html: stored };
       }
+      if (this.size() > MAX_ACCOUNT_BYTES_WITH_TEXTS) throw new TooLarge();
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const packed = await gzip(new TextEncoder().encode(html));
       const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: this.textLabel(id) }, await this.cipher(), packed));
@@ -836,7 +862,12 @@ async function answerDevice(data: AccountData, secret: string, route: string, re
       const asked = itemChanges(await request.text());
       if (!asked) return plain(400, `Send {"rows": [{"key", "baseVersion", "data"}]}, at most ${MAX_ROWS}`);
       // "refused": the keys of rows too large to keep (itemChanges). They aren't saved; the rest is.
-      return json({ ...(await data.writeItems(asked.changes, secret, asked.together)), refused: asked.refused, ...(asked.quiet ? { quiet: true } : {}) });
+      try {
+        return json({ ...(await data.writeItems(asked.changes, secret, asked.together)), refused: asked.refused, ...(asked.quiet ? { quiet: true } : {}) });
+      } catch (e) {
+        if (e instanceof TooLarge) return plain(413, "Too large");
+        throw e;
+      }
     }
     case "turn":
       return json(await data.turn(secret, (await jsonObject(request)).release === true));

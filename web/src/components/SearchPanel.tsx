@@ -1,11 +1,11 @@
 import { Search, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/lib/app";
 import { t } from "@/lib/i18n";
 import { articleKey, type Article } from "@/lib/library";
 import { articleNote, itemArticle, noteOf, sourceOf } from "@/lib/saved";
 import { topicIcons } from "@/lib/topics";
-import { indexArticles, menuFeeds, narrowed, noFilters, searchResults, searchTopics, showsNotes, toggleFeed, withScope, withTopic, type SearchFilters } from "@/lib/search";
+import { indexArticles, menuFeeds, narrowed, noFilters, prepareSearch, searchResults, searchTopics, showsNotes, toggleFeed, withScope, withTopic, type SearchFilters } from "@/lib/search";
 import { Empty, NoteCard, Row } from "./ArticleList";
 import { FeedIcon } from "./FeedIcon";
 import { FolderIcon } from "./FolderIcon";
@@ -18,7 +18,7 @@ import { FilterChip } from "./ui/chip";
  * Search tab). With nothing typed it lists everything the filters let through, newest first. The
  * query and filters stay while an article is read, so the results are still there.
  */
-export function SearchPanel({ openKey, onOpen, onClose }: { openKey: string | null; onOpen: (a: Article) => void; onClose: () => void }) {
+export function SearchPanel({ openKey, onOpen, onClose, onListed }: { openKey: string | null; onOpen: (a: Article) => void; onClose: () => void; /** The results in order, for j and k. */ onListed: (articles: Article[]) => void }) {
   const { library } = useApp();
   const [query, setQuery] = useState(() => sessionQuery);
   const [filters, setFilters] = useState<SearchFilters>(() => sessionFilters);
@@ -30,9 +30,15 @@ export function SearchPanel({ openKey, onOpen, onClose }: { openKey: string | nu
     sessionFilters = filters;
   }, [query, filters]);
 
-  const index = useMemo(() => indexArticles(library), [library]);
+  // The articles' texts are prepared in between, not while the panel opens; until then, titles only.
+  const [prepared, setPrepared] = useState<Article[] | null>(null);
+  useEffect(() => prepareSearch(library.articles, () => setPrepared(library.articles)), [library.articles]);
+  const index = useMemo(() => indexArticles(library, prepared !== library.articles), [library, prepared]);
+  // Typing goes first; the results follow when there is time.
+  const asked = useDeferredValue(query);
   const feeds = useMemo(() => new Map(library.feeds.map((f) => [f.url, f])), [library.feeds]);
-  const hits = useMemo(() => searchResults(query, library, index, filters), [index, library, query, filters]);
+  const hits = useMemo(() => searchResults(asked, library, index, filters), [index, library, asked, filters]);
+  useEffect(() => onListed(hits.map((hit) => (hit.kind === "feed" ? hit.article : itemArticle(hit.item, library)))), [hits, library, onListed]);
   const blank = query.trim() === "" && !narrowed(filters);
   const all = filters.scope === "all";
 
@@ -157,7 +163,7 @@ function FilterRow({ filters, onChange }: { filters: SearchFilters; onChange: (f
           return (
             <FilterChip key={topic} selected={on} onClick={() => onChange(withTopic(filters, on ? null : topic, library))}>
               {icon ? <FolderIcon name={icon} className="size-4" /> : null}
-              {topic}
+              <span className="max-w-48 truncate">{topic}</span>
             </FilterChip>
           );
         })}

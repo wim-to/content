@@ -8,6 +8,7 @@ package to.wim.content.feed
  */
 object TextLayout {
     private val token = Regex("""<(/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>|[^<]+|<""")
+    private val cutOffTag = Regex("""<[/!a-zA-Z]""")
 
     /** Elements that start and end a paragraph. */
     private val paragraphTags =
@@ -85,7 +86,10 @@ object TextLayout {
 
     fun blocks(html: String): List<ArticleBlock> {
         val b = Builder()
-        val tokens = token.findAll(html).toList()
+        // After the last ">" there is only text, and maybe a tag that was cut off: that shows nowhere, as in a browser.
+        val end = html.lastIndexOf('>') + 1
+        val rest = html.substring(end).let { it.substring(0, cutOffTag.find(it)?.range?.first ?: it.length) }
+        val tokens = token.hits(html.substring(0, end) + rest.replace("<", "&lt;")).toList()
         var index = 0
         while (index < tokens.size) {
             val m = tokens[index]
@@ -166,7 +170,19 @@ object TextLayout {
 
     private fun bullet(depth: Int): String = if (depth % 2 == 1) "•" else "◦"
 
-    private val edgeBreaks = Regex("""^(\s*<br\s*/?>\s*)+|(\s*<br\s*/?>\s*)+$""", RegexOption.IGNORE_CASE)
+    private val lineBreak = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE)
 
-    private fun String.removeEdgeBreaks(): String = replace(edgeBreaks, "")
+    private fun String.removeEdgeBreaks(): String {
+        var text = trim()
+        while (true) {
+            val first = lineBreak.matchAt(text, 0) ?: break
+            text = text.substring(first.range.last + 1).trimStart()
+        }
+        while (text.endsWith('>')) {
+            val last = text.lastIndexOf('<')
+            if (last < 0 || !lineBreak.matches(text.substring(last))) break
+            text = text.substring(0, last).trimEnd()
+        }
+        return text
+    }
 }

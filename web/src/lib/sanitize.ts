@@ -25,9 +25,11 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
   // Posts written for a service's script (Bluesky, Mastodon, Threads, Reddit) become their iframes.
   // The height a site gives an iframe in its style is kept as data-stated-height (styles are removed).
   const clean = DOMPurify.sanitize(postQuotesToFrames(html).replace(IFRAME_WITH_FALLBACK, (_, tag: string) => `${withStatedHeight(tag)}</iframe>`), {
-    FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "object", "embed"],
+    // An SVG's pictures (image, feImage) would load past the rules for pictures below.
+    FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "object", "embed", "image", "feimage"],
     // width and height stay for now: they say how big a picture is meant to be (see below).
-    FORBID_ATTR: ["style", "class", "id"],
+    // background: a table's picture, which would load past those rules too.
+    FORBID_ATTR: ["style", "class", "id", "background"],
     ADD_TAGS: ["iframe"],
     RETURN_DOM_FRAGMENT: true,
     // DOMPurify 3.5 types the fragment as possibly null (no DOM to build it in): an empty one then.

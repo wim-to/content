@@ -12,7 +12,7 @@ import { cn } from "./ui/cn";
 /** The dragged chip's key, so another group can take it (Manage feeds). */
 export const CHIP_TYPE = "application/x-content-chip";
 
-export const chip = "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50";
+export const chip = "inline-flex h-8 max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:shrink-0";
 export const chipOn = "border-transparent bg-accent text-accent-foreground";
 /** New topic and Edit topics are actions, not topics: text buttons, so they don't look like chips. */
 export const action = "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50";
@@ -102,7 +102,7 @@ export function EditChips<T>({
           >
             <GripVertical className="size-4 text-muted-foreground" aria-hidden="true" />
             {icon(item)}
-            <span className={cn("max-w-48 truncate", error(item) && "text-destructive")}>{label(item)}</span>
+            <span className={cn("max-w-48 min-w-0 truncate", error(item) && "text-destructive")}>{label(item)}</span>
             <Pencil className="size-3.5 text-muted-foreground" aria-hidden="true" />
           </button>
         );
@@ -167,12 +167,12 @@ export function TopicChips({
           {topics.map((topic) => (
             <button key={topic.id} type="button" aria-pressed={selected(topic)} disabled={disabled} onClick={() => onToggle(topic)} className={cn(chip, selected(topic) ? chipOn : "hover:bg-muted")}>
               <FolderIcon name={topic.icon} className="size-4" />
-              {topic.title}
+              <span className="truncate">{topic.title}</span>
             </button>
           ))}
           {extra.map((name) => (
             <button key={`extra:${name}`} type="button" aria-pressed={isExtraSelected(name)} disabled={disabled} onClick={() => onToggleExtra(name)} className={cn(chip, isExtraSelected(name) ? chipOn : "hover:bg-muted")}>
-              {name}
+              <span className="truncate">{name}</span>
             </button>
           ))}
         </>

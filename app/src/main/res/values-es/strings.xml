@@ -319,7 +319,7 @@
     <string name="saved_remove">Quitar de Guardados</string>
     <string name="saved_remove_body">¿Quitar este elemento, con su nota, etiquetas y destacados? Archivarlo lo mantiene en las búsquedas.</string>
     <string name="saved_removed">Quitado de Guardados</string>
-    <string name="saved_empty_body">Desliza un artículo de un feed a la izquierda, toca Guardar en un artículo, comparte un enlace con Content o añade uno aquí.</string>
+    <string name="saved_empty_body">Mantén pulsado un artículo de un feed, toca Guardar en un artículo, comparte un enlace con Content o añade uno aquí.</string>
     <string name="account_title">Cuenta de Content</string>
     <string name="account_email">Correo electrónico</string>
     <string name="account_email_send">Enviarme un enlace de acceso</string>

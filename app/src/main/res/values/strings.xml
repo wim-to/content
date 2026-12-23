@@ -310,7 +310,7 @@
     <string name="saved_remove">Remove from Saved</string>
     <string name="saved_remove_body">Remove this item, with its note, tags and highlights? Archive keeps it searchable instead.</string>
     <string name="saved_removed">Removed from Saved</string>
-    <string name="saved_empty_body">Swipe a feed article left, tap Save in an article, share a link to Content or add one here.</string>
+    <string name="saved_empty_body">Press and hold a feed article, tap Save in an article, share a link to Content or add one here.</string>
     <string name="account_title">Content account</string>
     <string name="account_email">Email address</string>
     <string name="account_email_send">Email me a sign-in link</string>

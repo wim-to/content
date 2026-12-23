@@ -55,3 +55,7 @@ pushTargetOf only requires https and checkTarget; endpoint not restricted to kno
 
 Four rounds, each fixed test-first where a test was possible, with a hostile review of rounds 1 to 3. What was
 decided is in `docs/decisions.md` (2026-12-21 and 2026-12-22); the status of each point is in `report.md`.
+
+# Full audit, 2026-12-22 and 23
+
+The findings with their severity and status are in the first table of `report.md`; how each was decided is in `docs/decisions.md`.

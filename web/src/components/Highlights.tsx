@@ -1,6 +1,7 @@
 import { Highlighter, NotebookPen, Trash2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createHighlight, resolve, type Anchor } from "@/lib/anchors";
+import { barPlace } from "@/lib/barPlace";
 import { playAll, playEmbed } from "@/lib/embedPlayer";
 import { mark, offsetOf, pageText } from "@/lib/highlightDom";
 import { t } from "@/lib/i18n";
@@ -34,7 +35,7 @@ export function HighlightedText({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const opensPictures = onImage != null;
-  const [bar, setBar] = useState<{ x: number; y: number; start: number; end: number } | null>(null);
+  const [bar, setBar] = useState<{ x: number; y: number; shown: boolean; start: number; end: number } | null>(null);
 
   // The page, then the marks over it, again whenever either changes.
   useLayoutEffect(() => {
@@ -79,11 +80,21 @@ export function HighlightedText({
       const start = offsetOf(page, range.startContainer, range.startOffset);
       const end = offsetOf(page, range.endContainer, range.endOffset);
       if (start === null || end === null || !page.text.slice(start, end).trim()) return setBar(null);
-      const box = range.getBoundingClientRect();
-      setBar({ x: box.left + box.width / 2, y: box.top, start, end });
+      setBar({ ...barPlace(range.getBoundingClientRect(), window.innerHeight), start, end });
+    };
+    // The bar goes along with its text while the page scrolls.
+    const onScroll = () => {
+      const selection = document.getSelection();
+      if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
+      const place = barPlace(selection.getRangeAt(0).getBoundingClientRect(), window.innerHeight);
+      setBar((bar) => (bar ? { ...bar, ...place } : bar));
     };
     document.addEventListener("selectionchange", onSelection);
-    return () => document.removeEventListener("selectionchange", onSelection);
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener("selectionchange", onSelection);
+      document.removeEventListener("scroll", onScroll, { capture: true });
+    };
   }, [highlights]);
 
   const make = (withNote: boolean) => {
@@ -132,7 +143,7 @@ export function HighlightedText({
           role="toolbar"
           aria-label={t("highlightsTitle")}
           className="fixed z-30 flex -translate-x-1/2 -translate-y-full gap-1 rounded-lg border bg-card p-1 shadow-lg"
-          style={{ left: bar.x, top: bar.y - 8 }}
+          style={{ left: `clamp(min(8.5rem, 50vw), ${bar.x}px, max(100vw - 8.5rem, 50vw))`, top: bar.y, visibility: bar.shown ? undefined : "hidden" }}
           // Keeps the selection while a button is pressed.
           onMouseDown={(e) => e.preventDefault()}
         >
@@ -193,7 +204,8 @@ export function HighlightDialog({
           {onRemove ? (
             <Button
               variant="destructive"
-              className="mr-auto"
+              // At the other end, away from Cancel and Save.
+              className="order-first mr-auto"
               onClick={() => {
                 onRemove();
                 onClose();

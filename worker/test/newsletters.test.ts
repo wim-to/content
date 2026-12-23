@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { Account, accountIdOf, addDeviceKey, type Storage } from "../src/account";
 import { checkTarget, handle, type Env } from "../src/index";
-import { BACKFILL_PER_LOAD, KEEP, KEEP_DAYS, MAX_FEED_BYTES, MAX_HTML_CHARS, MAX_OLD_ADDRESSES, OLD_ADDRESS_DAYS, NewsletterInbox, addressOf, atomEntry, atomFeed, emailToken, emailUrlOf, cleanTagHash, codeOf, emailOf, feedToken, guessSite, newCode, receiveEmail, senderSite, unsubscribeAnswer, unsubscribeLinkOf, unsubscribeOf, type IncomingEmail, type NewsletterEmail } from "../src/newsletters";
+import { pruneInbox, BACKFILL_PER_LOAD, KEEP, KEEP_DAYS, MAX_FEED_BYTES, MAX_HTML_CHARS, MAX_INBOX_TOTAL_BYTES, MAX_OLD_ADDRESSES, OLD_ADDRESS_DAYS, NewsletterInbox, addressOf, atomEntry, atomFeed, emailToken, emailUrlOf, cleanTagHash, codeOf, emailOf, feedToken, guessSite, newCode, receiveEmail, senderSite, unsubscribeAnswer, unsubscribeLinkOf, unsubscribeOf, type IncomingEmail, type NewsletterEmail } from "../src/newsletters";
 
 const APP = "https://app.example";
 const MASTER = "a-test-master-key-of-at-least-32-characters";
@@ -182,6 +182,16 @@ describe("an inbox", () => {
     expect(await inbox.create("owner")).toBe(true);
     expect(await inbox.create("someone")).toBe(false);
     expect(await inbox.owner()).toBe("owner");
+  });
+
+  it("keeps an address under its total size, the oldest going first", async () => {
+    const storage = new MemoryStorage();
+    const now = 1_000 * DAY;
+    const key = (i: number) => `m:${String(now + i).padStart(15, "0")}:${String(i).padStart(16, "0")}`;
+    const quarter = { iv: new Uint8Array(12), data: new Uint8Array(MAX_INBOX_TOTAL_BYTES / 4) };
+    for (let i = 0; i < 6; i++) storage.map.set(key(i), quarter);
+    expect((await pruneInbox(storage, now)).map(([k]) => k)).toEqual([2, 3, 4, 5].map(key));
+    expect([...storage.map.keys()].filter((k) => k.startsWith("m:"))).toEqual([2, 3, 4, 5].map(key));
   });
 
   it("keeps the emails encrypted, newest first, at most KEEP and none older than KEEP_DAYS", async () => {

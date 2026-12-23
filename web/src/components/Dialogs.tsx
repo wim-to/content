@@ -105,6 +105,7 @@ const addErrors: Record<string, Key> = {
   server: "errorServer",
   tooLarge: "errorTooLarge",
   blocked: "errorBlocked",
+  busy: "errorServer",
 };
 
 /** Downloads the feed list as an OPML file. */
@@ -167,7 +168,7 @@ export function ManageFeedsDialog({ open, onOpenChange, onAddFeed, children }: P
           >
             <h3 className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
               {topic ? <FolderIcon name={topic.icon} className="size-4" /> : null}
-              {topic?.title ?? t("noFolder")}
+              <span className="min-w-0 wrap-anywhere">{topic?.title ?? t("noFolder")}</span>
             </h3>
             <div className="flex flex-wrap items-center gap-1.5">
               {feeds.length === 0 ? (

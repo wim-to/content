@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Account, AccountData, TURN_MS, MAX_DEVICES, MAX_KEY_LENGTH, MAX_ROW_BYTES, MAX_ROWS, MAX_TEXT_BYTES, accountIdOf, addDeviceKey, documentText, isFuller, itemChanges, knownVersionOf, sinceOf, type ItemsPage, type ItemsWritten, type Storage } from "../src/account";
+import { MAX_ACCOUNT_BYTES, MAX_ACCOUNT_BYTES_WITH_TEXTS, TooLarge, Account, AccountData, TURN_MS, MAX_DEVICES, MAX_KEY_LENGTH, MAX_ROW_BYTES, MAX_ROWS, MAX_TEXT_BYTES, accountIdOf, addDeviceKey, documentText, isFuller, itemChanges, knownVersionOf, sinceOf, type ItemsPage, type ItemsWritten, type Storage } from "../src/account";
 import { handle, type Env } from "../src/index";
 import { TOKEN_URL } from "../src/instapaper";
 
@@ -485,6 +485,39 @@ describe("devices that aren't signed in any more (2026-12-21)", () => {
     Object.assign((account as unknown as { state: object }).state, { getWebSockets: () => sockets, getTags: (s: (typeof sockets)[number]) => tags.get(s)! });
     await call(env, "POST", "/account/signout", other);
     expect(sockets.map((s) => s.closed)).toEqual([0, 4401]);
+  });
+
+  it("stores no more for an account that holds too much, and still deletes", async () => {
+    const storage = Object.assign(new MemoryStorage(), { sql: { databaseSize: 0 } });
+    const data = new AccountData(storage, MASTER, "a".repeat(32));
+    expect((await data.writeItems([row])).saved).toHaveLength(1);
+    await data.writeText("k", "<p>Hi</p>");
+    storage.sql.databaseSize = MAX_ACCOUNT_BYTES_WITH_TEXTS + 1;
+    await expect(data.writeText("other", "<p>Hi</p>")).rejects.toThrow(TooLarge);
+    expect((await data.writeText("k", "<p>Hi</p>")).html).toBe("<p>Hi</p>");
+    expect((await data.writeItems([{ ...row, key: "two" }])).saved).toHaveLength(1);
+    storage.sql.databaseSize = MAX_ACCOUNT_BYTES + 1;
+    await expect(data.writeItems([{ ...row, key: "three" }])).rejects.toThrow(TooLarge);
+    expect((await data.writeItems([{ key: "two", baseVersion: 2, data: null }])).saved).toHaveLength(1);
+  });
+
+  it("a full account deletes what comes with something new, and gives the texts' room back", async () => {
+    const storage = Object.assign(new MemoryStorage(), { sql: { databaseSize: 0 } });
+    const data = new AccountData(storage, MASTER, "a".repeat(32));
+    await data.writeItems([{ ...row, key: "item:one" }, { ...row, key: "item:two" }]);
+    await data.writeText("one", "<p>Hi</p>");
+    await data.writeText("two", "<p>Hi</p>");
+    await data.writeItems([{ key: "item:one", baseVersion: 1, data: null }]);
+    expect(await data.readText("one")).toBe("<p>Hi</p>");
+    storage.sql.databaseSize = MAX_ACCOUNT_BYTES + 1;
+    const mixed = [{ key: "item:two", baseVersion: 1, data: null }, { ...row, key: "item:three" }];
+    await expect(data.writeItems(mixed, undefined, true)).rejects.toThrow(TooLarge);
+    expect(await data.readText("two")).toBe("<p>Hi</p>");
+    await expect(data.writeItems(mixed)).rejects.toThrow(TooLarge);
+    expect(await data.readText("two")).toBeNull();
+    const rows = (await data.readItems(0)).rows;
+    expect(rows.find((r) => r.key === "item:two")?.data).toBeNull();
+    expect(rows.some((r) => r.key === "item:three")).toBe(false);
   });
 
   it("a save still waiting when the account is deleted brings nothing back", async () => {

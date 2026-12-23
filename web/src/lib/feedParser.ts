@@ -235,7 +235,8 @@ function xmlBase(element: Element, parentBase: string): string {
  * A link the reader can open: http or https only. A feed can't slip in a `javascript:` (or `data:`,
  * …) address that would run in the web app when the article is opened in a new tab.
  */
-function webLink(base: string, href: string): string | null {
+/** The web address of a link in the feed, or null. The phone writes the same one (WebAddress.kt, testdata/addresses.txt). */
+export function webLink(base: string, href: string): string | null {
   const url = resolve(base, href);
   return /^https?:\/\//i.test(url) ? url : null;
 }

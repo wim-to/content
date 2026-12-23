@@ -1,21 +1,10 @@
 package to.wim.content.ui.reader
 
+import android.content.ClipData
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.em
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,54 +13,67 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.contextmenu.builder.item
 import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 import androidx.compose.foundation.text.contextmenu.modifier.filterTextContextMenuComponents
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalContext
-import android.content.ClipData
-import to.wim.content.ui.ExternalApps
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.rememberSelectionState
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextDecoration
-import to.wim.content.data.Mark
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.fromHtml
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.launch
 import to.wim.content.R
+import to.wim.content.data.Mark
 import to.wim.content.feed.ArticleBlock
 import to.wim.content.feed.EmbedKind
+import to.wim.content.ui.ExternalApps
 
 /**
  * The article's main picture above the title, 16:9. Disappears when it can't be loaded. Tapping it
@@ -161,7 +163,7 @@ fun TextBlock(
                             start,
                             end,
                         )
-                        addLink(LinkAnnotation.Clickable(mark.highlightId) { openHighlight?.invoke(mark.highlightId) }, start, end)
+                        addLink(LinkAnnotation.Clickable(mark.highlightId, MARK_STYLES) { openHighlight?.invoke(mark.highlightId) }, start, end)
                     }
                 }
             }
@@ -229,6 +231,9 @@ fun TextBlock(
 
 /** A highlight's colour: a marker yellow that reads on the light, sepia and dark pages. */
 private val HIGHLIGHT = Color(0xFFFFD54F).copy(alpha = 0.45f)
+
+/** A highlight can be tapped but isn't a link: without a style of its own it would get a link's colour and underline. */
+private val MARK_STYLES = TextLinkStyles(SpanStyle())
 
 /** The menu's own items: everything else Compose would add is left out (see [TextBlock]). */
 private interface OwnMenuKey
@@ -335,6 +340,14 @@ fun ListBlockView(
     first: Paragraph? = null,
     onOpenLink: (String) -> Unit,
 ) {
+    // As wide as the widest number ("100." with large text), so the text of all items lines up.
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val markerWidth =
+        remember(block, style, density) {
+            val widest = block.items.map { it.marker }.distinct().maxOfOrNull { measurer.measure(it, style, softWrap = false).size.width } ?: 0
+            with(density) { maxOf(28.dp, widest.toDp() + 8.dp) }
+        }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         block.items.forEachIndexed { i, item ->
             Row(Modifier.padding(start = (20 * (item.depth - 1)).dp)) {
@@ -342,7 +355,8 @@ fun ListBlockView(
                     item.marker,
                     style = style,
                     textAlign = TextAlign.End,
-                    modifier = Modifier.width(28.dp).padding(end = 8.dp).clearAndSetSemantics {},
+                    softWrap = false,
+                    modifier = Modifier.width(markerWidth).padding(end = 8.dp).clearAndSetSemantics {},
                 )
                 TextBlock(item.html, style, links, Modifier.weight(1f), first?.let { Paragraph(it.index + i, it.highlighting) }, onOpenLink)
             }
