@@ -51,16 +51,16 @@ export function playEmbed(card: HTMLAnchorElement): boolean {
     open.href = card.href;
     open.target = "_blank";
     open.rel = "noopener noreferrer";
-    open.textContent = t("embedOpenIn").replace("{service}", service);
+    open.textContent = t("embedOpenIn").replace("{service}", () => service);
     box.appendChild(open);
   }
   card.replaceWith(box);
   return true;
 }
 
-/** Shows the player of every embed card in [root] straight away (see `playEmbed`). */
+/** Shows the player of every embed card in [root] straight away (see `playEmbed`), but for the ones that wait for a click (`Embed.waits`). */
 export function playAll(root: ParentNode): void {
-  for (const card of Array.from(root.querySelectorAll<HTMLAnchorElement>("a.embed[data-player]"))) playEmbed(card);
+  for (const card of Array.from(root.querySelectorAll<HTMLAnchorElement>("a.embed[data-player]:not([data-waits])"))) playEmbed(card);
 }
 
 /** The bounds of the height a post may take, in CSS pixels. */

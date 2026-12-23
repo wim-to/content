@@ -323,7 +323,7 @@ describe("per-item sync (#106)", () => {
     expect(laptop.library.articles[0].read).toBe(true);
   });
 
-  it("drops old read marks from the account without making anything unread", async () => {
+  it("forgets old read marks on the device, and leaves them in the account so nothing turns unread", async () => {
     const account = new FakeItems();
     const old = NOW - KEEP_READ_MS + DAY;
     const phone = new Device(libraryWith(article("1", true, old)));
@@ -331,11 +331,56 @@ describe("per-item sync (#106)", () => {
     await phone.sync(account);
     await laptop.sync(account);
     expect(laptop.library.articles[0].read).toBe(true);
+    const sends = account.sent.length;
     await phone.sync(account, NOW + 2 * DAY);
-    expect(account.rows.get(`read:${FEED} 1`)?.data).toBeNull();
+    expect(account.sent.length).toBe(sends);
+    expect(account.rows.get(`read:${FEED} 1`)?.data).not.toBeNull();
+    expect(phone.state.rows[`read:${FEED} 1`]).toBeUndefined();
     expect(phone.library.articles[0].read).toBe(true);
     await laptop.sync(account, NOW + 2 * DAY);
     expect(laptop.library.articles[0].read).toBe(true);
+  });
+
+  it("keeps articles read on other devices when one device's clock is a year ahead", async () => {
+    const account = new FakeItems();
+    const date = NOW - 400 * DAY;
+    const pc = new Device(libraryWith(article("1", true, date)));
+    const phone = new Device(libraryWith(article("1", true, date)));
+    await pc.sync(account);
+    await phone.sync(account);
+    await pc.sync(account, NOW + 365 * DAY);
+    await phone.sync(account, NOW + DAY);
+    expect(phone.library.articles[0].read).toBe(true);
+    // Its clock put right, the first device finds the mark in the account again and sends nothing new.
+    await pc.sync(account, NOW + 2 * DAY);
+    await phone.sync(account, NOW + 2 * DAY);
+    expect(pc.library.articles[0].read).toBe(true);
+    expect(phone.library.articles[0].read).toBe(true);
+  });
+
+  it("keeps an undated article read on the device that downloaded it later", async () => {
+    const account = new FakeItems();
+    const first = new Device(libraryWith(article("1", true, NOW)));
+    await first.sync(account, NOW);
+    const later = new Device(libraryWith(article("1", false, NOW + 100 * DAY)));
+    await later.sync(account, NOW + 100 * DAY);
+    expect(later.library.articles[0].read).toBe(true);
+    await first.sync(account, NOW + KEEP_READ_MS + DAY);
+    await later.sync(account, NOW + KEEP_READ_MS + DAY);
+    expect(later.library.articles[0].read).toBe(true);
+  });
+
+  it("still brings unread again to the other device for an old article", async () => {
+    const account = new FakeItems();
+    const date = NOW - 400 * DAY;
+    const pc = new Device(libraryWith(article("1", true, date)));
+    const phone = new Device(libraryWith(article("1", true, date)));
+    await pc.sync(account);
+    await phone.sync(account);
+    pc.library = setRead(pc.library, new Set([`${FEED} 1`]), false);
+    await pc.sync(account);
+    await phone.sync(account);
+    expect(phone.library.articles[0].read).toBe(false);
   });
 
   it("changes nothing when synced again, and reads big accounts in pages", async () => {

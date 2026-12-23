@@ -31,10 +31,12 @@ import to.wim.content.feed.Fetched
 import to.wim.content.data.followTopics
 import to.wim.content.data.SharedBy
 import to.wim.content.data.Sharing
+import to.wim.content.data.TakenIn
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import to.wim.content.data.SettingsStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -113,6 +115,8 @@ class SyncManager(
             scope = scope,
             produceFile = { context.applicationContext.dataStoreFile("sync-base.json") },
         )
+
+    private val takenIn = TakenIn()
 
     private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
@@ -496,6 +500,12 @@ class SyncManager(
             } catch (e: SQLException) {
                 Log.w("RssReader", "Sync couldn't store", e)
                 SyncStatus.Failed(SyncProblem.Storage)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Anything unforeseen ends this sync only: thrown on, it would end the watching for changes with it.
+                Log.e("RssReader", "Sync stopped", e)
+                SyncStatus.Failed(SyncProblem.ServerError)
             }
     }
 
@@ -607,16 +617,20 @@ class SyncManager(
         // What other Content users shared (#167): into the app's inbox (#246), then out of the account's.
         val inbox = runCatching { target.inbox() }.getOrDefault(emptyList())
         if (inbox.isNotEmpty()) {
-            var received: Received? = null
-            library.edit { lib ->
-                val (next, got) = Sharing.takeIn(lib, inbox, clock())
-                received = got
-                next
+            val fresh = takenIn.fresh(accountKey().orEmpty(), inbox)
+            if (fresh.isNotEmpty()) {
+                var received: Received? = null
+                library.edit { lib ->
+                    val (next, got) = Sharing.takeIn(lib, fresh, clock())
+                    received = got
+                    next
+                }
+                received?.takeIf { it.count > 0 }?.let { _received.tryEmit(it) }
+                takenIn.took(fresh)
             }
-            received?.takeIf { it.count > 0 }?.let { _received.tryEmit(it) }
             // Saved in the account first: taken out of the inbox before that, they would be on this device only.
             syncedItemsVersion = ItemSync.run(target, items, clock(), store).version
-            runCatching { target.inboxDone(inbox.map { it.id }) }
+            if (runCatching { target.inboxDone(inbox.map { it.id }) }.isSuccess) takenIn.done(inbox)
         }
     }
 

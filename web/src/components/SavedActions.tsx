@@ -48,7 +48,7 @@ export function LibraryBar({
     return (
       <Group>
         {onSave ? (
-          <Button variant="ghost" onClick={onSave} aria-label={t("saveArticle")} className="px-2.5 sm:px-4">
+          <Button variant="ghost" onClick={onSave} aria-label={t("saveArticle")} className="min-w-11 px-2.5 sm:px-4">
             <BookOpen />
             <span className="hidden sm:inline">{t("saveArticle")}</span>
           </Button>
@@ -69,7 +69,7 @@ export function LibraryBar({
       ) : (
         <Button
           variant="ghost"
-          className="min-w-0 px-2.5 sm:px-4"
+          className="min-w-11 px-2.5 sm:px-4"
           aria-label={t("archive")}
           onClick={() => {
             app.archiveItem(item.key, true);

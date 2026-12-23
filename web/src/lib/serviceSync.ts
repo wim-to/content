@@ -572,7 +572,8 @@ export function takeIn(
     if (!sameCore(base, entryOf(item, base.remoteId), progress)) continue;
     // Another service keeps it in step: it stays in Saved.
     if (elsewhere.has(key)) continue;
-    result = putItem(result, { ...item, readingList: null, folder: null, liked: false, tags: [] });
+    // A bookmark keeps its like and tags, as on Android.
+    result = putItem(result, item.bookmark ? { ...item, readingList: null, folder: null } : { ...item, readingList: null, folder: null, liked: false, tags: [] });
   }
   // What was being sent and doesn't show there never arrived: it is looked at afresh.
   for (const [key, row] of Object.entries(rows)) {

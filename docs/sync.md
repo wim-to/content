@@ -136,8 +136,10 @@ and JSON data (`null` once deleted):
   `syncRows.test.ts`).
 - A feed article dated more than two years ago is read when its feed is refreshed (#317): its mark
   would be gone, so it would otherwise turn up unread again after a reinstall or on a new device.
-- Read marks of articles older than two years leave the account (the device that notices sends their
-  removal); that never marks an article unread. Until #245 this was 120 days, too short for a feed
+- Read marks of articles older than two years are forgotten by each device for itself; they stay in the
+  account (2026-12-23). Before, the device that noticed removed them there, and a device with a wrong clock, or
+  one that dated an article differently, turned articles unread on the others. A device removes a
+  mark from the account only when its own article is unread. Until #245 the period was 120 days, too short for a feed
   that posts rarely and still lists articles from months back. Marks of articles a device doesn't have yet are kept in
   `Library.readElsewhere`, so those articles arrive read.
 - Kinds of rows a version doesn't know are left alone.
@@ -161,7 +163,9 @@ One sync, after the document:
    whole save, so nothing synced any more.
 
 Articles others shared are taken in after that, saved in the account by a second round of these steps,
-and only then taken out of the account's inbox, so they are never on one device alone.
+and only then taken out of the account's inbox, so they are never on one device alone. When taking them
+out fails, the device remembers which ones it took in (until the app closes) and doesn't take them in
+again: one the user removed meanwhile would come back.
 
 The base is stored **in the same step as the library** (2026-12-22: one transaction, Android
 `LibraryDao.writeWith`, web `storage.ts`), after each round. Stored apart, an app or page closed in

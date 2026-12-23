@@ -269,7 +269,7 @@ fun RssReaderNavigation(
     var selection by rememberSaveable(stateSaver = SelectionSaver) { mutableStateOf<FeedSelection>(FeedSelection.All) }
     // Articles opened from the Unread list stay in it (marked as read) until the list changes:
     // another feed, the other filter, or a refresh. Otherwise rows would jump away.
-    var readThisVisit by rememberSaveable { mutableStateOf(setOf<String>()) }
+    var readThisVisit by rememberSaveable(stateSaver = ReadThisVisitSaver) { mutableStateOf(setOf<String>()) }
     // The last Mark as read on scroll write, waited for before All caught up empties the list.
     val scrollReadJob = remember { AtomicReference<Job?>(null) }
 

@@ -210,7 +210,7 @@ object Embeds {
         }
         mastodon.find(url)?.let {
             val (host, user, id) = it.destructured
-            return ArticleBlock.Embed(EmbedKind.Mastodon, "https://$host/@$user/$id", null, player = it.value, size = EmbedSize.post(400))
+            return ArticleBlock.Embed(EmbedKind.Mastodon, "https://$host/@$user/$id", null, player = it.value, size = EmbedSize.post(400), waits = true)
         }
         threads.find(url)?.let {
             val (user, id) = it.destructured

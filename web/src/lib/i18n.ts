@@ -1889,7 +1889,7 @@ export function t(key: Key): string {
 
 export function plural(key: PluralKey, n: number): string {
   const [one, other] = pack.plurals[key];
-  return (new Intl.PluralRules(language).select(n) === "one" ? one : other).replace("{n}", n.toLocaleString(language));
+  return (new Intl.PluralRules(language).select(n) === "one" ? one : other).replace("{n}", () => n.toLocaleString(language));
 }
 
 /** "Today", "Yesterday" or the date, for a yyyy-mm-dd day. */

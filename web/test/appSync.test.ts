@@ -227,6 +227,26 @@ describe("accounts in one browser", () => {
     expect(rows).toBe(1);
   });
 
+  it("a shared article removed from the inbox stays away when the account didn't hear it was taken in", async () => {
+    signedIn();
+    const one = await openTab();
+    server.account("a").inbox = [{ id: "1", at: 5, from: { email: "ann@example.com", name: "" }, items: [{ url: "https://x.example/1", title: "One" }] }];
+    server.before = (_, path) => {
+      if (path === "/account/inbox/done") throw new Error("offline");
+    };
+    await one.sync();
+    expect(one.get().library.items.length).toBe(1);
+    one.clearReceived();
+    one.removeFromInbox(one.get().library.items[0].key);
+    await one.sync();
+    expect(one.get().library.items).toEqual([]);
+    expect(one.get().received).toBeNull();
+    server.before = () => undefined;
+    await one.sync();
+    expect(server.account("a").inbox).toEqual([]);
+    expect(one.get().library.items).toEqual([]);
+  });
+
   it("opening a shared article reads it in the inbox, however it is opened", async () => {
     signedIn();
     const one = await openTab();

@@ -4,7 +4,7 @@ import { searchIcons, parseIcons } from "../src/lib/icons";
 import { emptyLibrary, articlesFor, articlesInTab, feedTabOf, reorderFeedsIn, moveFeedInto, setRead, removeFolder, addFolder, addFeed, newFeed, moveFeed, renameFeed, mergeFeed, reorder, unreadKeys, selectionForUnread, removeFeed, sameSelection, MAX_ARTICLES_PER_FEED, READ_MARKS_KEPT_MS, moveWithinFolder, chipTag, choosesFolder, feedTags, feedTitles, refreshFailures, allOffline, someNames } from "../src/lib/library";
 import { importOpml, parseOpml, writeOpml } from "../src/lib/opml";
 import { decodeText, FetchError } from "../src/lib/proxy";
-import { sanitizeArticle } from "../src/lib/sanitize";
+import { sanitizeArticle, showsPicture } from "../src/lib/sanitize";
 import { parseSrcset } from "../src/lib/srcset";
 import { embedFor, embedOf, postQuotesToFrames, statedHeight, videoEmbed, VERTICAL_SIZE, VIDEO_SIZE } from "../src/lib/embeds";
 import { heightFromMessage, playAll, playEmbed } from "../src/lib/embedPlayer";
@@ -396,6 +396,27 @@ describe("sanitize", () => {
     expect(frames).toEqual(["https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1", "https://bandcamp.com/EmbeddedPlayer/album=1/size=large/"]);
     expect(document.querySelector<HTMLVideoElement>(".embed-player video")?.autoplay).toBe(false);
     expect(Array.from(document.querySelectorAll("a.embed")).map((a) => a.getAttribute("href"))).toEqual(["https://posts.example/1"]);
+  });
+
+  it("knows the article already shows its picture, also with & in the address", () => {
+    const url = "https://img.example/a.jpg?w=800&h=400";
+    const html = sanitizeArticle(`<p>x</p><img src="${url}">`, "https://a.example/post");
+    expect(html).toContain("&amp;");
+    expect(showsPicture(html, url)).toBe(true);
+    expect(showsPicture(html, "https://img.example/b.jpg")).toBe(false);
+  });
+
+  it("waits for a tap before loading a Mastodon post: any website can be its server", () => {
+    document.body.innerHTML = sanitizeArticle(
+      '<iframe src="https://anyone.example/@a/1/embed"></iframe><iframe src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1"></iframe>',
+      "https://a.example/post",
+    );
+    playAll(document.body);
+    expect(Array.from(document.querySelectorAll(".embed-player iframe")).map((f) => f.getAttribute("src"))).toEqual(["https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1"]);
+    const card = document.querySelector<HTMLAnchorElement>("a.embed")!;
+    expect([card.getAttribute("data-kind"), card.getAttribute("data-waits")]).toEqual(["mastodon", "true"]);
+    playEmbed(card);
+    expect(document.querySelectorAll(".embed-player iframe")).toHaveLength(2);
   });
 
   it("loads nothing of a video before Play, and follows the pictures' rules for it", () => {

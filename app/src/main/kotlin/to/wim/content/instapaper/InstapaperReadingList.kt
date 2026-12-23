@@ -53,13 +53,16 @@ class InstapaperReadingList(
             val since = if (answeredAt != null && known > time) 1L else known
             val entries = ArrayList<RemoteEntry>()
             val deleted = ArrayList<String>()
+            val seen = HashSet<String>()
             var offset = 0
             while (true) {
                 val page = client.changesSince(since, offset, PAGE)
-                page.bookmarks.mapTo(entries, ::entryOf)
-                page.deletedIds.mapTo(deleted) { it.toString() }
+                val before = seen.size
+                page.bookmarks.map(::entryOf).filterTo(entries) { seen.add(it.remoteId) }
+                page.deletedIds.map { it.toString() }.filterTo(deleted) { seen.add("deleted $it") }
                 offset += page.count
-                if (page.count < PAGE) break
+                // A page with nothing new ends it too: the same answer over and over would never end.
+                if (page.count < PAGE || seen.size == before) break
             }
             RemoteChanges(entries, deleted, CURSOR_PREFIX + asked.coerceAtLeast(1))
         }

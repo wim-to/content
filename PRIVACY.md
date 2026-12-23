@@ -28,7 +28,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   (YouTube, Vimeo, Spotify, SoundCloud, Dailymotion, Apple Music, Apple Podcasts, Bandcamp, TikTok),
   and its embedded posts, maps, code and GIFs (Bluesky, Mastodon servers, Threads, Reddit, Twitch,
   Google Maps, CodePen, GIPHY), shows the service's own player in the article as soon as you open it, without playing until you
-  tap (or click) play. It loads from that service (YouTube's from youtube-nocookie.com), with
+  tap (or click) play. A Mastodon post loads only after you tap it: any website can be a Mastodon server. It loads from that service (YouTube's from youtube-nocookie.com), with
   its own scripts, and may set its own cookies, under that service's privacy policy; it sees your
   IP address and that Content's web app is the page showing it. A video the article's own site
   hosts plays in the app's own player, from that site, and loads only when you play it (its preview

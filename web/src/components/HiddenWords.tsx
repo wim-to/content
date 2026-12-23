@@ -74,8 +74,8 @@ function HiddenWordsDialog({ initial, onClose }: { initial: string; onClose: () 
                   <button
                     type="button"
                     onClick={() => setEntries(withoutEntry(entries, entry))}
-                    aria-label={t("hiddenWordsRemove").replace("{name}", entry)}
-                    title={t("hiddenWordsRemove").replace("{name}", entry)}
+                    aria-label={t("hiddenWordsRemove").replace("{name}", () => entry)}
+                    title={t("hiddenWordsRemove").replace("{name}", () => entry)}
                     className="inline-flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     <X className="size-4" aria-hidden="true" />

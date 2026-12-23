@@ -12,7 +12,7 @@ const LONG_PRESS_MS = 500;
 
 /**
  * A row's menu (#221), as on Android's long press: right-click, or press and hold on a touch
- * screen, opens it where the pointer is. Escape or a click elsewhere closes it.
+ * screen, opens it where the pointer is. Escape, Tab or a click elsewhere closes it.
  */
 export function WithRowMenu({ items, children }: { items: RowMenuItem[]; children: React.ReactNode }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
@@ -20,7 +20,8 @@ export function WithRowMenu({ items, children }: { items: RowMenuItem[]; childre
   const opened = useRef(false);
   useEffect(() => {
     if (!at) return;
-    const close = (e: KeyboardEvent) => e.key === "Escape" && setAt(null);
+    // Tab leaves the menu: it closes, as a menu does, and never stays open behind what has focus.
+    const close = (e: KeyboardEvent) => (e.key === "Escape" || e.key === "Tab") && setAt(null);
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, [at]);

@@ -1,5 +1,6 @@
 package to.wim.content.sync
 
+import to.wim.content.data.Article
 import to.wim.content.data.Library
 
 /** A row as the account has it: its key, the items version that last changed it, and its data (null: deleted). */
@@ -147,6 +148,10 @@ object ItemSync {
                     takeIn(library, base, written.conflicts, keepSince, keepDeleted = true) to ItemSyncState(read.version, HashMap(base))
                 }
             }
+        }
+        store.edit { library ->
+            forgetOldReads(library, base, keepSince)
+            library to null
         }
         return ItemSyncState(read.version, base).also { if (it != state) store.keep(it) }
     }
@@ -332,9 +337,49 @@ object ItemSync {
         for ((key, known) in base) {
             if (key in local || !(key.startsWith(SyncRows.ITEM) || key.startsWith(SyncRows.READ))) continue
             if (known.data == null) continue
-            if (key.startsWith(SyncRows.READ) && SyncRows.localRow(library, key, keepSince, known.data, articles) != null) continue
+            if (key.startsWith(SyncRows.READ) && !markedUnread(library, key, known.data, keepSince, articles)) continue
             out.add(ItemChange(key, known.version, null))
         }
         return out
+    }
+
+    /**
+     * Whether a read mark this device no longer sends was taken off by the user, and not just grown
+     * old. Only that is told to the account: a mark that is old by this device's clock or dates may
+     * still be recent on another device, which would show the article as unread again.
+     */
+    private fun markedUnread(
+        library: Library,
+        key: String,
+        known: Map<String, Any?>,
+        keepSince: Long,
+        articles: Map<String, Article>,
+    ): Boolean {
+        val articleKey = key.removePrefix(SyncRows.READ)
+        val article = articles[articleKey]
+        if (article != null) return !article.read
+        return articleKey !in library.readElsewhere && (SyncRows.readTimeOf(known) ?: 0L) >= keepSince
+    }
+
+    /**
+     * Read marks grown old leave what this device remembers of the account, without a word to the
+     * account itself (see [markedUnread]). Should the article count as recent again later, saving
+     * its mark meets the account's row and takes that as the base.
+     */
+    fun forgetOldReads(
+        library: Library,
+        base: MutableMap<String, ItemRow>,
+        keepSince: Long,
+    ) {
+        val articles by lazy { library.articles.associateBy { it.key } }
+        val old =
+            base.filter { (key, known) ->
+                val data = known.data
+                key.startsWith(SyncRows.READ) &&
+                    data != null &&
+                    SyncRows.localRow(library, key, keepSince, data, articles) == null &&
+                    !markedUnread(library, key, data, keepSince, articles)
+            }
+        for (key in old.keys) base.remove(key)
     }
 }

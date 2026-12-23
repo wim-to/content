@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -406,6 +407,11 @@ fun EmbedBlock(
 ) {
     if (embed.player == null) {
         EmbedCard(embed, showThumbnail, onOpen = { onOpen(embed.url) })
+        return
+    }
+    var asked by rememberSaveable(embed.player) { mutableStateOf(false) }
+    if (embed.waits && !asked) {
+        EmbedCard(embed, showThumbnail, onOpen = { asked = true })
         return
     }
     Column(Modifier.fillMaxWidth()) {

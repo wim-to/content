@@ -201,4 +201,20 @@ class SharingTest {
         val (lib, _) = Sharing.takeIn(old, listOf(InboxMessage("n", ann, listOf(SharedArticle("https://a.example/caf%C3%A9", "One")))), 200)
         assertEquals(1, lib.items.size)
     }
+
+    @Test
+    fun `a message taken in is not taken in again while the account still lists it`() {
+        val taken = TakenIn()
+        val one = InboxMessage("1", SharedBy("ann@example.com"), listOf(SharedArticle("https://a.example/1", "One")))
+        val two = one.copy(id = "2")
+        assertEquals(listOf(one), taken.fresh("account", listOf(one)))
+        taken.took(listOf(one))
+        // The account didn't hear it was taken in: it lists it again, with a new one.
+        assertEquals(listOf(two), taken.fresh("account", listOf(one, two)))
+        taken.done(listOf(one))
+        assertEquals(listOf(one), taken.fresh("account", listOf(one)))
+        // Another account's messages are its own.
+        taken.took(listOf(one))
+        assertEquals(listOf(one), taken.fresh("other", listOf(one)))
+    }
 }
