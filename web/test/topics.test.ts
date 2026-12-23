@@ -57,6 +57,13 @@ describe("topics", () => {
     expect(feed(joined, "https://d/feed").folderId).toBe("f1");
   });
 
+  it("keeps the same one of two topics on every device, whatever their order", () => {
+    const [one, two, news] = [{ id: "a1", title: "Work", icon: "star" }, { id: "b2", title: "work", icon: "star" }, { id: "n", title: "News", icon: "star" }];
+    const empty = { ...library, feeds: [], articles: [], items: [] };
+    expect(topicsForTags({ ...empty, folders: [two, news, one] }).folders.map((f) => f.id)).toEqual(["a1", "n"]);
+    expect(topicsForTags({ ...empty, folders: [one, two, news] }).folders.map((f) => f.id)).toEqual(["a1", "n"]);
+  });
+
   it("never adds a second topic with the same name", () => {
     expect(addTopic(library, "new", " news ")).toBe(library);
     expect(addTopic(library, "new", "  ")).toBe(library);

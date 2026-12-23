@@ -167,6 +167,16 @@ describe("the text of a page", () => {
     expect(toPlainText(`a ${math} b`)).not.toContain("x^2");
   });
 
+  it("shows a formula that KaTeX drew twice once", () => {
+    const katex = '<span class="katex"><span class="katex-mathml"><math><mi>x</mi></math></span><span class="katex-html" aria-hidden="true"><span>x</span></span></span>';
+    expect(sanitizeArticle(`<p>a ${katex} b</p>`, BASE).match(/x/g)).toHaveLength(1);
+    expect(toPlainText(`a ${katex} b`)).toBe("a x b");
+  });
+
+  it("isn't kept busy by forms made for it", () => {
+    quick(() => extractArticle(article(`<p>${sentence}</p>${"<form><input>".repeat(40_000)}`), BASE));
+  });
+
   it("isn't kept busy by lists or formulas made for it", () => {
     quick(() => extractArticle(article(`<p>${sentence}</p><ul><li>${"1min".repeat(25_000)} x</li></ul>`), BASE));
     quick(() => toPlainText(`<math>${"<annotation>x</annotation>".repeat(10_000)}</math>`));
@@ -178,6 +188,18 @@ describe("the text of a page", () => {
       expect(html).not.toMatch(/a = 1\s*\n\s*\n/);
       expect(html).toContain("b = 2");
     }
+  });
+
+  it("keeps the lines of code with an element for each", () => {
+    for (const code of ["<div>a = 1</div><div></div><div>b = 2</div>", "<table><tr><td>a = 1</td></tr><tr><td></td></tr><tr><td>b = 2</td></tr></table>", "<ol><li>a = 1</li><li></li><li>b = 2</li></ol>"]) {
+      expect(extractArticle(article(`<p>${sentence}</p><pre>${code}</pre>`), BASE)).toContain("a = 1\n\nb = 2");
+    }
+  });
+
+  it("keeps the cells of a table of one column apart", () => {
+    const html = extractArticle(article(`<p>${sentence}</p><table><tr><td>First <b>line</b></td></tr><tr><td></td></tr><tr><td>Second</td></tr></table>`), BASE)!;
+    expect(toPlainText(html)).toContain("First line Second");
+    expect(html).toMatch(/line<\/(?:b|strong)><\/p>\s*<p>Second/);
   });
 
   it("keeps the lines of code written as a list", () => {

@@ -297,7 +297,7 @@ describe("accounts in one browser", () => {
     server.refused.add(KEY);
     await one.sync();
     expect(one.get().syncStatus).toMatchObject({ kind: "failed", problem: "signedOut" });
-    expect(await one.sendEmailLink(ME)).toBe(true);
+    expect(await one.sendEmailLink(ME)).toBe("sent");
     expect(server.calls.at(-1)).toBe("POST /account/email/start");
   });
 
@@ -764,6 +764,27 @@ describe("other devices", () => {
     });
     return told;
   };
+
+  it("says in Settings what went wrong at Instapaper, also after that signed it out", async () => {
+    signedIn();
+    storage.stores.kv.set("instapaper", { token: "t", userId: 1, username: "a" });
+    storage.stores.kv.set("settings", { imports: { instapaper: { everything: true, at: 1, count: 0 } } });
+    let status = 503;
+    const account = server.fetch;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => (new URL(input).pathname.startsWith("/instapaper/api") ? new Response("{}", { status }) : account(input, init)));
+    const one = await openTab();
+    await one.sync();
+    await settle();
+    expect(one.get().instapaper).not.toBeNull();
+    expect(one.get().instapaperProblem).toBe("server");
+    status = 401;
+    await one.sync();
+    await settle();
+    expect(one.get().instapaper).toBeNull();
+    expect(one.get().instapaperProblem).toBe("auth");
+    await one.disconnectInstapaper();
+    expect(one.get().instapaperProblem).toBeNull();
+  });
 
   it("what was seen at Instapaper is the account's: the next device isn't asked, and disconnecting removes it", async () => {
     signedIn();

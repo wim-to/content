@@ -87,6 +87,12 @@ abstract class LibraryDao {
     @Upsert
     protected abstract suspend fun upsertItems(rows: List<ItemRow>)
 
+    @Query("UPDATE articles SET read = :read WHERE `key` IN (:keys)")
+    protected abstract suspend fun markArticles(
+        keys: List<String>,
+        read: Boolean,
+    )
+
     @Query("DELETE FROM articles WHERE `key` IN (:keys)")
     protected abstract suspend fun deleteArticles(keys: List<String>)
 
@@ -131,6 +137,7 @@ abstract class LibraryDao {
         }
         changes.deletedArticles.chunked(CHUNK).forEach { deleteArticles(it) }
         changes.articles.chunked(CHUNK).forEach { upsertArticles(it.map(LibraryRows::article)) }
+        changes.readMarks.entries.groupBy({ it.value }, { it.key }).forEach { (read, keys) -> keys.chunked(CHUNK).forEach { markArticles(it, read) } }
         changes.deletedItems.chunked(CHUNK).forEach {
             deleteItems(it)
             deleteTexts(it)

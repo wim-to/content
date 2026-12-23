@@ -1,6 +1,7 @@
 package to.wim.content.feed
 
 import org.jsoup.Jsoup
+import to.wim.content.data.Library
 
 /** What a web page says about itself: its title, description and picture (Open Graph, else the page's own). */
 data class PageInfo(
@@ -11,7 +12,7 @@ data class PageInfo(
     companion object {
         /**
          * Reads [html] of the page at [url]. Only https pictures are kept (the app blocks plain
-         * http). Plain Kotlin with jsoup, unit tested.
+         * http), and nothing longer than the library keeps ([Library.MAX_NAME_LENGTH]). Plain Kotlin with jsoup, unit tested.
          */
         fun parse(
             html: String,
@@ -22,9 +23,9 @@ data class PageInfo(
                 names.firstNotNullOfOrNull { name ->
                     doc.selectFirst("meta[property=$name], meta[name=$name]")?.attr("content")?.trim()?.takeIf { it.isNotEmpty() }
                 }
-            val image = meta("og:image", "twitter:image")?.let { WebAddress.resolve(url, it) }?.takeIf { it.startsWith("https://") }
+            val image = meta("og:image", "twitter:image")?.let(Library::shortLink)?.let { WebAddress.resolve(url, it) }?.let(Library::shortLink)?.takeIf { it.startsWith("https://") }
             return PageInfo(
-                title = meta("og:title", "twitter:title") ?: doc.title().trim().takeIf { it.isNotEmpty() },
+                title = (meta("og:title", "twitter:title") ?: doc.title().trim().takeIf { it.isNotEmpty() })?.take(Library.MAX_NAME_LENGTH),
                 description = meta("og:description", "description", "twitter:description")?.take(MAX_DESCRIPTION),
                 imageUrl = image,
             )

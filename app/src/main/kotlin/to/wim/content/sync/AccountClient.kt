@@ -45,6 +45,12 @@ class SyncException(
     cause: Throwable? = null,
 ) : Exception(problem.name, cause)
 
+/** Another email was asked for a moment ago: the server sends one a minute at most. */
+class TooSoonException : Exception("Asked for too soon")
+
+/** What came of asking for a sign-in link. */
+enum class LinkSent { Sent, TooSoon, Failed }
+
 /** The account's document: its version, and its text (null before the first save). */
 data class Versioned(
     val version: Long,
@@ -410,6 +416,7 @@ class EmailLinks(
                 .post(body)
                 .build()
         val code = execute(request) { it.code }
+        if (code == 429) throw TooSoonException()
         if (code !in 200..299) throw SyncException(if (code == 400) SyncProblem.ServerError else AccountClient.problemOf(code))
     }
 

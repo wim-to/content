@@ -62,4 +62,13 @@ class HtmlTest {
         // One that never ends shows nowhere.
         assertEquals("Hi", Html.snippet("<p>Hi</p>$style"))
     }
+
+    @Test
+    fun `a formula that KaTeX drew twice comes once`() {
+        val formula = """<span class="katex"><span class="katex-mathml"><math><mi>x</mi></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span>x</span></span></span></span>"""
+        assertEquals("a x b x c", Html.toPlainText("a $formula b $formula c"))
+        // Nothing that isn't beside its other copy, or never ends, is dropped.
+        assertEquals("a y", Html.toPlainText("""a <span class="katex-html">y</span>"""))
+        assertEquals("x y z", Html.toPlainText("""<span class="katex-mathml">x</span> <span class="katex-html">y <span>z"""))
+    }
 }

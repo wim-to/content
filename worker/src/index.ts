@@ -9,6 +9,7 @@
  * an emailed link in email.ts (/account/email/...).
  */
 
+import { MAX_BYTES, USER_AGENT } from "./limits";
 import { allowedOrigins, handleAccount, TIMEOUT_MS } from "./account";
 import { handleEmail } from "./email";
 import { handleShare } from "./share";
@@ -50,14 +51,8 @@ export interface Env {
   MAIL_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
 
-export const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const CACHE_SECONDS = 300;
-/**
- * Names Reader honestly, in the form browsers use ("Mozilla/5.0 (compatible; …)"), because some
- * sites refuse any request whose name doesn't start like a browser's.
- */
-export const USER_AGENT = "Mozilla/5.0 (compatible; Reader/web; +https://github.com/wimvdon/reader)";
 const ACCEPT =
   "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.8, */*;q=0.5";
 /** For an article page (`?kind=page`): what a browser asks for. */

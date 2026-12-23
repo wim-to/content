@@ -11,7 +11,7 @@ import type { SharedBy } from "./items";
 import { inboxOf, type InboxMessage, type SharedArticle } from "./sharing";
 import type { ItemChange, ItemRow, ItemsPage, ItemsWritten, RowData } from "./syncRows";
 
-export type SyncProblem = "offline" | "signedOut" | "server" | "unreadableFile" | "notSetUp" | "storage";
+export type SyncProblem = "offline" | "signedOut" | "server" | "unreadableFile" | "notSetUp" | "storage" | "tooSoon";
 
 export class SyncError extends Error {
   readonly problem: SyncProblem;
@@ -436,7 +436,7 @@ export async function sendEmailLink(email: string, key: string | null, doFetch: 
   } catch {
     throw new SyncError("offline");
   }
-  if (!response.ok) throw new SyncError(response.status === 401 ? "signedOut" : response.status === 503 ? "notSetUp" : "server");
+  if (!response.ok) throw new SyncError(response.status === 401 ? "signedOut" : response.status === 503 ? "notSetUp" : response.status === 429 ? "tooSoon" : "server");
 }
 
 /** Newer than any account's rows, and still a number the server takes (sinceOf in worker/src/account.ts): only the key matters. */

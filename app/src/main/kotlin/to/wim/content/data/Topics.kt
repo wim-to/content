@@ -14,30 +14,26 @@ fun topicIdFor(name: String): String = "topic:" + name.trim().lowercase()
 /**
  * Every tag on a saved article has its topic, and no two topics share a name. A tag without one
  * (from Instapaper, an older app or another device) gets a topic of its own at the end, with the
- * default icon; topics with the same name (made on two devices at once) become the first of them,
- * with the feeds of all. The same library when nothing changes. Applied when the library is read
+ * default icon; topics with the same name (made on two devices at once) become the one with the
+ * smallest id, where the first of them stood, with the feeds of all: the same one on every device,
+ * whatever order each has, or two devices could each remove the other's. The same library when nothing changes. Applied when the library is read
  * and after every change, like [Saved.foldersToTags].
  */
 fun Library.topicsForTags(): Library {
     var topics = folders
     var feedsNow = feeds
-    // Same name: the first one stays, the others' feeds move to it.
-    val firstByName = LinkedHashMap<String, Folder>()
-    val moved = HashMap<String, String>()
-    for (topic in topics) {
-        val key = topic.title.trim().lowercase()
-        val first = firstByName[key]
-        if (first == null) firstByName[key] = topic else moved[topic.id] = first.id
-    }
+    // Same name: the one with the smallest id stays, the others' feeds move to it.
+    val byName = topics.groupBy { it.title.trim().lowercase() }.mapValues { (_, same) -> same.minBy { it.id } }
+    val moved = topics.associate { it.id to byName.getValue(it.title.trim().lowercase()).id }.filter { (id, stays) -> id != stays }
     if (moved.isNotEmpty()) {
-        topics = topics.filterNot { it.id in moved }
+        topics = topics.map { byName.getValue(it.title.trim().lowercase()) }.distinctBy { it.id }
         feedsNow = feedsNow.map { f -> moved[f.folderId]?.let { f.copy(folderId = it) } ?: f }
     }
     val missing =
         items
             .flatMap { it.tags }
             .map(String::trim)
-            .filter { it.isNotEmpty() && it.lowercase() !in firstByName }
+            .filter { it.isNotEmpty() && it.lowercase() !in byName }
             .distinctBy { it.lowercase() }
     if (missing.isEmpty() && moved.isEmpty()) return this
     val ids = topics.mapTo(HashSet()) { it.id }

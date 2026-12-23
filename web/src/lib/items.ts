@@ -89,7 +89,8 @@ export const inInbox = (i: Item) => i.sharedBy?.waits === true;
 
 /** An address without what doesn't change the page (http(s), www., a trailing slash, the #part), lower case. */
 export function keyOfLink(url: string | null | undefined): string | null {
-  if (!url || !url.trim()) return null;
+  // Nor a key for an absurdly long one: on Android its row couldn't be read back.
+  if (!url || !url.trim() || url.length > LONGEST_LINK) return null;
   const key = url
     .trim()
     .split("#")[0]
@@ -100,6 +101,7 @@ export function keyOfLink(url: string | null | undefined): string | null {
   return cleanKey(key) || null;
 }
 
+const LONGEST_LINK = 8_000;
 const TRACKING = /^(utm_.*|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|_hsenc|_hsmi|mkt_tok|ref_src|cmpid|ocid)$/;
 
 /**

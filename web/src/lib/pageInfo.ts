@@ -1,4 +1,5 @@
 import type { Item } from "./items";
+import { MAX_NAME_LENGTH, shortLink } from "./library";
 import { shallow } from "./shallow";
 
 /** What a web page says about itself: its title, description and picture (Open Graph, else the page's own), as on Android. */
@@ -10,7 +11,7 @@ export interface PageInfo {
 
 const MAX_DESCRIPTION = 400;
 
-/** Reads `html` of the page at `url`. Only https pictures are kept. */
+/** Reads `html` of the page at `url`. Only https pictures are kept, and nothing longer than the library keeps (on Android a row that is too large can't be read back). */
 export function parsePageInfo(html: string, url: string): PageInfo {
   const doc = new DOMParser().parseFromString(shallow(html), "text/html");
   const meta = (...names: string[]): string | null => {
@@ -21,9 +22,9 @@ export function parsePageInfo(html: string, url: string): PageInfo {
     return null;
   };
   return {
-    title: meta("og:title", "twitter:title") ?? (doc.querySelector("title")?.textContent?.trim() || null),
+    title: (meta("og:title", "twitter:title") ?? (doc.querySelector("title")?.textContent?.trim() || null))?.slice(0, MAX_NAME_LENGTH) ?? null,
     description: meta("og:description", "description", "twitter:description")?.slice(0, MAX_DESCRIPTION) ?? null,
-    imageUrl: httpsAddress(meta("og:image", "twitter:image"), url),
+    imageUrl: shortLink(httpsAddress(shortLink(meta("og:image", "twitter:image")), url)),
   };
 }
 

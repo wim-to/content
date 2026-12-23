@@ -301,10 +301,11 @@ object TextLayout {
         return shown.joinToString(" · ") { (cell, text) -> text.ifEmpty { null }?.let { cell } ?: "–" }
     }
 
-    /** Whether [text] ends in a line break, the tags after it aside. */
+    /** Whether [text] ends in a line break, the last few tags after it aside. */
     private fun endsLine(text: CharSequence): Boolean {
         var last = text.length - 1
-        while (last >= 0 && text[last] == '>') last = text.lastIndexOf('<', last) - 1
+        var tags = 0
+        while (last >= 0 && text[last] == '>' && tags++ < MOST_CLOSED_AT_ONCE) last = text.lastIndexOf('<', last) - 1
         return last >= 0 && text[last] == '\n'
     }
 

@@ -66,6 +66,9 @@ function prepared(page: Document): Document {
   for (const audio of Array.from(page.querySelectorAll("audio"))) audio.remove();
   for (const img of Array.from(page.querySelectorAll("img"))) if (isEmoji(img)) img.replaceWith(img.getAttribute("alt") ?? "");
   for (const img of Array.from(page.querySelectorAll("img")).slice(MOST_PICTURES)) img.remove();
+  // Hundreds of forms or fields take Defuddle a minute, and none is part of an article.
+  for (const field of Array.from(page.querySelectorAll('input:not([type="checkbox" i]), select, textarea')).slice(MOST_FIELDS)) field.remove();
+  for (const form of Array.from(page.querySelectorAll("form")).slice(MOST_FORMS)) form.replaceWith(...Array.from(form.childNodes));
   // Defuddle removes one that is loaded only once you scroll to it: it has no address yet.
   for (const frame of Array.from(page.querySelectorAll("iframe"))) {
     const address = frameAddress(frame);
@@ -79,10 +82,23 @@ function prepared(page: Document): Document {
   }
   // A wiki hides its formula behind a picture of it.
   for (const math of Array.from(page.querySelectorAll(".mwe-math-element math"))) math.closest(".mwe-math-element")!.replaceWith(math);
-  // Code as a numbered list: its lines, or they would run together.
-  for (const line of Array.from(page.querySelectorAll("pre li"))) {
+  // Code with an element for each line: they would run together. The inner ones first: a line ends once.
+  for (const line of Array.from(page.querySelectorAll('pre div, pre li, pre tr, pre span[style*="display:block" i], pre span[style*="display: block" i]')).reverse()) {
     const next = line.nextSibling;
     if (!line.textContent!.endsWith("\n") && !(next?.nodeType === Node.TEXT_NODE && /^\s*\n/.test(next.textContent!))) line.append("\n");
+  }
+  // A list of short lines is taken for one of the page's own, and all of the code goes with it.
+  for (const list of Array.from(page.querySelectorAll("pre ol, pre ul, pre li")).reverse()) list.replaceWith(...Array.from(list.childNodes));
+  // A table of one column is taken apart, and the texts of its cells would run together.
+  for (const table of Array.from(page.querySelectorAll("table"))) {
+    const rows = Array.from(table.rows);
+    if (table.closest("pre") || rows.some((row) => row.cells.length > 1)) continue;
+    for (const cell of rows.flatMap((row) => Array.from(row.cells))) {
+      if (!cell.textContent!.trim() || Array.from(cell.children).some((child) => BLOCKS.test(child.localName))) continue;
+      const line = page.createElement("p");
+      line.append(...Array.from(cell.childNodes));
+      cell.append(line);
+    }
   }
   // A picture whose addresses are only with its versions.
   for (const img of Array.from(page.querySelectorAll("picture > img:not([src], [srcset], [data-src], [data-srcset], [data-lazy-src])"))) {
@@ -102,6 +118,12 @@ function prepared(page: Document): Document {
 
 /** Defuddle removes a short list as the page's own (date, author, share buttons) unless an item ends a sentence. Taken out again after it. */
 const KEEP = "\uE000.";
+
+const BLOCKS = /^(?:p|h[1-6]|ul|ol|dl|blockquote|pre|figure|table|div|hr|section|article)$/;
+
+/** More than any article's page needs. */
+const MOST_FIELDS = 100;
+const MOST_FORMS = 30;
 
 const PAGE_PARTS = "header, footer, nav, aside";
 

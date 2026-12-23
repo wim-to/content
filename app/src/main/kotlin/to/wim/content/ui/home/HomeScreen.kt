@@ -25,6 +25,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animate
+import to.wim.content.sync.LinkSent
 import to.wim.content.ui.cookiePath
 import to.wim.content.ui.Cookie
 import kotlinx.coroutines.launch
@@ -157,6 +158,8 @@ data class HomeState(
     val hasAnyArticles: Boolean,
     /** False until the stored feeds have been read, so the empty state doesn't flash at start. */
     val loaded: Boolean = true,
+    /** The stored feeds couldn't be read. */
+    val loadFailed: Boolean = false,
     /** Show each article's picture as a thumbnail. */
     val showImages: Boolean = true,
     val folders: List<Folder> = emptyList(),
@@ -228,7 +231,7 @@ class HomeActions(
     val onAddFeed: () -> Unit,
     val onImportOpml: () -> Unit,
     /** Emails a sign-in link from the welcome screen; gives back whether it was sent (#166). */
-    val onSendLink: (email: String, result: (Boolean) -> Unit) -> Unit = { _, result -> result(false) },
+    val onSendLink: (email: String, result: (LinkSent) -> Unit) -> Unit = { _, result -> result(LinkSent.Failed) },
     val onOpenSettings: () -> Unit,
     /** The navigation bar's destinations. */
     val onShowFeeds: () -> Unit = {},
@@ -515,6 +518,7 @@ fun HomeScreen(
                 ) {
                     val content =
                         when {
+                            !state.loaded && state.loadFailed -> HomeContent.Failed
                             !state.loaded -> HomeContent.Loading
                             state.feeds.isEmpty() -> HomeContent.NoFeeds
                             !state.hasAnyArticles && state.refreshing -> HomeContent.Loading
@@ -543,6 +547,8 @@ fun HomeScreen(
                                     Welcome(actions.onSendLink, actions.onAddFeed, actions.onImportOpml)
                                 }
                             HomeContent.Loading -> ArticleSkeletons()
+                            HomeContent.Failed ->
+                                EmptyState(painterResource(R.drawable.ic_info), stringResource(R.string.library_failed), body = stringResource(R.string.library_failed_body))
                             HomeContent.NoArticles -> NothingToShow(unread = null, state.refreshing, actions.onRefresh)
                             HomeContent.Empty -> {
                                 val newsletterFeed =
@@ -565,7 +571,7 @@ fun HomeScreen(
     }
 }
 
-private enum class HomeContent { NoFeeds, Loading, NoArticles, Empty, Articles }
+private enum class HomeContent { NoFeeds, Loading, Failed, NoArticles, Empty, Articles }
 
 private const val SKELETON_ROWS = 6
 
@@ -1241,7 +1247,7 @@ private fun NoFeeds(
  */
 @Composable
 private fun Welcome(
-    onSendLink: (email: String, result: (Boolean) -> Unit) -> Unit,
+    onSendLink: (email: String, result: (LinkSent) -> Unit) -> Unit,
     onAddFeed: () -> Unit,
     onImportOpml: () -> Unit,
 ) {

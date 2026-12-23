@@ -113,7 +113,8 @@ object ItemKeys {
      * shared from Flipboard and the same article from its feed or Instapaper were two items.
      */
     fun of(url: String?): String? {
-        if (url.isNullOrBlank()) return null
+        // Nor a key for an absurdly long one: its row couldn't be read back (LibraryRows).
+        if (url.isNullOrBlank() || url.length > Library.MAX_LINK_LENGTH) return null
         val key =
             url
                 .trim()

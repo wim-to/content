@@ -3,6 +3,9 @@ import { shallow } from "./shallow";
 /** A "<" in text without a tag's end after it ("Is x<y?"), unless it starts a tag that was cut off (`<a href="…`): that shows nowhere. */
 const LONE_LESS = /<(?!\/|!|[a-z][a-z0-9]*(?:\s+[\w-]+\s*=|\s*(?:\/\s*)?$|\s+(?:class|href|id|rel|src|style|target|title)\s*$))/gi;
 
+/** The second copy of a formula that KaTeX puts beside the first (`HtmlScan.withoutDrawnFormulas` on Android). */
+export const DRAWN_FORMULA = ".katex-mathml + .katex-html";
+
 /** Plain text of an HTML fragment, with whitespace collapsed (like Html.toPlainText on Android). */
 export function toPlainText(html: string): string {
   if (!/[<&]/.test(html)) return html.replace(/\s+/g, " ").trim();
@@ -12,7 +15,7 @@ export function toPlainText(html: string): string {
   const doc = new DOMParser().parseFromString(`<body>${shallow(spaced)}</body>`, "text/html");
   // Emptied here, not with a pattern: thousands of unclosed ones would each be searched to the end (a frozen page).
   // Not taken out either: with thousands in one formula that takes seconds.
-  for (const hidden of Array.from(doc.body.querySelectorAll("script, style, title, annotation, annotation-xml"))) hidden.textContent = " ";
+  for (const hidden of Array.from(doc.body.querySelectorAll(`script, style, title, annotation, annotation-xml, ${DRAWN_FORMULA}`))) hidden.textContent = " ";
   return (doc.body.textContent ?? "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
 }
 

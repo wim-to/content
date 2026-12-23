@@ -3,6 +3,8 @@ import { resolver } from "../src/lib/anchors";
 import { cleanEmail } from "../src/lib/emailCleanup";
 import { parseFeed } from "../src/lib/feedParser";
 import { escapeHtml, toPlainText } from "../src/lib/html";
+import { keyOfLink } from "../src/lib/items";
+import { MAX_NAME_LENGTH } from "../src/lib/library";
 import { parsePageInfo } from "../src/lib/pageInfo";
 import { sanitizeArticle } from "../src/lib/sanitize";
 
@@ -101,4 +103,12 @@ it("Arabic and Hebrew blocks start at the right, with their lists and quotes; th
   const html = sanitizeArticle('<p>مرحبا بالعالم</p><ul><li>١. שלום</li></ul><p>Hello <b>שלום</b></p><blockquote><p dir="ltr">שלום</p></blockquote>', BASE);
   expect(html).toBe('<p dir="rtl">مرحبا بالعالم</p><ul dir="rtl"><li dir="rtl">١. שלום</li></ul><p dir="ltr">Hello <b>שלום</b></p><blockquote dir="rtl"><p dir="ltr">שלום</p></blockquote>');
   expect(sanitizeArticle("<p>Hello</p>", BASE)).toBe("<p>Hello</p>");
+});
+
+it("a title or address of megabytes is cut or left out: the phone couldn't read its row back", () => {
+  const long = "x".repeat(3_000_000);
+  const info = parsePageInfo(`<meta property="og:title" content="${long}"><meta property="og:image" content="https://a.example/${long}">`, BASE);
+  expect(info.title!.length).toBeLessThanOrEqual(MAX_NAME_LENGTH);
+  expect(info.imageUrl).toBeNull();
+  expect(keyOfLink(`https://a.example/${long}`)).toBeNull();
 });

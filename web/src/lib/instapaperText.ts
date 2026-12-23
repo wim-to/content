@@ -1,16 +1,19 @@
-import { t, type Key } from "./i18n";
-import { InstapaperError, type Problem } from "./instapaper";
+import { t } from "./i18n";
 
-const keys: Record<Problem, Key> = {
-  auth: "instapaperAuth",
-  notApproved: "instapaperNotApproved",
-  rateLimit: "instapaperRate",
-  offline: "errorOffline",
-  server: "errorServer",
-  invalid: "instapaperInvalid",
-};
-
-/** What to tell the user about a failed Instapaper call. */
-export function problemText(error: unknown): string {
-  return t(keys[error instanceof InstapaperError ? error.problem : "server"]);
+/** What Settings says about a sync with Instapaper that failed, by the problem's name (serviceSync.ts), as on Android. */
+export function syncProblemText(problem: string): string {
+  switch (problem) {
+    case "auth":
+      return t("instapaperAuth");
+    case "limit":
+      return t("instapaperLimit");
+    case "rateLimit":
+      return t("instapaperLater");
+    case "account":
+      return t("instapaperWaits");
+    case "offline":
+      return t("errorOffline");
+    default:
+      return t("errorServer");
+  }
 }

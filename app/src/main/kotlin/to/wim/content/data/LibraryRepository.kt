@@ -85,6 +85,11 @@ class LibraryRepository(
 
     private val state = MutableStateFlow<Library?>(null)
 
+    private val loadFailedState = MutableStateFlow(false)
+
+    /** The library couldn't be read from storage: [library] stays null. */
+    val loadFailed: StateFlow<Boolean> = loadFailedState.asStateFlow()
+
     /** `null` until read from storage. */
     val library: StateFlow<Library?> = state.asStateFlow()
 
@@ -93,7 +98,16 @@ class LibraryRepository(
 
     init {
         scope.launch {
-            state.value = writeLock.withLock { load() }
+            try {
+                state.value = writeLock.withLock { load() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // Also too little memory for all of it, which is an Error. Not passed on: the app would close at every start.
+                Log.w("LibraryRepository", "Couldn't read the library", e)
+                loadFailedState.value = true
+                return@launch
+            }
             dao.deleteServiceTexts()
             // A rough word count from each kept text's length, for reading times; exact once a text is read again.
             _textWords.value = dao.textLengths().associate { it.itemKey to it.length / HTML_CHARS_PER_WORD }
@@ -438,7 +452,7 @@ class LibraryRepository(
             is FindResult.Failed -> AddFeedResult.Failed(result.error.toProblem())
 
             is FindResult.Found -> {
-                val feed = Feed(url = result.url, title = result.feed.title.ifBlank { result.url }, siteUrl = result.feed.siteUrl)
+                val feed = Feed(url = result.url, title = result.feed.title.ifBlank { result.url }, siteUrl = Library.shortLink(result.feed.siteUrl))
                 var added = false
                 edit { library ->
                     if (library.follows(feed.url)) {

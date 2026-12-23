@@ -246,7 +246,7 @@
     <string name="account_summary">Hält Feeds, gelesene und gespeicherte Artikel und Einstellungen auf allen Geräten gleich.</string>
     <string name="sync_failed_signed_out">Dieses Gerät wurde von deinem Konto abgemeldet. Melde dich erneut an.</string>
     <string name="account_delete_data">Synchronisierte Daten löschen</string>
-    <string name="account_delete_confirm">Deine Feeds, gelesenen Artikel und Einstellungen vom Server von Content löschen? Sie bleiben auf diesem Gerät, und du wirst überall abgemeldet.</string>
+    <string name="account_delete_confirm">Deine Feeds, gelesenen und gespeicherten Artikel, Notizen, Markierungen und Einstellungen vom Server von Content löschen? Sie bleiben auf diesem Gerät, und du wirst überall abgemeldet.</string>
     <string name="account_deleted">Synchronisierte Daten gelöscht</string>
     <string name="action_delete">Löschen</string>
     <string name="action_search">Suchen</string>
@@ -315,6 +315,9 @@
     <string name="account_email">E-Mail-Adresse</string>
     <string name="account_email_send">Anmeldelink per E-Mail senden</string>
     <string name="account_email_sent">An %1$s gesendet. Öffne den Link in dieser E-Mail auf diesem Gerät.</string>
+    <string name="account_email_too_soon">Du hast gerade schon einen Link angefordert. Sieh in deinem Posteingang nach oder versuche es in ein paar Minuten erneut.</string>
+    <string name="library_failed">Deine Artikel konnten nicht geöffnet werden</string>
+    <string name="library_failed_body">Vielleicht sind es zu viele für den Arbeitsspeicher dieses Telefons, oder der Speicher ist voll. Schließe Content und öffne es erneut.</string>
     <string name="account_email_failed">Die E-Mail konnte nicht gesendet werden. Prüfe die Adresse und deine Verbindung.</string>
     <string name="account_sign_out">Abmelden</string>
     <string name="account_sign_out_others">Andere Geräte abmelden</string>

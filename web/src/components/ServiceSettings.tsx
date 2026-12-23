@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { app, useApp } from "@/lib/app";
+import { syncProblemText } from "@/lib/instapaperText";
 import { t } from "@/lib/i18n";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
@@ -14,7 +15,7 @@ const NAME = "Instapaper";
  * doing. Everything in Saved syncs both ways, highlights included: there is nothing to choose.
  */
 export function InstapaperSettings() {
-  const { instapaper, instapaperBusy, instapaperImportChoice, settings, syncStatus } = useApp();
+  const { instapaper, instapaperBusy, instapaperProblem, instapaperImportChoice, settings, syncStatus } = useApp();
   // Nothing goes to Instapaper while the account can't be synced (App.sync).
   const waits = app.accountFailed(syncStatus);
   // Instapaper is a connected service, separate from the Content account (#166).
@@ -28,6 +29,7 @@ export function InstapaperSettings() {
             </Button>
           </GroupRow>
         </Group>
+        {instapaperProblem === "auth" ? <p className="px-1 text-sm text-destructive" role="alert">{syncProblemText("auth")}</p> : null}
         {/* What connecting does, as footer text under the group. */}
         <p className="px-1 text-xs text-muted-foreground">{t("instapaperBody")}</p>
       </div>
@@ -52,9 +54,11 @@ export function InstapaperSettings() {
       </Group>
     );
   }
+  // Signed in again since: that one is over.
+  const problem = instapaperProblem && instapaperProblem !== "auth" ? <span className="text-destructive">{syncProblemText(instapaperProblem)}</span> : null;
   return (
     <Group>
-      <GroupRow icon={BookmarkCheck} title={NAME} summary={instapaperBusy ? t("syncing") : waits ? t("instapaperWaits") : t("instapaperSyncsEverything")}>
+      <GroupRow icon={BookmarkCheck} title={NAME} summary={instapaperBusy ? t("syncing") : waits ? t("instapaperWaits") : (problem ?? t("instapaperSyncsEverything"))}>
         <Button variant="outline" onClick={() => void app.disconnectInstapaper()}>
           {t("instapaperSignOut")}
         </Button>

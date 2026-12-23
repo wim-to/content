@@ -23,6 +23,7 @@ describe("signing in with an email link (#166)", () => {
     expect(calls[1].url).toBe(BASE + "/account/email/add");
     expect(new Headers(calls[1].init?.headers).get("Authorization")).toBe("Bearer k.s");
     await expect(sendEmailLink("me@example.com", null, async () => new Response("", { status: 502 }), BASE)).rejects.toMatchObject({ problem: "server" });
+    await expect(sendEmailLink("me@example.com", null, async () => new Response("", { status: 429 }), BASE)).rejects.toMatchObject({ problem: "tooSoon" });
     await expect(
       sendEmailLink("me@example.com", null, async () => {
         throw new TypeError("offline");

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { checkTarget, handle, MAX_BYTES, USER_AGENT, type Env } from "../src/index";
+import { checkTarget, handle, type Env } from "../src/index";
+import { MAX_BYTES, USER_AGENT } from "../src/limits";
 
 const env: Env = { ALLOWED_ORIGINS: "https://app.example, http://localhost:5173" };
 const ask = (url: string, init: RequestInit = {}) =>

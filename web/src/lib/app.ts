@@ -119,6 +119,8 @@ export interface State {
   sheet: Sheet | null;
   /** Instapaper's sync is running (an import or a sync). */
   instapaperBusy: boolean;
+  /** What went wrong at the last sync with Instapaper (instapaperText.ts), or null. "auth" stays after it signed out. */
+  instapaperProblem: string | null;
   /** Just connected Instapaper: waits for the user to say whether to import what it has (#251). */
   instapaperImportChoice: boolean;
   /** The highlights Instapaper refused for its limit (#164), by item key: "Not in Instapaper". */
@@ -221,6 +223,7 @@ class AppStore {
     savedFilter: Saved.defaultSavedFilter,
     sheet: null,
     instapaperBusy: false,
+    instapaperProblem: null,
     instapaperImportChoice: false,
     instapaperNotCopied: {},
   };
@@ -703,11 +706,7 @@ class AppStore {
       };
       await Promise.all(Array.from({ length: PARALLEL }, worker));
       const now = Date.now();
-      this.updateLibrary((lib) => {
-        let out = lib;
-        for (const [url, parsed] of results) out = L.mergeFeed(out, url, parsed, now);
-        return out;
-      });
+      this.updateLibrary((lib) => L.mergeFeeds(lib, results, now));
       this.set({ problems: new Map(problems) });
       if (busy.length > 0) await wait(BUSY_WAIT_MS);
     }
@@ -1046,7 +1045,7 @@ class AppStore {
   // The Content account (#166, docs/account.md): an emailed sign-in link, or opened by Instapaper.
 
   /** Emails a sign-in link to email (signed in: a link that adds it to this account). False when it couldn't be sent. */
-  sendEmailLink = async (email: string): Promise<boolean> => {
+  sendEmailLink = async (email: string): Promise<"sent" | "tooSoon" | "failed"> => {
     try {
       // Signed out on another device: this browser's key says nothing any more, so an ordinary sign-in link.
       await sendEmailLink(email, this.accountKey()).catch((e) => {
@@ -1054,9 +1053,9 @@ class AppStore {
         return sendEmailLink(email, null);
       });
       await save(LINK_ASKED_KEY, email.trim().toLowerCase()).catch(() => undefined);
-      return true;
-    } catch {
-      return false;
+      return "sent";
+    } catch (e) {
+      return e instanceof SyncError && e.problem === "tooSoon" ? "tooSoon" : "failed";
     }
   };
 
@@ -1492,6 +1491,7 @@ class AppStore {
   /** Disconnects Instapaper in this browser, and through the account on its other devices; the Content account stays signed in (#166). */
   async disconnectInstapaper() {
     await this.forgetInstapaper();
+    this.set({ instapaperProblem: null });
     this.syncSoon();
   }
 
@@ -1751,6 +1751,7 @@ class AppStore {
         // This browser's own copy, for when it is signed out of the account.
         await this.storeInstapaperNotes(notes.notes, session).catch(() => undefined);
         if (problem === "auth") await this.disconnectInstapaper();
+        this.set({ instapaperProblem: problem });
       } finally {
         this.set({ instapaperBusy: false });
       }

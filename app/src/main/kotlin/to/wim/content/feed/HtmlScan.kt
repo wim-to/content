@@ -82,6 +82,38 @@ internal object HtmlScan {
         return out.append(html, copied, html.length).toString()
     }
 
+    private val span = Regex("""<(/?)span\b[^>]*>""", RegexOption.IGNORE_CASE)
+
+    /**
+     * [html] without the drawn copy KaTeX puts beside a formula (`<span class="katex-html" aria-hidden>`
+     * next to `<span class="katex-mathml">`): a website hides one of the two, here it would come twice.
+     */
+    fun withoutDrawnFormulas(html: String): String {
+        if ("katex-html" !in html) return html
+        val out = StringBuilder(html.length)
+        var copied = 0
+        var formula = false
+        var start = -1
+        var depth = 0
+        for (m in span.hits(upToLastTag(html))) {
+            val closing = m.groupValues[1].isNotEmpty()
+            if (start >= 0) {
+                depth += if (closing) -1 else 1
+                if (depth > 0) continue
+                out.append(html, copied, start)
+                copied = m.range.last + 1
+                start = -1
+                formula = false
+            } else if (!closing && "katex-mathml" in m.value) {
+                formula = true
+            } else if (!closing && formula && "katex-html" in m.value) {
+                start = m.range.first
+                depth = 1
+            }
+        }
+        return out.append(html, copied, html.length).toString()
+    }
+
     /** [html] up to its last ">": in that part a pattern for a tag always finds an end. */
     fun upToLastTag(html: String): String = html.substring(0, html.lastIndexOf('>') + 1)
 
