@@ -127,6 +127,37 @@ body {
   }
 }
 
+/* Printed: the whole article, not the part that shows in its own scrolling box, black on white. */
+@media print {
+  html,
+  body,
+  #root {
+    height: auto;
+  }
+  :root,
+  .dark,
+  .reader-sepia {
+    --background: #fff;
+    --foreground: #000;
+    --card: #fff;
+    --muted: #f2f2f2;
+    --muted-foreground: #444;
+    --border: #bbb;
+    --primary: #000;
+  }
+}
+
+/* Windows' high contrast leaves out every background: what is chosen or unread shows by the system's own colours. */
+@media (forced-colors: active) {
+  :is([aria-current="page"], [aria-current="true"], [role="radio"][aria-checked="true"]):not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .bg-unread {
+    background: Highlight;
+  }
+}
+
 /* In the base layer, so a part with a focus ring of its own can leave this one out. */
 @layer base {
   :focus-visible {

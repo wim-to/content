@@ -57,6 +57,7 @@ export function InstapaperSettings() {
   // Signed in again since: that one is over.
   const problem = instapaperProblem && instapaperProblem !== "auth" ? <span className="text-destructive">{syncProblemText(instapaperProblem)}</span> : null;
   return (
+    <div className="space-y-2">
     <Group>
       <GroupRow icon={BookmarkCheck} title={NAME} summary={instapaperBusy ? t("syncing") : waits ? t("instapaperWaits") : (problem ?? t("instapaperSyncsEverything"))}>
         <Button variant="outline" onClick={() => void app.disconnectInstapaper()}>
@@ -65,6 +66,8 @@ export function InstapaperSettings() {
       </GroupRow>
       <NewsletterUnreadSwitch checked={settings.newsletterUnread} />
     </Group>
+      <p className="px-1 text-xs text-muted-foreground">{t("instapaperSignOutBody")}</p>
+    </div>
   );
 }
 

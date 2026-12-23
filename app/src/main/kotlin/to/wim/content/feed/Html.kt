@@ -108,7 +108,9 @@ object Html {
             val shown = HtmlScan.replaceElements(HtmlScan.withoutComments(html.take(SNIPPET_LOOK)), hiddenBlocks, " ")
             start = shown.substring(0, unendedBlock.find(shown)?.range?.first ?: shown.length).take(maxLength * SNIPPET_SOURCE_FACTOR)
         }
-        if (start.lastIndexOf('<') > start.lastIndexOf('>')) start = start.substringBeforeLast('<')
+        val open = start.lastIndexOf('<')
+        // Not the one of "a < b" or "I <3 feeds".
+        if (open > start.lastIndexOf('>') && start.getOrNull(open + 1).let { it == null || it in 'a'..'z' || it in 'A'..'Z' || it in "/!?" }) start = start.substring(0, open)
         val text = toPlainText(start)
         if (text.length <= maxLength) return text
         val cut = text.lastIndexOf(' ', maxLength).takeIf { it > maxLength / 2 } ?: maxLength

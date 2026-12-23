@@ -13,7 +13,7 @@ import Defuddle from "defuddle";
 import { embedFor, frameAddress } from "./embeds";
 import { escapeHtml, toPlainText } from "./html";
 import { isEmoji } from "./pixels";
-import { shallow } from "./shallow";
+import { FIELDSET, shallow } from "./shallow";
 
 /** Below this many characters of text the page is not treated as an article. */
 export const MIN_TEXT_LENGTH = 250;
@@ -64,6 +64,13 @@ export function extractArticle(html: string, pageUrl: string): string | null {
 /** The page without what Defuddle takes very long over or throws away with a word in it. */
 function prepared(page: Document): Document {
   for (const audio of Array.from(page.querySelectorAll("audio"))) audio.remove();
+  // For Defuddle they are what the page wrote again, but not with thousands of things in one: that takes a browser very long.
+  for (const field of Array.from(page.querySelectorAll(`[${FIELDSET}]`))) {
+    if (field.childNodes.length > MOST_IN_FIELDSET) continue;
+    const set = page.createElement("fieldset");
+    set.append(...Array.from(field.childNodes));
+    field.replaceWith(set);
+  }
   for (const img of Array.from(page.querySelectorAll("img"))) if (isEmoji(img)) img.replaceWith(img.getAttribute("alt") ?? "");
   for (const img of Array.from(page.querySelectorAll("img")).slice(MOST_PICTURES)) img.remove();
   // Hundreds of fields take Defuddle long, and none is part of an article (forms and buttons: shallow.ts).
@@ -124,6 +131,8 @@ const KEEP = "\uE000.";
 const BLOCKS = /^(?:p|h[1-6]|ul|ol|dl|blockquote|pre|figure|table|div|hr|section|article)$/;
 
 /** More than any article's page needs. */
+/** Things in one fieldset. */
+const MOST_IN_FIELDSET = 1_000;
 const MOST_FIELDS = 100;
 
 const PAGE_PARTS = "header, footer, nav, aside";

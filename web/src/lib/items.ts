@@ -153,7 +153,7 @@ export function itemForLink(lib: Library, url: string | null | undefined): Item 
 }
 
 /** The key of a link as browsers write it ("é" as %C3%A9), when that is another one; else null. */
-function respelledKey(url: string, key: string): string | null {
+export function respelledKey(url: string, key: string): string | null {
   // Written that way already: nearly every link.
   if (!/[^!-~]/.test(url.trim())) return null;
   try {
@@ -166,7 +166,7 @@ function respelledKey(url: string, key: string): string | null {
 
 /** The items whose link was stored with its accents as typed, by the key it has now (as Android's itemsRespelled). */
 const respelled = new WeakMap<Item[], Map<string, Item>>();
-function respelledItems(items: Item[]): Map<string, Item> {
+export function respelledItems(items: Item[]): Map<string, Item> {
   let map = respelled.get(items);
   if (!map) {
     map = new Map();

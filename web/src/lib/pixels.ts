@@ -29,6 +29,9 @@ export function pixels(value: string | null): number | null {
   return match ? Math.round(Number(match[1])) : null;
 }
 
+/** Pictures at most this wide (in CSS pixels) are icons or emoji: they stay small, in the line. */
+export const SMALL_IMAGE = 48;
+
 /** Whether a picture or video says it is at most 2 pixels wide or high: a tracking pixel. */
 export const isPixel = (element: Element) => ["width", "height"].some((name) => (pixels(element.getAttribute(name)) ?? 3) <= 2);
 
@@ -40,3 +43,22 @@ export const isEmoji = (img: Element) => {
 
 /** ":slightly_smiling_face:" fits; a sentence about a picture doesn't. */
 const LONGEST_EMOJI = 24;
+
+/**
+ * True when two addresses show the same picture, also in another size (sites serve "photo-1024x768.jpg"
+ * in the feed and "photo.jpg?w=2000" on the page). Only good for leaving out the picture above the
+ * title: some sites call every picture the same. As Android's ArticleBlocks.isSameImage.
+ */
+export function isSameImage(a: string, b: string): boolean {
+  if (a === b) return true;
+  const name = pictureName(a);
+  return name !== null && name === pictureName(b);
+}
+
+/** A picture's file name without the size in it; null when that says nothing ("image.php?id=5"); one without a type has to be long (Unsplash). */
+function pictureName(url: string): string | null {
+  // Substack has another picture's address in its own.
+  const path = url.split(/[?#]/, 1)[0]!.replace(/%2F/gi, "/");
+  const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase().replace(/(?:-\d+x\d+|@\dx)(?=\.[a-z]+$)/, "");
+  return /\.(?:jpe?g|png|webp|gif|avif)$/.test(name) || (name.length >= 16 && /\d/.test(name)) ? name : null;
+}

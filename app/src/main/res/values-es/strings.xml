@@ -244,6 +244,7 @@
     <string name="section_instapaper">Instapaper</string>
     <string name="instapaper_sign_in">Iniciar sesión con Instapaper</string>
     <string name="instapaper_sign_out">Cerrar sesión</string>
+    <string name="instapaper_sign_out_body">Si cierras sesión, Instapaper se desconecta en todos tus dispositivos.</string>
     <string name="instapaper_sign_in_done">Sesión iniciada en Instapaper</string>
     <string name="instapaper_sign_in_failed">No se pudo iniciar sesión en Instapaper. Inténtalo de nuevo.</string>
     <string name="instapaper_problem_signed_out">Tu inicio de sesión en Instapaper ya no funciona. Vuelve a iniciar sesión.</string>

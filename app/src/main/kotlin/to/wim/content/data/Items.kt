@@ -1,5 +1,6 @@
 package to.wim.content.data
 
+import to.wim.content.feed.WebAddress
 import java.net.URI
 
 /** Where an item is on the reading list: still to read, or done with it (archived, but kept and searchable). */
@@ -138,6 +139,16 @@ object ItemKeys {
         if (kept.size == params.size) return key
         val base = key.substring(0, q)
         return if (kept.isEmpty()) base.trimEnd('/') else base + "?" + kept.joinToString("&")
+    }
+
+    /** The key of a link as browsers write it ("é" as %C3%A9), when that is another one than [key]; else null. */
+    fun respelled(
+        url: String?,
+        key: String? = of(url),
+    ): String? {
+        // Written that way already: nearly every link.
+        if (url == null || url.trim().all { it in '!'..'~' }) return null
+        return of(WebAddress.resolve(url, url))?.takeIf { it != key }
     }
 
     /**

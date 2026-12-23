@@ -49,3 +49,9 @@ it("line breaks and paragraph gaps keep words apart, as in the Android reader", 
   const root = page('<p>One<br>two</p>three<br>four<span class="gap"></span>five<p><br></p><p>six</p>');
   expect(pageText(root).text).toBe("One\ntwo\n\nthree\nfour\n\nfive\n\nsix");
 });
+
+it("keeps the space between styled words in a text without paragraphs", () => {
+  expect(pageText(page("<b>One</b> <i>two</i> three")).text).toBe("One two three");
+  // Between blocks it is only how the page was written.
+  expect(pageText(page("<p>One</p> <p>two</p> <b>three</b>")).text).toBe("One\n\ntwo\n\nthree");
+});

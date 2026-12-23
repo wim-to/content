@@ -2,7 +2,6 @@ package to.wim.content.data
 
 import to.wim.content.feed.Html
 import to.wim.content.feed.PageInfo
-import to.wim.content.feed.WebAddress
 
 // The reading list and Bookmarks inside the library (#106): one item per link, with memberships.
 // Every change returns a new Library, like the rest of it. Plain Kotlin, unit tested.
@@ -12,7 +11,7 @@ fun Library.item(key: String): Item? = items.firstOrNull { it.key == key }
 /** The item of a link, whatever way the link is written. */
 fun Library.itemForLink(url: String?): Item? =
     ItemKeys.of(url)?.let { key ->
-        item(key) ?: itemsRespelled[key] ?: ItemKeys.of(WebAddress.resolve(url!!, url))?.takeIf { it != key }?.let(::item)
+        item(key) ?: itemsRespelled[key] ?: ItemKeys.respelled(url)?.let(::item)
     }
 
 /** The item a feed article has once it is saved, tagged or annotated; null while it is only in its feed. */
@@ -23,13 +22,13 @@ fun Library.savedArticleKeys(): Set<String> {
     val saved = items.filter { it.readingList != null }.mapTo(HashSet()) { it.key }
     if (saved.isEmpty()) return emptySet()
     itemsRespelled.forEach { (key, item) -> if (item.readingList != null) saved += key }
-    return articles.filter { ItemKeys.of(it.link) in saved }.mapTo(HashSet()) { it.key }
+    return articles.filter { it.linkKey in saved }.mapTo(HashSet()) { it.key }
 }
 
 /** The feed article with this link, while the library still has it; also for a link saved before links were written as browsers write them. */
 fun Library.feedArticleFor(url: String?): Article? {
     val key = ItemKeys.of(url) ?: return null
-    return articlesByLink[key] ?: articlesByLink[ItemKeys.of(WebAddress.resolve(url!!, url))]
+    return articlesByLink[key] ?: ItemKeys.respelled(url)?.let { articlesByLink[it] }
 }
 
 /**

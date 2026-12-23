@@ -30,6 +30,12 @@ const MOST_PLAYERS = 100;
 const CONTROLS = new Set(["form", "button"]);
 const MOST_CONTROLS = 300;
 
+/** Left out, what is in them stays: Chromium goes through an option again for everything that is added in it. */
+const NEVER = new Set(["option", "optgroup"]);
+
+/** What a `<fieldset>` becomes, for the article finder, which leaves them out: a `<div>` with this attribute. */
+export const FIELDSET = "data-fieldset";
+
 /** With fewer tags than this nothing can take long, and the HTML stays exactly as it is. */
 const FEW_TAGS = 500;
 
@@ -66,7 +72,7 @@ const ENDS_ALONE = new Set([...STYLES, "a", "html", "head", "body", "form"]);
 const HOLDS_ITEMS = new Set("article aside blockquote dd details div dl dt figure footer header li main menu nav ol section ul".split(" "));
 
 /** The same, but in a drawing (`<svg>`) they do nest: many are fine, tens of thousands aren't. */
-const NESTS_IN_DRAWING = new Set(["a", "td", "th", "tr", "thead", "tbody", "tfoot", "colgroup", "option"]);
+const NESTS_IN_DRAWING = new Set(["a", "td", "th", "tr", "thead", "tbody", "tfoot", "colgroup"]);
 const MOST_UNCLOSED = 1_000;
 
 /** What is inside these is text to a browser, but not in a drawing: a "<" in it is written so that it is text in both. */
@@ -87,6 +93,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
   let depth = 0;
   let players = 0;
   let controls = 0;
+  let bases = 0;
   /** Open drawings and formulas. */
   let drawings = 0;
   let styles = 0;
@@ -141,9 +148,12 @@ export function shallow(html: string, deepest = DEEPEST): string {
     const tag = readTag(html, start + (closing ? 2 : 1));
     // A tag that never ends isn't shown, nor is anything after it.
     if (!tag) return out.join("");
-    const { name, end, selfClosing } = tag;
+    const { end, selfClosing } = tag;
+    // A browser looks for the legend of a fieldset again for everything that is added in it.
+    const name = tag.name === "fieldset" ? "div" : tag.name;
     at = end;
-    const whole = html.slice(start, end);
+    if (NEVER.has(name) || (name === "base" && bases++ > 0)) continue;
+    const whole = tag.name === "fieldset" ? (closing ? "</div>" : `<div ${FIELDSET}${attributes(html, start + 9, tag)}`) : name === "bdi" && !closing ? `<bdi dir="ltr"${attributes(html, start + 4, tag)}` : attributes(html, start, tag);
     if (closing) {
       const known = open.get(name);
       while (known?.at(-1)?.closed) known.pop();
@@ -155,6 +165,8 @@ export function shallow(html: string, deepest = DEEPEST): string {
       }
       known?.pop();
       if (ended) close(ended);
+      // Or they pile up, and every next paragraph goes through all of them.
+      while (stack.at(-1)?.closed) stack.pop();
       while (name === "ruby" && ended?.kept && RUBY.has(stack.at(-1)?.name ?? "")) {
         const aid = stack.pop()!;
         // Written out, so that it is certain.
@@ -282,8 +294,31 @@ function afterComment(html: string, start: number): number {
 
 const [QUOTE, APOSTROPHE, SLASH, EQUALS, GREATER] = [34, 39, 47, 61, 62];
 
+interface Tag {
+  name: string;
+  end: number;
+  selfClosing: boolean;
+  /** Where its `dir` attributes start that have no direction in them: `auto`, or something that may be read as it. */
+  undirected: number[];
+}
+
+/**
+ * [html] from [from] to the end of [tag], without a `dir="auto"`: a browser works it out again for
+ * everything that is added in it. The reader finds the direction itself (sanitize.ts). It gets another name,
+ * so nothing else in the tag changes.
+ */
+function attributes(html: string, from: number, tag: Tag): string {
+  let text = "";
+  for (const at of tag.undirected) {
+    text += `${html.slice(from, at)}dix`;
+    from = at + 3;
+  }
+  return text + html.slice(from, tag.end);
+}
+
 /** The tag whose name starts at [from]; null when it never ends. */
-function readTag(html: string, from: number): { name: string; end: number; selfClosing: boolean } | null {
+function readTag(html: string, from: number): Tag | null {
+  const undirected: number[] = [];
   let i = from;
   const ends = (c: number) => isSpace(c) || c === SLASH || c === GREATER;
   while (i < html.length && !ends(html.charCodeAt(i))) i++;
@@ -291,19 +326,22 @@ function readTag(html: string, from: number): { name: string; end: number; selfC
   const name = html.slice(from, i).replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
   while (i < html.length) {
     const c = html.charCodeAt(i);
-    if (c === GREATER) return { name, end: i + 1, selfClosing: html.charCodeAt(i - 1) === SLASH };
+    if (c === GREATER) return { name, end: i + 1, selfClosing: html.charCodeAt(i - 1) === SLASH, undirected };
     if (isSpace(c) || c === SLASH) {
       i++;
       continue;
     }
     // An attribute's name; a "=" can only be its first character.
+    const attribute = i;
     i++;
     while (i < html.length && !ends(html.charCodeAt(i)) && html.charCodeAt(i) !== EQUALS) i++;
     let next = i;
     while (isSpace(html.charCodeAt(next))) next++;
     if (html.charCodeAt(next) !== EQUALS) continue;
+    const named = i;
     i = next + 1;
     while (isSpace(html.charCodeAt(i))) i++;
+    if (named - attribute === 3 && /^dir$/i.test(html.slice(attribute, named)) && !/^["']?(?:rtl|ltr)\b/i.test(html.slice(i, i + 5))) undirected.push(attribute);
     const quote = html.charCodeAt(i);
     if (quote === QUOTE || quote === APOSTROPHE) {
       const end = html.indexOf(html[i]!, i + 1);
@@ -311,7 +349,7 @@ function readTag(html: string, from: number): { name: string; end: number; selfC
       i = end + 1;
     } else {
       while (i < html.length && !isSpace(html.charCodeAt(i)) && html.charCodeAt(i) !== GREATER) i++;
-      if (html.charCodeAt(i) === GREATER) return { name, end: i + 1, selfClosing: false };
+      if (html.charCodeAt(i) === GREATER) return { name, end: i + 1, selfClosing: false, undirected };
     }
   }
   return null;

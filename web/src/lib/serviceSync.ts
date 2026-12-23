@@ -15,7 +15,7 @@
  */
 
 import { instapaperBookmarkId } from "./instapaperLinks";
-import { changeItem, cleanKey, cleanTags, itemForLink, itemOf, keyOfLink, looseKeyOfLink, newItem, putItem, type Item } from "./items";
+import { changeItem, cleanKey, cleanTags, itemOf, keyOfLink, looseKeyOfLink, newItem, putItem, respelledItems, respelledKey, type Item } from "./items";
 import type { Library } from "./library";
 import { isNewsletter } from "./newsletters";
 import { mergeTags } from "./syncRows";
@@ -608,8 +608,13 @@ export function looseIndex(lib: Library, rows: Record<string, RemoteEntry>): Map
     const loose = isAdding(row) ? looseKeyOfLink(row.url) : null;
     if (loose && !index.has(loose)) index.set(loose, key);
   }
+  // Made here, once: per article taken in, finding these again froze the page with thousands of them.
+  for (const [written, item] of respelledItems(lib.items)) index.set(WRITTEN + written, item.key);
   return index;
 }
+
+/** Before the key a link has as browsers write it, in [looseIndex]: an item whose link was stored with its accents as typed. */
+const WRITTEN = "written:";
 
 /** The item a service's link belongs to: the same link, else a saved item from [loose] not yet linked, else a new one. */
 export function keyFor(lib: Library, rows: Record<string, RemoteEntry>, loose: Map<string, string>, url: string): string | null {
@@ -617,7 +622,8 @@ export function keyFor(lib: Library, rows: Record<string, RemoteEntry>, loose: M
   if (!exact) return null;
   if (itemOf(lib, exact) || rows[exact]) return exact;
   const looseKey = looseKeyOfLink(url);
-  const match = (looseKey ? loose.get(looseKey) : undefined) ?? itemForLink(lib, url)?.key;
+  const written = respelledKey(url, exact);
+  const match = (looseKey ? loose.get(looseKey) : undefined) ?? loose.get(WRITTEN + exact) ?? (written && itemOf(lib, written) ? written : undefined);
   return match && !isLinked(rows[match]) ? match : exact;
 }
 

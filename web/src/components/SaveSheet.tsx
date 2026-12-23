@@ -187,6 +187,7 @@ function NoteField({ choice, setChoice, autoFocus }: ChoiceProps & { autoFocus?:
       <span className="font-semibold">{t("note")}</span>
       <textarea
         autoFocus={autoFocus}
+        data-autofocus={autoFocus || undefined}
         value={choice.note}
         onChange={(e) => setChoice((c) => ({ ...c, note: e.target.value }))}
         rows={4}

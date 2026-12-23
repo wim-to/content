@@ -92,6 +92,15 @@ describe("handle", () => {
     expect((await handle(ask("https://a.example/huge"), env, fetcher)).status).toBe(413);
   });
 
+  it("reads a feed whose server calls it something odd, never media", async () => {
+    const types = ["application/force-download", "text/x-opml", "utf-8", "application/unknown"];
+    for (const type of [...types, "image/png", "video/mp4", " Audio/mpeg"]) {
+      const { fetcher } = site({ "https://a.example/odd": () => new Response("<rss/>", { headers: { "Content-Type": type } }), "https://a.example/other": () => new Response("PK..", { headers: { "Content-Type": type } }) });
+      expect((await handle(ask("https://a.example/odd"), env, fetcher)).status, type).toBe(types.includes(type) ? 200 : 415);
+      expect((await handle(ask("https://a.example/other"), env, fetcher)).status, type).toBe(415);
+    }
+  });
+
   it("reports missing pages and unreachable sites", async () => {
     const { fetcher } = site({ "https://a.example/gone": () => new Response("", { status: 404 }) });
     expect((await handle(ask("https://a.example/gone"), env, fetcher)).status).toBe(404);

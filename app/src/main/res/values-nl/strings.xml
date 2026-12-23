@@ -236,6 +236,7 @@
     <string name="section_instapaper">Instapaper</string>
     <string name="instapaper_sign_in">Inloggen met Instapaper</string>
     <string name="instapaper_sign_out">Uitloggen</string>
+    <string name="instapaper_sign_out_body">Uitloggen koppelt Instapaper los op al je apparaten.</string>
     <string name="instapaper_sign_in_done">Ingelogd bij Instapaper</string>
     <string name="instapaper_sign_in_failed">Inloggen bij Instapaper is niet gelukt. Probeer het opnieuw.</string>
     <string name="instapaper_problem_signed_out">Je Instapaper-login werkt niet meer. Log opnieuw in.</string>

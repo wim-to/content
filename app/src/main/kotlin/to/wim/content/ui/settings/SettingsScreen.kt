@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -183,10 +184,18 @@ fun SettingsScreen(
                     .clip(TileDefaults.GroupShape),
                 verticalArrangement = Arrangement.spacedBy(TileDefaults.Gap),
             ) {
-                // Both tiles as tall as the taller one, also when one count takes two lines.
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(TileDefaults.Gap)) {
-                    ManageButton(R.string.settings_rss_feeds, pluralStringResource(R.plurals.feeds_count, rss, rss), "rss-feed", { actions.onManageFeeds(FeedKind.Rss) }, Modifier.weight(1f).fillMaxHeight())
-                    ManageButton(R.string.settings_newsletter_feeds, pluralStringResource(R.plurals.newsletter_count, state.newsletters, state.newsletters), "mail", { actions.onManageFeeds(FeedKind.Newsletter) }, Modifier.weight(1f).fillMaxHeight())
+                val feeds = @Composable { modifier: Modifier, wide: Boolean ->
+                    ManageButton(R.string.settings_rss_feeds, pluralStringResource(R.plurals.feeds_count, rss, rss), "rss-feed", { actions.onManageFeeds(FeedKind.Rss) }, modifier, wide)
+                    ManageButton(R.string.settings_newsletter_feeds, pluralStringResource(R.plurals.newsletter_count, state.newsletters, state.newsletters), "mail", { actions.onManageFeeds(FeedKind.Newsletter) }, modifier, wide)
+                }
+                // Large text breaks "Newsletters" in half a phone's width: then under each other, like the tags.
+                if (LocalDensity.current.fontScale > 1.5f) {
+                    feeds(Modifier, true)
+                } else {
+                    // Both tiles as tall as the taller one, also when one count takes two lines.
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(TileDefaults.Gap)) {
+                        feeds(Modifier.weight(1f).fillMaxHeight(), false)
+                    }
                 }
                 ManageButton(R.string.manage_title, pluralStringResource(R.plurals.topics_count, state.topics.size, state.topics.size), "label", actions.onManageTopics, wide = true)
             }
@@ -356,8 +365,8 @@ fun SettingsPageScreen(
                                 onNewsletterUnreadChange = actions.onNewsletterUnreadChange,
                             )
                         }
-                        // Not connected: what connecting does, as footer text under the group.
-                        if (!connected && instapaper.instapaper !is InstapaperState.Loading) SettingsExplanation(R.string.services_reading_body)
+                        // What connecting does or, connected, what signing out does, as footer text under the group.
+                        if (instapaper.instapaper !is InstapaperState.Loading) SettingsExplanation(if (connected) R.string.instapaper_sign_out_body else R.string.services_reading_body)
                     }
                 }
             }

@@ -506,7 +506,7 @@ private fun ArticleBody(
                     .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 32.dp + bottomSpace),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (hero != null) HeroImage(hero)
+            prepared?.hero?.let { HeroImage(it) }
             if (feed != null) {
                 // A newsletter shows who sent it, with their website's icon.
                 val shown = LocalNewsletterSenders.current.shown(feed, article) ?: feed
@@ -651,8 +651,11 @@ private class PreparedArticle(
     val blocks: List<ArticleBlock> =
         ArticleBlocks
             .split(if (source.newsletter) EmailCleanup.clean(source.html) else source.html, source.baseUrl)
-            // The hero already shows this picture; without pictures, keep only text and embeds.
-            .filterNot { it is ArticleBlock.Image && (!source.showImages || ArticleBlocks.isSameImage(it.url, source.hero)) }
+            // Without pictures, keep only text and embeds.
+            .filterNot { it is ArticleBlock.Image && !source.showImages }
+
+    /** The picture above the title: not when the text shows it itself, with its caption and where it belongs. */
+    val hero: String? = source.hero?.takeIf { hero -> blocks.none { it is ArticleBlock.Image && ArticleBlocks.isSameImage(it.url, hero) } }
 
     /** The text's paragraphs, in order, as one text that highlights are anchored in (#102). */
     val text =

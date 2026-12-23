@@ -3,7 +3,7 @@ import { escapeHtml, javaHashCode, snippet, toPlainText } from "./html";
 import { shallow } from "./shallow";
 import { onlyFeed, outsideCdata, repairedXml } from "./xmlRepair";
 import { isPixelStyle } from "./emailCleanup";
-import { isEmoji, isPixel, isTracker } from "./pixels";
+import { isEmoji, isPixel, isTracker, pixels, SMALL_IMAGE } from "./pixels";
 import { chosenSource } from "./srcset";
 
 /** Reads RSS 2.0, RSS 1.0 (RDF) and Atom like the Android app (feed/FeedParser.kt), with the same article ids. */
@@ -47,7 +47,7 @@ export function parseFeed(text: string, baseUrl: string): ParsedFeed {
   switch (root.localName) {
     case "rss":
     case "RDF":
-      return parseRss(child(root, "channel", RSS_NS) ?? root, root, baseUrl);
+      return parseRss(child(root, "channel", rssNamespaces(root)) ?? root, root, baseUrl);
     case "feed":
       return parseAtom(root, baseUrl);
     default:
@@ -95,25 +95,29 @@ export function replaceHtmlEntities(text: string): string {
   return outsideCdata(text, (part) => part.replace(/&([a-zA-Z][a-zA-Z0-9]{1,31});/g, (whole, name: string) => (own.has(name) ? whole : numbered(name))));
 }
 
+/** Those of plain RSS, and what the feed itself is in: old ones name one of their own for all of it (http://backend.userland.com/rss2). */
+const rssNamespaces = (root: Element): (string | null)[] => (root.prefix ? RSS_NS : [...RSS_NS, root.namespaceURI]);
+
 function parseRss(channel: Element, root: Element, baseUrl: string): ParsedFeed {
-  const siteLink = childText(channel, "link", RSS_NS);
+  const own = rssNamespaces(root);
+  const siteLink = childText(channel, "link", own);
   const siteUrl = siteLink ? webLink(baseUrl, siteLink) : null;
   const linkBase = siteUrl ?? baseUrl;
-  let itemElements = children(channel, "item", RSS_NS);
-  if (itemElements.length === 0) itemElements = children(root, "item", RSS_NS);
+  let itemElements = children(channel, "item", own);
+  if (itemElements.length === 0) itemElements = children(root, "item", own);
   const items = itemElements.map((item) => {
-    const guidElement = child(item, "guid", RSS_NS);
+    const guidElement = child(item, "guid", own);
     const guid = guidElement?.textContent?.trim() || null;
     const guidIsLink = guidElement?.getAttribute("isPermaLink")?.toLowerCase() !== "false";
-    const linkText = childText(item, "link", RSS_NS);
+    const linkText = childText(item, "link", own);
     const link = (linkText ? webLink(linkBase, linkText) : null) ?? (guid && guidIsLink && guid.startsWith("http") ? guid : null);
-    const description = childText(item, "description", RSS_NS) ?? "";
+    const description = childText(item, "description", own) ?? "";
     const content = childText(item, "encoded", [CONTENT_NS]) ?? "";
     const html = content.length > description.length ? content : description;
-    const titleText = childText(item, "title", RSS_NS);
+    const titleText = childText(item, "title", own);
     const title = titleText ? toPlainText(titleText) : "";
-    const date = parseFeedDate(childText(item, "pubDate", RSS_NS) ?? childText(item, "date", [DC_NS]));
-    const authorText = childText(item, "creator", [DC_NS]) ?? childText(item, "author", RSS_NS);
+    const date = parseFeedDate(childText(item, "pubDate", own) ?? childText(item, "date", [DC_NS]));
+    const authorText = childText(item, "creator", [DC_NS]) ?? childText(item, "author", own);
     return {
       id: guid ?? link ?? fallbackId(title, date, html),
       title: title || snippet(html, 80),
@@ -124,7 +128,7 @@ function parseRss(channel: Element, root: Element, baseUrl: string): ParsedFeed 
       imageUrl: itemImage(item, html, link ?? linkBase),
     };
   });
-  const feedTitle = childText(channel, "title", RSS_NS);
+  const feedTitle = childText(channel, "title", own);
   return { title: feedTitle ? toPlainText(feedTitle) : "", siteUrl, items };
 }
 
@@ -169,6 +173,9 @@ export function fallbackId(title: string, date: number | null, html: string): st
   return "hash:" + javaHashCode(`${title}|${date ?? "null"}|${html.slice(0, 500)}`).toString(16);
 }
 
+/** A picture that says it is less wide than this isn't used as an article's own. */
+const SMALLEST_PICTURE = 100;
+
 function itemImage(item: Element, html: string, base: string): string | null {
   const own = elements(item);
   const media = children(item, "group", [MEDIA_NS]).flatMap(elements).concat(own);
@@ -182,6 +189,8 @@ function itemImage(item: Element, html: string, base: string): string | null {
           (el.getAttribute("type") ?? "").startsWith("image/") ||
           IMAGE_FILE.test(el.getAttribute("url") ?? ""),
       )
+      // Blogger's 72 pixels, GitHub's portrait of who released it: not the article's picture.
+      .filter((el) => !(Number(el.getAttribute("width") || SMALLEST_PICTURE) < SMALLEST_PICTURE))
       .sort((a, b) => (Number(b.getAttribute("width")) || 0) - (Number(a.getAttribute("width")) || 0))
       .map((el) => el.getAttribute("url") ?? ""),
     ...own
@@ -214,9 +223,10 @@ function firstImage(html: string, base: string): string | null {
   if (!/<img/i.test(html)) return null;
   const doc = new DOMParser().parseFromString(shallow(html), "text/html");
   for (const img of Array.from(doc.querySelectorAll("img"))) {
-    const width = Number(img.getAttribute("width"));
+    // An icon or the writer's portrait isn't the article's picture. In a percentage it is as wide as the text.
+    const size = pixels(img.getAttribute("width")) ?? (img.getAttribute("width")?.trim().endsWith("%") ? null : pixels(img.getAttribute("height")));
     // A tracking pixel would tell the site that the list was opened (as on Android).
-    if ((width > 0 && width < 50) || isPixel(img) || isEmoji(img) || isPixelStyle(img.getAttribute("style") ?? "")) continue;
+    if ((size !== null && size <= SMALL_IMAGE) || isPixel(img) || isEmoji(img) || isPixelStyle(img.getAttribute("style") ?? "")) continue;
     const url = imageUrl(chosenSource(img) ?? "", base);
     if (url && !isTracker(url)) return url;
   }

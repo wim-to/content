@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { takeIn, type RemoteEntry } from "../src/lib/serviceSync";
 import { barPlace } from "../src/lib/barPlace";
 import { feedArticleFor } from "../src/lib/items";
 import { addFeed, emptyLibrary, mergeFeed, newFeed, sortTime, type Article, type Library } from "../src/lib/library";
@@ -78,4 +79,16 @@ describe("barPlace", () => {
     expect(barPlace(box(-100), 800).shown).toBe(false);
     expect(barPlace(box(900), 800).shown).toBe(false);
   });
+});
+
+it("takes in thousands of articles from Instapaper without holding up the page", () => {
+  const entries = Array.from({ length: 5000 }, (_, i): RemoteEntry => ({
+    remoteId: String(i), url: `https://site${i % 50}.example/story-${i}`, title: `Story ${i}`, description: "", imageUrl: null, addedAt: i, archived: false, liked: false, tags: [], folder: null, progress: 0, changedAt: i,
+  }) as RemoteEntry);
+  const lib = library(Array.from({ length: 5000 }, (_, i) => article(A, `${i}`, i)));
+  const start = performance.now();
+  const taken = takeIn(lib, {}, { entries, deleted: [], cursor: "1" }, true, 5);
+  expect(taken.items).toHaveLength(5000);
+  // Was about 2 seconds here, and growing with the square of their number.
+  expect(performance.now() - start).toBeLessThan(5000);
 });

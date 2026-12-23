@@ -236,6 +236,7 @@
     <string name="section_instapaper">Instapaper</string>
     <string name="instapaper_sign_in">Mit Instapaper anmelden</string>
     <string name="instapaper_sign_out">Abmelden</string>
+    <string name="instapaper_sign_out_body">Abmelden trennt Instapaper auf allen deinen Geräten.</string>
     <string name="instapaper_sign_in_done">Bei Instapaper angemeldet</string>
     <string name="instapaper_sign_in_failed">Die Anmeldung bei Instapaper hat nicht geklappt. Versuche es erneut.</string>
     <string name="instapaper_problem_signed_out">Deine Instapaper-Anmeldung funktioniert nicht mehr. Melde dich erneut an.</string>

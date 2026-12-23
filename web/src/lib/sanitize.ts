@@ -3,7 +3,7 @@ import { EMBED_SERVICES, embedFor, frameAddress, postQuotesToFrames, statedHeigh
 import { drawnFormulas } from "./html";
 import { cleanEmail, isPixelStyle } from "./emailCleanup";
 import { t, type Key } from "./i18n";
-import { isEmoji, isPixel, isTracker, pixels } from "./pixels";
+import { isEmoji, isPixel, isSameImage, isTracker, pixels, SMALL_IMAGE } from "./pixels";
 import { shallow, tagsIn } from "./shallow";
 import { chosenSource, parseSrcset } from "./srcset";
 
@@ -104,9 +104,6 @@ function withoutHiddenAddresses(root: DocumentFragment) {
 }
 
 const SVG = "http://www.w3.org/2000/svg";
-
-/** Pictures at most this wide (in CSS pixels) are icons or emoji: they stay small, in the line. */
-export const SMALL_IMAGE = 48;
 
 /**
  * Pictures and videos whose inline style makes them 0 or 1 pixel wide or high are tracking pixels (as on
@@ -348,7 +345,9 @@ function absolute(href: string, base: string): string | null {
   }
 }
 
-/** Whether cleaned article [html] already shows the picture at [url]. An address is written with `&amp;` there. */
+/** Whether cleaned article [html] already shows the picture at [url], in any size. */
 export function showsPicture(html: string, url: string): boolean {
-  return html.includes(url) || html.includes(url.replace(/&/g, "&amp;"));
+  // As the browser wrote it: an address is in double quotes, with `&amp;` for every "&".
+  for (const [, src] of html.matchAll(/ src="([^"]*)"/g)) if (isSameImage(src!.replaceAll("&amp;", "&"), url)) return true;
+  return false;
 }

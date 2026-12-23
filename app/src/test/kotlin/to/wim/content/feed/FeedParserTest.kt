@@ -348,4 +348,33 @@ class FeedParserTest {
             assertNull(runCatching { parse("<rss><channel><title>" + piece.repeat(1_000_000 / piece.length)) }.getOrNull()?.items?.firstOrNull())
         }
     }
+    @Test
+    fun `reads RSS that is in a namespace of its own`() {
+        val feed = parse("""<rss version="2.0" xmlns="http://backend.userland.com/rss2"><channel><title>Old</title><link>https://a.example/</link><item><title>One</title><guid>1</guid><description>Text</description></item></channel></rss>""")
+        assertEquals("Old", feed.title)
+        assertEquals("https://a.example/", feed.siteUrl)
+        assertEquals("One" to "Text", feed.items.single().let { it.title to it.html })
+    }
+
+    @Test
+    fun `charsets are read as browsers read them`() {
+        // Each has a letter that only Windows' larger version of the charset knows.
+        val texts = mapOf("gb2312" to ("gb18030" to "\u9555\u57FA"), "shift_jis" to ("windows-31j" to "\u2460\u9AD9"), "euc-kr" to ("ms949" to "\uB620"), "iso-8859-9" to ("windows-1254" to "\u201C\u0131\u201D"))
+        for ((name, larger) in texts) {
+            val (charset, text) = larger
+            val xml = """<?xml version="1.0" encoding="$name"?><rss><channel><title>$text</title></channel></rss>"""
+            assertEquals(name, text, FeedParser.parse(xml.toByteArray(charset(charset)), "https://a.example/").title)
+            assertEquals("$name served", text, FeedParser.parse(xml.toByteArray(charset(charset)), "https://a.example/", name).title)
+            assertEquals("$name page", text, ArticleExtractor.decode(text.toByteArray(charset(charset)), name))
+        }
+    }
+
+    @Test
+    fun `a small picture isn't the article's own`() {
+        fun picture(media: String) =
+            parse("""<rss xmlns:media="http://search.yahoo.com/mrss/"><channel><title>F</title><item><guid>1</guid><title>T</title>$media<description>&lt;img src="https://a.example/big.jpg"&gt;</description></item></channel></rss>""").items.single().imageUrl
+        assertEquals("https://a.example/big.jpg", picture("""<media:thumbnail url="https://a.example/s72-c/big.jpg" width="72" height="72"/>"""))
+        assertEquals("https://a.example/lead.jpg", picture("""<media:thumbnail url="https://a.example/lead.jpg" width="240"/>"""))
+        assertEquals("https://a.example/lead.jpg", picture("""<media:thumbnail url="https://a.example/lead.jpg"/>"""))
+    }
 }

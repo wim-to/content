@@ -447,4 +447,19 @@ class ArticleBlocksTest {
         assertEquals("https://example.com/a.jpg", ArticleBlocks.firstImage(html, base))
         assertEquals(listOf(ArticleBlock.Text("Well done 🎉 all"), ArticleBlock.Image("https://example.com/a.jpg", null)), ArticleBlocks.split(html, base))
     }
+    /** The web app's test/misc.test.ts has the same ones. */
+    @Test
+    fun `pictures are only the same by a name that says something`() {
+        val substack = "https://substackcdn.com/image/fetch/w_1456,c_limit/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F1a2b_1200x800.png"
+        assertTrue(ArticleBlocks.isSameImage(substack, "https://substack-post-media.s3.amazonaws.com/public/images/1a2b_1200x800.png"))
+        assertTrue(ArticleBlocks.isSameImage("https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=400", "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=2000"))
+        assertTrue(ArticleBlocks.isSameImage("https://a.com/image.php?id=5", "https://a.com/image.php?id=5"))
+        assertFalse(ArticleBlocks.isSameImage("https://a.com/image.php?id=5", "https://a.com/image.php?id=6"))
+        assertFalse(ArticleBlocks.isSameImage("https://a.com/1/large", "https://a.com/2/large"))
+    }
+
+    @Test
+    fun `an icon isn't the article's first picture`() {
+        assertEquals("https://example.com/posts/real.jpg", ArticleBlocks.firstImage("<img src=\"me.jpg\" width=\"40\" height=\"40\"><img src=\"real.jpg\">", base))
+    }
 }

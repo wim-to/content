@@ -270,13 +270,13 @@ export default function App() {
   if (state.unreadable) return <Unreadable />;
 
   return (
-    <div className="flex h-full">
+    <div className="flex h-full print:block">
       <SignInQuestionDialog />
       {/* A wide window: the places and the filters at the side (the navigation bar and the chips on a phone). */}
-      <aside className="hidden w-72 shrink-0 border-r lg:block">
+      <aside className="hidden w-72 shrink-0 border-r lg:block print:hidden">
         <Sidebar onSettings={() => setDialog("settings")} searching={searching} onNavigate={() => setSearching(false)} />
       </aside>
-      <main className={`min-w-0 flex-1 flex-col border-r lg:max-w-md ${openArticle ? "hidden lg:flex" : "flex"}`}>
+      <main className={`min-w-0 flex-1 flex-col border-r lg:max-w-md ${openArticle ? "hidden lg:flex print:hidden" : "flex"}`}>
         <div className="min-h-0 flex-1">
           {searching ? (
             <SearchPanel openKey={openArticle ? articleKey(openArticle) : null} onOpen={openClicked} onClose={closeSearch} onListed={setFoundArticles} />
@@ -366,7 +366,7 @@ export default function App() {
         }}
       />
       {/* Always there: a screen reader only reads what changes in it, and an open dialog hides everything from it but this. */}
-      <div aria-live="polite" data-toast>
+      <div aria-live="polite" data-toast className="print:hidden">
         {shown ? (
           // A toast (shadcn/ui's Sonner look): bottom right on a wide window, above the bottom bars on a phone. Over an open dialog too.
           <div ref={toast} className="pointer-events-auto fixed inset-x-4 bottom-20 z-60 flex items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm text-foreground shadow-lg sm:left-auto sm:w-[22rem] lg:right-6 lg:bottom-6">

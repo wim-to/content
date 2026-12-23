@@ -92,6 +92,9 @@ Save to Instapaper address still arrive in Saved, under the **From Instapaper** 
 
 ## Moving from another reader
 
+Feeds on an address with a port of its own (`https://site.example:8443/feed`) load on the phone only: the
+web app's feed loader doesn't go there.
+
 Export your feeds as an **OPML** file in your old reader, then tap **Import OPML** (on
 the empty start screen or in Settings › Feed › Move to or from another reader) and pick the file. All feeds are added (feeds
 you already follow are skipped), each folder of your old reader as a tag, and the app downloads
@@ -163,7 +166,7 @@ at the end of your tags.
 ## Sync between devices
 
 Sign in on every phone and in the web app, and your feeds, tags, read articles and settings stay the same on all
-of them. Reader keeps them in your Reader account on its own server, encrypted. A phone signing in
+of them. Content keeps them in your Content account on its own server, encrypted. A phone signing in
 for the first time combines its feeds with the account's and takes the settings you already have.
 
 **Signing in:** Settings › **Account**: type your email address and tap **Email me a sign-in link**.
@@ -181,7 +184,9 @@ The Account section also points to the other app: on the phone, **Content on the
 content.wim.to in the browser (sign in there with the same address); in the web app, **Content for
 Android** says it is coming to the Google Play Store (no link until it is there).
 
-Only Load full articles and Mark as read on scroll sync. How the app looks (theme, the reader's
+Of the settings, those of what the app does sync: Load full articles, Always open the website, Mark as read
+on scroll, Hide articles with words, Mark incoming newsletters as unread, your newsletter senders' names, and
+the Instapaper sign-in. How the app looks (theme, the reader's
 font, size, spacing and page colour, Show images and the list view) stays on each device, so a
 phone and a laptop can each have their own.
 
@@ -199,7 +204,7 @@ The line under your name in Settings › Account says when it last did, or what 
   you don't use anymore. What is on those devices stays there; to sync again they need a new sign-in link.
   Newsletters keep arriving there: their feed address is on the device. To stop that, remove the tag's
   address on the Newsletter feed page and make a new one.
-- **Delete synced data** removes everything Reader keeps for your account from its server and
+- **Delete synced data** removes everything Content keeps for your account from its server and
   signs out every device. Each device keeps its own feeds and read articles.
 
 See [account.md](account.md) and [sync.md](sync.md) for how it works.
@@ -337,7 +342,7 @@ website (in the web app, in a new tab) (the same as ⋮ › **Open in browser**)
 | Button | What it does |
 |---|---|
 | **Aa** | Text settings: font (Sans or Serif), text size, spacing (Compact, Normal, Relaxed), background (Theme, Sepia or Dark) and **Auto dark** (the dark page whenever the app is dark, e.g. Sepia by day and dark at night). Changes apply right away and are remembered for every article. |
-| ⋮ | In this order: **Mark as unread** (back to the list, where it waits unread; the web app keeps the article open and offers **Mark as read** too), **Show full article** / **Show feed text** (a feed article: the whole article from the website, or the feed's own text; a saved article always shows the whole article), **Open in browser**, **Sign in to this site** (#180: for a site you pay for, such as standaard.be; sign in on its page and tap **Done**, and from then on its articles load in full; once signed in it reads **Sign in to this site again**, for when the site's sign-in has run out and its articles stop loading: its page usually still knows you, so tap **Done** (sign in first if it asks), and the new sign-in replaces the old one; Content uses that small browser's own sign-in, so it stays valid as long as the site keeps you signed in there; when the site's own sign-in runs out but its sign-in service (such as the Mediahuis account) still knows you, Content renews it by itself, as the site does when you tap its profile icon; a sign-in made before 5 December 2026 needs **Sign in again** once for that; a full article that doesn't load while you're signed in to its site also offers **Sign in again**; a saved article opened or saved while you're signed in to its site replaces the preview your other devices and Instapaper had with the whole article (#467, #468; in the web app with the extension); Settings › Article view › Sites you're signed in to lists them, with **Remove**), **Report a problem with this article** (#181: pick what is wrong, add a comment if you like, and **Send** opens a pre-filled report on GitHub in your browser, with the article's link and the text Content shows, #251, so it can be compared with the website; a text too long for the address is cut short there and put whole on the clipboard to paste; submit it there). **Remove from Saved** (a saved article: instead of Mark as unread and the text switch). A newsletter feed's article has neither the text switch nor **Sign in to this site**: its text is the whole newsletter, so it never loads the website's text. There **Open in browser** reads **Show original email** and opens the email as it was sent (the reader itself leaves out its "View in browser" link, hidden preview text and spacer pictures). After it comes **Unsubscribe** (see Newsletters, Unsubscribe). Open in browser, and links in an article, open in a tab of your browser on top of Reader, with a **Save** button in its toolbar: it opens the save sheet over the page (see Saving from other apps); save or close it to keep reading. |
+| ⋮ | In this order: **Mark as unread** (back to the list, where it waits unread; the web app keeps the article open and offers **Mark as read** too), **Show full article** / **Show feed text** (a feed article: the whole article from the website, or the feed's own text; a saved article always shows the whole article), **Open in browser**, **Sign in to this site** (#180: for a site you pay for, such as standaard.be; sign in on its page and tap **Done**, and from then on its articles load in full; once signed in it reads **Sign in to this site again**, for when the site's sign-in has run out and its articles stop loading: its page usually still knows you, so tap **Done** (sign in first if it asks), and the new sign-in replaces the old one; Content uses that small browser's own sign-in, so it stays valid as long as the site keeps you signed in there; when the site's own sign-in runs out but its sign-in service (such as the Mediahuis account) still knows you, Content renews it by itself, as the site does when you tap its profile icon; a sign-in made before 5 December 2026 needs **Sign in again** once for that; a full article that doesn't load while you're signed in to its site also offers **Sign in again**; a saved article opened or saved while you're signed in to its site replaces the preview your other devices and Instapaper had with the whole article (#467, #468; in the web app with the extension); Settings › Article view › Sites you're signed in to lists them, with **Remove**), **Report a problem with this article** (#181: pick what is wrong, add a comment if you like, and **Send** opens a pre-filled report on GitHub in your browser, with the article's link and the text Content shows, #251, so it can be compared with the website; a text too long for the address is cut short there and put whole on the clipboard to paste; submit it there). **Remove from Saved** (a saved article: instead of Mark as unread and the text switch). A newsletter feed's article has neither the text switch nor **Sign in to this site**: its text is the whole newsletter, so it never loads the website's text. There **Open in browser** reads **Show original email** and opens the email as it was sent (the reader itself leaves out its "View in browser" link, hidden preview text and spacer pictures). After it comes **Unsubscribe** (see Newsletters, Unsubscribe). Open in browser, and links in an article, open in a tab of your browser on top of Content, with a **Save** button in its toolbar: it opens the save sheet over the page (see Saving from other apps); save or close it to keep reading. |
 
 The **floating toolbar** (a rounded bar at the bottom in the middle, over the text) is the article
 in your library, with **Share** in its own button beside it, shaped like **+** in the lists (Content's share sheet, or
@@ -350,7 +355,7 @@ saved (right away, without leaving the article) the toolbar is **Archive** (in w
 archived, the To read icon puts it back), **Like**, **Tags** and Share; one tap on Archive archives
 it, the article stays open and says **Archived** with **Undo**. No button has a colour of its own:
 the words show the next step. ⋮ then shows a saved article's options. Before Share, a quote mark with a count opens the article's highlights and
-notes. Reader remembers how far you read and opens the
+notes. Content remembers how far you read and opens the
 article there again.
 
 **Highlights and notes.** Press and hold on a word, drag the handles over a passage, and tap
@@ -363,7 +368,7 @@ saves it to **To read**, so the highlight is kept. A highlight is kept as its pa
 words around it, not a position, so it is found again in the feed's text, the full article or a
 newer version; when the text changed it is lighter and underlined ("approximate"), and when it
 isn't there at all it is listed as "not found". A highlight is never thrown away. Highlights and
-their notes sync between your devices with your Reader account, and Saved's cards show the first
+their notes sync between your devices with your Content account, and Saved's cards show the first
 one when the article has no note. On the phone a highlight stays within one paragraph.
 With Instapaper connected, highlights are the same both ways too, with nothing to turn on (#251):
 yours go to the article in Instapaper, and ones you make, change or delete in Instapaper's own apps
@@ -414,7 +419,7 @@ automatic loading off. Full articles are kept for a while, so opening one again 
 
 **Pictures and videos.** The list shows each article's picture as a thumbnail; a link you save or
 share from another app gets the picture (and description) the page itself names, and so does a saved article without a picture when you open it. In the reader the
-picture appears above the title, and the pictures inside the article appear between the
+picture appears above the title, unless the text shows the same one itself, and the pictures inside the article appear between the
 paragraphs, with their captions. Tap a picture (the one above the title too) to see it on its own,
 full screen on black: pinch to zoom in, drag to move around, double tap to zoom in or back out, and
 **Close** (✕) or Back to return to the article. In the web app click it; scroll to zoom, drag to
@@ -474,7 +479,7 @@ with Content closed, and clicking it opens the inbox. Per browser; signing out t
 off.
 
 **Saving from other apps.** In Chrome or any app that shares links, tap Share and pick
-**Reader**. Only the **Save to Reader** sheet opens, over the app you were in (the rest of Reader
+**Content**. Only the **Save to Content** sheet opens, over the app you were in (the rest of Content
 stays closed): the site, then the **List** (To read, or **Archive** for a link you keep
 for reference), the **Tags** with **Like** in front, and a **Note**. **Save** saves
 it and says where it went, and you are back in that app; **Cancel** saves nothing. **Add link** in
@@ -512,13 +517,13 @@ from the same source. Downloaded full articles are not backed up; they load agai
 ## Language
 
 The app follows the phone's language. To choose another one for this app only: Android
-**Settings › System › Languages › App languages › Reader**.
+**Settings › System › Languages › App languages › Content**.
 
 ## Saved
 
 **Saved** (#119) holds everything you save, in one place: articles to read and the archive, each
-with its tags. It is Reader's own: it works without an account, is kept on the device
-(and in its backup), and syncs between your devices through your Reader account. Signed in to
+with its tags. It is Content's own: it works without an account, is kept on the device
+(and in its backup), and syncs between your devices through your Content account. Signed in to
 Instapaper, it is also kept in your Instapaper account (see Instapaper account).
 
 - **Where you stopped reading:** a saved article opens where you left it, on the phone and in the
@@ -527,7 +532,7 @@ Instapaper, it is also kept in your Instapaper account (see Instapaper account).
 - **Each article is on one list:** **To read** (where everything new arrives) or the **Archive**,
   with any number of tags.
 - **Getting articles in:** **Save** in an article; press and hold a feed article › **Save** (saved to To read at once; the message offers **Open**); **+** in the search bar ›
-  **Save article** (the save sheet, which asks for the address); and sharing a link to Reader from another app. These go to To read unless you tap
+  **Save article** (the save sheet, which asks for the address); and sharing a link to Content from another app. These go to To read unless you tap
   **Archive** in the save sheet. A feed article you save stays the same article: its feed, text and
   picture come along, and it isn't copied.
 - **Archive when you're done:** **Archive** (the coloured button with the box) in a saved article's
@@ -567,7 +572,7 @@ Instapaper, it is also kept in your Instapaper account (see Instapaper account).
   in the search bar. In an article the top bar is the reading (the full
   article, Aa, ⋮) and the bar under it the library, with Share at its right end: **Save** before it is saved (it opens the same sheet), then
   the same two menus as on the phone: **its list** (To read or Archive) and **its
-  tags** (Like, your tags). Archiving goes back to the list with **Undo**. Keys: **j**/**k** next
+  tags** (Like, your tags). Archiving keeps the article open and shows a message with **Undo**. Keys: **j**/**k** next
   and previous, **m** read or unread, **o** open on the website, **r** refresh, **/** search, and
   **Esc** closes a menu, then the article.
 - **Settings › Saved › Instapaper**: the service Saved is also kept in. Everything in Saved syncs. Feeds are
@@ -589,18 +594,18 @@ between devices). There are no options (#251):
   after a change, and when you pull down on Saved). Articles in Instapaper's folders arrive in To read.
 - Instapaper's home list is **To read** and its archive is the **Archive**.
 - **Forwarded emails** (and PDFs you uploaded to Instapaper) come into Saved too, titled by their
-  subject. New ones are unread, and the **From Instapaper** chip shows them all (see Saved). Open one to read it in Content: its text comes from Instapaper the first time (the
+  subject. They come in read, unless **Mark incoming newsletters as unread** is on, and the **From Instapaper** chip shows them all (see Saved). Open one to read it in Content: its text comes from Instapaper the first time (the
   first open takes a moment), and highlights work as in any article. If Instapaper can't give the text
   right then, you see its opening lines and **Open in browser** shows it in Instapaper. Emails you
   forwarded before this update come in at the next sync.
-- The reader always shows Reader's own full article, for every account: an article that came in
+- The reader always shows Content's own full article, for every account: an article that came in
   from Instapaper reads exactly like one saved from a feed.
 - If Instapaper doesn't answer or asks to wait, nothing is lost: the rest goes the next time.
 
-**Sign out** removes the sign-in from this device and stops syncing here. Saved stays.
+**Sign out** disconnects Instapaper on all your devices (they share the sign-in through your Content account). Saved stays.
 
-Until Instapaper has approved Reader, only the owner's own account works; other accounts see
-"Instapaper hasn't approved Reader for your account yet." Setup and details: `instapaper.md`.
+Until Instapaper has approved Content, only the owner's own account works; other accounts see
+"Instapaper hasn't approved Content for your account yet." Setup and details: `instapaper.md`.
 
 
 ## The browser extension (web app)

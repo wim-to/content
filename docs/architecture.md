@@ -2,8 +2,10 @@
 
 ## Overview
 
-Reader is a single-activity Jetpack Compose app with no server and no account. It downloads
-the feeds the user subscribes to, keeps them on the phone, and shows them in a list and a reader.
+Content's Android app is a single-activity Jetpack Compose app. It downloads the feeds the user
+subscribes to itself, keeps them on the phone, and shows them in a list and a reader. It works
+without an account; with a Content account (`account.md`) feeds, read marks, Saved and settings
+sync through the feed loader (`worker/`), which also serves the web app (`web/`).
 
 ```
 MainActivity ─ RssReaderAppTheme ─ RssReaderNavigation (back stack: Home › Reader / Settings / Feeds)

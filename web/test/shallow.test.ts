@@ -76,6 +76,27 @@ describe("shallow", () => {
     expect(new DOMParser().parseFromString(shallow(html), "text/html").querySelector("img")).toBeNull();
   });
 
+  it("leaves options out and keeps their text", () => {
+    expect(shallow(`${MANY}<select><option value=1>One</option><optgroup label=x><option>Two</select>`)).toBe(`${MANY.replaceAll("<hr>", "<hr />")}<select>OneTwo</select>`);
+  });
+
+  it("takes out what a browser works out again for everything in it", () => {
+    const written = MANY.replaceAll("<hr>", "<hr />");
+    expect(shallow(`${MANY}<div class=a DIR = "auto" title="dir=auto">x</div><p dir=rtl>y<p dir='LTR'>z<p dir="&#97;uto">q`)).toBe(
+      `${written}<div class=a dix = "auto" title="dir=auto">x</div><p dir=rtl>y<p dir='LTR'>z<p dix="&#97;uto">q`,
+    );
+    expect(shallow(`${MANY}<base href="/a"><base href="/b"><bdi class=n>x</bdi><fieldset class=f><legend>l</legend>x</fieldset>`)).toBe(
+      `${written}<base href="/a" /><bdi dir="ltr" class=n>x</bdi><div data-fieldset class=f><legend>l</legend>x</div>`,
+    );
+  });
+
+  it("stays quick after a thousand tags closed by the one around them", () => {
+    const start = performance.now();
+    for (const html of [`${"<main><q>x</main>".repeat(1010)}${"<li></li>".repeat(20_000)}`, `${"<nav><q>x</nav>".repeat(1010)}${"<dir></dir>".repeat(17_000)}`]) shallow(html);
+    // Was 7 seconds.
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
   it("closes the right tag again after one that was left out", () => {
     const html = `${MANY}${"<i><u>".repeat(10)}<b>left out</b>${"</u></i>".repeat(10)}<b>bold</b> not`;
     expect(shallow(html).endsWith("left out" + "</u></i>".repeat(10) + "<b>bold</b> not")).toBe(true);

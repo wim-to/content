@@ -205,3 +205,19 @@ describe("html", () => {
     expect(picture('<img src="https://x.example/a.gif" height="1"><img src="https://x.example/b.jpg">')).toBe("https://x.example/b.jpg");
   });
 });
+
+describe("rare feeds, as on Android", () => {
+  it("reads RSS that is in a namespace of its own", () => {
+    const feed = parseFeed('<rss version="2.0" xmlns="http://backend.userland.com/rss2"><channel><title>Old</title><link>https://a.example/</link><item><title>One</title><guid>1</guid><description>Text</description></item></channel></rss>', "https://a.example/feed");
+    expect([feed.title, feed.siteUrl, feed.items.map((i) => [i.title, i.html])]).toEqual(["Old", "https://a.example/", [["One", "Text"]]]);
+  });
+
+  it("takes no small picture for the article's own", () => {
+    const picture = (media: string, html = '<img src="https://a.example/big.jpg">') =>
+      parseFeed(`<rss xmlns:media="http://search.yahoo.com/mrss/"><channel><title>F</title><item><guid>1</guid><title>T</title>${media}<description><![CDATA[${html}]]></description></item></channel></rss>`, "https://a.example/").items[0]!.imageUrl;
+    expect(picture('<media:thumbnail url="https://a.example/s72-c/big.jpg" width="72" height="72"/>')).toBe("https://a.example/big.jpg");
+    expect(picture('<media:thumbnail url="https://a.example/lead.jpg" width="240"/>')).toBe("https://a.example/lead.jpg");
+    expect(picture('<media:thumbnail url="https://a.example/lead.jpg"/>')).toBe("https://a.example/lead.jpg");
+    expect(picture("", '<img src="https://a.example/me.jpg" width="40" height="40"><img src="https://a.example/big.jpg" width="100%" height="20">')).toBe("https://a.example/big.jpg");
+  });
+});

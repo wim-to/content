@@ -147,7 +147,8 @@ object FeedDiscovery {
     /** The attributes of every `<link>` tag in a page (names in lower case, values decoded). */
     internal fun linkTags(html: String): List<Map<String, String>> =
         linkTag
-            .hits(html)
+            // Without comments, and a ">" in an attribute is part of it (`title="a > b"`), as in the web app.
+            .hits(HtmlScan.withPlainAttributes(HtmlScan.withoutComments(html)))
             .map { tag ->
                 attribute.hits(tag.value).associate { m ->
                     val value = m.groupValues.subList(3, 6).firstOrNull { it.isNotEmpty() }.orEmpty()

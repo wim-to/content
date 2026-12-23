@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { AccountClient, belongsToAnother, lastAccountOf, liveUrl, retryDelay, SyncError, versionOf } from "../src/lib/account";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AccountClient, belongsToAnother, lastAccountOf, LiveUpdates, liveUrl, retryDelay, SyncError, versionOf } from "../src/lib/account";
 import * as S from "../src/lib/sync";
 
 const BASE = "https://worker.example";
@@ -176,5 +176,56 @@ describe("belongsToAnother", () => {
   it("takes a cut-off list of newsletter addresses for an error, not for an empty list", async () => {
     await expect(server(() => new Response('{"addresses":[{"co')).client.newsletters()).rejects.toThrow(SyncError);
     expect(await server(() => json({ addresses: [] })).client.newsletters()).toEqual([]);
+  });
+});
+
+describe("a live connection that went dead without saying so", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  class FakeSocket {
+    static OPEN = 1;
+    static all: FakeSocket[] = [];
+    static answers = true;
+    readyState = 1;
+    closed = false;
+    onopen?: () => void;
+    onmessage?: (e: { data: unknown }) => void;
+    onclose?: (e: { code: number }) => void;
+    constructor() {
+      FakeSocket.all.push(this);
+      setTimeout(() => this.onopen?.(), 0);
+    }
+    send() {
+      if (FakeSocket.answers) this.onmessage?.({ data: "pong" });
+    }
+    close() {
+      this.closed = true;
+      // A dead one says it is closed much later.
+      setTimeout(() => this.onclose?.({ code: 1006 }), 60_000);
+    }
+  }
+
+  it("is made again, once", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeSocket);
+    FakeSocket.all = [];
+    FakeSocket.answers = true;
+    const live = new LiveUpdates("acc.key", () => {});
+    live.start();
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(FakeSocket.all).toHaveLength(1);
+    FakeSocket.answers = false;
+    vi.advanceTimersByTime(2 * 45_000);
+    expect(FakeSocket.all[0]!.closed).toBe(true);
+    FakeSocket.answers = true;
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(live.connected).toBe(true);
+    live.stop();
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(FakeSocket.all).toHaveLength(2);
   });
 });

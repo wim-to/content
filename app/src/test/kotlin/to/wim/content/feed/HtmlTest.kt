@@ -74,4 +74,10 @@ class HtmlTest {
         assertEquals("a y", Html.toPlainText("""a <span class="katex-html">y</span>"""))
         assertEquals("x y z", Html.toPlainText("""<span class="katex-mathml">x</span> <span class="katex-html">y <span>z"""))
     }
+    @Test
+    fun `a snippet reads on after a loose less-than sign`() {
+        assertEquals("I <3 feeds and more", Html.snippet("<p>I <3 feeds and more", maxLength = 50))
+        assertEquals("a < b and more", Html.snippet("a < b and more", maxLength = 50))
+        assertEquals("Text", Html.snippet("Text <a href=", maxLength = 50))
+    }
 }
