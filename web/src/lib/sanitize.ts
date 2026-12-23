@@ -1,7 +1,7 @@
 import DOMPurify from "dompurify";
 import { EMBED_SERVICES, embedFor, frameAddress, postQuotesToFrames, statedHeight, videoEmbed, type Embed } from "./embeds";
 import { drawnFormulas } from "./html";
-import { cleanEmail, isPixelStyle } from "./emailCleanup";
+import { cleanEmail, isPixelStyle, withoutLayoutTables } from "./emailCleanup";
 import { t, type Key } from "./i18n";
 import { isEmoji, isPixel, isSameImage, isTracker, pixels, SMALL_IMAGE } from "./pixels";
 import { shallow, tagsIn } from "./shallow";
@@ -13,7 +13,8 @@ import { chosenSource, parseSrcset } from "./srcset";
  * others open in a new tab); links open
  * in a new tab without telling the site where they came from; pictures load lazily and only over
  * https. With `showImages` off (Settings), pictures and embed previews are left out. A newsletter
- * (`newsletter`, 2026-11-15) first loses the email's own chrome (`cleanEmail`).
+ * (`newsletter`, 2026-11-15) first loses the email's own chrome (`cleanEmail`), and
+ * the tables that only lay it out (`withoutLayoutTables`).
  */
 export function sanitizeArticle(html: string, baseUrl: string, showImages = true, newsletter = false): string {
   // Styles are removed below, so a picture that is 0 or 1 pixel by its style (a tracking pixel) goes first.
@@ -80,6 +81,7 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
     }
   }
   for (const drawing of Array.from(clean.querySelectorAll("svg"))) if (!drawing.parentElement?.closest("svg")) fixDrawing(drawing);
+  if (newsletter) withoutLayoutTables(clean);
   separateParagraphs(clean);
   setDirections(clean);
   const holder = document.createElement("div");

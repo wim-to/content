@@ -53,6 +53,10 @@ class NewsletterUnsubscribeTest {
         val articles = listOf(older, newer, other)
         val bozar = NewsletterSenders().list(articles, feedUrl).first { it.key == "bozar.be" }
         assertEquals(newer, NewsletterUnsubscribe.newestOf(articles, bozar))
+        // The newest may have no way to unsubscribe: then the one being read.
+        assertEquals(listOf(newer, older), NewsletterUnsubscribe.toTry(articles, bozar, older))
+        assertEquals(listOf(newer), NewsletterUnsubscribe.toTry(articles, bozar, newer))
+        assertEquals(listOf(newer), NewsletterUnsubscribe.toTry(articles, bozar, null))
     }
 
     @Test

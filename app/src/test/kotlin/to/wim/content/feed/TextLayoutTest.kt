@@ -23,6 +23,45 @@ class TextLayoutTest {
     }
 
     @Test
+    fun `links and text styles around paragraphs hold in each of them`() {
+        val a = "<a href=\"https://a.example/\">"
+        assertEquals(text("${a}Read more</a>", "After"), TextLayout.blocks("$a<div>Read more</div></a><p>After</p>"))
+        assertEquals(text("<i>One</i>", "<i>Two <b>bold</b></i>", "Three"), TextLayout.blocks("<i><p>One</p>\n<p>Two <b>bold</b></p></i>Three"))
+        assertEquals(text("<b>Question</b>", "<b>More</b> answer"), TextLayout.blocks("<b class=\"x\">Question<br><br>More</b> answer").map { ArticleBlock.Text((it as ArticleBlock.Text).html.replace(" class=\"x\"", "")) })
+        assertEquals(
+            listOf(ArticleBlock.Heading(3, "${a}Title</a>"), ArticleBlock.Text("${a}Summary</a>")),
+            TextLayout.blocks("$a<h3>Title</h3><p>Summary</p></a>"),
+        )
+        // A picture in the link, then its caption.
+        val picture = ArticleBlock.Code("a picture")
+        assertEquals(listOf(picture, ArticleBlock.Text("${a}Caption</a>")), TextLayout.blocks("$a${TextLayout.placeOf(0)}<br>Caption</a>", listOf(picture)))
+        // Opened right before a paragraph, or closed right after one: nothing empty is left.
+        assertEquals(text("See", "${a}this</a>", "and that"), TextLayout.blocks("See $a<div>this</div></a> and that"))
+        // A link that was never closed ends where the next one starts, a cell's style with the cell.
+        assertEquals(text("${a}x</a>${a}y</a>"), TextLayout.blocks("${a}x${a}y</a>"))
+        assertEquals(text("<b>One</b>", "Two"), TextLayout.blocks("<table><tr><td><p><b>One</p></td></tr><tr><td><p>Two</p></td></tr></table>"))
+        // One that was left open before a table isn't in its cells, but goes on after it.
+        assertEquals(text("<b>Title</b>", "Cell", "<b>after</b>"), TextLayout.blocks("<p><b>Title</p><table><tr><td><p>Cell</p></td></tr></table><p>after"))
+        assertEquals(text("<b>Title</b>", "a · c"), TextLayout.blocks("<p><b>Title<p></p><table><tr><td>a</b></td><td>c</td></tr></table>"))
+        assertEquals(text("<b>a · c</b>"), TextLayout.blocks("<b><table><tr><td>a</b></td><td>c</td></tr></table>"))
+        assertEquals(text("<b>Name</b> · 5"), TextLayout.blocks("<table><tr><td><b>Name</td><td>5</td></tr></table>"))
+        assertEquals(text("<del>a</del>", "<del>b</del>", "c"), TextLayout.blocks("<del><p>a</p><p>b</p></del><p>c</p>"))
+        assertEquals(text("<del>a</del>", "b"), TextLayout.blocks("<p><del>a</p><p>b</p>"))
+        assertEquals(text("<b>Name · 5</b>"), TextLayout.blocks("<b><table><tr><td>Name</td><td>5</td></tr></table></b>"))
+        // Code has no styles, but one around it goes on after it.
+        assertEquals(listOf(ArticleBlock.Code("code"), ArticleBlock.Text("<b>after</b>")), TextLayout.blocks("<b><pre><i>code</i></pre>after</b>"))
+    }
+
+    @Test
+    fun `links that are never closed around thousands of paragraphs take no time`() {
+        val start = System.nanoTime()
+        TextLayout.blocks("<a href=\"https://a.example/${"x".repeat(5_000)}\">" + "<p>x".repeat(50_000))
+        TextLayout.blocks("<b><i><u><a href=\"https://a.example/\"><p>x".repeat(10_000))
+        TextLayout.blocks("<div>".repeat(50_000) + "</p>".repeat(50_000))
+        assertTrue((System.nanoTime() - start) / 1_000_000 < 5_000)
+    }
+
+    @Test
     fun `headings keep their level`() {
         assertEquals(
             listOf(ArticleBlock.Heading(2, "Part <i>two</i>"), ArticleBlock.Text("Body")),

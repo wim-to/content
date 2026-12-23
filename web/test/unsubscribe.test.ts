@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Article } from "../src/lib/library";
 import { senderList } from "../src/lib/newsletterSenders";
-import { answerOf, canUnsubscribe, emailIdOf, newestEmailOf, unsubscribe, unsubscribeRoute } from "../src/lib/unsubscribe";
+import { answerOf, canUnsubscribe, emailIdOf, emailsToTry, newestEmailOf, unsubscribe, unsubscribeRoute } from "../src/lib/unsubscribe";
 
 const feedUrl = "https://w.example/newsletters/k7q2m9abcdef/0123456789abcdef0123456789abcdef";
 const entry = (id: string) => `urn:content:newsletter:k7q2m9abcdef:${id}`;
@@ -39,6 +39,10 @@ describe("unsubscribe", () => {
     const articles = [older, newer, other];
     const bozar = senderList([], articles, feedUrl).find((s) => s.key === "bozar.be")!;
     expect(newestEmailOf(articles, bozar)).toBe(newer);
+    // The newest may have no way to unsubscribe: then the one being read.
+    expect(emailsToTry(articles, bozar, older)).toEqual([newer, older]);
+    expect(emailsToTry(articles, bozar, newer)).toEqual([newer]);
+    expect(emailsToTry(articles, bozar)).toEqual([newer]);
   });
 
   it("reads the feed loader's answer, and refuses what would open something else", () => {

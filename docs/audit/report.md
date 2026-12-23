@@ -1,3 +1,26 @@
+# Full audit 13, 2026-12-23 (eighth of the new rounds)
+
+One round over all five areas by six new reviewers. **Nothing Critical or High, as in the round before: two clean rounds in a row, so
+the rounds are finished.** 3 Medium and about 8 Low.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Android: a link or bold text around a heading or several paragraphs was lost, so "Read more" buttons in newsletters did nothing | Medium | FIXED |
+| Screens | Web: newsletters showed as boxes in boxes, from the tables that lay them out | Medium | FIXED |
+| Performance | Web: a short text with hundreds of lines that open something (`<summary>`) and are never closed froze the page for half a minute | Medium | FIXED |
+| Bugs | Web: reloading the page lost where you were in a saved article | Low | FIXED |
+| Bugs | Unsubscribe said there is no way to when only the newest email has none (both) | Low | FIXED |
+| Screens | Android: the choice for text size broke a long word in Spanish. Web: the text size didn't fit at 200% text | Low | FIXED |
+| Docs | User guide and README: five places that no longer matched the apps | Low | FIXED |
+
+**The fixes were reviewed by two others** before the merge: nothing Critical or High, 4 Medium and 6 Low, all fixed except one rare
+case below. A link that was never closed before a table spread into all its cells; reloading an article you had finished set it back to
+the start, and an old place could win from reading further on another device; the guide's new advice for a lost phone was wrong.
+
+**Left as they are, small:** a quote inside a list item isn't styled as a quote on Android; with a clock that is two years ahead, a new
+feed's articles are read; feed addresses with an odd "%", "\\" or "|" are written differently by the two apps, so such a feed can stand
+there twice; on the web a data table inside a link in an oddly nested newsletter loses that link; thousands of notes of thousands of characters don't fit in Android's backup.
+
 # Full audit 12, 2026-12-23 (seventh of the new rounds)
 
 One round over all five areas by six new reviewers. **Nothing Critical or High: one of the two clean rounds in a row.** 7 Medium and

@@ -366,15 +366,23 @@ fun RssReaderNavigation(
     }
 
     // Unsubscribe (2026-11-15): the feed loader unsubscribes with the sender's newest email, or says what to open.
-    fun unsubscribe(sender: NewsletterSender) {
-        val email = NewsletterUnsubscribe.newestOf(library.articles, sender)
-        val id = NewsletterUnsubscribe.emailIdOf(email?.id)
-        if (id == null) {
+    fun unsubscribe(
+        sender: NewsletterSender,
+        open: Article? = null,
+    ) {
+        val emails = NewsletterUnsubscribe.toTry(library.articles, sender, open)
+        if (emails.isEmpty()) {
             showMessage(resources.getString(R.string.newsletter_unsubscribe_none, sender.name))
             return
         }
         uiScope.launch {
-            when (val answer = app.sync.unsubscribeNewsletter(email?.feedUrl ?: sender.feedUrl, id)) {
+            var answer: NewsletterUnsubscribe.Answer? = NewsletterUnsubscribe.Answer.None
+            for (email in emails) {
+                val id = NewsletterUnsubscribe.emailIdOf(email.id) ?: continue
+                answer = app.sync.unsubscribeNewsletter(email.feedUrl, id)
+                if (answer != NewsletterUnsubscribe.Answer.None) break
+            }
+            when (answer) {
                 NewsletterUnsubscribe.Answer.Done -> showMessage(resources.getString(R.string.newsletter_unsubscribe_done, sender.name))
                 is NewsletterUnsubscribe.Answer.Open ->
                     if (!ExternalApps.openInTab(context, answer.url, null)) showMessage(resources.getString(R.string.newsletter_unsubscribe_failed))
@@ -390,7 +398,7 @@ fun RssReaderNavigation(
     val senderActions =
         SenderActions(
             onRename = { key, name -> editSenders { it.renamed(key, name) } },
-            onUnsubscribe = ::unsubscribe,
+            onUnsubscribe = { unsubscribe(it) },
         )
     // The sender page open over the lists or the reader: its feed and its key.
     var senderPageFeed by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1259,7 +1267,7 @@ fun RssReaderNavigation(
                                                 article
                                                     ?.takeIf { NewsletterUnsubscribe.canUnsubscribe(it) }
                                                     ?.let { a -> senders.senderOf(library.articles, a) }
-                                                    ?.let { s -> { unsubscribe(s) } },
+                                                    ?.let { s -> { unsubscribe(s, article) } },
                                         ),
                                     item =
                                         item?.let { i ->

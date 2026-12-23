@@ -61,8 +61,8 @@ see the [privacy policy](PRIVACY.md).
 
 Install the latest `content-x.y.z.apk` from
 [Releases](https://github.com/wimvdon/content/releases) and open it. Sign in with your email
-address, or tap **Or start on this device only**. Then tap **+** › **RSS feed** and type the
-address of a website you like, or import your feeds from another reader as OPML. In the browser,
+address, or start on this device only: tap **Add feed** and type the address of a website you
+like, or **Import from another reader** for your feeds as OPML. Later, **+** › **RSS feed** adds more. In the browser,
 open [content.wim.to](https://content.wim.to) and sign in with the same address.
 
 ## Technologies used

@@ -20,7 +20,7 @@ import {
 import { copyHighlights, notCopied, type HighlightLink } from "./highlightCopy";
 import { INSTAPAPER_ID, InstapaperSync } from "./instapaperSync";
 import { localShared, sameUser, sharedAction, type SharedAction } from "./sharedInstapaper";
-import { progressChanged } from "./readingProgress";
+import { forgetPlace, progressChanged } from "./readingProgress";
 import { addTopic, followTopics, removeTopic, renameTopic, reorderTopics, tagWithFeedTopic, topicNamed, topicsForTags } from "./topics";
 import { addHighlight, changeItem, itemOf, joinDuplicateItems, putItem, removeHighlight, renameTag, setHighlightNote, setLiked, type Highlight, type Item } from "./items";
 import { readOn } from "./newsletterPages";
@@ -48,7 +48,7 @@ import { locked, type TabMessage } from "./tabs";
 import * as S from "./sync";
 import { hiddenWords, withoutHidden } from "./articleFilter";
 import { decodeSenders, encodeSenders, type NewsletterSender, type SenderRule } from "./newsletterSenders";
-import { emailIdOf, newestEmailOf, unsubscribe } from "./unsubscribe";
+import { emailIdOf, emailsToTry, unsubscribe, type UnsubscribeAnswer } from "./unsubscribe";
 import * as SS from "./syncSettings";
 import { shallow } from "./shallow";
 
@@ -592,16 +592,18 @@ class AppStore {
 
   /**
    * Unsubscribe from a newsletter sender (2026-11-15): the feed loader unsubscribes with its newest
-   * email, or says what to open. As on Android. A page opened after the answer may be blocked as a
+   * email (without a way to do so in it, with `open`, the one being read), or says what to open. As on Android. A page opened after the answer may be blocked as a
    * pop-up, so then the message offers Open, a fresh click.
    */
-  async unsubscribeSender(sender: NewsletterSender) {
+  async unsubscribeSender(sender: NewsletterSender, open: L.Article | null = null) {
     const say = (text: string, action?: { label: string; run: () => void }) => this.messageHandler?.(text, action);
-    const email = newestEmailOf(this.state.library.articles, sender);
-    const id = emailIdOf(email?.id);
+    const emails = emailsToTry(this.state.library.articles, sender, open);
     const none = t("newsletterUnsubscribeNone").replace("{name}", () => sender.name);
-    if (!id) return say(none);
-    const answer = await unsubscribe(email?.feedUrl ?? sender.feedUrl, id);
+    let answer: UnsubscribeAnswer | null = { kind: "none" };
+    for (const email of emails) {
+      answer = await unsubscribe(email.feedUrl, emailIdOf(email.id)!);
+      if (answer?.kind !== "none") break;
+    }
     if (!answer) return say(t("newsletterUnsubscribeFailed"));
     switch (answer.kind) {
       case "done":
@@ -1339,6 +1341,7 @@ class AppStore {
     this.newsletterTags = null;
     this.newsletterFailed = null;
     this.set({ instapaperNotCopied: {}, readThisVisit: new Set(), received: null, inboxOpen: false, problems: new Map() });
+    forgetPlace();
     await forgetFullArticles();
   }
 

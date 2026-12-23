@@ -1,6 +1,6 @@
 import { ALargeSmall, ArrowLeft, Circle, CircleCheck, EllipsisVertical, ExternalLink, FileText, Flag, MailMinus, Plus, Quote, Tag, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { positionOf, progressToStore, scrollFor } from "@/lib/readingProgress";
+import { forgetPlace, keepPlace, positionOf, progressToStore, scrollFor, takePlace } from "@/lib/readingProgress";
 import { app, useApp } from "@/lib/app";
 import { useShare } from "./useShare";
 import { MAX_REPORT_COMMENT, REPORT_PROBLEMS, report, textOf, type ReportProblem } from "@/lib/articleReport";
@@ -173,6 +173,8 @@ export function ArticleView({
   const known = useRef<number | null>(null);
   const progressKey = saved?.key ?? null;
   const startAt = saved?.progress ?? 0;
+  const stored = useRef(startAt);
+  useEffect(() => void (stored.current = startAt), [startAt]);
   const textReady = !useFull || !!loaded;
   // So that space, Page Down and the arrow keys read on at once.
   useEffect(() => page.current?.focus({ preventScroll: true }), []);
@@ -185,11 +187,14 @@ export function ArticleView({
     }
     if (!progressKey || !el || restored.current || !textReady) return;
     restored.current = true;
-    const top = scrollFor(startAt, el.scrollHeight, el.clientHeight);
+    // After a reload the place may not have been stored in time.
+    const left = takePlace(progressKey, startAt);
+    if (left !== null) app.setProgress(progressKey, left);
+    const top = scrollFor(left ?? startAt, el.scrollHeight, el.clientHeight);
     if (top !== null) el.scrollTop = top;
     position.current = positionOf(el.scrollTop, el.scrollHeight, el.clientHeight);
     // Saved while reading it: nothing was stored yet, so where the reader is is new.
-    known.current = startAt === 0 ? 0 : position.current;
+    known.current = (left ?? startAt) === 0 ? 0 : position.current;
   }, [progressKey, startAt, textReady, html]);
   useEffect(() => {
     const el = page.current;
@@ -203,7 +208,12 @@ export function ArticleView({
       known.current = now;
       app.setProgress(progressKey, now);
     };
-    const onHidden = () => document.visibilityState === "hidden" && report();
+    const onHidden = () => {
+      if (document.visibilityState !== "hidden") return restored.current ? forgetPlace() : undefined;
+      const now = progressToStore(known.current, position.current);
+      if (now !== null) keepPlace(progressKey, now, stored.current);
+      report();
+    };
     el.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("visibilitychange", onHidden);
     return () => {
@@ -277,7 +287,7 @@ export function ArticleView({
                           label={t("newsletterUnsubscribe")}
                           onClick={() => {
                             const own = senderOfArticle(rules, app.get().library.articles, current);
-                            if (own) void app.unsubscribeSender(own);
+                            if (own) void app.unsubscribeSender(own, current);
                           }}
                           close={close}
                         />

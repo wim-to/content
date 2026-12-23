@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
@@ -22,11 +23,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import to.wim.content.R
 
@@ -52,15 +55,18 @@ fun <T> ConnectedChoice(
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // In a narrow place (a popup, or large text) a share of the width can't hold the check, a word
-        // and Material's 24dp padding, so words broke mid-word ("Syst-em"). There the buttons get less
+        // and Material's own padding, so words broke mid-word ("Syst-em"). There the buttons get less
         // padding and the chosen one shows only its fill, no check.
         val gaps = ButtonGroupDefaults.ConnectedSpaceBetween * (options.size - 1)
-        val narrow = (maxWidth - gaps) / options.size < NarrowButtonWidth * LocalDensity.current.fontScale
-        // With very large text not even that holds the longest word: then the buttons go under each other.
+        val share = (maxWidth - gaps) / options.size
         val measurer = rememberTextMeasurer()
         val words = options.map { option -> label(option).split(' ', '-').maxOf { measurer.measure(it, labelStyle(option)).size.width } }
-        val iconSpace = if (icon != null) ToggleButtonDefaults.IconSize + ToggleButtonDefaults.IconSpacing else 0.dp
-        val room = with(LocalDensity.current) { ((maxWidth - gaps) / options.size - NarrowPadding * 2 - iconSpace).roundToPx() }
+        val iconSpace = ToggleButtonDefaults.IconSize + ToggleButtonDefaults.IconSpacing
+        val full = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight)
+        val density = LocalDensity.current
+        val fits = { padding: Dp, withIcon: Boolean -> with(density) { words.max() <= (share - padding * 2 - if (withIcon) iconSpace else 0.dp).roundToPx() } }
+        // Also when a long word with its icon or check needs that padding ("Pequeña").
+        val narrow = share < NarrowButtonWidth * density.fontScale || !fits(full.calculateStartPadding(LocalLayoutDirection.current), true)
         val button: @Composable (T, Modifier, ToggleButtonShapes) -> Unit = { option, place, shapes ->
             val chosen = option == selected
             ToggleButton(
@@ -69,7 +75,7 @@ fun <T> ConnectedChoice(
                 modifier = place,
                 colors = connectedChoiceColors(),
                 shapes = shapes,
-                contentPadding = if (narrow) PaddingValues(horizontal = NarrowPadding) else ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight),
+                contentPadding = if (narrow) PaddingValues(horizontal = NarrowPadding) else full,
             ) {
                 val painter = icon?.invoke(option) ?: if (chosen && !narrow) painterResource(R.drawable.ic_check) else null
                 if (painter != null) {
@@ -80,7 +86,8 @@ fun <T> ConnectedChoice(
                 Text(label(option), style = labelStyle(option), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }
         }
-        if (words.max() > room) {
+        // With very large text not even less padding makes the longest word fit: then the buttons go under each other.
+        if (!fits(NarrowPadding, icon != null)) {
             Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
                 options.forEach { button(it, Modifier.fillMaxWidth(), ToggleButtonDefaults.shapesFor(ButtonDefaults.MinHeight)) }
             }

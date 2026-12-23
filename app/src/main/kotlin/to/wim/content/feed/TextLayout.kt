@@ -25,9 +25,33 @@ object TextLayout {
         val step: Int,
     )
 
+    /** A link or text style that is open: [tag] opens it again in a next block, [written] is how it was opened in this one, if it was. */
+    private class OpenStyle(
+        val name: String,
+        val tag: String,
+        var written: String?,
+        /** How many elements were open around it. */
+        val depth: Int,
+    ) {
+        /** One of those has ended: a browser opens it again after that, but not in the cells of a table. */
+        var loose = false
+    }
+
     private class Builder {
         val blocks = mutableListOf<ArticleBlock>()
         val buffer = StringBuilder()
+
+        /** What is open around the text, the last opened last: a block that ends doesn't end it (`<a><h3>…</h3><p>…</p></a>`). */
+        val styles = ArrayDeque<OpenStyle>()
+
+        /** How many [styles] were open where each open cell started, with how many tables it is in: a cell ends its own. */
+        val cells = ArrayDeque<Pair<Int, Int>>()
+
+        /** The open elements that start and end a paragraph. */
+        private val around = ArrayList<String>()
+
+        /** How much more the links that are opened again may take: a long one around thousands of paragraphs is only text after that. */
+        var roomForLinks = MOST_OF_LINKS
         val lists = ArrayDeque<OpenList>()
         var quoteDepth = 0
         var inPre = false
@@ -39,6 +63,8 @@ object TextLayout {
         fun flush() {
             val raw = buffer.toString()
             buffer.setLength(0)
+            val open = styles.mapNotNullTo(ArrayDeque()) { style -> style.written?.let { style.name to it } }
+            styles.forEach { it.written = null }
             if (inPre) {
                 val text = Html.decodeEntities(raw.replace(Regex("""<[^>]*>"""), "")).trim('\n', '\r')
                 if (text.isNotBlank()) {
@@ -47,7 +73,7 @@ object TextLayout {
                 }
                 return
             }
-            val html = raw.trim().removeEdgeBreaks()
+            val html = closed(raw.trim().removeEdgeBreaks(), open)
             if (Html.toPlainText(html).isEmpty()) return
             when {
                 heading > 0 -> {
@@ -70,6 +96,92 @@ object TextLayout {
                     endGroups()
                     blocks += ArticleBlock.Text(html)
                 }
+            }
+        }
+
+        /** [text] with what is still [open] in it (names with their tags) closed, or left out when nothing came after it. */
+        private fun closed(
+            text: String,
+            open: ArrayDeque<Pair<String, String>>,
+        ): String {
+            var html = text
+            while (open.isNotEmpty() && html.endsWith(open.last().second)) html = html.removeSuffix(open.removeLast().second).removeEdgeBreaks()
+            return open.foldRight(html) { (name, _), sofar -> "$sofar</$name>" }
+        }
+
+        /** What stayed open from the block before, opened again in this one. */
+        fun reopen(inRow: Boolean = false) {
+            val outside = if (inRow) styles.size else cells.lastOrNull()?.second ?: 0
+            for ((i, style) in styles.withIndex()) {
+                if (style.written != null || (style.loose && i < outside)) continue
+                if (style.name == "a") {
+                    if (style.tag.length > roomForLinks) continue
+                    roomForLinks -= style.tag.length
+                }
+                buffer.append(style.tag)
+                style.written = style.tag
+            }
+        }
+
+        /** An element that starts a paragraph opens: a paragraph that is open ends there. */
+        fun enter(name: String) {
+            if (around.lastOrNull() == "p" || (name == "li" && around.lastOrNull() == "li")) around.removeAt(around.lastIndex)
+            around += name
+            loosen()
+        }
+
+        /** Element [name] ends, with what is open in it. A table's cell ends nothing outside it. */
+        fun leave(name: String) {
+            for (i in around.indices.reversed().take(MOST_LOOKED_AT_AROUND)) {
+                if (around[i] == name) {
+                    around.subList(i, around.size).clear()
+                    return loosen()
+                }
+                if (around[i] in CELLS && name !in TABLE_PARTS) return
+            }
+        }
+
+        private fun loosen() {
+            for (style in styles) if (around.size < style.depth) style.loose = true
+            // Not a style a browser opens again.
+            styles.removeAll { style ->
+                (style.loose && style.name == "del").also { if (it && style.written != null) buffer.append("</del>") }
+            }
+        }
+
+        /** A link or text style starts: it stays open until its end tag, in the next blocks too. */
+        fun openStyle(
+            name: String,
+            tag: String,
+        ) {
+            // A link in a link ends the one around it, as in a browser.
+            if (name == "a") closeStyle(name, "</a>")
+            reopen()
+            buffer.append(tag)
+            if ((name == "a" && !link.containsMatchIn(tag)) || styles.size >= MOST_STYLES) return
+            styles.addLast(OpenStyle(name, if (name == "a") tag else "<$name>", written = tag, depth = around.size))
+        }
+
+        /** Whether one of [name] was open; its end tag [tag] is written when it is in this block. In a cell it doesn't end one outside. */
+        fun closeStyle(
+            name: String,
+            tag: String,
+        ): Boolean {
+            val from = cells.lastOrNull()?.second ?: 0
+            for (i in styles.indices.reversed()) {
+                if (styles[i].name != name) continue
+                if (i < from) return true
+                if (styles.removeAt(i).written != null) buffer.append(tag)
+                return true
+            }
+            return false
+        }
+
+        /** The cells in [depth] tables or more end, and what is open in them. */
+        fun endCells(depth: Int) {
+            while (cells.isNotEmpty() && cells.last().first >= depth) {
+                val open = cells.removeLast().second
+                while (styles.size > open) styles.removeLast()
             }
         }
 
@@ -160,10 +272,12 @@ object TextLayout {
             val name = m.groupValues[2].lowercase()
             if (name.isEmpty()) {
                 // Text (or a lone "<").
+                if (!b.inPre && m.value.isNotBlank()) b.reopen()
                 b.buffer.append(m.value)
                 continue
             }
             val closing = m.groupValues[1] == "/"
+            if (name in AROUND && !b.inPre) if (closing) b.leave(name) else b.enter(name)
             when {
                 name == PLACE -> {
                     val block = number.find(m.value)?.value?.toIntOrNull()?.let(own::getOrNull) ?: continue
@@ -171,6 +285,8 @@ object TextLayout {
                     b.endGroups()
                     b.blocks += block
                 }
+
+                name in STYLES -> if (!closing) b.openStyle(name, m.value) else if (!b.closeStyle(name, m.value)) b.buffer.append(m.value)
 
                 b.inPre && name != "pre" ->
                     when {
@@ -240,9 +356,11 @@ object TextLayout {
 
                 name == "tr" && !closing -> {
                     b.flush()
+                    b.endCells(tables.size)
                     var end = index
                     while (end < tokens.size && !tokens[end].groupValues[2].let { it.equals("tr", true) || it.equals("table", true) }) end++
                     tableRow(tokens.subList(index, end), columns = tables.lastOrNull()?.let(withHeads::contains) == true)?.let {
+                        b.reopen(inRow = true)
                         b.buffer.append(it)
                         b.flush()
                         index = end
@@ -251,12 +369,26 @@ object TextLayout {
 
                 name == "table" -> {
                     b.flush()
-                    if (closing) tables.removeLastOrNull() else tables.addLast(index - 1)
+                    if (closing) {
+                        b.endCells(tables.size)
+                        tables.removeLastOrNull()
+                    } else {
+                        tables.addLast(index - 1)
+                    }
+                }
+
+                name in CELLS -> {
+                    b.flush()
+                    b.endCells(tables.size)
+                    if (!closing) b.cells.addLast(tables.size to b.styles.size)
                 }
 
                 name in paragraphTags -> b.flush()
 
-                else -> b.buffer.append(m.value)
+                else -> {
+                    if (!closing) b.reopen()
+                    b.buffer.append(m.value)
+                }
             }
         }
         b.flush()
@@ -275,25 +407,35 @@ object TextLayout {
         columns: Boolean,
     ): String? {
         val cells = mutableListOf<StringBuilder>()
-        var close = ""
+        // The names of what is open in the cell, which ends with it.
+        val open = ArrayDeque<String>()
+        fun endCell() {
+            while (open.isNotEmpty()) cells.lastOrNull()?.append("</${open.removeLast()}>")
+        }
         for (token in tokens) {
             val name = token.groupValues[2].lowercase()
             val closing = token.groupValues[1] == "/"
             when {
                 name == "td" || name == "th" -> {
-                    cells.lastOrNull()?.append(close)
-                    close = ""
+                    endCell()
                     if (!closing) {
                         cells += StringBuilder(if (name == "th") "<b>" else "")
-                        if (name == "th") close = "</b>"
+                        if (name == "th") open += "b"
                     }
                 }
                 name in CELL_BREAKS -> cells.lastOrNull()?.append(' ')
                 name in paragraphTags || name in NOT_IN_A_ROW -> return null
+                name in STYLES -> {
+                    // An end tag without its start would end what is open around the table.
+                    val last = open.lastIndexOf(name)
+                    if (closing && last < 0) continue
+                    if (closing) open.removeAt(last) else open += name
+                    cells.lastOrNull()?.append(token.value)
+                }
                 else -> cells.lastOrNull()?.append(token.value)
             }
         }
-        cells.lastOrNull()?.append(close)
+        endCell()
         val filled = cells.map { it.toString().trim() to Html.toPlainText(it.toString()) }
         if (filled.count { it.second.isNotEmpty() } < 2 || filled.any { it.second.length > LONGEST_CELL }) return null
         // An empty cell in between is shown as one, or the values after it would seem to belong to the column before theirs.
@@ -321,6 +463,19 @@ object TextLayout {
     }
 
     private const val MOST_CLOSED_AT_ONCE = 20
+
+    /** Links and text styles that a browser opens again in the next paragraph when they weren't closed. */
+    private val STYLES = setOf("a", "b", "big", "code", "del", "em", "i", "s", "small", "strike", "strong", "tt", "u")
+    private val CELLS = setOf("td", "th", "caption")
+    private val TABLE_PARTS = CELLS + setOf("table", "thead", "tbody", "tfoot", "tr")
+    private val AROUND = paragraphTags - "hr" + setOf("h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote")
+    private const val MOST_LOOKED_AT_AROUND = 100
+    private val link = Regex("""\shref\s*=""", RegexOption.IGNORE_CASE)
+
+    /** So many can be open at once; the others end with their block. */
+    private const val MOST_STYLES = 20
+    private const val MOST_OF_LINKS = 500_000
+
     private val CODE_LINES = setOf("div", "li", "p", "tr")
 
     /** Inside a cell these only start a new line. */
