@@ -5,8 +5,9 @@
  * Immutable: every change returns a new library.
  */
 
+import { isNewsletterEmail } from "./newsletterAddresses";
 import { escapeHtml, snippet } from "./html";
-import { bothNotes, addToReadingList, changeItem, cleanTags, feedArticleFor, inInbox, putItem, recentTags, setReadingState, type Item } from "./items";
+import { bothNotes, addToReadingList, changeItem, cleanTags, feedArticleFor, inInbox, isKept, putItem, recentTags, setReadingState, type Item } from "./items";
 import { articlesByKey, keyOf, type Article, type Feed, type Library } from "./library";
 import { isNewsletter } from "./newsletters";
 import { inTopicOrder } from "./topics";
@@ -195,9 +196,10 @@ export function removeFolder(lib: Library, name: string): Library {
   };
 }
 
-/** Takes a tag off every item; the items stay. */
+/** Takes a tag off every item; the items stay, but for one with nothing else of the user's on it (putItem). */
 export function removeTag(lib: Library, name: string): Library {
-  return { ...lib, items: lib.items.map((i) => (i.tags.some((t) => same(t, name)) ? { ...i, tags: i.tags.filter((t) => !same(t, name)) } : i)) };
+  const items = lib.items.map((i) => (i.tags.some((t) => same(t, name)) ? { ...i, tags: i.tags.filter((t) => !same(t, name)) } : i));
+  return { ...lib, items: items.filter((i, at) => i === lib.items[at] || isKept(i)) };
 }
 
 /**
@@ -240,7 +242,7 @@ export const noteOf = (i: Item): NoteContent => ({
   title: i.title,
   imageUrl: i.imageUrl,
   body: cardBody(i),
-  host: hostOf(i.url),
+  host: siteHost(i.url),
   tags: i.tags,
   highlights: i.highlights.length,
   liked: i.liked,
@@ -259,7 +261,7 @@ const articleNotes = new WeakMap<Article, NoteContent>();
 
 function makeArticleNote(a: Article): NoteContent {
   const text = snippet(a.html, 240);
-  return { title: a.title, imageUrl: a.imageUrl, body: text ? { kind: "description", text } : null, host: a.link ? hostOf(a.link) : "", tags: [], highlights: 0, liked: false, note: "" };
+  return { title: a.title, imageUrl: a.imageUrl, body: text ? { kind: "description", text } : null, host: siteHost(a.link), tags: [], highlights: 0, liked: false, note: "" };
 }
 
 /** The "feed" of saved items opened in the reader, so their key ("item <key>") never clashes with a feed's. */
@@ -307,10 +309,12 @@ export function feedArticleOf(i: Item, lib: Library): Article | undefined {
  * feed of the same website, else the website itself with its icon (favicon).
  */
 export function sourceOf(i: Item, lib: Library): Feed | undefined {
-  const host = hostOf(i.url);
-  if (!host) return undefined;
+  const host = siteHost(i.url);
   const fromFeed = feedArticleOf(i, lib);
-  const feed = (fromFeed && lib.feeds.find((f) => f.url === fromFeed.feedUrl)) ?? feedByHost(lib.feeds).get(host);
+  const own = fromFeed && lib.feeds.find((f) => f.url === fromFeed.feedUrl);
+  if (own) return own;
+  if (!host) return undefined;
+  const feed = feedByHost(lib.feeds).get(host);
   if (feed) return feed;
   return { ...siteOf(host), iconUrl: `https://${new URL(i.url).hostname}/favicon.ico` };
 }
@@ -335,6 +339,9 @@ export function hostOf(url: string | null | undefined): string {
     return "";
   }
 }
+
+/** The website shown with an article; none for a newsletter, whose page is at Content's own address. */
+const siteHost = (url: string | null | undefined): string => (isNewsletterEmail(url) ? "" : hostOf(url));
 
 /** A website shown where a feed's name goes (with its first letter as icon). */
 export const siteOf = (host: string): Feed => ({ url: host, title: host, siteUrl: null, folderId: null, iconUrl: null, renamed: false });

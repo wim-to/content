@@ -58,8 +58,8 @@ sealed interface ArticleBlock {
 object ArticleBlocks {
     private val special = HtmlScan.openingOf("figure", "iframe", "video", "img")
     private val alone = setOf("iframe", "img")
+    private val noscript = HtmlScan.openingOf("noscript")
     private val img = Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE)
-    private val iframe = HtmlScan.openingOf("iframe")
     private val video = HtmlScan.openingOf("video")
     private val source = Regex("""<source\b[^>]*>""", RegexOption.IGNORE_CASE)
     private val figcaption = HtmlScan.openingOf("figcaption")
@@ -91,7 +91,10 @@ object ArticleBlocks {
                 "figure" -> figureBlocks(element.inner.orEmpty(), baseUrl).forEach(::add)
                 "iframe" -> frameEmbed(element.tag, baseUrl)?.let(::add)
                 "video" -> videoBlock(element, baseUrl)?.let(::add)
-                else -> imageFor(element.tag, baseUrl)?.let { add(ArticleBlock.Image(it, null)) }
+                else -> {
+                    val attrs = attributes(element.tag)
+                    if (isEmoji(attrs)) addText(Html.escape(attrs["alt"].orEmpty())) else imageFor(element.tag, baseUrl)?.let { add(ArticleBlock.Image(it, null)) }
+                }
             }
         }
         addText(html.substring(last))
@@ -104,7 +107,7 @@ object ArticleBlocks {
     fun firstImage(
         html: String,
         baseUrl: String,
-    ): String? = img.hits(HtmlScan.upToLastTag(html)).firstNotNullOfOrNull { imageFor(it.value, baseUrl) }
+    ): String? = img.hits(HtmlScan.upToLastTag(html)).firstNotNullOfOrNull { if (isEmoji(attributes(it.value))) null else imageFor(it.value, baseUrl) }
 
     /**
      * True when two addresses show the same picture, also in another size (sites serve
@@ -115,16 +118,18 @@ object ArticleBlocks {
         b: String?,
     ): Boolean {
         if (a == null || b == null) return false
-        fun key(url: String) =
-            url
-                .substringBefore('?')
-                .substringBefore('#')
-                .substringAfterLast('/')
-                .lowercase()
-                .replace(Regex("""-\d+x\d+(?=\.[a-z]+$)"""), "")
-                .replace(Regex("""@\dx(?=\.[a-z]+$)"""), "")
-        return key(a) == key(b) && key(a).isNotEmpty()
+        return pictureName(a) == pictureName(b) && pictureName(a).isNotEmpty()
     }
+
+    /** A picture's file name without the size in it. */
+    private fun pictureName(url: String): String =
+        url
+            .substringBefore('?')
+            .substringBefore('#')
+            .substringAfterLast('/')
+            .lowercase()
+            .replace(Regex("""-\d+x\d+(?=\.[a-z]+$)"""), "")
+            .replace(Regex("""@\dx(?=\.[a-z]+$)"""), "")
 
     /** A picture address fit to load: absolute, https, not a data: URI. */
     fun imageUrl(
@@ -146,25 +151,46 @@ object ArticleBlocks {
     private fun isPixel(attrs: Map<String, String>): Boolean =
         listOf("width", "height").any { (attrs[it]?.trim()?.removeSuffix("px")?.toFloatOrNull() ?: 3f) <= 2f } || EmailCleanup.isPixelStyle(attrs["style"])
 
+    /** ":slightly_smiling_face:" fits; a sentence about a picture doesn't. */
+    private const val LONGEST_EMOJI = 24
+
+    /**
+     * Whether a picture is an emoji in the text (WordPress writes them all as pictures), with its character or
+     * short name as alt text: shown as that. As the web app's isEmoji.
+     */
+    private fun isEmoji(attrs: Map<String, String>): Boolean {
+        val alt = Html.decodeEntities(attrs["alt"].orEmpty()).trim()
+        if (alt.isEmpty() || alt.length > LONGEST_EMOJI) return false
+        return attrs["src"].orEmpty().contains("/emoji/", ignoreCase = true) || attrs["class"].orEmpty().lowercase().split(' ').any { it == "emoji" || it == "wp-smiley" }
+    }
+
+    /** A picture or player with its caption; anything else a site puts in a figure (a table, code, a quote, several pictures) as in the article itself. */
     private fun figureBlocks(
         figureHtml: String,
         baseUrl: String,
     ): List<ArticleBlock> {
-        val caption =
-            HtmlScan
-                .elements(figureHtml, figcaption)
-                .firstOrNull()
-                ?.inner
-                ?.let(Html::toPlainText)
-                ?.ifEmpty { null }
-        iframe.find(HtmlScan.upToLastTag(figureHtml))?.let { m -> frameEmbed(m.value, baseUrl)?.let { return listOf(it) } }
-        HtmlScan.elements(figureHtml, video).firstOrNull()?.let { videoBlock(it, baseUrl)?.let { return listOf(it) } }
-        val image = img.hits(HtmlScan.upToLastTag(figureHtml)).firstNotNullOfOrNull { imageFor(it.value, baseUrl) }
+        val caption = HtmlScan.elements(figureHtml, figcaption).singleOrNull()?.inner
+        val captionText = caption?.let(Html::toPlainText)?.ifEmpty { null }
+        val inside = if (caption == null) figureHtml else HtmlScan.replaceElements(figureHtml, figcaption, "")
+        // For browsers without scripts: the picture the figure already has, once more.
+        val withoutThem = split(HtmlScan.replaceElements(inside, noscript, ""), baseUrl)
+        val own = if (withoutThem.any { it !is ArticleBlock.Text }) withoutThem else split(inside, baseUrl)
+        // Some sites write the picture inside its caption.
+        val parts = own + split(caption.orEmpty(), baseUrl).filterIsInstance<ArticleBlock.Image>()
+        // The picture on a player is what it looks like before it plays.
+        val shown = if (parts.any { it is ArticleBlock.Embed }) parts.filterNot { it is ArticleBlock.Image } else withoutRepeats(parts)
+        val image = shown.filterIsInstance<ArticleBlock.Image>().singleOrNull()
         return when {
-            image != null -> listOf(ArticleBlock.Image(image, caption))
-            caption != null -> listOf(ArticleBlock.Text("<p>${Html.escape(caption)}</p>"))
-            else -> emptyList()
+            captionText == null -> shown
+            image != null -> shown.map { if (it === image) image.copy(caption = captionText) else it }
+            else -> shown + TextLayout.blocks(Html.clean("<p>$caption</p>"))
         }
+    }
+
+    /** The same picture once: sites write it for phones and for computers. */
+    private fun withoutRepeats(blocks: List<ArticleBlock>): List<ArticleBlock> {
+        val seen = HashSet<String>()
+        return blocks.filter { block -> block !is ArticleBlock.Image || pictureName(block.url).let { it.isEmpty() || seen.add(it) } }
     }
 
     private fun videoBlock(

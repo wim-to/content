@@ -84,6 +84,7 @@ fun RecipientAvatar(
                 style = MaterialTheme.typography.labelMedium,
                 // The circle keeps its size at a larger text size, and so does the letter in it.
                 fontSize = with(LocalDensity.current) { (size * 0.5f).toSp() },
+                lineHeight = with(LocalDensity.current) { (size * 0.5f).toSp() },
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }

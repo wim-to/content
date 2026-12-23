@@ -405,4 +405,46 @@ class ArticleBlocksTest {
         val nested = TextLayout.blocks("<table><tr><td><table><tr><td>A</td><td>1</td></tr></table></td><td><h2>B</h2></td></tr></table>")
         assertEquals(listOf(ArticleBlock.Text("A · 1"), ArticleBlock.Heading(2, "B")), nested)
     }
+
+    @Test
+    fun `a table, code, quote or several pictures in a figure stay`() {
+        fun text(html: String) = ArticleBlocks.split(html, base).joinToString("|") { block ->
+            when (block) {
+                is ArticleBlock.Text -> Html.toPlainText(block.html)
+                is ArticleBlock.Quote -> "quote " + block.paragraphs.joinToString { Html.toPlainText(it) }
+                is ArticleBlock.Code -> "code " + block.text
+                is ArticleBlock.Image -> block.url.substringAfterLast('/') + " " + block.caption
+                is ArticleBlock.Embed -> block.kind.name
+                else -> block.toString()
+            }
+        }
+        assertEquals("City · People|Ghent · 270,000|Source: Statbel", text("""<figure class="wp-block-table"><table><tr><td>City</td><td>People</td></tr><tr><td>Ghent</td><td>270,000</td></tr></table><figcaption>Source: <a href="https://statbel.fgov.be">Statbel</a></figcaption></figure>"""))
+        assertEquals("quote Less is more, Mies", text("""<figure class="wp-block-pullquote"><blockquote><p>Less is more</p><cite>Mies</cite></blockquote></figure>""").replace("moreMies", "more, Mies"))
+        assertEquals("code a = 1", text("<figure><pre><code>a = 1</code></pre></figure>"))
+        assertEquals("a.jpg null|b.jpg null|Two views", text("""<figure><img src="/a.jpg"><img src="/b.jpg"><figcaption>Two views</figcaption></figure>"""))
+        // The same picture for phones and for browsers without scripts; a picture on a player; words next to a picture.
+        assertEquals("a.jpg View", text("""<figure><img src="/a.jpg"><img src="/a-300x200.jpg"><noscript><img src="/large.jpg"></noscript><figcaption>View</figcaption></figure>"""))
+        assertEquals("a.jpg null", text("""<figure><noscript><img src="/a.jpg"></noscript></figure>"""))
+        assertEquals("YouTube", text("""<figure><img src="/a.jpg"><iframe src="https://www.youtube.com/embed/abc123XYZ_-"></iframe></figure>"""))
+        assertEquals("a.jpg View|Photo: Ann", text("""<figure><img src="/a.jpg"><span>Photo: Ann</span><figcaption>View</figcaption></figure>"""))
+    }
+
+    @Test
+    fun `a picture about emoji, in a caption or only for browsers without scripts stays a picture`() {
+        for (html in listOf(
+            """<p><img src="/emoji/a.jpg" alt="The first emoji set, shown in Tokyo"></p>""",
+            """<p><img src="/emoji/a.jpg"></p>""",
+            """<figure><figcaption><img src="/emoji/a.jpg">Text</figcaption></figure>""",
+            """<figure><img src="data:image/gif;base64,AA"><noscript><img src="/emoji/a.jpg"></noscript><div>Photo: X</div></figure>""",
+        )) {
+            assertEquals(html, listOf("https://site.example/emoji/a.jpg"), ArticleBlocks.split(html, "https://site.example/").filterIsInstance<ArticleBlock.Image>().map { it.url })
+        }
+    }
+
+    @Test
+    fun `an emoji written as a picture is its character, and never the article's picture`() {
+        val html = """<p>Well done <img src="https://s.w.org/images/core/emoji/15.0.3/72x72/1f389.png" alt="🎉" class="wp-smiley"> all</p><p><img src="/a.jpg"></p>"""
+        assertEquals("https://example.com/a.jpg", ArticleBlocks.firstImage(html, base))
+        assertEquals(listOf(ArticleBlock.Text("Well done 🎉 all"), ArticleBlock.Image("https://example.com/a.jpg", null)), ArticleBlocks.split(html, base))
+    }
 }

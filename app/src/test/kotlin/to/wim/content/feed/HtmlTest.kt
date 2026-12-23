@@ -51,4 +51,15 @@ class HtmlTest {
     fun `escape makes text safe in HTML and XML attributes`() {
         assertEquals("a &amp; &lt;b&gt; &quot;c&quot; &#39;d&#39;", Html.escape("a & <b> \"c\" 'd'"))
     }
+
+    @Test
+    fun `an email's styles and title are not its text`() {
+        val style = "<style>" + ".a { color: red; }".repeat(1000)
+        val mail = "<html><head><title>Weekly</title>$style</style></head><body>$style</style><p>Hello there</p></body></html>"
+        assertEquals("Hello there", Html.snippet(mail))
+        assertEquals("Hello there", Html.toPlainText(mail))
+        assertEquals("<html><body><p>Hello there</p></body></html>", Html.clean(mail))
+        // One that never ends shows nowhere.
+        assertEquals("Hi", Html.snippet("<p>Hi</p>$style"))
+    }
 }

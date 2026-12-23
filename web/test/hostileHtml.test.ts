@@ -89,3 +89,16 @@ describe("what an article can't do from inside a drawing or an image map", () =>
     expect(clean('<svg><defs><linearGradient id="g"></linearGradient></defs><rect fill="url(#g)" stroke="red" transform="rotate(3)"/></svg>')).toMatch(/fill="url\(#g\)".*stroke="red".*transform="rotate\(3\)"/);
   });
 });
+
+it("a post's quote with its name repeated in one tag is read in time", () => {
+  const start = performance.now();
+  sanitizeArticle(`<blockquote class="${"bluesky-embed ".repeat(20_000)}">`, BASE);
+  sanitizeArticle(`<blockquote ${'class="bluesky-embed '.repeat(10_000)}`, BASE);
+  expect(performance.now() - start).toBeLessThan(3000);
+});
+
+it("Arabic and Hebrew blocks start at the right, with their lists and quotes; the rest stays as it is", () => {
+  const html = sanitizeArticle('<p>مرحبا بالعالم</p><ul><li>١. שלום</li></ul><p>Hello <b>שלום</b></p><blockquote><p dir="ltr">שלום</p></blockquote>', BASE);
+  expect(html).toBe('<p dir="rtl">مرحبا بالعالم</p><ul dir="rtl"><li dir="rtl">١. שלום</li></ul><p dir="ltr">Hello <b>שלום</b></p><blockquote dir="rtl"><p dir="ltr">שלום</p></blockquote>');
+  expect(sanitizeArticle("<p>Hello</p>", BASE)).toBe("<p>Hello</p>");
+});

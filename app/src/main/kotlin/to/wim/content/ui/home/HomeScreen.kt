@@ -44,6 +44,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -321,11 +324,13 @@ fun HomeScreen(
             if (wide) MainNavigationRail(tab, onTab, state.inbox != null, state.inboxUnread, state.savedDot)
             Scaffold(
                 modifier = Modifier.weight(1f).nestedScroll(scrollBehavior.nestedScrollConnection),
+                // The rail already keeps clear of what is at its own side.
+                contentWindowInsets = if (wide) ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Vertical + WindowInsetsSides.End) else ScaffoldDefaults.contentWindowInsets,
                 // While the FAB fades out (all marked read), the message shows in its own place
                 // straight away, not above the vanishing FAB first (2026-12-05).
                 snackbarHost = { MessageHost(snackbarHostState, Modifier.offset { IntOffset(0, fabRoom.messageDrop(this)) }) },
                 topBar = {
-                    CollapsingHeader(scrollBehavior) {
+                    CollapsingHeader(scrollBehavior, besideRail = wide) {
                         HomeSearchBar(
                             onSearch = actions.onOpenSearch,
                             onAdd = actions.onAdd,

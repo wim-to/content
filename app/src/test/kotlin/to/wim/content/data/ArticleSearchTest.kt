@@ -66,4 +66,21 @@ class ArticleSearchTest {
     fun `results are capped`() {
         assertEquals(1, ArticleSearch(library).search("cafe", limit = 1).size)
     }
+
+    @Test
+    fun `a library too large to keep all text of finds the same`() {
+        for (kept in listOf(0, 1, 60)) {
+            for (query in listOf("café", "brussels coffee", "kitchen", "smith", "nothing")) {
+                assertEquals(ids(query), ArticleSearch(library, kept).search(query).map { it.id })
+            }
+        }
+    }
+
+    @Test
+    fun `a search nobody waits for stops`() {
+        var looked = 0
+        val stopped = runCatching { ArticleSearch(library, 0).search("cafe") { if (++looked == 2) error("stop") } }
+        assertTrue(stopped.isFailure)
+        assertEquals(2, looked)
+    }
 }

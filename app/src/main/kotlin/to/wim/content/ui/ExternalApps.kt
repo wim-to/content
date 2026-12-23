@@ -168,7 +168,7 @@ object ExternalApps {
         val pm = context.packageManager
         return pm
             .queryIntentActivities(shareIntent("", ""), 0)
-            .filter { it.activityInfo.packageName != context.packageName }
+            .filter { it.activityInfo.exported && it.activityInfo.packageName != context.packageName }
             .map { info ->
                 ShareApp(
                     target = ShareTarget.App(info.activityInfo.packageName, info.activityInfo.name, info.loadLabel(pm).toString()),
@@ -206,6 +206,9 @@ object ExternalApps {
             context.startActivity(intent)
             true
         } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            // An app that no longer lets others open the screen chosen before.
             false
         }
 }

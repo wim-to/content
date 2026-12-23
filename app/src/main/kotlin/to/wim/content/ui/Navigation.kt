@@ -166,6 +166,7 @@ import to.wim.content.ui.theme.Motion
 import to.wim.content.ui.theme.SystemBarsFollowTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1180,7 +1181,7 @@ fun RssReaderNavigation(
                                 }
                         }
                         // Opening a feed article marks it as read.
-                        LaunchedEffect(screen.articleKey) { fromFeed?.let { a -> app.appScope.launch { repository.setRead(a.key, true) } } }
+                        LaunchedEffect(screen.articleKey, fromFeed != null) { fromFeed?.let { a -> app.appScope.launch { repository.setRead(a.key, true) } } }
                         // A saved article's highlights made in Instapaper's own apps come in when it opens (#164).
                         LaunchedEffect(screen.articleKey) { item?.takeIf { it.readingList != null }?.let { app.services.lookAtHighlights(it.key) } }
                         // One that came in without the page's picture (the inbox, Instapaper, or saved before #268)
@@ -1195,6 +1196,7 @@ fun RssReaderNavigation(
                                     style = current.reader,
                                     // The same with or without a service, which only syncs Saved.
                                     fullText = fullText,
+                                    loading = libraryOrNull == null,
                                     showImages = current.showImages,
                                     snackbarHostState = snackbar,
                                     highlights =
@@ -1326,7 +1328,7 @@ fun RssReaderNavigation(
                         val results by produceState<List<SearchHit>?>(null, search, library, searchQuery, searchFilters) {
                             value =
                                 withContext(Dispatchers.Default) {
-                                    val feedMatches = if (searchQuery.isBlank()) emptyList() else search?.search(searchQuery)
+                                    val feedMatches = if (searchQuery.isBlank()) emptyList() else search?.search(searchQuery) { ensureActive() }
                                     val itemMatches = ItemSearch.search(library.items.filter { it.readingList != null }, searchQuery)
                                     feedMatches?.let { SearchResults.of(searchQuery, library, it, itemMatches, searchFilters) }
                                 }

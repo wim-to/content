@@ -166,8 +166,26 @@ object SyncRows {
     }
 
     /**
+     * The tags in the list now, and what this sync's document says became of the ones no longer in it: their
+     * new names, or none when they were removed. All in lower case.
+     */
+    class TagsNow(
+        val listed: Set<String> = emptySet(),
+        val became: Map<String, Set<String>> = emptyMap(),
+    )
+
+    /** What became of the tags in each list before, by the list after it (id to name, each pair of one sync). */
+    fun becameOf(changes: List<Pair<Map<String, String>, Map<String, String>>>): Map<String, Set<String>> {
+        val names = HashMap<String, MutableSet<String>>()
+        for ((before, after) in changes) for ((id, title) in before.entries + after.entries) names.getOrPut(id) { HashSet() } += title.trim().lowercase()
+        val out = HashMap<String, MutableSet<String>>()
+        for ((before, _) in changes) for ((id, title) in before) out.getOrPut(title.trim().lowercase()) { HashSet() } += names.getValue(id)
+        return out
+    }
+
+    /**
      * Three-way merge of one row: whatever differs from [base] on one side is a change on that side
-     * and wins; both changed, this device wins, except that an edit beats a removal. Items merge per
+     * and wins; both changed, this device wins, except that an edit by the user beats a removal. Items merge per
      * field, tags as a set and highlights per highlight, so changes to different parts both stay.
      */
     fun merge(
@@ -175,16 +193,44 @@ object SyncRows {
         base: Map<String, Any?>?,
         local: Map<String, Any?>?,
         remote: Map<String, Any?>?,
+        tags: TagsNow = TagsNow(),
     ): Map<String, Any?>? {
         if (same(key, local, base)) return remote
         if (same(key, remote, base) || same(key, local, remote)) return local
-        if (local == null || remote == null) return local ?: remote
+        if (local == null || remote == null) {
+            val left = local ?: remote
+            val removed = base != null && left != null && key.startsWith(ITEM) && !editedByUser(key.removePrefix(ITEM), base, left, tags)
+            return if (removed) null else left
+        }
         if (!key.startsWith(ITEM)) return local
         val k = key.removePrefix(ITEM)
         val b = base?.let { itemOf(k, it, null) }
         val l = itemOf(k, local, null) ?: return remote
         val r = itemOf(k, remote, null) ?: return local
         return itemData(mergeItems(b, l, r))
+    }
+
+    /**
+     * Whether an item differs from its base by something the user did to that article, which keeps it when it
+     * is removed elsewhere. Not: a title or picture the app found, or a tag of the article that is no longer
+     * in the list of tags: it was removed there, or renamed. Another tag than its new name is the user's; when this
+     * sync doesn't know the new name (the one before stopped halfway), one is let through.
+     */
+    private fun editedByUser(
+        k: String,
+        base: Map<String, Any?>,
+        left: Map<String, Any?>,
+        tags: TagsNow,
+    ): Boolean {
+        val b = itemOf(k, base, null) ?: return true
+        val l = itemOf(k, left, null) ?: return true
+        val before = b.tags.map { it.lowercase() }
+        val after = l.tags.map { it.lowercase() }
+        val gone = before - after.toSet()
+        if (gone.any { it in tags.listed }) return true
+        val added = (after - before.toSet()).filter { tag -> gone.none { tag in tags.became[it].orEmpty() } }
+        if (added.size > gone.count { it !in tags.became }) return true
+        return itemData(l.copy(tags = b.tags, title = b.title, imageUrl = b.imageUrl)) != itemData(b)
     }
 
     /**

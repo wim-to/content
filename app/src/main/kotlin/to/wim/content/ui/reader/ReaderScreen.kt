@@ -184,6 +184,8 @@ fun ReaderScreen(
     item: ReaderItem? = null,
     /** Highlights (#102); null where the article can't be highlighted (no link). */
     highlights: ReaderHighlights? = null,
+    /** The library isn't read yet, so whether the article is still there isn't known. */
+    loading: Boolean = false,
 ) {
     var highlightsOpen by rememberSaveable { mutableStateOf(false) }
     var showStyleSheet by rememberSaveable { mutableStateOf(false) }
@@ -282,7 +284,10 @@ fun ReaderScreen(
         },
         containerColor = MaterialTheme.colorScheme.surface,
     ) { innerPadding ->
-        if (article == null) {
+        if (article == null && loading) {
+            // Opened before the library was read (a notification, the app started again): it comes in a moment.
+            Box(Modifier.fillMaxSize())
+        } else if (article == null) {
             // Like every empty screen: the shared empty state, with a way back.
             EmptyState(
                 painterResource(R.drawable.ic_article),
@@ -386,20 +391,23 @@ fun ReaderScreen(
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
-            Text(
-                text = stringResource(R.string.reader_text_settings),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
-            )
-            ReaderStyleControls(
-                style = style,
-                onChange = actions.onStyleChange,
-                modifier =
-                    Modifier
-                        .padding(vertical = 8.dp)
-                        .navigationBarsPadding(),
-                horizontalPadding = 24.dp,
-            )
+            // Turned sideways the sheet is higher than the phone.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text = stringResource(R.string.reader_text_settings),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
+                )
+                ReaderStyleControls(
+                    style = style,
+                    onChange = actions.onStyleChange,
+                    modifier =
+                        Modifier
+                            .padding(vertical = 8.dp)
+                            .navigationBarsPadding(),
+                    horizontalPadding = 24.dp,
+                )
+            }
         }
     }
 }

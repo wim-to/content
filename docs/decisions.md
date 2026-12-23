@@ -2,6 +2,20 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-23: What the sixth full audit changed
+
+Details in `docs/audit/report.md`. The choices:
+- **A removed article stays removed when only its tag was renamed or removed on another device.** What counts is whether the old tag
+  is gone from the list of tags. Rejected: keeping a history of tag changes, which is lost when a sync stops halfway.
+- **Tables with data stay tables in a full article;** tables used for layout become ordinary text. Small pictures of emoji become
+  the emoji themselves, and don't become an article's picture.
+- **Text in Arabic, Hebrew and the like reads from the right on the web,** decided per paragraph, as Android already did.
+- **Android's search keeps about 10 million characters of text ready;** what is beyond that is read again for every search. Slower
+  in a very large library, but the app doesn't run out of memory.
+- **The question about an unasked sign-in link is kept until it is answered,** in the file with the sign-in key that is never backed
+  up (Android) and the browser's own storage (web). Its link works only once, so a closed app would otherwise lose the sign-in.
+- **The feed loader accepts files without a known type** (`application/octet-stream`) when they start like a feed.
+
 ## 2026-12-23: Only main can be signed with the real key
 
 - **The signing key belongs in a GitHub environment, `release`, that only `main` can use.** As a

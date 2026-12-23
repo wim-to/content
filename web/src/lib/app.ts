@@ -4,7 +4,7 @@ import { codeOfFeed, emailIn, isNewsletterEmail, missingTags, orphans, reconcile
 import { instapaperBookmarkId } from "./instapaperLinks";
 import { forgetRecipient, rememberRecipient } from "./recipients";
 import { notificationsOn, renew as renewNotifications, turnOff as turnOffNotifications, turnOn as turnOnNotifications, type TurnOnResult } from "./notifications";
-import { AccountClient, emailLinkToken, finishEmailLink, belongsToAnother, keyRefused, lastAccountOf, LiveUpdates, sendEmailLink, SIGNIN_PATH, SyncError, type AccountSession, type LastAccount, type EmailLinkProblem, type SyncProblem } from "./account";
+import { AccountClient, emailLinkToken, finishEmailLink, belongsToAnother, keyRefused, lastAccountOf, LiveUpdates, sendEmailLink, SIGNIN_PATH, switchesAccount, SyncError, type AccountSession, type LastAccount, type EmailLinkProblem, type SyncProblem } from "./account";
 import { feedKey, findFeed } from "./discovery";
 import { parseFeed } from "./feedParser";
 import {
@@ -32,7 +32,7 @@ import { emptyServiceSyncState, importService, OwnNotes, rekeyed, resendText, sy
 import type { ServiceImport } from "./serviceImport";
 import { allOf, changesBetween, forgetSynced, isEmpty, itemChangesBetween, libraryRevision, loadItemSyncState, loadLibrary, rebase, writeLibrary, type Along } from "./libraryStore";
 import { MAX_WAIT_MS, NOTES, notesIn, SharedNotes } from "./sharedNotes";
-import { batches, syncItems, type ItemChange, type ItemRow, type ItemSyncState } from "./syncRows";
+import { batches, becameOf, syncItems, type ItemChange, type ItemRow, type ItemSyncState } from "./syncRows";
 import { takeInShared, type InboxMessage, type Received, type SharedArticle } from "./sharing";
 import * as L from "./library";
 import { importOpml, parseOpml, writeOpml } from "./opml";
@@ -142,6 +142,9 @@ const INSTAPAPER_SYNC_KEY = "instapaperSync";
 const LAST_ACCOUNT_KEY = "lastAccount";
 /** The address the last sign-in link was asked for in this browser. */
 const LINK_ASKED_KEY = "signInLinkAsked";
+/** What sign-in links gave while their questions wait for an answer: a link only works once. */
+const SIGN_IN_WAITING_KEY = "signInWaiting";
+type SignIn = { key: string; email: string };
 /** What became of the highlights copied to Instapaper (highlightCopy.ts), by item key and highlight id, in IndexedDB. */
 const INSTAPAPER_HIGHLIGHTS_KEY = "instapaperHighlights";
 
@@ -275,6 +278,7 @@ class AppStore {
     this.resolveLibrary();
     if (location.pathname === CALLBACK_PATH) await this.finishInstapaperSignIn(location.search);
     if (location.pathname === SIGNIN_PATH) await this.finishEmailLink(location.hash);
+    else await this.askSignInAgain();
     // A notification's click (#235, public/sw.js): ?open=shared, or a message to an open page.
     if (new URLSearchParams(location.search).get("open") === "shared") {
       history.replaceState(null, "", "/");
@@ -1070,7 +1074,41 @@ class AppStore {
       this.set({ accountNotice: "emailAdded" });
       return;
     }
-    const session = { key: result.key, email: result.email };
+    await this.signInWith({ key: result.key, email: result.email }, before);
+  }
+
+  /** The page was closed or loaded again while it asked whether to sign in: it asks again. */
+  private async askSignInAgain() {
+    const current = this.accountKey();
+    if (current) await this.dropWaiting(current);
+    for (const session of await this.waitingSignIns()) {
+      // The answer to one can end another.
+      if ((await this.waitingSignIns()).some((s) => s.key === session.key)) await this.signInWith(session, this.accountKey(), true);
+    }
+  }
+
+  /** Signed in to the account of `key` now: a question that still waited for that account is over, and its key signed out. */
+  private async dropWaiting(key: string) {
+    for (const session of await this.waitingSignIns()) {
+      if (switchesAccount(session.key, key)) continue;
+      if ((await this.keepWaiting(session, false)) && session.key !== key) void new AccountClient(session.key).signOut().catch(() => undefined);
+    }
+  }
+
+  private waitingSignIns = () => load<SignIn[]>(SIGN_IN_WAITING_KEY).then((list) => list ?? [], () => [] as SignIn[]);
+
+  /** Keeps `session` until its question is answered (`waits`), or forgets it. Whether that could be stored. */
+  private keepWaiting(session: SignIn, waits: boolean): Promise<boolean> {
+    return locked("content-sign-in", async () => {
+      const others = (await this.waitingSignIns()).filter((s) => s.key !== session.key);
+      const list = waits ? [...others, session] : others;
+      await (list.length > 0 ? save(SIGN_IN_WAITING_KEY, list) : remove(SIGN_IN_WAITING_KEY));
+      return true;
+    }).catch(() => false);
+  }
+
+  /** Signs in with the key a link gave, after the question when it needs one (always when it `waited` for an answer before). */
+  private async signInWith(session: SignIn, before: string | null, waited = false) {
     // Another account than the one this browser holds things of (signed in here now, or before a
     // sign-out): those stay with that account, so this browser starts empty and the new account's
     // library comes down.
@@ -1079,19 +1117,28 @@ class AppStore {
     const asked = await load<string>(LINK_ASKED_KEY).catch(() => undefined);
     const { feeds, items } = this.state.library;
     // A link someone else sent would otherwise take this library, or all that is added later, into their account.
-    const unexpected = asked !== result.email.trim().toLowerCase() && !(before && !replaces);
+    const unexpected = asked !== session.email.trim().toLowerCase() && !(before && !replaces);
     // Also without articles: a connected Instapaper or hidden words would go along as well.
     const personal = SS.hasPersonal(SS.syncedSettings(this.state.settings, {}, this.state.instapaper?.token ?? ""));
     const empty = feeds.length === 0 && items.length === 0 && !personal;
-    if (unexpected || (replaces && !empty)) {
+    if (waited || unexpected || (replaces && !empty)) {
+      const kept = await this.keepWaiting(session, true);
       const yes = await new Promise<boolean>((resolve) => {
         this.answerSignIn = resolve;
         const loses = replaces && !empty ? (this.state.account?.email ?? last?.email ?? "") : null;
-        this.set({ signInQuestion: { email: result.email, replaces: loses, empty } });
+        this.set({ signInQuestion: { email: session.email, replaces: loses, empty } });
       });
       this.set({ signInQuestion: null });
+      // Answered in another tab meanwhile: that answer counts, also when it was yes and this one is no.
+      if (kept && !(await this.waitingSignIns()).some((s) => s.key === session.key)) return;
+      await this.keepWaiting(session, false);
       if (!yes) {
         void new AccountClient(session.key).signOut().catch(() => undefined);
+        return;
+      }
+      // The question can have waited for days: a key that was signed out meanwhile must not replace anything here.
+      if (await keyRefused(session.key)) {
+        this.set({ accountNotice: "failed" });
         return;
       }
     }
@@ -1118,6 +1165,7 @@ class AppStore {
       return;
     }
     if (replaces && before) void new AccountClient(before).signOut().catch(() => undefined);
+    await this.dropWaiting(session.key);
     this.tell("changed");
     this.set({ accountNotice: "signedIn" });
     this.updateLive();
@@ -2022,7 +2070,7 @@ class AppStore {
         this.updateLibrary(change, "account", false);
         return this.state.library;
       };
-      items = await syncItems(client, items, Date.now(), update, keepItems);
+      items = await syncItems(client, items, Date.now(), update, keepItems, becameOf(topicChanges));
       await keepItems(items);
       if (await load(INSTAPAPER_FORGET_KEY)) {
         items = await this.forgetNotes(client, items);

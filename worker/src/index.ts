@@ -160,7 +160,9 @@ async function answerTo(request: Request, env: Env, fetcher: Fetcher, later?: (w
     }
     if (!upstream.ok) return plain(upstream.status === 404 || upstream.status === 410 ? 404 : 502, "The site answered " + upstream.status, cors);
     const type = upstream.headers.get("Content-Type") ?? "";
-    if (type && !ALLOWED_TYPES.some((re) => re.test(type.toLowerCase()))) return plain(415, "Not a feed or page", cors);
+    // Some servers don't know their feed's type: then its first sign decides, below.
+    const unknown = /^(application|binary)\/octet-stream/i.test(type);
+    if (type && !unknown && !ALLOWED_TYPES.some((re) => re.test(type.toLowerCase()))) return plain(415, "Not a feed or page", cors);
     const length = Number(upstream.headers.get("Content-Length") ?? "0");
     if (length > MAX_BYTES) return plain(413, "Too large", cors);
     let body: Uint8Array | null;
@@ -171,6 +173,7 @@ async function answerTo(request: Request, env: Env, fetcher: Fetcher, later?: (w
       return plain(502, "Couldn't reach the site", cors);
     }
     if (!body) return plain(413, "Too large", cors);
+    if (unknown && !/^(\u00ef\u00bb\u00bf)?\s*[<{]/.test(new TextDecoder("latin1").decode(body.slice(0, 100)))) return plain(415, "Not a feed or page", cors);
     return new Response(body, {
       status: 200,
       headers: {

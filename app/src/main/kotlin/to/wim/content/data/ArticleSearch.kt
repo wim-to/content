@@ -9,38 +9,54 @@ import java.text.Normalizer
  * words in their title come first, then the rest, newest first within each.
  *
  * Built once per library (it turns every article's HTML into searchable text), then searched as
- * often as the query changes.
+ * often as the query changes. It keeps [keptChars] of text at most: with thousands of long articles a
+ * second copy of them all doesn't fit in the app's memory.
  */
 class ArticleSearch(
     library: Library,
+    keptChars: Int = KEPT_CHARS,
 ) {
     private class Entry(
         val article: Article,
         val title: String,
-        val text: String,
+        /** What is searched, or null past the kept amount: then made again for every search. */
+        val text: String?,
     )
 
     private val feedsByUrl = library.feeds.associateBy { it.url }
 
     private val entries: List<Entry> =
-        library.articles.mapNotNull { article ->
-            val feed = feedsByUrl[article.feedUrl] ?: return@mapNotNull null
-            val title = normalize(article.title)
-            Entry(article, title, normalize("${article.title} ${feed.title} ${article.author.orEmpty()} ${Html.toPlainText(article.html)}"))
+        buildList {
+            var room = keptChars
+            for (article in library.articles) {
+                if (article.feedUrl !in feedsByUrl) continue
+                val text = if (room > 0) textOf(article) else null
+                room -= text?.length ?: 0
+                add(Entry(article, normalize(article.title), text))
+            }
         }
+
+    private fun textOf(article: Article): String =
+        normalize("${article.title} ${feedsByUrl[article.feedUrl]?.title.orEmpty()} ${article.author.orEmpty()} ${Html.toPlainText(article.html)}")
 
     /**
      * The articles that match [query], best first; none for an empty query. All of them by default: the
      * filters still choose from them ([SearchResults] keeps the first [MAX_RESULTS] of what is left).
+     * [keepGoing] is called for every article and may throw to stop a search nobody waits for any more.
      */
     fun search(
         query: String,
         limit: Int = Int.MAX_VALUE,
+        keepGoing: () -> Unit = {},
     ): List<Article> {
         val words = words(query)
         if (words.isEmpty()) return emptyList()
         return entries
-            .filter { entry -> words.all { it in entry.text } }
+            .filter { entry ->
+                keepGoing()
+                val text = entry.text ?: textOf(entry.article)
+                words.all { it in text }
+            }
             .sortedWith(compareByDescending<Entry> { entry -> words.all { it in entry.title } }.thenByDescending { it.article.sortTime })
             .take(limit)
             .map { it.article }
@@ -48,6 +64,9 @@ class ArticleSearch(
 
     companion object {
         const val MAX_RESULTS = 200
+
+        /** Some 10 to 20 MB; the articles themselves are in memory as well. */
+        private const val KEPT_CHARS = 10_000_000
 
         private val marks = Regex("""\p{Mn}+""")
 

@@ -2,7 +2,7 @@ import { parseFeedDate } from "./dates";
 import { escapeHtml, javaHashCode, snippet, toPlainText } from "./html";
 import { shallow } from "./shallow";
 import { isPixelStyle } from "./emailCleanup";
-import { isPixel, isTracker } from "./pixels";
+import { isEmoji, isPixel, isTracker } from "./pixels";
 import { chosenSource } from "./srcset";
 
 /** Reads RSS 2.0, RSS 1.0 (RDF) and Atom like the Android app (feed/FeedParser.kt), with the same article ids. */
@@ -223,7 +223,7 @@ function firstImage(html: string, base: string): string | null {
   for (const img of Array.from(doc.querySelectorAll("img"))) {
     const width = Number(img.getAttribute("width"));
     // A tracking pixel would tell the site that the list was opened (as on Android).
-    if ((width > 0 && width < 50) || isPixel(img) || isPixelStyle(img.getAttribute("style") ?? "")) continue;
+    if ((width > 0 && width < 50) || isPixel(img) || isEmoji(img) || isPixelStyle(img.getAttribute("style") ?? "")) continue;
     const url = imageUrl(chosenSource(img) ?? "", base);
     if (url && !isTracker(url)) return url;
   }

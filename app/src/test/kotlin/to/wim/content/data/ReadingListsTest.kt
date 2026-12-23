@@ -47,5 +47,12 @@ class ReadingListsTest {
         assertEquals("other.example", source.title)
         assertEquals("https://other.example/favicon.ico", source.iconUrl)
         assertTrue(ReadingLists.article(library.item("third.example/b")!!, library).read)
+
+        // A saved newsletter whose feed is gone: not another newsletter's, nor Content's own address.
+        val base = "https://content-worker.wim.to/newsletters/abcdefghjkmn"
+        val issue = other.copy(url = "$base/e/0123456789abcdef/0123456789abcdef0123456789abcdef")
+        val newsletters = library.copy(feeds = listOf(Feed(url = "$base/0123456789abcdef0123456789abcdef.xml", title = "Weekly")))
+        assertNull(ReadingLists.source(issue, newsletters))
+        assertEquals("", Saved.note(issue).host)
     }
 }

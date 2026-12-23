@@ -8,7 +8,7 @@ export function toPlainText(html: string): string {
   const spaced = html.slice(0, end).replace(/<(br|\/?p|\/?div|\/?li|\/?h[1-6]|\/?blockquote|\/?tr|\/t[dh])\b[^>]*>/gi, " ") + html.slice(end);
   const doc = new DOMParser().parseFromString(`<body>${shallow(spaced)}</body>`, "text/html");
   // Taken out here, not with a pattern: thousands of unclosed ones would each be searched to the end (a frozen page).
-  for (const hidden of Array.from(doc.body.querySelectorAll("script, style"))) hidden.replaceWith(" ");
+  for (const hidden of Array.from(doc.body.querySelectorAll("script, style, title"))) hidden.replaceWith(" ");
   return (doc.body.textContent ?? "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
 }
 

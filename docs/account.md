@@ -35,7 +35,8 @@ no account.
    (2026-12-23). The question says what would go along (feeds, saved articles, a connected Instapaper,
    hidden words, people shared with), or that only what you add from now on does. Signing in to another
    account than the one here also always asks when it replaces a library on this device
-   (`AccountSwitch.question`, web `SignInQuestion.tsx`). Cancel signs in nowhere.
+   (`AccountSwitch.question`, web `SignInQuestion.tsx`). Cancel signs in nowhere. The question comes back
+   when the app or page was closed before the answer, as the link itself works only once.
 
 The account key lives in its own file (`sync/ContentAccount.kt`, DataStore `account`; web:
 IndexedDB `account`), apart from the Instapaper sign-in: disconnecting Instapaper doesn't sign out,

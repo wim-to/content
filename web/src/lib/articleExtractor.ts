@@ -1,8 +1,8 @@
 /**
  * Finds the article in a web page and returns it as simple HTML (paragraphs, headings, lists,
  * quotes, links, text styles, pictures and embedded videos), the way "reader view" in browsers
- * does. Finding the article is Defuddle (https://github.com/kepano/defuddle) as it is: no changes
- * to the page before it or to what it finds. This only keeps what the reader can show (the tags
+ * does. Finding the article is Defuddle (https://github.com/kepano/defuddle) as it is; the page only
+ * loses what Defuddle can't handle before it (`prepared`). This only keeps what the reader can show (the tags
  * below, absolute links, known video players). The Android app runs this same code (bundled from
  * src/android/), so both apps show the same article. The sample pages in /testdata/articles are
  * checked here.
@@ -10,7 +10,9 @@
 
 import { parseSrcset } from "./srcset";
 import Defuddle from "defuddle";
+import { embedFor } from "./embeds";
 import { escapeHtml, toPlainText } from "./html";
+import { isEmoji } from "./pixels";
 import { shallow } from "./shallow";
 
 /** Below this many characters of text the page is not treated as an article. */
@@ -23,8 +25,15 @@ const DEEPEST = 120;
 const KEPT_TAGS = new Set([
   "p", "br", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "pre", "code",
   "em", "i", "strong", "b", "u", "s", "sub", "sup", "a", "hr", "dl", "dt", "dd",
-  "figure", "figcaption", "img", "iframe", "video",
+  "figure", "figcaption", "img", "iframe", "video", "table", "caption", "thead", "tbody", "tfoot", "tr", "th", "td",
 ]);
+const TABLE_TAGS = new Set(["table", "caption", "thead", "tbody", "tfoot", "tr", "th", "td"]);
+/** Numbers these tags keep: a list that starts further on, a cell over several columns. */
+const NUMBERS: Record<string, string[]> = { ol: ["start"], li: ["value"], td: ["colspan", "rowspan"], th: ["colspan", "rowspan"] };
+/** A cell with more text than this holds a piece of the page: that table is its layout. */
+const LONGEST_CELL = 500;
+/** Defuddle compares every picture with the ones before it: thousands of them would take minutes. */
+const MOST_PICTURES = 1000;
 
 /**
  * What the reader can't show (scripts, drawings, form fields, players without a link), wherever
@@ -32,9 +41,9 @@ const KEPT_TAGS = new Set([
  */
 const DROPPED_TAGS = new Set(["script", "style", "noscript", "template", "svg", "math", "canvas", "textarea", "select", "input", "button", "object", "audio"]);
 
-/** Embedded players worth a card in the reader; other iframes are usually ads or widgets. */
+/** Services whose every iframe is worth a card in the reader, next to the players it knows (embeds.ts); other iframes are usually ads or widgets. */
 const KNOWN_EMBEDS =
-  /youtube\.com|youtube-nocookie\.com|youtu\.be|vimeo\.com|twitter\.com|x\.com|instagram\.com|spotify\.com|soundcloud\.com|codepen\.io|dailymotion\.com|dai\.ly|tiktok\.com|bsky\.app|embed\.music\.apple\.com|embed\.podcasts\.apple\.com|bandcamp\.com/i;
+  /^https?:\/\/(?:[^/?#@]+\.)?(?:youtube\.com|youtube-nocookie\.com|youtu\.be|vimeo\.com|twitter\.com|x\.com|instagram\.com|spotify\.com|soundcloud\.com|codepen\.io|dailymotion\.com|dai\.ly|tiktok\.com|bsky\.app|embed\.music\.apple\.com|embed\.podcasts\.apple\.com|bandcamp\.com)(?:[:/?#]|$)/i;
 
 /** The article of `html` (downloaded from `pageUrl`) as simple HTML, or null when none is found. */
 export function extractArticle(html: string, pageUrl: string): string | null {
@@ -42,7 +51,7 @@ export function extractArticle(html: string, pageUrl: string): string | null {
   let content: string | undefined;
   try {
     // Only the page itself: no site-specific lookups on other servers.
-    content = new Defuddle(new DOMParser().parseFromString(shallow(html, DEEPEST), "text/html"), { url: pageUrl, useAsync: false }).parse().content;
+    content = new Defuddle(prepared(new DOMParser().parseFromString(shallow(html, DEEPEST), "text/html")), { url: pageUrl, useAsync: false }).parse().content;
   } catch {
     // A page Defuddle can't handle has no article for the reader.
     return null;
@@ -50,6 +59,14 @@ export function extractArticle(html: string, pageUrl: string): string | null {
   if (!content) return null;
   const result = introsAsParagraphs(serialize(new DOMParser().parseFromString(`<body>${shallow(content, DEEPEST)}</body>`, "text/html").body, pageUrl).trim());
   return toPlainText(result).length < MIN_TEXT_LENGTH ? null : result;
+}
+
+/** The page without what Defuddle takes very long over or throws away with a word in it. */
+function prepared(page: Document): Document {
+  for (const audio of Array.from(page.querySelectorAll("audio"))) audio.remove();
+  for (const img of Array.from(page.querySelectorAll("img"))) if (isEmoji(img)) img.replaceWith(img.getAttribute("alt") ?? "");
+  for (const img of Array.from(page.querySelectorAll("img")).slice(MOST_PICTURES)) img.remove();
+  return page;
 }
 
 // ---- Writing the result -------------------------------------------------------------------
@@ -67,6 +84,11 @@ function serializeElement(el: Element, pageUrl: string): string {
   const tag = el.localName;
   if (DROPPED_TAGS.has(tag)) return "";
   if (!KEPT_TAGS.has(tag)) return serialize(el, pageUrl);
+  if (TABLE_TAGS.has(tag) && !hasData(tag === "table" ? el : el.closest("table"))) {
+    const inner = serialize(el, pageUrl);
+    // A cell's loose text is a paragraph of its own, or it would run into the next cell's.
+    return (tag === "td" || tag === "th") && !/^\s*<(?:p|h[1-6]|ul|ol|blockquote|pre|figure|table|div|hr)\b/i.test(inner) && inner.trim() ? `<p>${inner}</p>` : inner;
+  }
   if (tag === "br" || tag === "hr") return `<${tag}>`;
   if (tag === "img") {
     let out = "<img";
@@ -88,7 +110,7 @@ function serializeElement(el: Element, pageUrl: string): string {
   if (tag === "iframe") {
     const raw = el.getAttribute("src") ?? el.getAttribute("data-src");
     const src = raw !== null ? absolute(pageUrl, raw) : null;
-    return src && KNOWN_EMBEDS.test(src) ? `<iframe${attr("src", src)}></iframe>` : "";
+    return src && (KNOWN_EMBEDS.test(src) || (embedFor(src, pageUrl)?.kind ?? "other") !== "other") ? `<iframe${attr("src", src)}></iframe>` : "";
   }
   if (tag === "video") {
     const raw = el.getAttribute("src") ?? el.querySelector("source[src]")?.getAttribute("src") ?? null;
@@ -105,7 +127,25 @@ function serializeElement(el: Element, pageUrl: string): string {
     const inner = serialize(el, pageUrl);
     return href ? `<a href="${escapeHtml(href)}">${inner}</a>` : inner;
   }
-  return `<${tag}>${serialize(el, pageUrl)}</${tag}>`;
+  const numbers = (NUMBERS[tag] ?? []).map((name) => (/^\d{1,4}$/.test(el.getAttribute(name) ?? "") ? attr(name, el.getAttribute(name)!) : "")).join("");
+  return `<${tag}${numbers}>${serialize(el, pageUrl)}</${tag}>`;
+}
+
+const dataTables = new WeakMap<Element, boolean>();
+
+/** Whether a table holds data to read in columns, and doesn't only lay out the page (one column, or whole pieces of the page in its cells). */
+function hasData(table: Element | null): boolean {
+  if (!table) return false;
+  const known = dataTables.get(table);
+  if (known !== undefined) return known;
+  const cells = Array.from(table.querySelectorAll("td, th"));
+  const filled = (cell: Element) => Boolean(cell.textContent?.trim() || cell.querySelector("img"));
+  const data =
+    !table.querySelector("table") &&
+    cells.every((cell) => (cell.textContent ?? "").length <= LONGEST_CELL) &&
+    Array.from(table.querySelectorAll("tr")).some((row) => Array.from(row.children).filter(filled).length > 1);
+  dataTables.set(table, data);
+  return data;
 }
 
 /** A heading this long that ends a sentence is a paragraph, wherever it is. */

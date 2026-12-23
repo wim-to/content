@@ -1,7 +1,7 @@
 import { itemTags } from "../src/lib/items";
 import { describe, expect, it } from "vitest";
 import { itemOf, keepAsBookmark, setLiked, setTags, type Highlight, type Item } from "../src/lib/items";
-import { addFeed, articleKey, articlesFor, emptyLibrary, mergeFeed, newFeed, type Library } from "../src/lib/library";
+import { addFeed, articleKey, articlesFor, emptyLibrary, mergeFeed, newFeed, type Feed, type Library } from "../src/lib/library";
 import {
   archiveItem,
   articleNote,
@@ -186,6 +186,14 @@ describe("Saved (#119, #147)", () => {
     const [, elsewhere] = saveLink(lib, "https://www.elsewhere.example/a", null, 1);
     expect(sourceOf(elsewhere!, lib)).toMatchObject({ title: "elsewhere.example", iconUrl: "https://www.elsewhere.example/favicon.ico" });
     expect(hostOf("https://www.site.example/7")).toBe("site.example");
+  });
+
+  it("a saved newsletter whose feed is gone doesn't show under another newsletter or Content's own address", () => {
+    const base = "https://content-worker.wim.to/newsletters/abcdefghjkmn";
+    const other: Feed = { ...withArticle.feeds[0], url: `${base}/0123456789abcdef0123456789abcdef.xml`, siteUrl: null };
+    const [lib, item] = saveLink({ ...withArticle, feeds: [other] }, `${base}/e/0123456789abcdef/0123456789abcdef0123456789abcdef`, "Issue 1", 1);
+    expect(sourceOf(item!, lib)).toBeUndefined();
+    expect(noteOf(item!).host).toBe("");
   });
 
   it("tags with setTags, shared by name", () => {

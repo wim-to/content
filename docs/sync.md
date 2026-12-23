@@ -150,7 +150,8 @@ One sync, after the document:
    a page never splits one save). Each row is merged three ways with the row as this device last
    synced it (the base, kept in the `sync_rows` table, web `syncRows` store) and this device's own
    data: whatever differs from the base on one side is a change on that side and wins; both changed,
-   this device wins, except that an edit by the user beats a removal (a feed's own new title, website or icon does not). Items merge per field, tags as a set (each
+   this device wins, except that an edit by the user beats a removal. No edit of theirs: a feed's own new title, website or icon,
+   an article's title or picture found by the app, or a tag that changed because the tag itself was renamed or removed. Items merge per field, tags as a set (each
    side's additions and removals count) and highlights per highlight.
 2. **Save this device's changes:** every row whose data differs from its base, with that base's
    version (`POST /account/items`, at most 500 rows and 3 MB per call, as the account takes 4 MB at a time). A row another device saved first comes
@@ -249,7 +250,9 @@ and saves again (at most four tries per sync). So two devices never overwrite ea
 - When both sides changed the same feed or folder, each field counts by itself: an icon or name found
   here by itself doesn't undo a name, folder or tag given on another device. The same field changed on
   both sides: this device wins, but a feed's name given by the user goes before the feed's own, and
-  tags added and taken off on both sides all count. An edit beats a removal.
+  tags added and taken off on both sides all count. An edit beats a removal,
+  but a tag renamed or removed everywhere is no edit of the articles that had it (`editedByUser`);
+  another tag that the user gave the article meanwhile is one (`becameOf`).
 - The order comes from the side that reordered.
 - An article here that got a tag while another device removed or renamed that tag follows it
   (`followTopics`), else the article would make the tag again.

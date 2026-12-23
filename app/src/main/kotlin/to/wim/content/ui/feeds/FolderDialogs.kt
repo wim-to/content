@@ -95,7 +95,7 @@ internal fun FolderSheet(
     var query by rememberSaveable { mutableStateOf("") }
     val results = remember(query) { catalog.search(query) }
     ContentSheet(onDismiss = onDismiss) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SheetHeader(
                 stringResource(if (folder == null) R.string.folder_new else R.string.folder_edit),
                 onCancel = onDismiss,

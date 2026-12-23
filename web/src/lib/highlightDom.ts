@@ -24,17 +24,27 @@ function blockOf(node: Node, root: HTMLElement): Node {
 }
 
 export function pageText(root: HTMLElement): PageText {
-  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   let text = "";
   const segments: PageText["segments"] = [];
   let lastBlock: Node | null = null;
-  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
-    const value = node.data;
-    if (!value.trim() && blockOf(node, root) === root) continue;
+  // What a line break or a paragraph gap in the middle of a block puts between its texts, as in the Android app.
+  let between = "";
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node instanceof Element) {
+      if (node.tagName === "BR") between ||= "\n";
+      else if (node.matches("span.gap")) between = PARAGRAPH_SEPARATOR;
+      continue;
+    }
+    const value = (node as Text).data;
     const block = blockOf(node, root);
-    if (lastBlock && block !== lastBlock && text) text += PARAGRAPH_SEPARATOR;
+    if (!value.trim() && block === root) continue;
+    // A player's own words change when it starts, and aren't the article's.
+    if (node.parentElement?.closest("a.embed, .embed-player, .embed-open")) continue;
+    if (text) text += lastBlock && block !== lastBlock ? PARAGRAPH_SEPARATOR : between;
+    between = "";
     lastBlock = block;
-    segments.push({ node, start: text.length });
+    segments.push({ node: node as Text, start: text.length });
     text += value;
   }
   return { text, segments };
@@ -51,6 +61,14 @@ export function offsetOf(page: PageText, node: Node, offset: number): number | n
   point.setStart(node, offset);
   const next = page.segments.find((s) => point.comparePoint(s.node, 0) >= 0);
   return next ? next.start : page.text.length;
+}
+
+/** Takes the marks off again; their text stays, in one piece. */
+export function unmark(root: HTMLElement) {
+  const marks = root.querySelectorAll("mark[data-highlight]");
+  if (marks.length === 0) return;
+  for (const el of marks) el.replaceWith(...el.childNodes);
+  root.normalize();
 }
 
 /** Wraps start to end of the page's text in marks for highlight id (one per text node it crosses). */

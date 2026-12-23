@@ -165,7 +165,8 @@ function DialogPage({ host, open, onOpenChange, title, description, children, fo
   useEffect(() => {
     if (!shown) return;
     const first = box.current?.querySelector<HTMLElement>("input, textarea, select") ?? box.current?.querySelector<HTMLElement>("button");
-    first?.focus();
+    // From its top: the first field can be far down the page.
+    first?.focus({ preventScroll: true });
   }, [shown]);
   if (!open || !host.slot) return null;
   return createPortal(
