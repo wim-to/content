@@ -9,6 +9,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
+import to.wim.content.data.Library
 import to.wim.content.data.LibraryChanges
 import to.wim.content.data.LibraryRows
 
@@ -54,6 +55,35 @@ abstract class LibraryDao {
     @Transaction
     open suspend fun read(): LibraryTables = LibraryTables(folders(), feeds(), articles(), items(), readElsewhere())
 
+    @Query("UPDATE folders SET title = SUBSTR(title, 1, :name) WHERE LENGTH(title) > :name")
+    protected abstract suspend fun shortenFolders(name: Int)
+
+    @Query(
+        "UPDATE feeds SET title = SUBSTR(title, 1, :name), siteUrl = CASE WHEN LENGTH(siteUrl) > :link THEN NULL ELSE siteUrl END, " +
+            "iconUrl = CASE WHEN LENGTH(iconUrl) > :link THEN NULL ELSE iconUrl END WHERE LENGTH(title) > :name OR LENGTH(siteUrl) > :link OR LENGTH(iconUrl) > :link",
+    )
+    protected abstract suspend fun shortenFeeds(
+        name: Int,
+        link: Int,
+    )
+
+    @Query(
+        "UPDATE items SET title = SUBSTR(title, 1, :name), description = SUBSTR(description, 1, :name), " +
+            "imageUrl = CASE WHEN LENGTH(imageUrl) > :link THEN NULL ELSE imageUrl END WHERE LENGTH(title) > :name OR LENGTH(description) > :name OR LENGTH(imageUrl) > :link",
+    )
+    protected abstract suspend fun shortenItems(
+        name: Int,
+        link: Int,
+    )
+
+    /** For a library that can't be read: cuts what an earlier version stored at any length (LibraryRows does it now). */
+    @Transaction
+    open suspend fun shorten() {
+        shortenFolders(Library.MAX_NAME_LENGTH)
+        shortenFeeds(Library.MAX_NAME_LENGTH, Library.MAX_LINK_LENGTH)
+        shortenItems(Library.MAX_NAME_LENGTH, Library.MAX_LINK_LENGTH)
+    }
+
     @Query("DELETE FROM folders")
     protected abstract suspend fun clearFolders()
 
@@ -86,6 +116,12 @@ abstract class LibraryDao {
 
     @Upsert
     protected abstract suspend fun upsertItems(rows: List<ItemRow>)
+
+    @Query("UPDATE articles SET read = :read WHERE `key` IN (:keys)")
+    protected abstract suspend fun markArticles(
+        keys: List<String>,
+        read: Boolean,
+    )
 
     @Query("DELETE FROM articles WHERE `key` IN (:keys)")
     protected abstract suspend fun deleteArticles(keys: List<String>)
@@ -131,6 +167,7 @@ abstract class LibraryDao {
         }
         changes.deletedArticles.chunked(CHUNK).forEach { deleteArticles(it) }
         changes.articles.chunked(CHUNK).forEach { upsertArticles(it.map(LibraryRows::article)) }
+        changes.readMarks.entries.groupBy({ it.value }, { it.key }).forEach { (read, keys) -> keys.chunked(CHUNK).forEach { markArticles(it, read) } }
         changes.deletedItems.chunked(CHUNK).forEach {
             deleteItems(it)
             deleteTexts(it)

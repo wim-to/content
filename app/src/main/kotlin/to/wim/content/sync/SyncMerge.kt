@@ -23,9 +23,12 @@ object SyncMerge {
         val ownFeeds = if (base == null) underAccount(local.feeds, remote.feeds) { it.url } else local.feeds
         val folders = mergeRecords(b.folders, ownFolders, remote.folders, ::mergeFolder) { it.id }
         val folderIds = folders.mapTo(HashSet()) { it.id }
+        // A topic that is gone may have become another one with its name (topicsForTags): its feeds go along.
+        val names = (b.folders + remote.folders + local.folders).associate { it.id to it.title.trim().lowercase() }
+        val byName = folders.asReversed().associate { it.title.trim().lowercase() to it.id }
         val feeds =
             mergeRecords(b.feeds, ownFeeds, remote.feeds, ::mergeFeed, ::ownFeed) { it.url }
-                .map { if (it.folderId != null && it.folderId !in folderIds) it.copy(folderId = null) else it }
+                .map { if (it.folderId != null && it.folderId !in folderIds) it.copy(folderId = names[it.folderId]?.let(byName::get)) else it }
         return SyncDocument(folders, feeds, settings(b.settings, local.settings, remote.settings), legacyRead = remote.legacyRead)
     }
 

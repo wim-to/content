@@ -87,4 +87,12 @@ class HostileHtmlTest {
         assertEquals(listOf("One", "Two"), blocks.map { Html.toPlainText((it as ArticleBlock.Text).html) })
         assertEquals("a < b", Html.toPlainText((TextLayout.blocks("<p>x</p>a < b").last() as ArticleBlock.Text).html))
     }
+
+    @Test
+    fun `made-up formulas and lines of code don't freeze the reader`() {
+        for (piece in listOf("<span class=\"katex-mathml\">", "<span class=\"katex-html\">", "<span class=\"katex-mathml\"></span><span class=\"katex-html\">", "<span class=\"katex-html\"></span>", "<span ")) {
+            quick("formula $piece") { Html.toPlainText("<span class=\"katex-mathml katex-html\">" + piece.repeat(200_000 / piece.length)) }
+        }
+        quick("lines of code") { ArticleBlocks.split("<pre>" + "<b>".repeat(20_000) + "<div></div>".repeat(20_000) + "</pre>", "https://example.com/") }
+    }
 }

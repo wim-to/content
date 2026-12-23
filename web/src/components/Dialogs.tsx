@@ -21,7 +21,7 @@ import { Segmented } from "./ui/segmented";
 import { ReaderStyleControls } from "./ReaderStyleControls";
 import { InstapaperSettings } from "./ServiceSettings";
 import { chosenTag, forTag, isNewsletterFeed, newsletterActivity, NO_TAG, oldAddressUntil, tagHashes, withRenewed, type NewsletterAddress } from "@/lib/newsletterAddresses";
-import { decodeSenders, renamedSender, ruleOf, senderCadence, senderFeed, senderList, type NewsletterSender } from "@/lib/newsletterSenders";
+import { allSenders, decodeSenders, renamedSender, ruleOf, senderCadence, senderFeed, senderList, type NewsletterSender } from "@/lib/newsletterSenders";
 import { feedsOfKind, withKindOrder, type FeedKind } from "@/lib/feedKinds";
 import { SwitchRow } from "./ui/switch";
 import { Alert } from "./ui/alert";
@@ -778,7 +778,10 @@ export function SettingsDialog({
   const themeNames: Record<Theme, string> = { system: t("themeSystem"), light: t("themeLight"), dark: t("themeDark") };
   const viewNames: Record<ListView, string> = { small: t("listSmall"), medium: t("listMedium"), large: t("listLarge") };
   const rssCount = feedsOfKind(library.feeds, "rss").length;
-  const newsletterCount = library.feeds.length - rssCount;
+  const newsletterCount = useMemo(
+    () => allSenders(decodeSenders(settings.newsletterSenders), library).length,
+    [settings.newsletterSenders, library],
+  );
   // Side by side: the icon above the text; wide (Manage tags, under them): the icon before it.
   const big = (Icon: typeof Rss, title: string, detail: string, onClick: () => void, wide = false) => (
     <button
@@ -803,7 +806,7 @@ export function SettingsDialog({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             {big(Rss, t("rssFeeds"), plural("feedsCount", rssCount), () => onManageFeeds("rss"))}
-            {big(Mail, t("newsletterFeeds"), plural("feedsCount", newsletterCount), () => onManageFeeds("newsletter"))}
+            {big(Mail, t("newsletterFeeds"), plural("newsletterCount", newsletterCount), () => onManageFeeds("newsletter"))}
             {big(TagIcon, t("manageTitle"), plural("topicsCount", library.folders.length), onManageTopics, true)}
           </div>
           <nav aria-label={t("settings")}>
@@ -1074,6 +1077,7 @@ const syncProblems: Record<string, Key> = {
   unreadableFile: "syncUnreadable",
   notSetUp: "syncNotSetUp",
   storage: "storageFailed",
+  tooSoon: "syncServer",
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -1083,17 +1087,18 @@ export function EmailLinkForm({ id = "account-email" }: { id?: string } = {}) {
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"tooSoon" | "failed" | null>(null);
   const valid = EMAIL.test(email.trim());
   const send = () => {
     if (!valid || sending) return;
     const to = email.trim();
     setSending(true);
-    setFailed(false);
-    void app.sendEmailLink(to).then((ok) => {
+    setFailed(null);
+    setSentTo(null);
+    void app.sendEmailLink(to).then((result) => {
       setSending(false);
-      if (ok) setSentTo(to);
-      else setFailed(true);
+      if (result === "sent") setSentTo(to);
+      else setFailed(result);
     });
   };
   return (
@@ -1113,7 +1118,7 @@ export function EmailLinkForm({ id = "account-email" }: { id?: string } = {}) {
           value={email}
           onChange={(e) => {
             setEmail(e.target.value);
-            setFailed(false);
+            setFailed(null);
           }}
         />
       </div>
@@ -1123,7 +1128,7 @@ export function EmailLinkForm({ id = "account-email" }: { id?: string } = {}) {
       {sentTo ? <p role="status" className="text-sm">{t("accountEmailSent").replace("{email}", () => sentTo)}</p> : null}
       {failed ? (
         <p className="text-sm text-destructive" role="alert">
-          {t("accountEmailFailed")}
+          {t(failed === "tooSoon" ? "accountEmailTooSoon" : "accountEmailFailed")}
         </p>
       ) : null}
     </form>

@@ -2,7 +2,9 @@ package to.wim.content.feed
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import to.wim.content.data.Library
 
 class PageInfoTest {
     @Test
@@ -33,5 +35,13 @@ class PageInfoTest {
         assertNull(info.description)
         assertNull(info.imageUrl)
         assertNull(PageInfo.parse("", "https://example.com/").title)
+    }
+
+    @Test
+    fun `a title or address of megabytes is cut or left out`() {
+        val long = "x".repeat(3_000_000)
+        val info = PageInfo.parse("""<meta property="og:title" content="$long"><meta property="og:image" content="https://example.com/$long">""", "https://example.com/")
+        assertTrue(info.title!!.length <= Library.MAX_NAME_LENGTH)
+        assertNull(info.imageUrl)
     }
 }

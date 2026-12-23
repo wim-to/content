@@ -254,7 +254,7 @@
     <string name="account_summary">Mantiene tus feeds, artículos leídos y guardados y ajustes iguales en todos tus dispositivos.</string>
     <string name="sync_failed_signed_out">Se cerró la sesión de este dispositivo en tu cuenta. Vuelve a iniciar sesión.</string>
     <string name="account_delete_data">Eliminar datos sincronizados</string>
-    <string name="account_delete_confirm">¿Eliminar tus feeds, artículos leídos y ajustes del servidor de Content? Se quedan en este dispositivo y se cierra tu sesión en todas partes.</string>
+    <string name="account_delete_confirm">¿Eliminar tus feeds, artículos leídos y guardados, notas, resaltados y ajustes del servidor de Content? Se quedan en este dispositivo y se cierra tu sesión en todas partes.</string>
     <string name="account_deleted">Datos sincronizados eliminados</string>
     <string name="action_delete">Eliminar</string>
     <string name="action_search">Buscar</string>
@@ -326,6 +326,10 @@
     <string name="account_email">Correo electrónico</string>
     <string name="account_email_send">Enviarme un enlace de acceso</string>
     <string name="account_email_sent">Enviado a %1$s. Abre el enlace de ese correo en este dispositivo.</string>
+    <string name="account_email_too_soon">Es pronto para otro enlace. Mira tu bandeja de entrada o inténtalo de nuevo en unos minutos.</string>
+    <string name="library_failed">No se pudieron abrir tus artículos</string>
+    <string name="library_failed_body">Quizá sean demasiados para la memoria de este teléfono, o el almacenamiento está lleno. Cierra Content y vuelve a abrirlo.</string>
+    <string name="retry">Reintentar</string>
     <string name="account_email_failed">No se pudo enviar el correo. Revisa la dirección y tu conexión.</string>
     <string name="account_sign_out">Cerrar sesión</string>
     <string name="account_sign_out_others">Cerrar sesión en otros dispositivos</string>

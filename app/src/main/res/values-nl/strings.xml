@@ -245,8 +245,8 @@
     <string name="section_account">Account</string>
     <string name="account_summary">Houdt je feeds, gelezen en bewaarde artikels en instellingen gelijk op al je toestellen.</string>
     <string name="sync_failed_signed_out">Dit apparaat is uitgelogd uit je account. Log opnieuw in.</string>
-    <string name="account_delete_data">Account voor Content verwijderen</string>
-    <string name="account_delete_confirm">Je feeds, gelezen artikels en instellingen van de server van Content verwijderen? Ze blijven op dit apparaat, en je wordt overal uitgelogd.</string>
+    <string name="account_delete_data">Gesynchroniseerde gegevens verwijderen</string>
+    <string name="account_delete_confirm">Je feeds, gelezen en bewaarde artikels, notities, markeringen en instellingen van de server van Content verwijderen? Ze blijven op dit apparaat, en je wordt overal uitgelogd.</string>
     <string name="account_deleted">Gesynchroniseerde gegevens verwijderd</string>
     <string name="action_delete">Verwijderen</string>
     <string name="action_search">Zoeken</string>
@@ -315,6 +315,10 @@
     <string name="account_email">E-mailadres</string>
     <string name="account_email_send">Mail me een aanmeldlink</string>
     <string name="account_email_sent">Verstuurd naar %1$s. Open de link in die e-mail op dit toestel.</string>
+    <string name="account_email_too_soon">Te snel voor nog een link. Kijk in je inbox, of probeer het over een paar minuten opnieuw.</string>
+    <string name="library_failed">Je artikels konden niet geopend worden</string>
+    <string name="library_failed_body">Misschien zijn het er te veel voor het geheugen van deze telefoon, of is de opslag vol. Sluit Content en open het opnieuw.</string>
+    <string name="retry">Opnieuw proberen</string>
     <string name="account_email_failed">De e-mail kon niet verstuurd worden. Controleer het adres en je verbinding.</string>
     <string name="account_sign_out">Uitloggen</string>
     <string name="account_sign_out_others">Andere apparaten uitloggen</string>

@@ -46,6 +46,16 @@ class TopicsTest {
     }
 
     @Test
+    fun `two devices that joined the same topics in another order keep the same one`() {
+        val one = Folder("a1", "Work")
+        val two = Folder("b2", "work")
+        val here = Library(folders = listOf(two, Folder("n", "News"), one)).topicsForTags()
+        val there = Library(folders = listOf(one, two, Folder("n", "News"))).topicsForTags()
+        assertEquals(listOf("a1", "n"), here.folders.map { it.id })
+        assertEquals(listOf("a1", "n"), there.folders.map { it.id })
+    }
+
+    @Test
     fun `adding a topic never makes a second one with the same name`() {
         assertSame(library, library.addTopic("new", " news "))
         assertSame(library, library.addTopic("new", "  "))

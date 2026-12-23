@@ -19,28 +19,32 @@ export const DEFAULT_TOPIC_ICON = "folder";
 
 /**
  * Every tag on a saved article has its topic, and no two topics share a name: a tag without one gets
- * a topic of its own at the end; topics with the same name become the first of them, with the feeds
- * of all. The same library when nothing changes. Applied after every change.
+ * a topic of its own at the end; topics with the same name become the one with the smallest id, where
+ * the first of them stood, with the feeds of all: the same one on every device, whatever order each
+ * has, or two devices could each remove the other's. The same library when nothing changes. Applied after every change.
  */
 export function topicsForTags(lib: Library): Library {
-  const first = new Map<string, Folder>();
+  const byName = new Map<string, Folder>();
+  for (const topic of lib.folders) {
+    const there = byName.get(key(topic.title));
+    if (!there || topic.id < there.id) byName.set(key(topic.title), topic);
+  }
   const moved = new Map<string, string>();
   for (const topic of lib.folders) {
-    const there = first.get(key(topic.title));
-    if (there) moved.set(topic.id, there.id);
-    else first.set(key(topic.title), topic);
+    const stays = byName.get(key(topic.title))!;
+    if (stays.id !== topic.id) moved.set(topic.id, stays.id);
   }
   const missing: string[] = [];
   const seen = new Set<string>();
   for (const item of lib.items)
     for (const tag of item.tags) {
       const name = tag.trim();
-      if (!name || first.has(key(name)) || seen.has(key(name))) continue;
+      if (!name || byName.has(key(name)) || seen.has(key(name))) continue;
       seen.add(key(name));
       missing.push(name);
     }
   if (missing.length === 0 && moved.size === 0) return lib;
-  const topics = lib.folders.filter((f) => !moved.has(f.id));
+  const topics = [...new Set(lib.folders.map((f) => byName.get(key(f.title))!))];
   const ids = new Set(topics.map((f) => f.id));
   const added = missing.map((name) => {
     // Taken by a tag that had this name before it was renamed: the next free one, the same on every device.

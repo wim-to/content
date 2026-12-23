@@ -329,6 +329,42 @@ data class Library(
         feedUrl: String,
         parsed: ParsedFeed,
         now: Long,
+    ): Library = mergeAll(mapOf(feedUrl to parsed), now)
+
+    /** The read marks of [readElsewhere] during a refresh: there can be a hundred thousand, so they are copied and looked through once, not for every feed. */
+    private class Marks(
+        private val before: Map<String, Long>,
+    ) {
+        private var changed: HashMap<String, Long>? = null
+        private val idsByFeed by lazy { before.keys.groupBy({ it.substringBefore(' ') }, { it.substringAfter(' ') }) }
+
+        operator fun contains(key: String): Boolean = key in (changed ?: before)
+
+        /** The articles of a feed with a mark when the refresh began. */
+        fun idsOf(feedUrl: String): List<String> = idsByFeed[feedUrl].orEmpty()
+
+        fun change(
+            arrived: Collection<String>,
+            left: Map<String, Long>,
+        ) {
+            if (arrived.isEmpty() && left.isEmpty()) return
+            val marks = changed ?: HashMap(before).also { changed = it }
+            arrived.forEach { marks.remove(it) }
+            marks.putAll(left)
+        }
+
+        /** What is left without the ones from before [oldest]: the same map when nothing changed. */
+        fun since(oldest: Long): Map<String, Long> {
+            val marks = changed ?: before
+            return if (marks.values.any { it < oldest }) marks.filterValues { it >= oldest } else marks
+        }
+    }
+
+    private fun merge(
+        feedUrl: String,
+        parsed: ParsedFeed,
+        now: Long,
+        marks: Marks,
     ): Library {
         val feed = feed(feedUrl) ?: return this
         val existing = articles.filter { it.feedUrl == feedUrl }.associateBy { it.id }
@@ -338,9 +374,7 @@ data class Library(
             buildMap { existing.values.forEach { a -> if (a.id == a.link) WebAddress.resolve(a.id, a.id)?.takeIf { it != a.id }?.let { putIfAbsent(it, a) } } }
         }
         // Read on another device under the old spelling.
-        val readRespelled by lazy {
-            readElsewhere.keys.filter { it.startsWith("$feedUrl ") }.mapNotNullTo(HashSet()) { key -> key.removePrefix("$feedUrl ").let { WebAddress.resolve(it, it) } }
-        }
+        val readRespelled by lazy { marks.idsOf(feedUrl).mapNotNullTo(HashSet()) { WebAddress.resolve(it, it) } }
         val replaced = HashSet<String>()
         val seen = HashSet<String>()
         // A feed that lists more than fits: without dates only its own order says what is new. What stands past
@@ -368,7 +402,7 @@ data class Library(
                 // Its mark can be under the new spelling already (read on the web) while it is unread here under the old one.
                 val readBefore =
                     existing[item.id]?.read
-                        ?: (old?.read == true || Article.keyOf(feedUrl, item.id) in readElsewhere || (item.id == item.link && item.id in readRespelled))
+                        ?: (old?.read == true || Article.keyOf(feedUrl, item.id) in marks || (item.id == item.link && item.id in readRespelled))
                 Article(
                     feedUrl = feedUrl,
                     id = item.id,
@@ -393,23 +427,16 @@ data class Library(
         val updatedFeed =
             feed.copy(
                 title = if (feed.renamed) feed.title else parsed.title.take(MAX_NAME_LENGTH).ifBlank { feed.title },
-                siteUrl = parsed.siteUrl ?: feed.siteUrl,
+                siteUrl = shortLink(parsed.siteUrl) ?: feed.siteUrl,
             )
         // Arrived: the article itself carries its read state now.
-        val arrived = feedArticles.mapNotNullTo(HashSet()) { it.key.takeIf { key -> key in readElsewhere } }
+        val arrived = feedArticles.mapNotNullTo(HashSet()) { it.key.takeIf { key -> key in marks } }
         val stays = feedArticles.mapTo(HashSet()) { it.key }
         val left = existing.values.filter { it.read && it.key !in stays }.associate { it.key to it.sortTime }
-        val oldest = now - READ_MARKS_KEPT_MS
-        val stale = readElsewhere.any { it.value < oldest }
+        marks.change(arrived, left)
         return copy(
             feeds = feeds.map { if (it.url == feedUrl) updatedFeed else it },
             articles = articles.filterNot { it.feedUrl == feedUrl } + feedArticles,
-            readElsewhere =
-                if (arrived.isEmpty() && left.isEmpty() && !stale) {
-                    readElsewhere
-                } else {
-                    (readElsewhere - arrived + left).filterValues { it >= oldest }
-                },
         )
     }
 
@@ -431,7 +458,13 @@ data class Library(
     fun mergeAll(
         downloads: Map<String, ParsedFeed>,
         now: Long,
-    ): Library = downloads.entries.fold(this) { library, (url, parsed) -> library.merge(url, parsed, now) }
+    ): Library {
+        val known = downloads.filterKeys { feed(it) != null }
+        if (known.isEmpty()) return this
+        val marks = Marks(readElsewhere)
+        val merged = known.entries.fold(this) { library, (url, parsed) -> library.merge(url, parsed, now, marks) }
+        return merged.copy(readElsewhere = marks.since(now - READ_MARKS_KEPT_MS))
+    }
 
     fun setRead(
         key: String,
@@ -541,10 +574,13 @@ data class Library(
         const val MAX_HTML_LENGTH = 200_000
 
         /** Longer than any real title or author name. */
-        private const val MAX_NAME_LENGTH = 2_000
+        const val MAX_NAME_LENGTH = 2_000
 
         /** Longer than any real address. */
-        private const val MAX_LINK_LENGTH = 8_000
+        const val MAX_LINK_LENGTH = 8_000
+
+        /** [url], or null when it is absurdly long. */
+        fun shortLink(url: String?): String? = url?.takeIf { it.length <= MAX_LINK_LENGTH }
 
         /**
          * Whether a feed adds at its end (a serial's chapters) instead of at its start. [arrived] says, in
@@ -557,14 +593,13 @@ data class Library(
          * over 2 MB can't be read back from the database, and the library wouldn't open again.
          */
         private fun bounded(item: ParsedItem): ParsedItem? {
-            fun link(url: String?) = url?.takeIf { it.length <= MAX_LINK_LENGTH }
             if (item.id.length > MAX_LINK_LENGTH) return null
             return item.copy(
                 title = item.title.take(MAX_NAME_LENGTH),
-                link = link(item.link),
+                link = shortLink(item.link),
                 author = item.author?.take(MAX_NAME_LENGTH),
-                imageUrl = link(item.imageUrl),
-                authorUrl = link(item.authorUrl),
+                imageUrl = shortLink(item.imageUrl),
+                authorUrl = shortLink(item.authorUrl),
             )
         }
     }

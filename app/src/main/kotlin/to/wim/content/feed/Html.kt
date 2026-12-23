@@ -79,7 +79,7 @@ object Html {
      * fonts and sizes stripped so the reader's own style (and dark or sepia pages) apply.
      */
     fun clean(html: String): String {
-        val kept = HtmlScan.replaceElements(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(html)), removedBlocks, "")
+        val kept = HtmlScan.replaceElements(HtmlScan.withoutDrawnFormulas(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(html))), removedBlocks, "")
         // Only inside tags: an article about code can have " width=100" in its text.
         return HtmlScan
             .replaceTags(HtmlScan.replaceTags(kept, removedTags) { "" }, openingTag) { it.value.replace(presentationAttributes, "") }
@@ -89,7 +89,7 @@ object Html {
     /** The text of some HTML, on one line: tags removed, entities decoded, whitespace collapsed. */
     fun toPlainText(html: String): String {
         if ('<' !in html) return decodeEntities(html).replace('\u00A0', ' ').replace(spaces, " ").trim()
-        val kept = HtmlScan.replaceElements(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(html)), removedBlocks, " ")
+        val kept = HtmlScan.replaceElements(HtmlScan.withoutDrawnFormulas(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(html))), removedBlocks, " ")
         val text = HtmlScan.replaceTags(HtmlScan.replaceTags(kept, blockBreaks) { " " }, tags) { "" }
         return decodeEntities(text).replace('\u00A0', ' ').replace(spaces, " ").trim()
     }

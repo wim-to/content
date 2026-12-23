@@ -66,21 +66,22 @@ export type Selection =
 
 export const MAX_ARTICLES_PER_FEED = 200;
 /** Longer than any real title or author name. */
-const MAX_NAME_LENGTH = 2_000;
+export const MAX_NAME_LENGTH = 2_000;
 /** Longer than any real address. */
 const MAX_LINK_LENGTH = 8_000;
+/** An address, or null when it is absurdly long. */
+export const shortLink = (url: string | null | undefined): string | null => (url && url.length <= MAX_LINK_LENGTH ? url : null);
 
 /** An article of a broken feed within bounds, or null when even its id is absurdly long: on Android a row that is too large can't be read back. */
 function bounded(item: ParsedItem): ParsedItem | null {
   if (item.id.length > MAX_LINK_LENGTH) return null;
-  const link = <T extends string | null | undefined>(url: T) => (url && url.length > MAX_LINK_LENGTH ? null : url);
   return {
     ...item,
     title: item.title.slice(0, MAX_NAME_LENGTH),
-    link: link(item.link) ?? null,
+    link: shortLink(item.link),
     author: item.author?.slice(0, MAX_NAME_LENGTH) ?? null,
-    imageUrl: link(item.imageUrl) ?? null,
-    authorUrl: link(item.authorUrl),
+    imageUrl: shortLink(item.imageUrl),
+    authorUrl: shortLink(item.authorUrl),
   };
 }
 /**
@@ -314,7 +315,28 @@ const noLaterThan = (published: number, before: number | null, now: number): num
  */
 export const addsAtTheEnd = (arrived: number[]): boolean => arrived.slice(1).reduce((sum, time, i) => sum + Math.sign(time - arrived[i]), 0) > 0;
 
-export function mergeFeed(lib: Library, feedUrl: string, parsed: ParsedFeed, now: number): Library {
+export const mergeFeed = (lib: Library, feedUrl: string, parsed: ParsedFeed, now: number): Library => mergeFeeds(lib, new Map([[feedUrl, parsed]]), now);
+
+/**
+ * The downloads of a refresh at once. There can be a hundred thousand read marks (`readElsewhere`), so
+ * they are copied and looked through once here, not for every feed.
+ */
+export function mergeFeeds(lib: Library, downloads: ReadonlyMap<string, ParsedFeed>, now: number): Library {
+  const marks = { all: lib.readElsewhere, copied: false };
+  let out = lib;
+  for (const [url, parsed] of downloads) out = mergeOne(out, url, parsed, now, marks);
+  if (out === lib) return lib;
+  const oldest = now - READ_MARKS_KEPT_MS;
+  const stale = Object.keys(marks.all).filter((k) => marks.all[k] < oldest);
+  if (stale.length > 0) {
+    if (!marks.copied) marks.all = { ...marks.all };
+    for (const k of stale) delete marks.all[k];
+  }
+  return { ...out, readElsewhere: marks.all };
+}
+
+/** One feed's download; what changes in the read marks goes in `marks`, and not in the library it gives. */
+function mergeOne(lib: Library, feedUrl: string, parsed: ParsedFeed, now: number, marks: { all: Library["readElsewhere"]; copied: boolean }): Library {
   const feed = lib.feeds.find((f) => f.url === feedUrl);
   if (!feed) return lib;
   const existing = new Map(lib.articles.filter((a) => a.feedUrl === feedUrl).map((a) => [a.id, a]));
@@ -345,7 +367,7 @@ export function mergeFeed(lib: Library, feedUrl: string, parsed: ParsedFeed, now
       fetchedAt: old?.fetchedAt ?? now,
       // Too old to have a read mark (#317): read, or it would come back unread on every new device;
       // one that already came back is read at the next refresh.
-      read: (old?.read ?? keyOf(feedUrl, item.id) in lib.readElsewhere) || (published !== null && published < now - READ_MARKS_KEPT_MS),
+      read: (old?.read ?? keyOf(feedUrl, item.id) in marks.all) || (published !== null && published < now - READ_MARKS_KEPT_MS),
       imageUrl: item.imageUrl ?? old?.imageUrl ?? null,
       authorUrl: item.authorUrl ?? null,
     });
@@ -357,26 +379,22 @@ export function mergeFeed(lib: Library, feedUrl: string, parsed: ParsedFeed, now
   const updated: Feed = {
     ...feed,
     title: feed.renamed ? feed.title : parsed.title.trim().slice(0, MAX_NAME_LENGTH) || feed.title,
-    siteUrl: parsed.siteUrl ?? feed.siteUrl,
+    siteUrl: shortLink(parsed.siteUrl) ?? feed.siteUrl,
   };
   // Arrived: the article itself carries its read state now.
   const stays = new Set(feedArticles.map(articleKey));
-  const arrived = [...stays].filter((k) => k in lib.readElsewhere);
+  const arrived = [...stays].filter((k) => k in marks.all);
   const left = [...existing.values()].filter((a) => a.read && !stays.has(articleKey(a)));
-  const oldest = now - READ_MARKS_KEPT_MS;
-  const stale = Object.values(lib.readElsewhere).some((time) => time < oldest);
-  let readElsewhere = lib.readElsewhere;
-  if (arrived.length > 0 || left.length > 0 || stale) {
-    readElsewhere = { ...readElsewhere };
-    for (const k of arrived) delete readElsewhere[k];
-    for (const a of left) readElsewhere[articleKey(a)] = sortTime(a);
-    for (const [k, time] of Object.entries(readElsewhere)) if (time < oldest) delete readElsewhere[k];
+  if (arrived.length > 0 || left.length > 0) {
+    if (!marks.copied) marks.all = { ...marks.all };
+    marks.copied = true;
+    for (const k of arrived) delete marks.all[k];
+    for (const a of left) marks.all[articleKey(a)] = sortTime(a);
   }
   return {
     ...lib,
     feeds: lib.feeds.map((f) => (f.url === feedUrl ? updated : f)),
     articles: [...lib.articles.filter((a) => a.feedUrl !== feedUrl), ...feedArticles],
-    readElsewhere,
   };
 }
 

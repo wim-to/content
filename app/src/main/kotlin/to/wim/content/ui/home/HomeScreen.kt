@@ -25,6 +25,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animate
+import to.wim.content.sync.LinkSent
 import to.wim.content.ui.cookiePath
 import to.wim.content.ui.Cookie
 import kotlinx.coroutines.launch
@@ -157,6 +158,8 @@ data class HomeState(
     val hasAnyArticles: Boolean,
     /** False until the stored feeds have been read, so the empty state doesn't flash at start. */
     val loaded: Boolean = true,
+    /** The stored feeds couldn't be read. */
+    val loadFailed: Boolean = false,
     /** Show each article's picture as a thumbnail. */
     val showImages: Boolean = true,
     val folders: List<Folder> = emptyList(),
@@ -227,8 +230,10 @@ class HomeActions(
     val onNewArticlesOnTop: () -> Unit = {},
     val onAddFeed: () -> Unit,
     val onImportOpml: () -> Unit,
+    /** Tries again to open the stored library, after that failed. */
+    val onRetryLoad: () -> Unit,
     /** Emails a sign-in link from the welcome screen; gives back whether it was sent (#166). */
-    val onSendLink: (email: String, result: (Boolean) -> Unit) -> Unit = { _, result -> result(false) },
+    val onSendLink: (email: String, result: (LinkSent) -> Unit) -> Unit = { _, result -> result(LinkSent.Failed) },
     val onOpenSettings: () -> Unit,
     /** The navigation bar's destinations. */
     val onShowFeeds: () -> Unit = {},
@@ -480,7 +485,11 @@ fun HomeScreen(
                 ) {
                 // Each place keeps its own list and where it was scrolled to while another one shows.
                 sections.SaveableStateProvider(tab.name) {
-                if (inbox != null) {
+                if (!state.loaded && state.loadFailed) {
+                    EmptyState(painterResource(R.drawable.ic_info), stringResource(R.string.library_failed), body = stringResource(R.string.library_failed_body)) {
+                        Button(onClick = actions.onRetryLoad) { Text(stringResource(R.string.retry)) }
+                    }
+                } else if (inbox != null) {
                     CookieRefreshBox(
                         isRefreshing = state.refreshing,
                         onRefresh = actions.onRefresh,
@@ -1241,7 +1250,7 @@ private fun NoFeeds(
  */
 @Composable
 private fun Welcome(
-    onSendLink: (email: String, result: (Boolean) -> Unit) -> Unit,
+    onSendLink: (email: String, result: (LinkSent) -> Unit) -> Unit,
     onAddFeed: () -> Unit,
     onImportOpml: () -> Unit,
 ) {

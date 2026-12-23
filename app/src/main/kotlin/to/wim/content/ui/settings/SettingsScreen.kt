@@ -66,6 +66,7 @@ import to.wim.content.data.ReaderStyle
 import to.wim.content.data.Settings
 import to.wim.content.data.ThemeMode
 import to.wim.content.sync.AccountState
+import to.wim.content.sync.LinkSent
 import to.wim.content.sync.SyncStatus
 import to.wim.content.instapaper.InstapaperState
 import to.wim.content.ui.reader.ReaderAutoDarkSetting
@@ -105,6 +106,8 @@ data class SettingsState(
     /** The feeds and topics, for how many the RSS feeds, Newsletter feeds and Manage tags buttons say. */
     val feeds: List<Feed> = emptyList(),
     val topics: List<Folder> = emptyList(),
+    /** How many senders the newsletter feeds have. */
+    val newsletters: Int = 0,
     /** The feed articles on the device: Hide articles with words previews what it would hide. */
     val articles: List<Article> = emptyList(),
 )
@@ -139,7 +142,7 @@ class SettingsActions(
     val onSignOutOthers: () -> Unit,
     val onDeleteAccountData: () -> Unit,
     /** Emails a sign-in link (or, signed in, one that adds the address); gives back whether it was sent (#166). */
-    val onSendLink: (email: String, result: (Boolean) -> Unit) -> Unit = { _, _ -> },
+    val onSendLink: (email: String, result: (LinkSent) -> Unit) -> Unit = { _, _ -> },
     /** Turns notifications on or off (#235); the result says whether that worked. */
     val onNotifyShared: (Boolean, (Boolean) -> Unit) -> Unit = { _, _ -> },
     /** Forgets a site's sign-in (#180). */
@@ -172,7 +175,6 @@ fun SettingsScreen(
     ) {
         item(key = "manage") {
             val rss = remember(state.feeds) { FeedKinds.only(state.feeds, FeedKind.Rss).size }
-            val newsletters = state.feeds.size - rss
             // One group of three tiles: the two kinds of feed side by side, the tags under them.
             Column(
                 Modifier
@@ -184,7 +186,7 @@ fun SettingsScreen(
                 // Both tiles as tall as the taller one, also when one count takes two lines.
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(TileDefaults.Gap)) {
                     ManageButton(R.string.settings_rss_feeds, pluralStringResource(R.plurals.feeds_count, rss, rss), "rss-feed", { actions.onManageFeeds(FeedKind.Rss) }, Modifier.weight(1f).fillMaxHeight())
-                    ManageButton(R.string.settings_newsletter_feeds, pluralStringResource(R.plurals.feeds_count, newsletters, newsletters), "mail", { actions.onManageFeeds(FeedKind.Newsletter) }, Modifier.weight(1f).fillMaxHeight())
+                    ManageButton(R.string.settings_newsletter_feeds, pluralStringResource(R.plurals.newsletter_count, state.newsletters, state.newsletters), "mail", { actions.onManageFeeds(FeedKind.Newsletter) }, Modifier.weight(1f).fillMaxHeight())
                 }
                 ManageButton(R.string.manage_title, pluralStringResource(R.plurals.topics_count, state.topics.size, state.topics.size), "label", actions.onManageTopics, wide = true)
             }

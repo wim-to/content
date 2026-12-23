@@ -81,7 +81,7 @@ class LibraryRowsTest {
 
         val read = sample.setRead(Article.keyOf("https://b/feed", "x"), true)
         val changes = LibraryChanges.between(sample, read)
-        assertEquals(listOf("https://b/feed x"), changes.articles.map { it.key })
+        assertEquals(setOf("https://b/feed x"), changes.readMarks.keys)
         assertNull(changes.feeds)
         assertNull(changes.folders)
         assertTrue(changes.items.isEmpty())
@@ -110,5 +110,34 @@ class LibraryRowsTest {
         val changes = LibraryChanges.between(sample, changed)
         assertEquals(mapOf("x 1" to 5L), changes.readElsewhere)
         assertEquals(listOf("https://a/feed 9"), changes.deletedReadElsewhere)
+    }
+
+    @Test
+    fun `of articles that were only marked read, only that is written`() {
+        val key = Article.keyOf("https://b/feed", "x")
+        val marked = LibraryChanges.between(sample, sample.setRead(key, true))
+        assertEquals(mapOf(key to true), marked.readMarks)
+        assertTrue(marked.articles.isEmpty())
+        // Something else changed too: the whole row.
+        val renamed = sample.copy(articles = sample.articles.map { if (it.key == key) it.copy(read = true, title = "New") else it })
+        val whole = LibraryChanges.between(sample, renamed)
+        assertEquals(listOf(key), whole.articles.map { it.key })
+        assertTrue(whole.readMarks.isEmpty())
+    }
+
+    @Test
+    fun `no row gets longer than Android can read back`() {
+        val long = "x".repeat(3_000_000)
+        val feed = LibraryRows.feed(0, Feed("https://a/feed", long, "https://a/$long", null, "https://a/$long"))
+        assertTrue(feed.title.length <= Library.MAX_NAME_LENGTH)
+        assertNull(feed.siteUrl)
+        assertNull(feed.iconUrl)
+        val item = LibraryRows.item(Item(key = "a/1", url = "https://a/1", title = long, description = long, imageUrl = "https://a/$long", createdAt = 1))
+        assertTrue(item.title.length <= Library.MAX_NAME_LENGTH)
+        assertTrue(item.description.orEmpty().length <= 100_000)
+        assertNull(item.imageUrl)
+        assertNull(ItemKeys.of("https://a/$long"))
+        assertTrue(LibraryRows.folder(0, Folder("f", long)).title.length <= Library.MAX_NAME_LENGTH)
+        assertTrue(LibraryRows.item(Item(key = "a/1", url = "https://a/1", title = "t", createdAt = 1, tags = listOf(long))).tags.length < 100_000)
     }
 }

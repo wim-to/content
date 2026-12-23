@@ -2,7 +2,7 @@ import { escapeHtml } from "./html";
 import { feedKey, normalizeUrl } from "./discovery";
 import { replaceHtmlEntities } from "./feedParser";
 import { isNewsletterFeed } from "./newsletterAddresses";
-import { addFeed, addFolder, newFeed, type Library } from "./library";
+import { addFeed, addFolder, MAX_NAME_LENGTH, newFeed, shortLink, type Library } from "./library";
 import { repairedXml, xmlText } from "./xmlRepair";
 
 export interface OpmlEntry {
@@ -31,8 +31,8 @@ export function parseOpml(text: string): OpmlEntry[] {
       const written = named(outline, "xmlUrl")?.trim();
       // As when adding a feed: only https loads (http:// and feed:// addresses become it).
       const url = written ? normalizeUrl(written) : null;
-      const title = (named(outline, "title")?.trim() || named(outline, "text")?.trim()) ?? "";
-      if (url) entries.push({ url, title, folder });
+      const title = (named(outline, "title")?.trim() || named(outline, "text")?.trim())?.slice(0, MAX_NAME_LENGTH) ?? "";
+      if (url && shortLink(url)) entries.push({ url, title, folder });
       // Feeds can also be inside another feed's outline: they are in the folder that one is in.
       walk(outline, written ? folder : title || null);
     }

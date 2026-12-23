@@ -127,6 +127,8 @@ export function decode(text: string): SyncDocument | null {
   return { folders, feeds, settings, legacyRead: root.version < 3 ? read : {} };
 }
 
+const topicKey = (title: string) => title.trim().toLowerCase();
+
 export function merge(base: SyncDocument | null, local: SyncDocument, remote: SyncDocument): SyncDocument {
   const b = base ?? emptyDocument();
   // Without a base (just signed in) nothing says who changed what: both sides' feeds and tags stay,
@@ -134,8 +136,11 @@ export function merge(base: SyncDocument | null, local: SyncDocument, remote: Sy
   const own = base ? local : { ...local, folders: underAccount(local.folders, remote.folders, (f) => f.id), feeds: underAccount(local.feeds, remote.feeds, (f) => f.url) };
   const folders = mergeRecords(b.folders, own.folders, remote.folders, (f) => f.id, mergeFolder);
   const folderIds = new Set(folders.map((f) => f.id));
+  // A topic that is gone may have become another one with its name (topicsForTags): its feeds go along.
+  const names = new Map([...b.folders, ...remote.folders, ...local.folders].map((f) => [f.id, topicKey(f.title)]));
+  const byName = new Map(folders.map((f) => [topicKey(f.title), f.id]).reverse() as [string, string][]);
   const feeds = mergeRecords(b.feeds, own.feeds, remote.feeds, (f) => f.url, mergeFeed, ownFeed).map((f) =>
-    f.folderId && !folderIds.has(f.folderId) ? { ...f, folderId: null } : f,
+    f.folderId && !folderIds.has(f.folderId) ? { ...f, folderId: byName.get(names.get(f.folderId) ?? "") ?? null } : f,
   );
   // A device without synced settings yet takes the file's, so its defaults don't overwrite them.
   const settings = Object.keys(b.settings).length === 0 ? joinSettings(local.settings, remote.settings) : mergeSettings(b.settings, local.settings, remote.settings);

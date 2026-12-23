@@ -1,5 +1,6 @@
 import DOMPurify from "dompurify";
 import { EMBED_SERVICES, embedFor, frameAddress, postQuotesToFrames, statedHeight, videoEmbed, type Embed } from "./embeds";
+import { drawnFormulas } from "./html";
 import { cleanEmail, isPixelStyle } from "./emailCleanup";
 import { t, type Key } from "./i18n";
 import { isEmoji, isPixel, isTracker, pixels } from "./pixels";
@@ -27,11 +28,15 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
     // width and height stay for now: they say how big a picture is meant to be (see below).
     // background: a table's picture, which would load past those rules too.
     FORBID_ATTR: ["style", "id", "background", "usemap"],
+    // A formula's source, which would stand beside the formula as text.
+    ADD_FORBID_CONTENTS: ["annotation"],
     ADD_TAGS: ["iframe"],
     RETURN_DOM_FRAGMENT: true,
     // DOMPurify 3.5 types the fragment as possibly null (no DOM to build it in): an empty one then.
   }) ?? document.createDocumentFragment();
   for (const img of Array.from(clean.querySelectorAll("img"))) if (isEmoji(img)) img.replaceWith(img.getAttribute("alt")!.trim());
+  // KaTeX draws a formula twice, and hides one of the two with its own styles.
+  for (const drawn of drawnFormulas(clean)) drawn.remove();
   // Only for that: a site's classes would get this app's own styles.
   for (const element of Array.from(clean.querySelectorAll("[class]"))) element.removeAttribute("class");
   for (const frame of Array.from(clean.querySelectorAll("iframe"))) {

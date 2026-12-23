@@ -2,6 +2,18 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-23: What the ninth full audit changed
+
+Details in `docs/audit/report.md`. The choices:
+- **Everything that is stored has a longest length** (`Library.MAX_NAME_LENGTH`, `MAX_LINK_LENGTH`): Android can't read a row of more
+  than about 2 MB back, and the app then closed at every start. Titles are cut, longer addresses are left out.
+- **A library that can't be opened says so** instead of closing the app, and the app may use more memory (`largeHeap`), for people
+  with very many articles. Reading the texts of articles only when they are needed would be the larger step; it isn't taken yet.
+- **Of two topics with the same name, the one with the smallest id stays,** so that two devices that join them at once agree.
+- **Settings on the web says what went wrong at Instapaper,** as Android does, also after Instapaper refused the sign-in.
+- **A second sign-in email within a minute is refused with its own message:** the first one is probably still under way.
+- **A row that only opens newsletters counts senders,** as the page behind it does.
+
 ## 2026-12-23: What the eighth full audit changed
 
 Details in `docs/audit/report.md`. The choices:

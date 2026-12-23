@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -107,6 +108,19 @@ class ContentAccount(
         }
         dataStore.edit { it[LINK_ASKED] = email.trim() }
     }
+
+    /** [sendLink], with what came of it for the screen. */
+    suspend fun trySendLink(email: String): LinkSent =
+        try {
+            sendLink(email)
+            LinkSent.Sent
+        } catch (_: TooSoonException) {
+            LinkSent.TooSoon
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            LinkSent.Failed
+        }
 
     private val questionFlow = MutableStateFlow<SignInQuestion?>(null)
 

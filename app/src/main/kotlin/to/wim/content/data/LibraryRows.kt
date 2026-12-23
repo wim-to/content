@@ -7,17 +7,23 @@ import to.wim.content.data.db.ItemRow
 import to.wim.content.data.db.LibraryTables
 import to.wim.content.sync.Json
 
-/** The library as database rows and back (data/db). Plain Kotlin, unit tested. */
+/**
+ * The library as database rows and back (data/db). Plain Kotlin, unit tested. Titles and addresses of
+ * pictures that are absurdly long are cut or left out here, wherever they came from (a page, a share,
+ * another device): a row over 2 MB can't be read back, and the library wouldn't open again.
+ */
 object LibraryRows {
+    private fun short(text: String): String = text.take(Library.MAX_NAME_LENGTH)
+
     fun folder(
         position: Int,
         folder: Folder,
-    ) = FolderRow(folder.id, position, folder.title, folder.icon)
+    ) = FolderRow(folder.id, position, short(folder.title), folder.icon)
 
     fun feed(
         position: Int,
         feed: Feed,
-    ) = FeedRow(feed.url, position, feed.title, feed.siteUrl, feed.folderId, feed.iconUrl, feed.renamed, Json.write(feed.tags))
+    ) = FeedRow(feed.url, position, short(feed.title), Library.shortLink(feed.siteUrl), feed.folderId, Library.shortLink(feed.iconUrl), feed.renamed, Json.write(feed.tags.map(::short)))
 
     fun article(a: Article) = ArticleRow(a.key, a.feedUrl, a.id, a.title, a.link, a.author, a.html, a.publishedAt, a.fetchedAt, a.read, a.imageUrl, a.authorUrl)
 
@@ -25,9 +31,9 @@ object LibraryRows {
         ItemRow(
             key = i.key,
             url = i.url,
-            title = i.title,
-            description = i.description,
-            imageUrl = i.imageUrl,
+            title = short(i.title),
+            description = short(i.description),
+            imageUrl = Library.shortLink(i.imageUrl),
             feedUrl = i.feedUrl,
             articleId = i.articleId,
             createdAt = i.createdAt,
@@ -43,7 +49,7 @@ object LibraryRows {
             folder = i.folder,
             service = i.service,
             liked = i.liked,
-            tags = Json.write(i.tags),
+            tags = Json.write(i.tags.map(::short)),
             note = i.note,
             highlights = Json.write(i.highlights.map(::highlightMap)),
             progress = i.progress,
@@ -150,6 +156,8 @@ data class LibraryChanges(
     val folders: List<Folder>? = null,
     val feeds: List<Feed>? = null,
     val articles: List<Article> = emptyList(),
+    /** Articles of which only the read mark changed, by key: thousands at once with Mark all as read, so not their whole rows. */
+    val readMarks: Map<String, Boolean> = emptyMap(),
     val deletedArticles: List<String> = emptyList(),
     val items: List<Item> = emptyList(),
     val deletedItems: List<String> = emptyList(),
@@ -158,7 +166,7 @@ data class LibraryChanges(
 ) {
     val isEmpty: Boolean
         get() =
-            folders == null && feeds == null && articles.isEmpty() && deletedArticles.isEmpty() && items.isEmpty() && deletedItems.isEmpty() &&
+            folders == null && feeds == null && articles.isEmpty() && readMarks.isEmpty() && deletedArticles.isEmpty() && items.isEmpty() && deletedItems.isEmpty() &&
                 readElsewhere.isEmpty() && deletedReadElsewhere.isEmpty()
 
     companion object {
@@ -167,11 +175,14 @@ data class LibraryChanges(
             new: Library,
         ): LibraryChanges {
             val (articles, deletedArticles) = diff(old.articles, new.articles) { it.key }
+            val before = if (articles.isEmpty()) emptyMap() else old.articles.associateBy { it.key }
+            val (marked, changed) = articles.partition { now -> before[now.key]?.let { it.read != now.read && it.copy(read = now.read) == now } == true }
             val (items, deletedItems) = diff(old.items, new.items) { it.key }
             return LibraryChanges(
                 folders = new.folders.takeIf { it != old.folders },
                 feeds = new.feeds.takeIf { it != old.feeds },
-                articles = articles,
+                articles = changed,
+                readMarks = marked.associate { it.key to it.read },
                 deletedArticles = deletedArticles,
                 items = items,
                 deletedItems = deletedItems,
@@ -181,7 +192,7 @@ data class LibraryChanges(
         }
 
         /** Everything in [library], to fill an empty database. */
-        fun all(library: Library) = LibraryChanges(library.folders, library.feeds, library.articles, emptyList(), library.items, emptyList(), library.readElsewhere)
+        fun all(library: Library) = LibraryChanges(library.folders, library.feeds, library.articles, items = library.items, readElsewhere = library.readElsewhere)
 
         private fun <T> diff(
             old: List<T>,

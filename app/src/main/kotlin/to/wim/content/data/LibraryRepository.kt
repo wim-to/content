@@ -2,6 +2,7 @@ package to.wim.content.data
 
 import android.content.Context
 import android.database.SQLException
+import android.database.sqlite.SQLiteException
 import android.util.Log
 import to.wim.content.data.db.ItemTextRow
 import to.wim.content.data.db.LibraryDao
@@ -85,6 +86,11 @@ class LibraryRepository(
 
     private val state = MutableStateFlow<Library?>(null)
 
+    private val loadFailedState = MutableStateFlow(false)
+
+    /** The library couldn't be read from storage: [library] stays null. */
+    val loadFailed: StateFlow<Boolean> = loadFailedState.asStateFlow()
+
     /** `null` until read from storage. */
     val library: StateFlow<Library?> = state.asStateFlow()
 
@@ -92,8 +98,23 @@ class LibraryRepository(
     private val writeLock = Mutex()
 
     init {
+        open()
+    }
+
+    /** Reads the library from storage; also what Retry does after [loadFailed]. */
+    fun open() {
+        loadFailedState.value = false
         scope.launch {
-            state.value = writeLock.withLock { load() }
+            try {
+                writeLock.withLock { if (state.value == null) state.value = load() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // Also too little memory for all of it, which is an Error. Not passed on: the app would close at every start.
+                Log.w("LibraryRepository", "Couldn't read the library", e)
+                loadFailedState.value = true
+                return@launch
+            }
             dao.deleteServiceTexts()
             // A rough word count from each kept text's length, for reading times; exact once a text is read again.
             _textWords.value = dao.textLengths().associate { it.itemKey to it.length / HTML_CHARS_PER_WORD }
@@ -101,7 +122,15 @@ class LibraryRepository(
     }
 
     private suspend fun load(): Library {
-        val read = LibraryRows.library(dao.read())
+        val tables =
+            try {
+                dao.read()
+            } catch (e: SQLiteException) {
+                Log.w("LibraryRepository", "Reading again with long texts cut", e)
+                dao.shorten()
+                dao.read()
+            }
+        val read = LibraryRows.library(tables)
         val settled = tidied(read)
         if (settled !== read) dao.write(LibraryChanges.between(read, settled))
         return settled
@@ -438,7 +467,7 @@ class LibraryRepository(
             is FindResult.Failed -> AddFeedResult.Failed(result.error.toProblem())
 
             is FindResult.Found -> {
-                val feed = Feed(url = result.url, title = result.feed.title.ifBlank { result.url }, siteUrl = result.feed.siteUrl)
+                val feed = Feed(url = result.url, title = result.feed.title.ifBlank { result.url }, siteUrl = Library.shortLink(result.feed.siteUrl))
                 var added = false
                 edit { library ->
                     if (library.follows(feed.url)) {

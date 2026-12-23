@@ -248,7 +248,7 @@
     <string name="account_summary">Keeps your feeds, read and saved articles and settings the same on all your devices.</string>
     <string name="sync_failed_signed_out">This device was signed out of your account. Sign in again.</string>
     <string name="account_delete_data">Delete synced data</string>
-    <string name="account_delete_confirm">Delete your feeds, read articles and settings from Content’s server? They stay on this device, and you are signed out everywhere.</string>
+    <string name="account_delete_confirm">Delete your feeds, read and saved articles, notes, highlights and settings from Content’s server? They stay on this device, and you are signed out everywhere.</string>
     <string name="account_deleted">Synced data deleted</string>
     <string name="action_delete">Delete</string>
     <string name="action_search">Search</string>
@@ -317,6 +317,10 @@
     <string name="account_email">Email address</string>
     <string name="account_email_send">Email me a sign-in link</string>
     <string name="account_email_sent">Sent to %1$s. Open the link in that email on this device.</string>
+    <string name="account_email_too_soon">Too soon for another link. Look in your inbox, or try again in a few minutes.</string>
+    <string name="library_failed">Your articles couldn’t be opened</string>
+    <string name="library_failed_body">There may be too many for this phone’s memory, or its storage is full. Close Content and open it again.</string>
+    <string name="retry">Retry</string>
     <string name="account_email_failed">The email couldn\'t be sent. Check the address and your connection.</string>
     <string name="account_sign_out">Sign out</string>
     <string name="account_sign_out_others">Sign out other devices</string>

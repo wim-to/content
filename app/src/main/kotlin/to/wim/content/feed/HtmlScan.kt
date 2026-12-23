@@ -82,6 +82,69 @@ internal object HtmlScan {
         return out.append(html, copied, html.length).toString()
     }
 
+    private val span = Regex("""<(/?)span\b[^>]*>""", RegexOption.IGNORE_CASE)
+
+    /**
+     * [html] without the drawn copy KaTeX puts beside a formula (`<span class="katex-html" aria-hidden>`
+     * next to `<span class="katex-mathml">`): a website hides one of the two, here it would come twice.
+     */
+    fun withoutDrawnFormulas(html: String): String {
+        if ("katex-html" !in html) return html
+        val out = StringBuilder(html.length)
+        var copied = 0
+        // Where the formula, or the drawn copy, being read starts; its depth in spans.
+        var formula = -1
+        var drawn = -1
+        var depth = 0
+        // Where the last formula ended, when it had text.
+        var ended = -1
+        for (m in span.hits(upToLastTag(html))) {
+            val closing = m.groupValues[1].isNotEmpty()
+            val end = m.range.last + 1
+            if (formula >= 0 || drawn >= 0) {
+                depth += if (closing) -1 else 1
+                if (depth > 0) continue
+                if (drawn >= 0) {
+                    out.append(html, copied, drawn)
+                    copied = end
+                } else {
+                    // Some feeds emptied it: then the drawn one is all there is.
+                    ended = if (hasText(html, formula, m.range.first)) end else -1
+                }
+                formula = -1
+                drawn = -1
+            } else if (!closing && "katex-mathml" in m.value) {
+                formula = end
+                depth = 1
+            } else {
+                // Only the one right after it.
+                if (!closing && ended >= 0 && "katex-html" in m.value && html.indexOf('<', ended) == m.range.first) {
+                    drawn = m.range.first
+                    depth = 1
+                }
+                ended = -1
+            }
+        }
+        return out.append(html, copied, html.length).toString()
+    }
+
+    /** Whether there is more than tags and white space in [html] from [from] to [to]. */
+    private fun hasText(
+        html: String,
+        from: Int,
+        to: Int,
+    ): Boolean {
+        var inTag = false
+        for (i in from until to) {
+            when (val c = html[i]) {
+                '<' -> inTag = true
+                '>' -> inTag = false
+                else -> if (!inTag && !c.isWhitespace()) return true
+            }
+        }
+        return false
+    }
+
     /** [html] up to its last ">": in that part a pattern for a tag always finds an end. */
     fun upToLastTag(html: String): String = html.substring(0, html.lastIndexOf('>') + 1)
 

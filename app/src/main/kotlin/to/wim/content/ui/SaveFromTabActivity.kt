@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,7 +87,8 @@ class SaveFromTabActivity : ComponentActivity() {
                     intent.getStringExtra(ExternalApps.EXTRA_OPENED_TITLE),
                 )
             }
-        if (link == null) {
+        // Nor an address too long to keep.
+        if (link == null || ItemKeys.of(link.url) == null) {
             if (shared) Toast.makeText(this, R.string.share_no_link, Toast.LENGTH_SHORT).show()
             finish()
             return
@@ -104,6 +106,20 @@ class SaveFromTabActivity : ComponentActivity() {
     }
 }
 
+/** Whether the library couldn't be opened: says so and goes, or nothing would show over the app shared from. */
+@Composable
+internal fun libraryFailed(onDone: () -> Unit): Boolean {
+    val context = LocalContext.current
+    val failed by context.rssReaderApp.library.loadFailed.collectAsStateWithLifecycle()
+    LaunchedEffect(failed) {
+        if (failed) {
+            Toast.makeText(context.applicationContext, R.string.library_failed, Toast.LENGTH_LONG).show()
+            onDone()
+        }
+    }
+    return failed
+}
+
 @Composable
 private fun SaveFromTab(
     link: SharedLink,
@@ -116,6 +132,7 @@ private fun SaveFromTab(
     val context = LocalContext.current
     val resources = LocalResources.current
     val app = context.rssReaderApp
+    if (libraryFailed(onDone)) return
     val library = app.library.library.collectAsStateWithLifecycle().value ?: return
     val signedIn = app.account.state.collectAsStateWithLifecycle().value is AccountState.SignedIn
 

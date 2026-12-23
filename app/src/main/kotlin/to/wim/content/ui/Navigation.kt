@@ -37,6 +37,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -52,7 +53,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -256,6 +256,7 @@ fun RssReaderNavigation(
     val accountNotice by app.account.notice.collectAsStateWithLifecycle()
     val siteSignIns by app.siteSignIns.signIns.collectAsStateWithLifecycle()
     val current = settings ?: Settings()
+    val libraryFailed by repository.loadFailed.collectAsStateWithLifecycle()
     val library = libraryOrNull ?: Library()
     // Newsletter senders' names.
     val senders = remember(current.newsletterSenders) { NewsletterSenders.decode(current.newsletterSenders) }
@@ -509,6 +510,8 @@ fun RssReaderNavigation(
     var addIntoTopic by rememberSaveable { mutableStateOf<String?>(null) }
     var addBusy by remember { mutableStateOf(false) }
     var addError by remember { mutableStateOf<String?>(null) }
+    // Which search Add feed waits for: one from before the sheet was closed says nothing about the sheet open now.
+    var addAttempt by remember { mutableIntStateOf(0) }
 
     // OPML import and export through the system file picker (no storage permission needed).
     val importLauncher =
@@ -611,9 +614,9 @@ fun RssReaderNavigation(
     // Apps that accept shared links, for Settings › Save and share; apps may have been installed
     // or removed while this app was in the background.
     var shareApps by remember { mutableStateOf(emptyList<ExternalApps.ShareApp>()) }
-    LifecycleResumeEffect(Unit) {
-        shareApps = ExternalApps.shareApps(context)
-        onPauseOrDispose { }
+    LaunchedEffect(lifecycle) {
+        // Dozens of names and icons to read: not on the main thread.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { shareApps = withContext(Dispatchers.IO) { ExternalApps.shareApps(context) } }
     }
 
     // Content's own share sheet (#251) while it is open: the article's title and link.
@@ -786,6 +789,12 @@ fun RssReaderNavigation(
     LaunchedEffect(openRequest) {
         val key = openRequest ?: return@LaunchedEffect
         val folder = LauncherFolders.folderOf(key)
+        // A sheet that is still open would stay in front of it (the ones with something typed in them do).
+        manageFeedsKind = null
+        manageTopicsOpen = false
+        addChoiceOpen = false
+        openSenderPage(null)
+        shareUrl = null
         // The notification (#235): the inbox (#246), not an article.
         if (key == MainActivity.OPEN_SHARED) {
             while (backStack.size > 1) pop()
@@ -818,6 +827,7 @@ fun RssReaderNavigation(
             hasFeeds = library.feeds.isNotEmpty(),
             feeds = library.feeds,
             topics = library.folders,
+            newsletters = remember(library.feeds, library.articles, senders) { senders.all(library).size },
             articles = library.articles,
             instapaper =
                 InstapaperSettingsState(
@@ -878,7 +888,7 @@ fun RssReaderNavigation(
                 }
             },
             onSendLink = { email, result ->
-                uiScope.launch { result(runCatching { app.account.sendLink(email) }.isSuccess) }
+                uiScope.launch { result(app.account.trySendLink(email)) }
             },
             onDeleteAccountData = {
                 app.appScope.launch {
@@ -955,6 +965,7 @@ fun RssReaderNavigation(
                                     refreshing = refreshing || refreshRunning,
                                     hasAnyArticles = library.articles.isNotEmpty(),
                                     loaded = libraryOrNull != null,
+                                    loadFailed = libraryFailed,
                                     showImages = current.showImages,
                                     section = section,
                                     saved =
@@ -1029,7 +1040,7 @@ fun RssReaderNavigation(
                             actions =
                                 HomeActions(
                                     onSendLink = { email, result ->
-                                        uiScope.launch { result(runCatching { app.account.sendLink(email) }.isSuccess) }
+                                        uiScope.launch { result(app.account.trySendLink(email)) }
                                     },
                                     onSelect = {
                                         // The same feed or folder again keeps the articles read this visit (#157).
@@ -1096,6 +1107,7 @@ fun RssReaderNavigation(
                                     },
                                     onAddFeed = { addDialogOpen = true },
                                     onImportOpml = importOpml,
+                                    onRetryLoad = repository::open,
                                     onOpenSettings = { push(Screen.Settings) },
                                     onShowFeeds = { section = HomeSection.Feeds },
                                     onShowSaved = { section = HomeSection.Saved },
@@ -1516,6 +1528,7 @@ fun RssReaderNavigation(
                 topics = library.folders,
                 initialTopic = if (fromTopicPage != null) fromTopicPage.ifEmpty { null } else (library.shown(selection) as? FeedSelection.InFolder)?.folderId,
                 onAdd = { address, topicId ->
+                    val attempt = ++addAttempt
                     addBusy = true
                     addError = null
                     app.appScope.launch {
@@ -1523,17 +1536,20 @@ fun RssReaderNavigation(
                             try {
                                 repository.addFeed(address, topicId)
                             } finally {
-                                addBusy = false
+                                if (attempt == addAttempt) addBusy = false
                             }
+                        val waiting = attempt == addAttempt && addDialogOpen
                         val error = result.errorRes()
                         if (error != null) {
                             // Closed while it looked: the problem comes as a message instead.
-                            if (addDialogOpen) addError = resources.getString(error) else showMessage(resources.getString(error))
+                            if (waiting) addError = resources.getString(error) else showMessage(resources.getString(error))
                         } else if (result is AddFeedResult.Added) {
-                            addDialogOpen = false
-                            addIntoTopic = null
+                            if (waiting) {
+                                addDialogOpen = false
+                                addIntoTopic = null
+                            }
                             // From Manage feeds, you stay there; else the new feed shows.
-                            if (fromTopicPage == null) {
+                            if (fromTopicPage == null && (waiting || !addDialogOpen)) {
                                 selection = FeedSelection.Single(result.feed.url)
                                 section = HomeSection.Feeds
                             }
@@ -1546,6 +1562,8 @@ fun RssReaderNavigation(
                     addDialogOpen = false
                     addIntoTopic = null
                     addError = null
+                    addAttempt++
+                    addBusy = false
                 },
                 topicActions = topicActions,
             )

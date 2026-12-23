@@ -1,6 +1,7 @@
 package to.wim.content.feed
 
 import org.w3c.dom.Element
+import to.wim.content.data.Library
 import org.xml.sax.InputSource
 import java.io.ByteArrayInputStream
 
@@ -24,7 +25,7 @@ object Opml {
             .map { elements.item(it) as Element }
             .filter { it.isOutline() }
             .mapNotNull { outline ->
-                val url = FeedDiscovery.normalizeUrl(outline.named("xmlUrl"))?.let(FeedDiscovery::feedAddress) ?: return@mapNotNull null
+                val url = FeedDiscovery.normalizeUrl(outline.named("xmlUrl"))?.let(FeedDiscovery::feedAddress) ?.takeIf { it.length <= Library.MAX_LINK_LENGTH } ?: return@mapNotNull null
                 val title = outline.title()
                 // The nearest enclosing outline without a feed address is the feed's folder.
                 var parent = outline.parentNode as? Element
@@ -78,5 +79,5 @@ object Opml {
         append("\" xmlUrl=\"").append(Html.escape(entry.url)).append("\"/>\n")
     }
 
-    private fun Element.title(): String = named("title").ifBlank { named("text") }.trim()
+    private fun Element.title(): String = named("title").ifBlank { named("text") }.trim().take(Library.MAX_NAME_LENGTH)
 }

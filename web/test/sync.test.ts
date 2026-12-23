@@ -54,6 +54,16 @@ describe("merge", () => {
     expect(merged.feeds[0].title).toBe("A!");
   });
 
+  it("moves a feed along with a topic that became another one with its name", () => {
+    const folder = (id: string, title: string) => ({ id, title, icon: "folder" });
+    const at = (url: string, folderId: string) => ({ url, title: url, renamed: false, folderId, siteUrl: null, iconUrl: null });
+    const before = { folders: [folder("f1", "News")], feeds: [at("a", "f1")], settings: {} };
+    const here = { ...before, feeds: [...before.feeds, at("new", "f1")] };
+    const merged = S.merge(before, here, { ...before, folders: [folder("a0", " news")], feeds: [at("a", "a0")] });
+    expect(merged.feeds.map((f) => f.folderId)).toEqual(["a0", "a0"]);
+    expect(S.merge(before, here, { ...before, folders: [], feeds: [at("a", "f1")] }).feeds.at(-1)!.folderId).toBeNull();
+  });
+
   it("keeps removals, and feeds of a removed folder go to no folder", () => {
     const local = { ...base, feeds: base.feeds.filter((f) => f.url !== "b") };
     const remote = { ...base, folders: base.folders.filter((f) => f.id !== "f1") };

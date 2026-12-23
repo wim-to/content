@@ -1,3 +1,37 @@
+# Full audit 9, 2026-12-23 (fourth of the new rounds)
+
+One round over all five areas by six new reviewers. **One High**, so the count of two clean rounds in a row starts again. 9 Medium and
+about 15 Low.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Android: an article saved from a page with a title or address of megabytes made the app close at every start | High | FIXED |
+| Sync | The same tag made on two devices at once, and both lists put in order: the topics kept changing places | Medium | FIXED |
+| Bugs | Formulas of KaTeX, as in many technical blogs, stood in the article twice (both) | Medium | FIXED |
+| Performance | Android: a code block made of thousands of tags kept the reader busy; web: a page with thousands of forms | Medium | FIXED |
+| Bugs | Web: a sync with Instapaper that failed said nothing, not even when it had signed the user out | Medium | FIXED |
+| Bugs | A second sign-in email within a minute said "couldn't send", while the first was under way (both) | Medium | FIXED |
+| Performance | Read marks were looked through once for every feed at a refresh (both) | Medium | FIXED |
+| Performance | Android: Mark all as read wrote every article whole; the apps to share with were read on the main thread | Medium | FIXED |
+| Performance | Android: a very large library didn't fit in memory and closed the app | Medium | FIXED in part: more memory and a message; PROPOSAL: read article texts only when needed |
+| Bugs | Web: code written as a list lost its lines or was gone; the cells of a table with one column ran together | Medium | FIXED |
+| Bugs | Android: a shortcut opened behind a sheet that was still open | Low | FIXED |
+| Bugs | Android: adding a feed that was closed while searching could close or change the next sheet | Low | FIXED |
+| Screens | Settings counted newsletter feeds, the page behind it senders (both) | Low | FIXED |
+| Screens | Deleting the synced data didn't say that saved articles, notes and highlights go too; Dutch and French wording | Low | FIXED |
+| Architecture | The server's main file exported a number, which the local test server refuses | Low | FIXED |
+
+**The fixes were reviewed by two others** before the merge: nothing Critical or High, 3 Medium and 10 Low. Fixed: a feed put in a
+topic that another device had just joined with one of the same name lost its topic (both); pages with thousands of closed forms or
+buttons were still slow; the message about a library that can't be opened showed only in Feeds, had no Retry, and sharing to the app
+showed nothing; a library with such a long title from an earlier version is now repaired when it is opened; empty lines in code whose
+lines end in a line break; a formula of which a feed had emptied one copy.
+
+**Left as they are, small:** what Instapaper answered is forgotten when the web page is reloaded; while the library can't be opened,
+Settings counts nothing; a page with thousands of formulas takes the article finder long; a double tap on Back goes back twice; the reader builds all paragraphs of an article at once; on the web
+some German words touch at 200% text on a narrow phone; two articles of a feed with the same id count as one; the storage of the phone
+app has no tests of its own, only its parts.
+
 # Full audit 8, 2026-12-23 (third of the new rounds)
 
 One round over all five areas by six new reviewers. **Nothing Critical or High**: the first clean round of the two in a row that the

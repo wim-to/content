@@ -47,6 +47,7 @@ class AddFeedFromShareActivity : ComponentActivity() {
         }
         setContent {
             RssReaderAppTheme {
+                if (libraryFailed(::finish)) return@RssReaderAppTheme
                 val app = rssReaderApp
                 val resources = LocalResources.current
                 var adding by remember { mutableStateOf<Job?>(null) }

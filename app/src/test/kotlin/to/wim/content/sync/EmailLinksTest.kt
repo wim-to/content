@@ -63,6 +63,12 @@ class EmailLinksTest {
     }
 
     @Test
+    fun `asking for a second link within a minute has its own answer`() {
+        assertThrows(TooSoonException::class.java) { runBlocking { EmailLinks(FakeServer(429, "").http).send("me@example.com", null) } }
+        assertThrows(SyncException::class.java) { runBlocking { EmailLinks(FakeServer(502, "").http).send("me@example.com", null) } }
+    }
+
+    @Test
     fun `a used link says which account is signed in here`() =
         runBlocking {
             val server = FakeServer(200, """{"email":"me@example.com"}""")

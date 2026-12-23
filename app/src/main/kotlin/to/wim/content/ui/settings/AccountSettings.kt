@@ -48,6 +48,7 @@ import to.wim.content.sync.AccountState
 import to.wim.content.sync.Gravatar
 import to.wim.content.sync.SignInQuestion
 import to.wim.content.sync.SyncProblem
+import to.wim.content.sync.LinkSent
 import to.wim.content.sync.SyncStatus
 import to.wim.content.ui.ExternalApps
 import to.wim.content.ui.home.rememberFolderIconPainter
@@ -76,7 +77,7 @@ fun AccountSection(
     /** Turns it on or off; the result says whether that worked. */
     onNotifyShared: (Boolean, (Boolean) -> Unit) -> Unit = { _, _ -> },
     lastSyncedAt: Long?,
-    onSendLink: (email: String, result: (Boolean) -> Unit) -> Unit,
+    onSendLink: (email: String, result: (LinkSent) -> Unit) -> Unit,
     onSyncNow: () -> Unit,
     onSignOut: () -> Unit,
     onSignOutOthers: () -> Unit,
@@ -246,7 +247,7 @@ private fun SyncProblem.messageRes(): Int =
 @Composable
 private fun EmailLinkForm(
     @StringRes button: Int,
-    onSendLink: (email: String, result: (Boolean) -> Unit) -> Unit,
+    onSendLink: (email: String, result: (LinkSent) -> Unit) -> Unit,
 ) {
     SettingsBlock { EmailLinkFields(button, onSendLink) }
 }
@@ -258,22 +259,23 @@ private fun EmailLinkForm(
 @Composable
 fun EmailLinkFields(
     @StringRes button: Int,
-    onSendLink: (email: String, result: (Boolean) -> Unit) -> Unit,
+    onSendLink: (email: String, result: (LinkSent) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     // Not kept: the answer goes to the screen that asked, so a new one would wait forever.
     var sending by remember { mutableStateOf(false) }
     var sentTo by rememberSaveable { mutableStateOf<String?>(null) }
-    var failed by rememberSaveable { mutableStateOf(false) }
+    var failed by rememberSaveable { mutableStateOf<LinkSent?>(null) }
     val valid = EMAIL.matches(email.trim())
     val send = {
         sending = true
-        failed = false
+        failed = null
+        sentTo = null
         val to = email.trim()
-        onSendLink(to) { ok ->
+        onSendLink(to) { result ->
             sending = false
-            if (ok) sentTo = to else failed = true
+            if (result == LinkSent.Sent) sentTo = to else failed = result
         }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -281,7 +283,7 @@ fun EmailLinkFields(
             value = email,
             onValueChange = {
                 email = it
-                failed = false
+                failed = null
             },
             label = { Text(stringResource(R.string.account_email)) },
             singleLine = true,
@@ -291,7 +293,10 @@ fun EmailLinkFields(
         )
         Button(enabled = valid && !sending, onClick = send) { Text(stringResource(button)) }
         sentTo?.let { Text(stringResource(R.string.account_email_sent, it), style = MaterialTheme.typography.bodyMedium) }
-        if (failed) Text(stringResource(R.string.account_email_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        failed?.let {
+            val text = if (it == LinkSent.TooSoon) R.string.account_email_too_soon else R.string.account_email_failed
+            Text(stringResource(text), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
