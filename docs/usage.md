@@ -203,8 +203,9 @@ The line under your name in Settings › Account says when it last did, or what 
   stays with the account it belongs to, including its Instapaper connection.
 - **Sign out other devices** signs out every device but this one, for a phone you lost or a computer
   you don't use anymore. What is on those devices stays there; to sync again they need a new sign-in link.
-  Newsletters keep arriving there: their feed address is on the device. To stop that, remove the tag's
-  address on the Newsletter feed page and make a new one.
+  Newsletters keep arriving there: their feed address is on the device. To stop that for a
+  tag's newsletters, remove the tag in Manage tags: its address stops working. Then make the tag again and
+  subscribe with its new address.
 - **Delete synced data** removes everything Content keeps for your account from its server and
   signs out every device. Each device keeps its own feeds and read articles.
 
@@ -378,8 +379,8 @@ five new ones a month: the others stay in Content, say "Not in Instapaper yet" i
 highlights, and are tried again the next day.
 
 **Save** in the reader saves in one tap: "Saved to To read" shows, with **Undo**, and the toolbar
-then has Archive, Like and Tags. Saving from a long press, **+** › **Save article** or another app's share
-menu opens the save sheet (#304): the **Tags** with **Like** in front (every tag, in your
+then has Archive, Like and Tags. Saving from a long press does the same, with **Open** in the message.
+**+** › **Save article** and another app's share menu open the save sheet (#304): the **Tags** with **Like** in front (every tag, in your
 order, tap to turn one on or off; **Edit tags** opens Manage tags over the sheet) and a **Note**. It
 doesn't send: to send an article to people with Content, use **Share** (or the share menu's **Send
 with Content**). Above the tags, **To read** or **Archive** says where the article goes (To read
@@ -413,7 +414,7 @@ For a notification when something arrives, see Notifications below.
 "Read full article" link. Then the reader fetches the
 whole article from the website by itself: a thin bar shows while it loads, and the text is
 replaced by the complete article (without the site's menus, ads and comments). If that fails, the
-feed's text stays and a line says so. The page button in the top bar switches
+feed's text stays and a line says so. **Show feed text** and **Show full article** in ⋮ switch
 between the two for the open article; **Settings › Article view › Load full articles** turns the
 automatic loading off. Full articles are kept for a while, so opening one again is instant.
 ⋮ › **Open in browser** (**Open website** in the web app) always opens the original page. 
@@ -574,7 +575,7 @@ Instapaper, it is also kept in your Instapaper account (see Instapaper account).
 - **Manage tags** (Settings, or Edit tags in a sheet): your tags as a list: drag by the grip to reorder,
   tap to rename, change the icon or remove one (a name already taken isn't accepted).
 - **In the web app** Saved is the same: the same tabs, chips and cards, and **+** › **Save article**
-  in the search bar. In an article everything is in the top bar: **Save** before it is saved (it opens the same sheet), then
+  in the search bar. In an article everything is in the top bar: **Save** before it is saved (in one click, with **Undo**), then
   **Archive**, **Like**, **Tags** and Share, followed by Aa and ⋮. Archiving keeps the article open and shows a message with **Undo**. Keys: **j**/**k** next
   and previous, **m** read or unread, **o** open on the website, **r** refresh, **/** search, and
   **Esc** closes a menu, then the article.

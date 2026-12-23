@@ -78,6 +78,9 @@ any article: unread, Mark all as read, the chips' dots, the reader and Search al
   ⋮ menu reads **Show original email** instead of Open in browser, and opens the email's own page
   (below) in the in-app browser (a new tab on the web). Pictures that are tracking pixels of mail
   platforms are never loaded, in any article (see PRIVACY.md).
+- **Tables** (2026-12-23): emails are laid out with tables, which the web would show as boxes in boxes. Their cells
+  become paragraphs, or one line for a row of words such as a menu (`withoutLayoutTables`); a table with data (two rows or more with text in several cells, and
+  pictures only when its columns have names) stays one. Android writes such rows on one line, as in every article (`TextLayout`).
 - **Unsubscribe** (2026-11-15, `NewsletterUnsubscribe`, the web's `unsubscribe.ts`): an
   **Unsubscribe** button on a sender's page, and in the reader's ⋮ for a newsletter feed's email
   (`ReaderMenu`, the web's `readerMenu`, after Show original email). The feed loader unsubscribes, not the
@@ -87,7 +90,8 @@ any article: unread, Mark all as read, the chips' dots, the reader and Search al
   answer decides: `{done}` shows "Unsubscribed from <sender>"; `{open}` opens that https page in the browser
   (Android a custom tab; the web a new tab without its opener, and when the browser blocks it as a
   pop-up because the answer took a while, a message with **Open**); `{mailto}` opens a new email;
-  `{none}` says the sender offers none here and to open its newest email; a failure says it
+  `{none}` in the reader tries the email being read, when that is another one (`toTry`, the web's
+  `emailsToTry`), and else says the sender offers none here and to open its newest email; a failure says it
   couldn't. Only https pages and `mailto:` links are opened (`answerOf`).
 - **Get a new address** (2026-11-15, for an address that leaks to spam): a quiet text button under
   the address on the Newsletter feed page (Android `AddressCard`, the web's `AddressActions`) asks

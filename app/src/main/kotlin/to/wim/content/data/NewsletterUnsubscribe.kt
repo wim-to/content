@@ -49,6 +49,13 @@ object NewsletterUnsubscribe {
             .filter { it.feedUrl == sender.feedUrl && canUnsubscribe(it) && NewsletterSenders.keyOf(it) == sender.key }
             .maxByOrNull { it.sortTime }
 
+    /** The emails to try one after the other until one has a way to unsubscribe: the newest of [sender], then [open], the one being read. */
+    fun toTry(
+        articles: List<Article>,
+        sender: NewsletterSender,
+        open: Article?,
+    ): List<Article> = listOfNotNull(newestOf(articles, sender), open?.takeIf(::canUnsubscribe)).distinctBy { it.id }
+
     /** The feed loader's answer (parsed JSON), or null when it isn't one. Only https pages and mailto: links are opened. */
     fun answerOf(value: Any?): Answer? {
         val map = value as? Map<*, *> ?: return null

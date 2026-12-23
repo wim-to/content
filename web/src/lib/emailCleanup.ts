@@ -241,3 +241,81 @@ export function removeSpacers(html: string): string {
     return isPixelStyle(style) || SPACER_NAME.test(src) ? "" : text;
   });
 }
+
+/** A cell with more text than this holds a piece of the email: that table is its layout. */
+const LONGEST_CELL = 500;
+const DEEPEST_TABLE = 50;
+const TABLE_PARTS = "table, thead, tbody, tfoot, tr, colgroup, col";
+const CELLS = "td, th, caption";
+const NOT_IN_DATA = "table, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre";
+/** Cells with at most this much text and nothing but text in them (a menu) go on one line, as on Android. */
+const LONGEST_ON_A_LINE = 100;
+const BLOCK = "p, div, section, article, aside, header, footer, nav, main, address, details, li, dt, dd, h1, h2, h3, h4, h5, h6, ul, ol, dl, blockquote, pre, figure, table, hr, center";
+
+/**
+ * Emails are laid out with tables in tables, which the reader would show as boxes in boxes. Their cells become
+ * paragraphs, one under the other, or a line when they are only words; a table with data stays one.
+ */
+export function withoutLayoutTables(root: DocumentFragment) {
+  const tables = Array.from(root.querySelectorAll("table"));
+  const depths = new Map<Element, number>();
+  for (const table of tables) {
+    const depth = (depths.get(table.parentElement?.closest("table") ?? table) ?? 0) + 1;
+    // No real email: every level moves all that is in it.
+    if (depth > DEEPEST_TABLE) return;
+    depths.set(table, depth);
+  }
+  // Only a table keeps a link in a link apart from the one around it.
+  const linkInLink = (table: Element) => table.querySelector("a") !== null && table.closest("a") !== null;
+  const layout = new Set(tables.filter((table) => !hasData(table) && !linkInLink(table)));
+  const inLayout = (part: Element) => {
+    const table = part.closest("table");
+    return table === null || layout.has(table);
+  };
+  // Looked up first: taking one table apart changes in which table the parts of the next one are.
+  const cells = Array.from(root.querySelectorAll(CELLS)).filter(inLayout);
+  const parts = Array.from(root.querySelectorAll(TABLE_PARTS)).filter(inLayout);
+  const ofRows = new Map<Element, Element[]>();
+  for (const cell of cells) {
+    const row = cell.parentElement;
+    if (row?.localName !== "tr") continue;
+    const same = ofRows.get(row);
+    if (same) same.push(cell);
+    else ofRows.set(row, [cell]);
+  }
+  const written = new Set<Element>();
+  for (const [row, all] of ofRows) {
+    const filled = all.filter((cell) => cell.textContent?.trim());
+    if (filled.length < 2 || all.some((cell) => cell.querySelector(`img, svg, math, audio, video, .embed, ${BLOCK}`)) || filled.some((cell) => cell.textContent!.trim().length > LONGEST_ON_A_LINE)) continue;
+    const line = row.ownerDocument.createElement("p");
+    for (const [i, cell] of filled.entries()) line.append(i > 0 ? " · " : "", contentsOf(cell));
+    row.replaceChildren(line);
+    for (const cell of all) written.add(cell);
+  }
+  for (const cell of cells) {
+    if (written.has(cell)) continue;
+    const block = cell.ownerDocument.createElement(cell.querySelector(BLOCK) ? "div" : "p");
+    const direction = cell.getAttribute("dir");
+    if (direction) block.setAttribute("dir", direction);
+    block.append(contentsOf(cell));
+    if (block.textContent?.trim() || block.querySelector("*")) cell.replaceWith(block);
+    else cell.remove();
+  }
+  for (const part of parts) part.replaceWith(contentsOf(part));
+}
+
+/** What is in `element`, taken out of it. */
+function contentsOf(element: Element): DocumentFragment {
+  const contents = element.ownerDocument.createDocumentFragment();
+  while (element.firstChild) contents.append(element.firstChild);
+  return contents;
+}
+
+/** Whether `table` compares things: at least two rows with text in several cells, no parts of a text in it, and pictures only when its columns have names. */
+function hasData(table: Element): boolean {
+  if (table.getAttribute("role") === "presentation" || table.querySelector(NOT_IN_DATA)) return false;
+  const cells = Array.from(table.querySelectorAll("td, th"));
+  if (cells.some((cell) => (cell.textContent ?? "").length > LONGEST_CELL)) return false;
+  const rows = Array.from(table.querySelectorAll("tr")).filter((row) => Array.from(row.children).filter((cell) => cell.textContent?.trim()).length > 1);
+  return rows.length > 1 && (table.querySelector("th") !== null || !table.querySelector("img"));
+}

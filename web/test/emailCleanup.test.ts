@@ -142,6 +142,42 @@ it("cleans a hostile email in a moment", () => {
   expect(performance.now() - start).toBeLessThan(5000);
 });
 
+describe("an email's tables", () => {
+  const show = (html: string, newsletter = true) => sanitizeArticle(html, "https://e.com/", true, newsletter);
+
+  it("that lay it out become paragraphs", () => {
+    const html = '<table><tr><td><table width="600"><tbody><tr><td><h1>Title</h1><p>One</p></td></tr><tr><td>Two <b>bold</b></td></tr><tr><td> </td></tr></tbody></table></td></tr></table>';
+    expect(show(html)).toBe("<div><h1>Title</h1><p>One</p><p>Two <b>bold</b></p></div>".replace("<h1>", "<div><h1>").replace("<p>Two", "</div><p>Two"));
+    // Only in newsletters.
+    expect(show(html, false)).toContain("<table>");
+    // Pictures beside texts, and a row of links.
+    const columns = '<table><tr><td><img src="https://e.com/a.png" width="300"></td><td>First</td></tr><tr><td><img src="https://e.com/b.png" width="300"></td><td>Second</td></tr></table><table><tr><td><a href="https://e.com/">Home</a></td><td>Shop</td></tr></table>';
+    expect(show(columns)).not.toMatch(/<t[dr]/);
+    expect(show(columns)).toContain("<p>Second</p>");
+    expect(show(columns)).toMatch(/<p><a [^>]*>Home<\/a> · Shop<\/p>/);
+  });
+
+  it("keep links and drawings that a line or paragraph would lose", () => {
+    expect(show('<table><tr><td><svg width="20" height="20"><path d="M0 0h9v9"></path></svg></td><td>One</td><td>Two</td></tr></table>')).toContain("<svg");
+    expect(show("<table><tr><td><section>One</section></td><td>Two</td></tr></table>")).toBe("<div><section>One</section></div><p>Two</p>");
+    expect(show('<a href="https://e.com/1"><table><tr><td>x <a href="https://e.com/2">y</a> z</td></tr></table></a>')).toContain("<table>");
+  });
+
+  it("with data stay tables, also in one that lays it out", () => {
+    const data = "<table><tbody><tr><td>Total</td><td>€ 5</td></tr><tr><td>Tax</td><td>€ 1</td></tr></tbody></table>";
+    expect(show(`<table><tr><td>${data}</td></tr></table>`)).toBe(`<div>${data}</div>`);
+    expect(show(data.replace("<table>", '<table role="presentation">'))).toBe("<p>Total · € 5</p><p>Tax · € 1</p>");
+  });
+
+  it("by the thousands are read in time", () => {
+    const start = performance.now();
+    show("<table><tr><td>x".repeat(2_000));
+    show(`<table><tr><td>${"<table><tr><td>x</td><td>y</td></tr></table>".repeat(1_000)}</td></tr></table>`);
+    show(`<table>${"<tr><td>x</td><td>y</td></tr>".repeat(2_000)}</table>`);
+    expect(performance.now() - start).toBeLessThan(20_000);
+  }, 60_000);
+});
+
 describe("odd emails", () => {
   it("a Turkish title doesn't keep the View in browser link", () => {
     expect(cleanEmail('<head><title>İstanbul Bülteni: İndirim, İlk</title></head><p><a href="https://x.example">View in browser</a></p><p>Hi</p>')).not.toContain("View in browser");

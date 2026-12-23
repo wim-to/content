@@ -2,6 +2,17 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-23: What the thirteenth full audit changed
+
+Details in `docs/audit/report.md`. The choices:
+- **A link or text style goes on in the next paragraphs until it is closed** (Android, `TextLayout`), as in a browser and on the web.
+- **Newsletters on the web lose the tables that only lay them out;** a table with data stays one. Other articles keep all their tables:
+  there a table is nearly always meant as one, and full articles already lost the others.
+- **Where you are in an article is kept in the browser tab while it reloads,** and still stored in the library only when you leave it,
+  so that reading doesn't sync at every pause.
+- **Unsubscribe asks the newest email first, then the one being read.**
+- **At most three `<summary>`s are open at once on the web** (`shallow.ts`); the text in the others stays.
+
 ## 2026-12-23: What the twelfth full audit changed
 
 Details in `docs/audit/report.md`. The choices:

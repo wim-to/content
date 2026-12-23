@@ -44,7 +44,7 @@ export function ReaderStyleControls({ preview }: { preview?: boolean }) {
           <Button variant="outline" size="icon" onClick={() => change(withTextSize(style, style.textSize - 1))} disabled={style.textSize <= MIN_TEXT_SIZE} aria-label={t("smaller")} title={t("smaller")}>
             <Minus />
           </Button>
-          <span className="w-10 text-center text-sm tabular-nums" aria-live="polite">
+          <span className="min-w-6 text-center text-sm tabular-nums" aria-live="polite">
             {style.textSize}
           </span>
           <Button variant="outline" size="icon" onClick={() => change(withTextSize(style, style.textSize + 1))} disabled={style.textSize >= MAX_TEXT_SIZE} aria-label={t("larger")} title={t("larger")}>

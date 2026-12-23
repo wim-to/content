@@ -44,6 +44,12 @@ export function newestEmailOf(articles: Article[], sender: NewsletterSender): Ar
   return newest;
 }
 
+/** The emails to try one after the other until one has a way to unsubscribe: the newest of `sender`, then `open`, the one being read. */
+export function emailsToTry(articles: Article[], sender: NewsletterSender, open: Article | null = null): Article[] {
+  const newest = newestEmailOf(articles, sender);
+  return [newest, open && canUnsubscribe(open) && open.id !== newest?.id ? open : null].filter((email) => email !== null);
+}
+
 /** The feed loader's answer (parsed JSON), or null when it isn't one. Only https pages and mailto: links are opened. */
 export function answerOf(value: unknown): UnsubscribeAnswer | null {
   if (!value || typeof value !== "object") return null;

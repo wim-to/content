@@ -224,6 +224,14 @@ it("a page with tags that are never closed is searched for its article in time",
   expect(performance.now() - start).toBeLessThan(15_000);
 }, 60_000);
 
+it("only a few summaries are open at once, in a short text too", () => {
+  const html = "<details><summary><input>".repeat(100);
+  expect(shallow(html).match(/<summary>/g)).toHaveLength(3);
+  expect(shallow(html).match(/<input/g)).toHaveLength(100);
+  const closed = "<details><summary>More</summary><p>text</p></details>".repeat(100);
+  expect(shallow(closed)).toBe(closed);
+});
+
 describe("a feed item or page with tags that are never closed", () => {
   for (const tag of ["<b> ", "<div>", "<b><p>", "<math>", "<nobr><div>"]) {
     it(`${tag.trim()} is read in time`, () => {

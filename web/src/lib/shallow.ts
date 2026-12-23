@@ -52,6 +52,10 @@ const MUCH_IN_FIELDSETS = 3_000;
 /** With fewer tags than this nothing can take long, and the HTML stays exactly as it is. */
 const FEW_TAGS = 500;
 
+/** Open summaries at once: Chromium looks for the line to show again for everything that is added in them, half a minute for a few hundred. */
+const MOST_SUMMARIES = 3;
+const FEW_SUMMARIES = 20;
+
 const STYLES = new Set(["b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"]);
 
 /** Never hold anything. */
@@ -105,7 +109,7 @@ const RAW = new Map([
 ]);
 
 export function shallow(html: string, deepest = DEEPEST): string {
-  if (!moreThan(FEW_TAGS, html)) return html;
+  if (!moreThan(FEW_TAGS, html) && (html.match(/<summary/gi)?.length ?? 0) <= FEW_SUMMARIES) return html;
   const out: string[] = [];
   /** Per name the ones still open, the last opened last. */
   const open = new Map<string, Opened[]>();
@@ -118,6 +122,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
   let depth = 0;
   let players = 0;
   let controls = 0;
+  let summaries = 0;
   let hidden = 0;
   let based = false;
   const boxes = muchInFieldsets(html);
@@ -133,6 +138,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (!tag.kept) return;
     if (STYLES.has(tag.name)) styles--;
     if (tag.inline) inline[tag.inline]--;
+    if (tag.name === "summary") summaries--;
     if (tag.name === "svg" || tag.name === "math") drawings--;
     if (!NESTS_IN_DRAWING.has(tag.name)) depth--;
   };
@@ -278,7 +284,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
     while (known.at(-1)?.closed) known.pop();
     const apart = NESTS_IN_DRAWING.has(name);
     const within = apart || drawings > 0 || SPECIAL.has(name) || STYLES.has(name) || RUBY.has(name) || PLAYERS.has(name) ? null : MEANS.has(name) ? "means" : "others";
-    const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES) && (!within || inline[within] < MOST_INLINE) && (!PLAYERS.has(name) || players++ < MOST_PLAYERS) && (!CONTROLS.has(name) || controls++ < MOST_CONTROLS) && (!HIDDEN.has(name) || hidden <= MOST_HIDDEN);
+    const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES) && (!within || inline[within] < MOST_INLINE) && (!PLAYERS.has(name) || players++ < MOST_PLAYERS) && (!CONTROLS.has(name) || controls++ < MOST_CONTROLS) && (!HIDDEN.has(name) || hidden <= MOST_HIDDEN) && (name !== "summary" || summaries < MOST_SUMMARIES);
     const element: Opened = { name, kept, closed: false, order: ++opened, inline: within, around: stack.at(-1) };
     known.push(element);
     if (!kept) continue;
@@ -288,6 +294,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (!apart) depth++;
     if (STYLES.has(name)) styles++;
     if (within) inline[within]++;
+    if (name === "summary") summaries++;
     out.push(whole);
   }
   if (at < html.length) out.push(html.slice(at));
