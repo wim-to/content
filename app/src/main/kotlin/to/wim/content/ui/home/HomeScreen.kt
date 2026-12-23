@@ -530,7 +530,9 @@ fun HomeScreen(
                                 !state.hasAnyArticles && !state.refreshing && state.feeds.all { NewsletterAddresses.isNewsletterFeed(it.url) } &&
                                 !NewsletterAddresses.isNewsletterFeed((state.selection as? FeedSelection.Single)?.feedUrl) -> HomeContent.NoFeeds
                             !state.hasAnyArticles && state.refreshing -> HomeContent.Loading
-                            !state.hasAnyArticles -> HomeContent.NoArticles
+                            // The feed for newsletters itself: Empty shows its address.
+                            !state.hasAnyArticles &&
+                                (state.unreadOnly || !NewsletterAddresses.isNewsletterFeed((state.selection as? FeedSelection.Single)?.feedUrl)) -> HomeContent.NoArticles
                             state.articles.isEmpty() -> HomeContent.Empty
                             else -> HomeContent.Articles
                         }

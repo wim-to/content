@@ -326,7 +326,7 @@
     <string name="account_sign_out_others_confirm">Wat op die apparaten staat, blijft daar. Ze hebben een nieuwe inloglink nodig om weer te synchroniseren. Nieuwsbrieven blijven daar binnenkomen.</string>
     <string name="account_others_signed_out">Andere apparaten uitgelogd</string>
     <string name="account_add_email">E-mailadres toevoegen</string>
-    <string name="account_add_email_summary">Dan meldt een link naar dat adres je ook aan, bij dezelfde bibliotheek.</string>
+    <string name="account_add_email_summary">Met een link naar dat adres log je ook in, bij dezelfde bibliotheek.</string>
     <string name="account_link_signed_in">Ingelogd</string>
     <string name="account_link_added">E-mailadres toegevoegd</string>
     <string name="account_link_expired">Die link is al gebruikt of te oud. Vraag een nieuwe.</string>
@@ -345,7 +345,7 @@
     <string name="instapaper_import_body">Alles wat nu in je Instapaper staat eenmalig binnenhalen? Hoe dan ook blijven Bewaard en Instapaper vanaf nu gelijk.</string>
     <string name="instapaper_import_skip">Niet importeren</string>
     <string name="welcome_title">Welkom bij Content</string>
-    <string name="welcome_body">Maak een account aan of meld je aan.</string>
+    <string name="welcome_body">Maak een account aan of log in.</string>
     <string name="welcome_without_account">Of begin enkel op dit apparaat:</string>
     <string name="welcome_import">Importeren uit een andere lezer</string>
     <string name="topic_in_feeds">Feeds · %1$s</string>

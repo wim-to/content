@@ -19,6 +19,10 @@ about 15 Low.
 | Screens | Dutch: "aanmelden" and "inloggen" were mixed | Low | FIXED |
 | Docs | User guide: old names (Organise, Add link); privacy policy: players' cookies, sender's address, times of sign-in emails | Low | FIXED |
 
+**The fixes were reviewed by two others** before the merge: nothing Critical or High, 4 Medium and 6 Low, all fixed. The new backup
+of large libraries left out more texts than needed, or articles in place of texts, and didn't fit with very many read marks; summaries
+whose link has a tracking part after a "#" no longer loaded in full; an article saved, undone and saved again lost its place.
+
 **Left as they are, small:** the state of syncing is one row, which gets too large for Android from about 4,000 feeds; an old newsletter
 that wasn't saved and whose text didn't fit in the backup can't be loaded again on a new phone.
 

@@ -34,8 +34,9 @@ fun needsFullText(
 // A link, or where a paragraph starts or ends. Every character is read about once, whatever is in the text.
 private val linksAndParagraphs = Regex("""<(/?p|a)\b[^>]*>""", RegexOption.IGNORE_CASE)
 private val href = Regex("""(?<![^\s"'/])href\s*+=\s*+(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""", RegexOption.IGNORE_CASE)
-// "#more-12" is where the article goes on after its teaser; another place in it is a footnote or its table of contents.
-private val toPlaceInText = Regex("#(?!more\\b).", RegexOption.IGNORE_CASE)
+// "#more-12" is where the article goes on after its teaser; "#xtor=RSS-1" only counts visits.
+// Another place in it is a footnote or its table of contents.
+private val toPlaceInText = Regex("#(?!more\\b|continue|read|[^#]*=).", RegexOption.IGNORE_CASE)
 private val campaign = Regex("""(?<=[?&])utm_[a-z]+=[^&]*(?:&|$)""")
 
 /**
@@ -67,7 +68,7 @@ private fun linksTo(
         }
         val address = href.hits(tag.value).firstOrNull()?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.let(Html::decodeEntities) ?: continue
         val to = address.normalized()
-        if (to == target && !toPlaceInText.containsMatchIn(address)) toArticle = true
+        if (to == target && (!toPlaceInText.containsMatchIn(address) || address.substringAfter('#') == link.substringAfter('#', ""))) toArticle = true
         if (to == home) toHome = true
     }
     return toArticle && !(inParagraph && toHome)

@@ -98,6 +98,9 @@ object LibraryBackup {
     /** What Android keeps for an app at most, when it doesn't say. */
     private const val LIMIT = 25L * 1024 * 1024
 
+    /** What a byte of text takes at most: of short ones it isn't certain what is their own. */
+    private const val MOST_PER_BYTE = 3.0
+
     /** Room for the copy in a backup of at most [quota] bytes: some is left for the settings and other files. */
     fun room(quota: Long): Long = (if (quota in 1..LIMIT) quota else LIMIT) / 10 * 8
 
@@ -185,30 +188,57 @@ object LibraryBackup {
             // Aims a little lower every time, as what a row takes is only known afterwards.
             for (part in listOf(97, 90, 80, 65, 50, 30)) {
                 if (copy.length() <= room) break
-                val aim = room / 100 * part
-                val saved = database.number("SELECT COALESCE(SUM(LENGTH(CAST(html AS BLOB))), 0) FROM item_texts")
-                // Tens of thousands of articles are too much without their text too. Saved texts keep half the room then.
-                val roomForRows = aim - minOf(saved, aim / 2)
-                if (database.rowsLength(copy) > roomForRows) {
-                    // Without texts first: half empty pages with texts count as rows.
-                    database.execSQL("UPDATE articles SET html = '' WHERE html <> ''")
-                    database.execSQL("VACUUM")
-                }
-                val rows = database.rowsLength(copy)
-                if (rows > roomForRows) {
-                    val articles = database.number("SELECT COUNT(*) FROM articles")
-                    val gone = minOf(articles, articles * (rows - roomForRows) / rows + 1)
-                    for (statement in leaveOutArticles(gone)) database.execSQL(statement)
-                }
-                for (statement in leaveOutTexts(aim - minOf(rows, roomForRows))) database.execSQL(statement)
+                database.leaveOut(copy.length(), room / 100 * part)
                 database.execSQL("VACUUM")
             }
         }
     }
 
-    /** What [copy] takes without its texts. */
-    private fun SQLiteDatabase.rowsLength(copy: File): Long =
-        copy.length() - number("SELECT (SELECT COALESCE(SUM(LENGTH(CAST(html AS BLOB))), 0) FROM item_texts) + (SELECT COALESCE(SUM(LENGTH(CAST(html AS BLOB))), 0) FROM articles)")
+    /** Leaves out what has to go for a database of [size] bytes to become one of [aim]. */
+    private fun SQLiteDatabase.leaveOut(
+        size: Long,
+        aim: Long,
+    ) {
+        val savedTexts = number("SELECT COALESCE(SUM(LENGTH(CAST(html AS BLOB))), 0) FROM item_texts")
+        val texts = savedTexts + number("SELECT COALESCE(SUM(LENGTH(CAST(html AS BLOB))), 0) FROM articles")
+        // A text takes more than its length: SQLite leaves pages half empty.
+        val perByte = if (texts == 0L) 1.0 else ((size - rowsLength()).toDouble() / texts).coerceIn(1.0, MOST_PER_BYTE)
+        // Tens of thousands of articles are too much without their text too. Saved texts keep half the room then.
+        val roomForRows = aim - minOf((savedTexts * perByte).toLong(), aim / 2)
+        if (rowsLength() > roomForRows) {
+            // Read marks can take more than everything else; the newest matter most.
+            val articles = lengthOf("articles")
+            val others = rowsLength() - articles - lengthOf("read_elsewhere")
+            val roomForMarks = maxOf(aim / 4, roomForRows - others - articles)
+            execSQL(leaveOutMarks(roomForMarks))
+            val roomForArticles = (roomForRows - others - roomForMarks).coerceAtLeast(0)
+            if (rowsLength() > roomForRows && articles > roomForArticles) {
+                val count = number("SELECT COUNT(*) FROM articles")
+                val gone = (count * (articles - roomForArticles) / articles + 1).coerceAtMost(count)
+                for (statement in leaveOutArticles(gone)) execSQL(statement)
+                execSQL(leaveOutMarks(roomForMarks))
+            }
+        }
+        for (statement in leaveOutTexts(((aim - rowsLength()) / perByte).toLong().coerceAtLeast(0))) execSQL(statement)
+    }
+
+    /** About what the tables take without the texts in them. */
+    private fun SQLiteDatabase.rowsLength(): Long =
+        names("SELECT name FROM sqlite_master WHERE type = 'table'", 0).sumOf { lengthOf(it) }
+
+    private fun SQLiteDatabase.names(
+        query: String,
+        column: Int,
+    ): List<String> = rawQuery(query, null).use { buildList { while (it.moveToNext()) add(it.getString(column)) } }
+
+    /** What is in a key or index is there twice. */
+    private fun SQLiteDatabase.lengthOf(table: String): Long {
+        val columns = names("PRAGMA table_info(`$table`)", 1) - "html"
+        val indexed = listOf("key", "id", "url", "feedUrl", "name", "itemKey", "service", "source").filter { it in columns }
+        val length = (columns + indexed).joinToString(" + ") { "COALESCE(LENGTH(CAST(`$it` AS BLOB)), 0)" }
+        // Each row has some bytes of its own, and a page is never quite full.
+        return number("SELECT COALESCE(SUM($length + 30), 0) FROM `$table`") * 115 / 100
+    }
 
     private fun SQLiteDatabase.number(query: String): Long = DatabaseUtils.longForQuery(this, query, null)
 
@@ -229,6 +259,11 @@ object LibraryBackup {
             "DELETE FROM articles WHERE $oldest",
         )
     }
+
+    /** The statement that leaves the newest read marks of articles that aren't in the library, about [length] bytes. */
+    private fun leaveOutMarks(length: Long): String =
+        "DELETE FROM read_elsewhere WHERE rowid IN (SELECT id FROM (SELECT rowid AS id, " +
+            "SUM((2 * LENGTH(CAST(`key` AS BLOB)) + 45) * 115 / 100) OVER (ORDER BY time DESC, rowid ROWS UNBOUNDED PRECEDING) AS total FROM read_elsewhere) WHERE total > $length)"
 
     /**
      * The statements that leave at most [texts] bytes of texts. The saved articles' texts stay longest, the feeds'

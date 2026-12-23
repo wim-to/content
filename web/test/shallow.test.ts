@@ -200,6 +200,10 @@ it("tags within a line are never open by the hundred: right to left, that takes 
   };
   expect(depthOf("<time>א<hr>&nbsp;".repeat(1_000))).toBeLessThan(50);
   expect(depthOf("<span>א<p>x</p>".repeat(1_000))).toBeLessThan(50);
+  // One left open in a link or a style ends with it, as in a browser; and a pile of them costs no <sup>.
+  const count = (html: string, name: string) => shallow(html).split(`<${name}>`).length - 1;
+  expect(count("<p>" + "<a href=x><span>x</a><sup>1</sup><b><span>y</b>".repeat(300) + "</p>", "sup")).toBe(300);
+  expect(count("<span>".repeat(30) + "<p>x<sup>1</sup></p>".repeat(300) + "</span>".repeat(30), "sup")).toBe(300);
   // Closed ones all stay, also after such a run.
   const closed = "<p><span><time>x</time></span></p>".repeat(2_000);
   expect(shallow(closed)).toBe(closed);

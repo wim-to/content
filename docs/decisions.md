@@ -6,10 +6,10 @@ Newest first. Add an entry for every notable choice: what was decided, why, and 
 
 Details in `docs/audit/report.md`. The choices:
 - **A backup that is still too large without the feed articles' texts leaves out the oldest feed articles themselves.** The read ones
-  leave their mark, so they come back read. Saved articles, feeds and tags always go.
+  leave their mark, so they come back read; when marks take more than a quarter of the room, the oldest go. Saved articles, feeds and tags always go.
 - **Limits per internet address count an IPv6 connection (its first 64 bits), not one address** (`clientOf` in the worker).
 - **At most 25 tags within a line are open at once on the web** (`shallow.ts`); the text in the others stays.
-- **A link to a place in the article isn't a "read more" link,** except WordPress's "#more-12".
+- **A link to a place in the article isn't a "read more" link,** except WordPress's "#more-12" and the like, and a "#" part that counts visits.
 - **The first screen shows until there is a feed someone added or an article,** also signed in, where a feed for newsletters is there from the start.
 - **In Dutch signing in is "inloggen"**; "aanmelden" is only for subscribing to a newsletter.
 

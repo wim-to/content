@@ -28,7 +28,7 @@ export function needsFullText(html: string, link?: string | null): boolean {
 /**
  * Whether html has a link to link (ignoring http/https, "www.", a trailing slash and utm_ parameters).
  * Not counted, as whole articles have them too: one to a place in the article (a footnote, the comments; not
- * "#more-12", where it goes on after its teaser), and one in a
+ * "#more-12", where it goes on after its teaser, or "#xtor=RSS-1", which counts visits), and one in a
  * paragraph that links to the site's home page as well (WordPress: "The post … appeared first on …").
  */
 function linksTo(html: string, link: string): boolean {
@@ -39,7 +39,7 @@ function linksTo(html: string, link: string): boolean {
   // Every link is read once: a paragraph can have thousands.
   const links = Array.from(doc.querySelectorAll("a[href]"), (a) => ({ href: a.getAttribute("href") ?? "", paragraph: a.closest("p") }));
   const toHome = new Set(links.filter(({ href }) => normalized(href) === home).map(({ paragraph }) => paragraph));
-  return links.some(({ href, paragraph }) => normalized(href) === target && !/#(?!more\b)./i.test(href) && !(paragraph && toHome.has(paragraph)));
+  return links.some(({ href, paragraph }) => normalized(href) === target && (!/#(?!more\b|continue|read|[^#]*=)./i.test(href) || href.split("#")[1] === link.split("#")[1]) && !(paragraph && toHome.has(paragraph)));
 }
 
 function normalized(href: string): string {
