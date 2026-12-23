@@ -244,7 +244,7 @@
     <string name="instapaper_problem_rate_limited">Instapaper is druk bezig. Probeer het over een minuut opnieuw.</string>
     <string name="instapaper_problem_invalid">Instapaper kon dat niet uitvoeren.</string>
     <string name="section_account">Account</string>
-    <string name="account_summary">Houdt je feeds, gelezen en bewaarde artikels en instellingen gelijk op al je toestellen.</string>
+    <string name="account_summary">Houdt je feeds, gelezen en bewaarde artikels en instellingen gelijk op al je apparaten.</string>
     <string name="sync_failed_signed_out">Dit apparaat is uitgelogd uit je account. Log opnieuw in.</string>
     <string name="account_delete_data">Gesynchroniseerde gegevens verwijderen</string>
     <string name="account_delete_confirm">Je feeds, gelezen en bewaarde artikels, notities, markeringen en instellingen van de server van Content verwijderen? Ze blijven op dit apparaat, en je wordt overal uitgelogd.</string>
@@ -314,8 +314,8 @@
     <string name="saved_empty_body">Houd een artikel uit een feed ingedrukt, tik op Opslaan in een artikel, deel een link met Content of voeg er hier een toe.</string>
     <string name="account_title">Content-account</string>
     <string name="account_email">E-mailadres</string>
-    <string name="account_email_send">Mail me een aanmeldlink</string>
-    <string name="account_email_sent">Verstuurd naar %1$s. Open de link in die e-mail op dit toestel.</string>
+    <string name="account_email_send">Mail me een inloglink</string>
+    <string name="account_email_sent">Verstuurd naar %1$s. Open de link in die e-mail op dit apparaat.</string>
     <string name="account_email_too_soon">Te snel voor nog een link. Kijk in je inbox, of probeer het over een paar minuten opnieuw.</string>
     <string name="library_failed">Je artikels konden niet geopend worden</string>
     <string name="library_failed_body">Misschien zijn het er te veel voor het geheugen van deze telefoon, of is de opslag vol. Sluit Content en open het opnieuw.</string>
@@ -346,7 +346,7 @@
     <string name="instapaper_import_skip">Niet importeren</string>
     <string name="welcome_title">Welkom bij Content</string>
     <string name="welcome_body">Maak een account aan of meld je aan.</string>
-    <string name="welcome_without_account">Of begin enkel op dit toestel:</string>
+    <string name="welcome_without_account">Of begin enkel op dit apparaat:</string>
     <string name="welcome_import">Importeren uit een andere lezer</string>
     <string name="topic_in_feeds">Feeds · %1$s</string>
     <string name="topic_in_saved">Bewaard · %1$s</string>

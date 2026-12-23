@@ -694,7 +694,7 @@ export function FolderDialog({
     >
       <div className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="folder-title">{t("title")}</Label>
+          <Label htmlFor="folder-title">{t("name")}</Label>
           <Input
             id="folder-title"
             autoFocus

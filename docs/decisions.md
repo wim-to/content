@@ -2,6 +2,18 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-23: What the eleventh full audit changed
+
+Details in `docs/audit/report.md`. The choices:
+- **Android's cloud backup gets a smaller copy of the library** (`LibraryBackupAgent`), as Android stops backing up an app with more than
+  25 MB. Everything goes but the texts of the oldest feed articles, which are loaded again; the texts of saved articles go first. It is
+  still Android's own file backup (`fullBackupOnly`), with an agent that makes the copy. This replaces the choice of 2026-10-15 to have no agent.
+  Rejected: leaving all article texts out (a saved newsletter's text may be nowhere else), and texts in a database of their own (a
+  larger change of what is stored, on every phone). Copying from phone to phone has no limit and takes the library as it is.
+- **If the copy can't be made, the backup fails,** so that the last good one stays.
+- **Signing in again to the same account keeps combining,** which can bring back what was removed elsewhere, but never loses anything.
+- **A message in a list scrolls along with it** on the web.
+
 ## 2026-12-23: What the tenth full audit changed
 
 Details in `docs/audit/report.md`. The choices:

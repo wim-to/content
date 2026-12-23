@@ -47,6 +47,14 @@ class ReaderMenuTest {
     }
 
     @Test
+    fun `an email or PDF from Instapaper has no public report`() {
+        assertEquals(
+            listOf(Entry.OpenInBrowser, Entry.Remove),
+            ReaderMenu.entries(feedArticle = false, saved = true, hasLink = true, canSignIn = false, canReport = true, private = true),
+        )
+    }
+
+    @Test
     fun `a newsletter feed's email offers Unsubscribe after Show original email, other articles never`() {
         assertEquals(
             listOf(Entry.MarkUnread, Entry.OriginalEmail, Entry.Unsubscribe),

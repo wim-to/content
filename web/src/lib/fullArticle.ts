@@ -25,12 +25,21 @@ export function needsFullText(html: string, link?: string | null): boolean {
   return toPlainText(html).length < FULL_TEXT_THRESHOLD || (!!link && linksTo(html, link));
 }
 
-/** Whether html has a link to link (ignoring http/https, "www.", a #fragment and a trailing slash). */
+/**
+ * Whether html has a link to link (ignoring http/https, "www.", a #fragment and a trailing slash).
+ * Not counted, as WordPress puts them under whole articles too: a link to the comments, and one in a
+ * paragraph that links to the site's home page as well ("The post … appeared first on …").
+ */
 function linksTo(html: string, link: string): boolean {
   const target = normalized(link);
   if (!target) return false;
   const doc = new DOMParser().parseFromString(`<body>${shallow(html)}</body>`, "text/html");
-  return Array.from(doc.querySelectorAll("a[href]")).some((a) => normalized(a.getAttribute("href") ?? "") === target);
+  const home = target.split("/")[0];
+  const goesTo = (a: Element, address: string | undefined) => normalized(a.getAttribute("href") ?? "") === address;
+  return Array.from(doc.querySelectorAll("a[href]")).some((a) => {
+    if (!goesTo(a, target) || /#(?:comments?|respond)\b/i.test(a.getAttribute("href") ?? "")) return false;
+    return !Array.from(a.closest("p")?.querySelectorAll("a[href]") ?? []).some((other) => other !== a && goesTo(other, home));
+  });
 }
 
 function normalized(href: string): string {

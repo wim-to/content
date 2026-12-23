@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createHighlight, resolver, type Anchor } from "@/lib/anchors";
 import { barPlace } from "@/lib/barPlace";
 import { playAll, playEmbed } from "@/lib/embedPlayer";
-import { mark, offsetOf, pageText, unmark } from "@/lib/highlightDom";
+import { mark, pageText, selectedIn, unmark } from "@/lib/highlightDom";
 import { t } from "@/lib/i18n";
 import type { Highlight } from "@/lib/items";
 import { Button } from "./ui/button";
@@ -82,12 +82,9 @@ export function HighlightedText({
       const selection = document.getSelection();
       if (!el || !selection || selection.isCollapsed || selection.rangeCount === 0) return setBar(null);
       const range = selection.getRangeAt(0);
-      if (!el.contains(range.commonAncestorContainer)) return setBar(null);
-      const page = pageText(el);
-      const start = offsetOf(page, range.startContainer, range.startOffset);
-      const end = offsetOf(page, range.endContainer, range.endOffset);
-      if (start === null || end === null || !page.text.slice(start, end).trim()) return setBar(null);
-      setBar({ ...barPlace(range.getBoundingClientRect(), window.innerHeight), start, end });
+      const chosen = selectedIn(el, range);
+      if (!chosen) return setBar(null);
+      setBar({ ...barPlace(range.getBoundingClientRect(), window.innerHeight), ...chosen });
     };
     // The bar goes along with its text while the page scrolls.
     const onScroll = () => {
@@ -277,7 +274,7 @@ export function HighlightsDialog({
             <li key={h.id}>
               <button type="button" onClick={() => onOpen(h.id)} className="w-full cursor-pointer space-y-1 rounded-lg p-2 text-left hover:bg-muted">
                 <Quote text={h.quote} lines={4} />
-                {h.note ? <p className="pl-[15px] text-xs text-muted-foreground">{h.note}</p> : null}
+                {h.note ? <p className="pl-[15px] text-xs wrap-anywhere text-muted-foreground">{h.note}</p> : null}
                 <div className="pl-[15px]">
                   <Status anchor={anchors.get(h.id)} />
                 </div>

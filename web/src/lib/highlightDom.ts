@@ -73,6 +73,18 @@ export function offsetOf(page: PageText, node: Node, offset: number): number | n
   return next ? next.start : page.text.length;
 }
 
+/**
+ * What a selection holds of the text in [root], as places in it; null when nothing, or when it starts
+ * outside. It may end after the text: a triple click on the last paragraph does.
+ */
+export function selectedIn(root: HTMLElement, range: Range): { start: number; end: number } | null {
+  if (!root.contains(range.startContainer)) return null;
+  const page = pageText(root);
+  const start = offsetOf(page, range.startContainer, range.startOffset);
+  const end = root.contains(range.endContainer) ? offsetOf(page, range.endContainer, range.endOffset) : page.text.length;
+  return start !== null && end !== null && page.text.slice(start, end).trim() ? { start, end } : null;
+}
+
 /** Takes the marks off again; their text stays, in one piece. */
 export function unmark(root: HTMLElement) {
   const marks = root.querySelectorAll("mark[data-highlight]");

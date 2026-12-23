@@ -73,7 +73,7 @@ object ArticleBlocks {
         baseUrl: String,
     ): List<ArticleBlock> {
         // Posts written for a service's script (Bluesky, Mastodon, Threads, Reddit) become their iframes.
-        val html = HtmlScan.replaceElements(Embeds.postQuotesToFrames(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(TextLayout.withoutPlaces(html)))), withoutText, "")
+        val html = withoutSpares(HtmlScan.replaceElements(Embeds.postQuotesToFrames(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(TextLayout.withoutPlaces(html)))), withoutText, ""), baseUrl)
         // The article's text with the places of what is not text, and that itself.
         val flow = StringBuilder()
         val own = ArrayList<ArticleBlock>()
@@ -247,6 +247,30 @@ object ArticleBlocks {
             else -> shown + TextLayout.blocks(readable("<p>$caption</p>", baseUrl))
         }
     }
+
+    /** [html] without a `<noscript>` that only has the picture right before it once more, for browsers without scripts. */
+    private fun withoutSpares(
+        html: String,
+        baseUrl: String,
+    ): String {
+        val out = StringBuilder()
+        var last = 0
+        for (element in HtmlScan.elements(html, noscript)) {
+            val before = html.substring(maxOf(last, element.start - MOST_BETWEEN), element.start)
+            val shown = img.hits(HtmlScan.upToLastTag(before)).lastOrNull() ?: continue
+            val inner = HtmlScan.upToLastTag(element.inner.orEmpty())
+            val spare = img.hits(inner).singleOrNull() ?: continue
+            if (Html.toPlainText(before.substring(shown.range.last + 1)).isNotBlank() || Html.toPlainText(element.inner.orEmpty()).isNotBlank()) continue
+            val name = imageFor(shown.value, baseUrl)?.let { pictureName(it) ?: it } ?: continue
+            if (name != imageFor(spare.value, baseUrl)?.let { pictureName(it) ?: it }) continue
+            out.append(html, last, element.start)
+            last = element.end
+        }
+        return if (last == 0) html else out.append(html, last, html.length).toString()
+    }
+
+    /** A lazy picture's own tags and spaces before its spare one. */
+    private const val MOST_BETWEEN = 4_000
 
     /** The same picture once: sites write it for phones and for computers. */
     private fun withoutRepeats(blocks: List<ArticleBlock>): List<ArticleBlock> {

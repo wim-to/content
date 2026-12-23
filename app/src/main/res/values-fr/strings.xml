@@ -26,7 +26,7 @@
     <string name="feeds_add">Ajouter un flux</string>
     <string name="feeds_import">Importer un OPML</string>
     <string name="feeds_export">Exporter en OPML</string>
-    <string name="feeds_remove_title">Supprimer le flux ?</string>
+    <string name="feeds_remove_title">Supprimer le flux\u00A0?</string>
     <string name="feeds_remove_body">%1$s et ses articles seront supprimés.</string>
     <string name="add_feed_label">Adresse du site ou du flux</string>
     <string name="add_feed_invalid">Cela ne ressemble pas à une adresse web.</string>
@@ -63,7 +63,7 @@
     <string name="reader_background_default">Thème</string>
     <string name="reader_background_sepia">Sépia</string>
     <string name="reader_background_dark">Sombre</string>
-    <string name="reader_preview">Une bonne typographie est invisible : on remarque l\'histoire, pas les lettres.</string>
+    <string name="reader_preview">Une bonne typographie est invisible\u00A0: on remarque l\'histoire, pas les lettres.</string>
     <string name="notify_shared_setting">Me prévenir quand quelque chose est partagé avec moi</string>
     <string name="notify_shared_denied">Les notifications sont désactivées pour Content. Autorisez-les dans les paramètres Android › Applications › Content.</string>
     <string name="notify_shared_channel">Partagés avec vous</string>
@@ -110,13 +110,13 @@
     <string name="site_sign_in_saved">Connecté à %1$s. Ses articles se chargent en entier.</string>
     <string name="site_sign_in_nothing">%1$s n’a enregistré aucune connexion. Connectez-vous d’abord sur la page, puis touchez OK.</string>
     <string name="site_sign_ins_title">Sites où vous êtes connecté</string>
-    <string name="site_sign_ins_none">Vous payez un site ? Ouvrez un de ses articles, puis ⋮ › Se connecter à ce site. La connexion reste sur ce téléphone et ne va qu’à ce site.</string>
+    <string name="site_sign_ins_none">Vous payez un site\u00A0? Ouvrez un de ses articles, puis ⋮ › Se connecter à ce site. La connexion reste sur ce téléphone et ne va qu’à ce site.</string>
     <string name="site_sign_ins_hint">Leurs connexions restent sur ce téléphone et ne vont qu’à ce site, pour que les articles que vous payez se chargent en entier.</string>
     <string name="site_sign_in_remove">Supprimer</string>
-    <string name="site_sign_in_remove_title">Supprimer la connexion à %1$s ?</string>
+    <string name="site_sign_in_remove_title">Supprimer la connexion à %1$s\u00A0?</string>
     <string name="site_sign_in_remove_confirm">Pour charger à nouveau ses articles en entier, vous devrez vous y reconnecter.</string>
     <string name="report_menu">Signaler un problème avec cet article</string>
-    <string name="report_title">Qu’est-ce qui ne va pas avec cet article ?</string>
+    <string name="report_title">Qu’est-ce qui ne va pas avec cet article\u00A0?</string>
     <string name="report_text_missing">Du texte manque</string>
     <string name="report_junk">Il reste des éléments parasites</string>
     <string name="report_pictures">Les images sont fausses</string>
@@ -166,22 +166,22 @@
     <string name="folder_edit">Modifier le tag</string>
     <string name="folder_title">Nom</string>
     <string name="folder_icon_search">Rechercher une icône (en anglais)</string>
-    <string name="folder_icon_none_found">Aucune icône trouvée. Essayez un autre mot, comme « news » ou « car ».</string>
-    <string name="folder_remove_title">Supprimer le tag ?</string>
+    <string name="folder_icon_none_found">Aucune icône trouvée. Essayez un autre mot, comme «\u00A0news\u00A0» ou «\u00A0car\u00A0».</string>
+    <string name="folder_remove_title">Supprimer le tag\u00A0?</string>
     <string name="folder_remove_body">Le tag %1$s sera supprimé. Ses flux et articles enregistrés restent, sans ce tag. Son adresse de newsletters ne fonctionnera plus.</string>
-    <string name="folder_remove_failed">Le tag %1$s n’a pas été supprimé : le texte de ses newsletters enregistrées n’a pas pu être conservé. Réessayez plus tard.</string>
+    <string name="folder_remove_failed">Le tag %1$s n’a pas été supprimé\u00A0: le texte de ses newsletters enregistrées n’a pas pu être conservé. Réessayez plus tard.</string>
     <string name="folder_none">Sans tag</string>
     <string name="setting_mark_read_on_scroll_title">Marquer comme lu en défilant</string>
     <string name="setting_hidden_words_title">Masquer les articles avec des mots</string>
     <string name="setting_hidden_words_none">Aucun</string>
     <string name="setting_hidden_words_label">Mots</string>
-    <string name="setting_hidden_words_hint">Un article est masqué quand chaque mot d’un groupe est dans son titre ou le nom de son flux : « WIRED coupon code » masque les articles de codes promo de WIRED.</string>
+    <string name="setting_hidden_words_hint">Un article est masqué quand chaque mot d’un groupe est dans son titre ou le nom de son flux\u00A0: «\u00A0WIRED coupon code\u00A0» masque les articles de codes promo de WIRED.</string>
     <string name="setting_hidden_words_remove">Retirer %1$s</string>
     <string name="setting_hidden_words_preview_none">Aucun article récent ne serait masqué.</string>
     <plurals name="setting_hidden_words_preview">
-        <item quantity="one">%d article récent serait masqué :</item>
-        <item quantity="many">%d articles récents seraient masqués :</item>
-        <item quantity="other">%d articles récents seraient masqués :</item>
+        <item quantity="one">%d article récent serait masqué\u00A0:</item>
+        <item quantity="many">%d articles récents seraient masqués\u00A0:</item>
+        <item quantity="other">%d articles récents seraient masqués\u00A0:</item>
     </plurals>
     <string name="action_mark_read">Marquer comme lu</string>
     <string name="setting_list_view">Affichage</string>
@@ -214,9 +214,9 @@
         <item quantity="other">%d flux ajoutés</item>
     </plurals>
     <plurals name="refresh_failed">
-        <item quantity="one">%1$d flux n\'a pas pu être actualisé : %2$s</item>
-        <item quantity="many">%1$d flux n\'ont pas pu être actualisés : %2$s</item>
-        <item quantity="other">%1$d flux n\'ont pas pu être actualisés : %2$s</item>
+        <item quantity="one">%1$d flux n\'a pas pu être actualisé\u00A0: %2$s</item>
+        <item quantity="many">%1$d flux n\'ont pas pu être actualisés\u00A0: %2$s</item>
+        <item quantity="other">%1$d flux n\'ont pas pu être actualisés\u00A0: %2$s</item>
     </plurals>
     <plurals name="home_subtitle_unread">
         <item quantity="one">%d non lu</item>
@@ -252,10 +252,10 @@
     <string name="instapaper_problem_rate_limited">Instapaper est occupé. Réessayez dans une minute.</string>
     <string name="instapaper_problem_invalid">Instapaper n’a pas pu le faire.</string>
     <string name="section_account">Compte</string>
-    <string name="account_summary">Garde vos flux, articles lus et enregistrés et réglages identiques sur tous vos appareils.</string>
+    <string name="account_summary">Garde vos flux, articles lus et enregistrés et paramètres identiques sur tous vos appareils.</string>
     <string name="sync_failed_signed_out">Cet appareil a été déconnecté de votre compte. Reconnectez-vous.</string>
     <string name="account_delete_data">Supprimer les données synchronisées</string>
-    <string name="account_delete_confirm">Supprimer vos flux, articles lus et enregistrés, notes, surlignages et paramètres du serveur de Content ? Ils restent sur cet appareil, et vous êtes déconnecté partout.</string>
+    <string name="account_delete_confirm">Supprimer vos flux, articles lus et enregistrés, notes, surlignages et paramètres du serveur de Content\u00A0? Ils restent sur cet appareil, et vous êtes déconnecté partout.</string>
     <string name="account_deleted">Données synchronisées supprimées</string>
     <string name="action_delete">Supprimer</string>
     <string name="action_search">Rechercher</string>
@@ -275,7 +275,7 @@
     <string name="add_link_address">Adresse web</string>
     <string name="add_link_invalid">Ce n’est pas une adresse web.</string>
     <string name="note_title">Note</string>
-    <string name="note_remove_title">Supprimer la note ?</string>
+    <string name="note_remove_title">Supprimer la note\u00A0?</string>
     <string name="note_remove_body">La note de cet article sera supprimée.</string>
     <string name="duration_hours">%1$d h %2$d min</string>
     <string name="duration_minutes">%d min</string>
@@ -312,7 +312,7 @@
     <string name="highlight_action">Surligner</string>
     <string name="highlight_title">Surlignage</string>
     <string name="highlight_remove">Supprimer le surlignage</string>
-    <string name="highlight_approximate">Approximatif : ce texte diffère de celui où il a été fait.</string>
+    <string name="highlight_approximate">Approximatif\u00A0: ce texte diffère de celui où il a été fait.</string>
     <string name="highlight_not_found">Introuvable dans ce texte. Il reste avec l’élément.</string>
     <string name="highlight_not_in_instapaper">Pas encore dans Instapaper. Nouvel essai demain.</string>
     <string name="services_problem_limit">Instapaper n’autorise plus de surlignages ce mois-ci.</string>
@@ -320,7 +320,7 @@
     <string name="saved_title">Enregistrés</string>
     <string name="saved_to">Enregistré dans %1$s</string>
     <string name="saved_remove">Retirer des enregistrés</string>
-    <string name="saved_remove_body">Supprimer cet élément, avec sa note, ses tags et ses surlignages ? L\'archiver le garde trouvable.</string>
+    <string name="saved_remove_body">Supprimer cet élément, avec sa note, ses tags et ses surlignages\u00A0? L\'archiver le garde trouvable.</string>
     <string name="saved_removed">Retiré des enregistrés</string>
     <string name="saved_empty_body">Appuyez longuement sur un article de flux, touchez Enregistrer dans un article, partagez un lien avec Content ou ajoutez-en un ici.</string>
     <string name="account_title">Compte Content</string>
@@ -343,7 +343,7 @@
     <string name="account_link_expired">Ce lien est déjà utilisé ou trop ancien. Demandez-en un nouveau.</string>
     <string name="account_link_taken">Cette adresse appartient déjà à un autre compte Content.</string>
     <string name="account_link_other">Ouvrez ce lien là où vous êtes connecté au compte auquel il ajoute l’adresse.</string>
-    <string name="account_question_title">Se connecter en tant que %1$s ?</string>
+    <string name="account_question_title">Se connecter en tant que %1$s\u00A0?</string>
     <string name="account_question_adds">Ce qui se trouve sur cet appareil (flux, articles enregistrés, compte Instapaper connecté et vos paramètres) est ajouté à ce compte. Si vous n’avez pas demandé ce lien, annulez.</string>
     <string name="account_question_empty">Ce que vous ajoutez désormais sur cet appareil va dans ce compte. Si vous n’avez pas demandé ce lien, annulez.</string>
     <string name="account_question_replaces">Cet appareil contient la bibliothèque de %1$s. Elle est supprimée ici, avec les modifications non synchronisées.</string>
@@ -352,12 +352,12 @@
     <string name="action_refresh">Actualiser</string>
     <string name="share_copy_link">Copier le lien</string>
     <string name="share_more">Plus</string>
-    <string name="instapaper_import_title">Importer depuis Instapaper ?</string>
-    <string name="instapaper_import_body">Récupérer une fois tout ce qui se trouve maintenant dans votre Instapaper ? Dans tous les cas, Enregistrés et Instapaper restent identiques à partir de maintenant.</string>
+    <string name="instapaper_import_title">Importer depuis Instapaper\u00A0?</string>
+    <string name="instapaper_import_body">Récupérer une fois tout ce qui se trouve maintenant dans votre Instapaper\u00A0? Dans tous les cas, Enregistrés et Instapaper restent identiques à partir de maintenant.</string>
     <string name="instapaper_import_skip">Ne pas importer</string>
     <string name="welcome_title">Bienvenue dans Content</string>
     <string name="welcome_body">Créez un compte ou connectez-vous.</string>
-    <string name="welcome_without_account">Ou commencez sur cet appareil seulement :</string>
+    <string name="welcome_without_account">Ou commencez sur cet appareil seulement\u00A0:</string>
     <string name="welcome_import">Importer depuis un autre lecteur</string>
     <string name="topic_in_feeds">Flux · %1$s</string>
     <string name="topic_in_saved">Enregistrés · %1$s</string>
@@ -401,7 +401,7 @@
     <string name="newsletter_help_move_body">Ouvrez la page de compte ou de préférences de la newsletter et remplacez votre adresse e-mail par celle-ci.</string>
     <string name="newsletter_help_forward_title">Depuis votre propre boîte mail</string>
     <string name="newsletter_help_forward_body">Créez un filtre dans votre messagerie qui fait suivre les e-mails d’un expéditeur vers cette adresse.</string>
-    <string name="newsletter_empty_body">Inscrivez-vous à une newsletter avec l’adresse de ce tag : ses e-mails apparaîtront ici.</string>
+    <string name="newsletter_empty_body">Inscrivez-vous à une newsletter avec l’adresse de ce tag\u00A0: ses e-mails apparaîtront ici.</string>
     <string name="newsletter_show_address">Afficher l’adresse</string>
     <string name="newsletter_address_for">Adresse pour %1$s</string>
     <string name="newsletter_senders">Expéditeurs</string>
@@ -426,7 +426,7 @@
     <string name="newsletter_unsubscribe_none">%1$s ne propose pas de désabonnement ici. Ouvrez son dernier e-mail pour trouver le lien.</string>
     <string name="newsletter_unsubscribe_failed">Désabonnement impossible. Réessayez plus tard.</string>
     <string name="newsletter_new_address">Obtenir une nouvelle adresse</string>
-    <string name="newsletter_new_address_title">Obtenir une nouvelle adresse ?</string>
+    <string name="newsletter_new_address_title">Obtenir une nouvelle adresse\u00A0?</string>
     <string name="newsletter_new_address_body">Votre adresse actuelle reste active pendant 14 jours, le temps de mettre à jour vos abonnements. Ensuite, les e-mails qui lui sont envoyés sont refusés.</string>
     <string name="newsletter_new_address_confirm">Nouvelle adresse</string>
     <string name="newsletter_old_address_until">Votre ancienne adresse fonctionne jusqu\'au %1$s.</string>

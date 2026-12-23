@@ -685,6 +685,10 @@ describe("full articles", () => {
     expect(needsFullText(long + '<a href="http://www.a.example/post/#more">Read full article</a>', "https://a.example/post")).toBe(true);
     expect(needsFullText(long + '<a href="https://a.example/other">Elsewhere</a>', "https://a.example/post")).toBe(false);
     expect(needsFullText(long, null)).toBe(false);
+    // WordPress puts these under whole articles too.
+    expect(needsFullText(long + '<p>The post <a href="https://a.example/post/">T</a> appeared first on <a href="https://a.example">A</a>.</p>', "https://a.example/post")).toBe(false);
+    expect(needsFullText(long + '<p><a href="https://a.example/post/#comments">3 comments</a></p>', "https://a.example/post")).toBe(false);
+    expect(needsFullText(long + '<p><a href="https://a.example/post/">Read more</a></p><p><a href="https://a.example/">A</a></p>', "https://a.example/post")).toBe(true);
   });
 
   it("starts with the full article for summaries, always when saved (#208)", () => {

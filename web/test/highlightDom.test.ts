@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createHighlight, resolve } from "../src/lib/anchors";
-import { mark, offsetOf, pageText, unmark } from "../src/lib/highlightDom";
+import { mark, offsetOf, pageText, selectedIn, unmark } from "../src/lib/highlightDom";
 
 function page(html: string): HTMLElement {
   const root = document.createElement("div");
@@ -9,6 +9,23 @@ function page(html: string): HTMLElement {
 }
 
 describe("highlights in the page", () => {
+  it("takes a selection that ends after the text, as a triple click on the last paragraph does", () => {
+    document.body.innerHTML = "<h1>Title</h1><div id=text><p>One</p><p>Two words</p></div><p>After</p>";
+    const root = document.querySelector<HTMLElement>("#text")!;
+    const [one, two] = Array.from(root.querySelectorAll("p"));
+    const select = (from: Node, start: number, to: Node, end: number) => {
+      const range = document.createRange();
+      range.setStart(from, start);
+      range.setEnd(to, end);
+      const chosen = selectedIn(root, range);
+      return chosen && pageText(root).text.slice(chosen.start, chosen.end).trim();
+    };
+    expect(select(two!.firstChild!, 0, root.nextSibling!, 0)).toBe("Two words");
+    expect(select(two!.firstChild!, 4, two!.firstChild!, 9)).toBe("words");
+    expect(select(document.querySelector("h1")!.firstChild!, 0, one!.firstChild!, 2)).toBeNull();
+    expect(select(two!.firstChild!, 9, root.nextSibling!, 0)).toBeNull();
+  });
+
   it("reads the page as paragraphs joined by a blank line, like the Android reader", () => {
     const root = page("<h2>Title</h2><p>One <em>two</em> three.</p><ul><li>Four</li><li>Five</li></ul>");
     expect(pageText(root).text).toBe("Title\n\nOne two three.\n\nFour\n\nFive");

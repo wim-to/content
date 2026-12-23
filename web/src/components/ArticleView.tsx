@@ -29,6 +29,7 @@ import { Group } from "./ui/group";
 import { giveFocusBack, menuEntries, menuKeys } from "./ui/focus";
 import { useEscape } from "./ui/useEscape";
 import { kindOf } from "@/lib/feedKinds";
+import { instapaperBookmarkId } from "@/lib/instapaperLinks";
 import { hasEnvelopeBadge, isNewsletterEmail } from "@/lib/newsletterAddresses";
 import { senderOfArticle, shownSender } from "@/lib/newsletterSenders";
 import { canUnsubscribe } from "@/lib/unsubscribe";
@@ -239,7 +240,7 @@ export function ArticleView({
               <div role="menu" ref={menu} onKeyDown={(e) => (e.key === "Tab" ? setMenuOpen(false) : menuKeys(e))} className="absolute right-0 z-30 mt-1 w-60 max-w-[calc(100vw-1rem)] rounded-md border bg-card p-1 shadow-md">
                 {saved ? <MenuItem icon={<Tag />} label={t("tags")} onClick={() => app.openTopics(saved.key)} close={() => setMenuOpen(false)} className={NARROW_ONLY} /> : null}
                 {/* What it offers follows readerMenu: a saved article's menu as soon as it is saved. */}
-                {readerMenu({ feedArticle: !fromSaved, saved: !!saved, hasLink: !!article.link, canLoad, newsletter: newsletter || isNewsletterEmail(article.link), canUnsubscribe: canUnsubscribe(current) && !!sender }).map((entry) => {
+                {readerMenu({ feedArticle: !fromSaved, saved: !!saved, hasLink: !!article.link, canLoad, newsletter: newsletter || isNewsletterEmail(article.link), canUnsubscribe: canUnsubscribe(current) && !!sender, isPrivate: instapaperBookmarkId(article.link) !== null }).map((entry) => {
                   const close = () => setMenuOpen(false);
                   switch (entry) {
                     case "markRead":

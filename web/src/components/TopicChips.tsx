@@ -202,7 +202,7 @@ export function TopicChips({
           onRemoved={onRemoved}
         />
       ) : null}
-      {managing ? <ManageTopicsDialog open onOpenChange={setManaging} onRenamed={onRenamed} onRemoved={onRemoved} /> : null}
+      {managing ? <ManageTopicsDialog open onOpenChange={setManaging} onCreated={onCreated} onRenamed={onRenamed} onRemoved={onRemoved} /> : null}
     </div>
   );
 }
@@ -214,11 +214,14 @@ export function TopicChips({
 export function ManageTopicsDialog({
   open,
   onOpenChange,
+  onCreated,
   onRenamed,
   onRemoved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The sheet it was opened from chooses the new topic. */
+  onCreated?: (id: string, title: string) => void;
   onRenamed?: (from: string, to: string) => void;
   onRemoved?: (title: string) => void;
 }) {
@@ -226,7 +229,7 @@ export function ManageTopicsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={t("manageTitle")} closeLabel={t("close")} done={t("done")}>
       <p className="pb-3 text-sm text-muted-foreground">{t("manageTopicsHint")}</p>
-      <TopicChips topics={library.folders} selected={() => false} onToggle={() => {}} onRenamed={onRenamed} onRemoved={onRemoved} alwaysEditing />
+      <TopicChips topics={library.folders} selected={() => false} onToggle={() => {}} onCreated={onCreated} onRenamed={onRenamed} onRemoved={onRemoved} alwaysEditing />
     </Dialog>
   );
 }

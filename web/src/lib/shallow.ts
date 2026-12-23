@@ -73,6 +73,10 @@ const SPECIAL = new Set([
 ]);
 const THROUGH_ITEM = new Set(["p", "div", "address"]);
 
+/** In these the end tag of a text style or link that was opened outside does nothing: it stays open. */
+const BORDERS = new Set(["applet", "object", "table", "template"]);
+const DRAWING_BORDERS = new Set(["annotation-xml", "desc", "foreignobject", "mi", "mn", "mo", "ms", "mtext"]);
+
 /** Their end tag closes nothing in them. */
 const ENDS_ALONE = new Set([...STYLES, "a", "html", "head", "body", "form"]);
 
@@ -97,6 +101,9 @@ export function shallow(html: string, deepest = DEEPEST): string {
   const open = new Map<string, Opened[]>();
   /** All of them but the text styles, which stay open after what is around them ends. */
   const stack: Opened[] = [];
+  /** The open ones of [BORDERS], the last opened last. */
+  const borders: Opened[] = [];
+  let opened = 0;
   let closedAround = 0;
   let depth = 0;
   let players = 0;
@@ -185,6 +192,13 @@ export function shallow(html: string, deepest = DEEPEST): string {
         out.push(whole);
         continue;
       }
+      if (ended?.kept && (STYLES.has(name) || name === "a")) {
+        while (borders.at(-1)?.closed) borders.pop();
+        if ((borders.at(-1)?.order ?? 0) > ended.order) {
+          out.push(whole);
+          continue;
+        }
+      }
       known?.pop();
       if (ended) close(ended);
       while (name === "ruby" && ended?.kept && RUBY.has(stack.at(-1)?.name ?? "")) {
@@ -243,10 +257,11 @@ export function shallow(html: string, deepest = DEEPEST): string {
     while (known.at(-1)?.closed) known.pop();
     const apart = NESTS_IN_DRAWING.has(name);
     const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES) && (!PLAYERS.has(name) || players++ < MOST_PLAYERS) && (!CONTROLS.has(name) || controls++ < MOST_CONTROLS) && (!HIDDEN.has(name) || hidden <= MOST_HIDDEN);
-    const opened: Opened = { name, kept, closed: false };
-    known.push(opened);
+    const element: Opened = { name, kept, closed: false, order: ++opened };
+    known.push(element);
     if (!kept) continue;
-    if (!STYLES.has(name) && name !== "a") stack.push(opened);
+    if (!STYLES.has(name) && name !== "a") stack.push(element);
+    if (BORDERS.has(name) || (drawings > 0 && DRAWING_BORDERS.has(name))) borders.push(element);
     if (name === "svg" || name === "math") drawings++;
     if (!apart) depth++;
     if (STYLES.has(name)) styles++;
@@ -282,6 +297,8 @@ interface Opened {
   /** False: left out. */
   kept: boolean;
   closed: boolean;
+  /** How many were opened up to this one. */
+  order: number;
 }
 
 function moreThan(count: number, html: string): boolean {
