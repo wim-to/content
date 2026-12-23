@@ -29,8 +29,9 @@ class ArticleFidelityTest {
     @Test
     fun `an attribute with a bracket in it is part of its tag`() {
         assertEquals("<img alt=\"a &gt; b\" src=x>1 > 0", HtmlScan.withPlainAttributes("<img alt=\"a > b\" src=x>1 > 0"))
+        assertEquals("a &lt; b = \">\"", HtmlScan.withPlainAttributes("a < b = \">\""))
         // Not in comments, scripts, or text that only looks like one.
-        for (same in listOf("<!-- <a b='>'> -->", "<script>a = '<b>' > '<c d=\">\">'</script>", "a < b = \">\"", "<p title=\"never ends > x", "<p", "<")) {
+        for (same in listOf("<!-- <a b='>'> -->", "<script>a = '<b>' > '<c d=\">\">'</script>", "<p title=\"never ends > x", "<p", "<")) {
             assertEquals(same, HtmlScan.withPlainAttributes(same))
         }
         assertEquals(listOf("t", "[1.jpg]"), shape("<p>t</p><img alt=\"a > b\" src=\"https://i.example/1.jpg\">"))
@@ -142,5 +143,31 @@ class ArticleFidelityTest {
         assertEquals("x", EmailCleanup.removeHidden("<div style=\"font-size:0\"><span>Hidden</span></div>x"))
         assertEquals("x", EmailCleanup.removeHidden("<div style=\"font-size:0\"><span style=\"font-size:0px\">Hidden</span></div>x"))
         assertEquals("x", EmailCleanup.removeHidden("<div style=\"font-size:0;max-height:0\"><span style=\"font-size:14px\">Hidden</span></div>x"))
+    }
+
+    private fun author(text: String) =
+        FeedParser.parse("<rss version=\"2.0\"><channel><title>F</title><item><title>T</title><guid>1</guid><author>$text</author></item></channel></rss>".toByteArray(), base).items.single().author
+
+    @Test(timeout = 10_000)
+    fun `thousands of brackets in an author or zeros in a letter size keep nothing busy`() {
+        val brackets = "(".repeat(20_000) + ")"
+        for (text in listOf("a@$brackets", "a@".repeat(20_000) + brackets, "a@b".repeat(20_000))) assertEquals(text, author(text))
+        assertEquals("a@b.c (Ann) (Bob)", author("a@b.c (Ann) (Bob)"))
+        assertEquals("Ann (editor)", author("a@b.c (Ann (editor))"))
+        EmailCleanup.removeHidden("<div style=\"font-size:0\"><i style=\"font-size:${"0".repeat(45_000)}\"></i>x</div>")
+    }
+
+    @Test
+    fun `a lone bracket in code is text`() {
+        assertEquals(listOf("`if (a < b) return 1 > 0;"), shape("<pre>if (a < b) return 1 > 0;</pre>"))
+        assertEquals("1 < 2 and 3 > 2", Html.toPlainText("<b>1 < 2</b> and 3 > 2"))
+        assertEquals(listOf("a"), shape("<p>a</p><title>x < y</title><style>a<b{}</style>"))
+    }
+
+    @Test
+    fun `a picture as wide as the text stays, an icon with text in its class goes`() {
+        assertEquals(listOf("[a.png]"), shape("<img src=\"https://a.example/a.png\" width=\"100%\" height=\"40\">"))
+        assertEquals(listOf(true), shape("<p>a <img class=\"img-text\" width=\"20\" alt=\"Share on X\" src=\"https://a.example/x.png\"></p>").map { "Share" !in it })
+        assertEquals(true, shape("<p>a <img class=\"wp-katex\" width=\"20\" alt=\"x^2\" src=\"https://a.example/x.png\"></p>").single().contains("x^2"))
     }
 }

@@ -63,9 +63,12 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
   const typing = useRef<Element | null>(null);
   // Whether a field here had the focus when the mouse went down: by the time Radix says so, the browser has moved it.
   const wasTypingIn = useRef<HTMLElement | null>(null);
+  // Whether it went down on App's message: its button can have taken the message away before Radix asks.
+  const onMessage = useRef(false);
   useEffect(() => {
     if (!open) return;
-    const onDown = () => {
+    const onDown = (e: PointerEvent) => {
+      onMessage.current = e.target instanceof Element && !!e.target.closest("[data-toast]");
       const active = document.activeElement;
       wasTypingIn.current = active instanceof HTMLElement && active.matches("input, textarea, [contenteditable]") && content.current?.contains(active) ? active : null;
     };
@@ -97,7 +100,8 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
           }}
           // A message (App's toast) and its Undo lie over the dialog: using them leaves it open.
           onInteractOutside={(e) => {
-            if (e.target instanceof Element && e.target.closest("[data-toast]")) e.preventDefault();
+            const byFocus = e.detail.originalEvent.type === "focusin";
+            if (byFocus ? e.target instanceof Element && e.target.closest("[data-toast]") : onMessage.current) e.preventDefault();
           }}
           onCloseAutoFocus={(e) => {
             e.preventDefault();

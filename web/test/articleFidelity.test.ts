@@ -77,6 +77,53 @@ describe("feeds", () => {
   });
 });
 
+/** Within a second, also on a slow computer: these took minutes. */
+const quick = (work: () => void) => {
+  const start = performance.now();
+  work();
+  expect(performance.now() - start).toBeLessThan(1000);
+};
+
+describe("what could keep the app busy", () => {
+  const item = (author: string) => parseFeed(`<rss version="2.0"><channel><title>F</title><item><title>T</title><guid>1</guid><author>${author}</author></item></channel></rss>`, BASE).items[0].author;
+
+  it("an author of thousands of brackets", () => {
+    for (const author of ["a@" + "(".repeat(20_000) + ")", "a@".repeat(20_000) + "(".repeat(20_000) + ")", "a@b".repeat(20_000)]) quick(() => expect(item(author)).toBe(author));
+    expect(item("a@b.c (Ann) (Bob)")).toBe("a@b.c (Ann) (Bob)");
+    expect(item("a@b.c (Ann (editor))")).toBe("Ann (editor)");
+  });
+
+  it("a letter size of thousands of zeros", () => {
+    quick(() => removeHidden(`<div style="font-size:0"><i style="font-size:${"0".repeat(45_000)}"></i>x</div>`));
+  });
+
+  it("tags without an end, in a title or not", () => {
+    for (const piece of ["<title>", "<title><img ", '<title><a x="', "<iframe>", "<title><!--", "<img ", "<!--", "</a <title>"]) quick(() => Array.from(tagsIn(piece.repeat(40_000), "img", "iframe")));
+  });
+});
+
+describe("tags as a browser reads them", () => {
+  const found = (html: string) => Array.from(tagsIn(html, "img", "iframe"), ({ start, end }) => html.slice(start, end));
+
+  it("the start of a comment in an attribute or a title hides nothing", () => {
+    expect(found('<p title="<!--"><img src="a">')).toEqual(['<img src="a">']);
+    expect(found('<title><!--</title><img src="a">')).toEqual(['<img src="a">']);
+    expect(found('<iframe src="a"><!-- none <img> </iframe><iframe src="b"></iframe>')).toEqual(['<iframe src="a">', '<iframe src="b">']);
+    expect(found('<!-- <img src="a"> --><p title="<img>"><img src="b">')).toEqual(['<img src="b">']);
+  });
+
+  it("a drawing or picture as wide as the text isn't an icon", () => {
+    expect(page('<svg width="100%" viewBox="0 0 40 20"><path d="M0 0h1"/></svg>').querySelector("svg")!.classList).not.toContain("small");
+    expect(page('<svg width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h1"/></svg>').querySelector("svg")!.classList).toContain("small");
+    expect(page('<img src="https://a.example/a.png" width="100%" height="40">').querySelector("img")!.classList).not.toContain("small");
+  });
+
+  it("a tag cut off at the end shows nowhere", () => {
+    for (const end of ["<br/", "<br /", "<strong class", '<a href="x', "<b"]) expect(toPlainText("a " + end)).toBe("a");
+    expect(toPlainText("is x <y or not")).toBe("is x <y or not");
+  });
+});
+
 describe("newsletters", () => {
   it("columns inside letters of size 0 stay, a hidden line goes", () => {
     const columns = '<div style="font-size:0"><div style="display:inline-block;font-size:16px">Column</div></div>';

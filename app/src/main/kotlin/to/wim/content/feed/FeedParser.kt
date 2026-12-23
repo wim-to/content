@@ -232,7 +232,7 @@ object FeedParser {
                     author =
                         (item.childText("creator", setOf(DC_NS)) ?: item.childText("author", rssNamespaces))
                             ?.let(Html::toPlainText)
-                            ?.replace(addressAndName, "$1")
+                            ?.let(::authorName)
                             ?.ifEmpty { null },
                     html = html,
                     publishedAt = date,
@@ -398,7 +398,23 @@ object FeedParser {
     private val EMPTY = setOf("area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
 
     /** RSS's own way to write an author: "ann@site.example (Ann)". The name is what readers want. */
-    private val addressAndName = Regex("""^\S+@\S+ ?\((.*[^\s)].*)\)$""")
+    private fun authorName(author: String): String {
+        val open = author.indexOf('(')
+        if (open < 0 || !author.endsWith(')')) return author
+        // Not with one pattern: a few thousand brackets kept that busy for minutes, and every other feed waiting.
+        val address = author.substring(0, open).trimEnd()
+        if (address.indexOf('@') !in 1 until address.length - 1 || address.any { it.isWhitespace() }) return author
+        var depth = 0
+        for (i in open until author.length) {
+            when (author[i]) {
+                '(' -> depth++
+                // Closed before the end: more than a name in brackets.
+                ')' -> if (--depth == 0 && i < author.length - 1) return author
+            }
+        }
+        val name = author.substring(open + 1, author.length - 1)
+        return if (name.any { !it.isWhitespace() && it != '(' && it != ')' }) name else author
+    }
 
     private fun Element.children(
         localName: String,

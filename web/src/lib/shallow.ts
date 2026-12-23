@@ -221,15 +221,37 @@ function moreThan(count: number, html: string): boolean {
   return true;
 }
 
-/** Every opening tag of [names] in [html], in order, read as a browser does: a ">" in an attribute is part of it. Not those in comments. */
+/**
+ * Every opening tag of [names] in [html], in order, read as a browser does: a ">" in an attribute is part
+ * of it, and what is in a comment or an iframe is none. Those in a `<title>` and the like do come along:
+ * in a drawing they are real.
+ */
 export function* tagsIn(html: string, ...names: string[]): Generator<{ start: number; end: number }> {
-  const pattern = new RegExp(`<!--|<(?:${names.join("|")})(?=[\\s/>])`, "gi");
-  for (let found = pattern.exec(html); found; found = pattern.exec(html)) {
-    const start = found.index;
+  const wanted = new Set(names);
+  /** Up to where the text of the last `<title>` and the like runs: what starts in it ends in it. */
+  let rawEnd = 0;
+  for (let start = html.indexOf("<"), at = 0; start >= 0; start = html.indexOf("<", at)) {
+    const raw = start < rawEnd;
+    const closing = html[start + 1] === "/";
+    if (!isLetter(html.charCodeAt(start + (closing ? 2 : 1)))) {
+      at = raw || !(closing || html[start + 1] === "!" || html[start + 1] === "?") ? start + 1 : afterComment(html, start);
+      continue;
+    }
+    const tag = readTag(html, start + (closing ? 2 : 1));
+    if (raw && (!tag || tag.end > rawEnd)) {
+      at = rawEnd;
+      continue;
+    }
     // Without an end nothing after it is a tag either.
-    const end = found[0] === "<!--" ? afterComment(html, start) : (readTag(html, start + 1)?.end ?? html.length);
-    if (found[0] !== "<!--" && html[end - 1] === ">") yield { start, end };
-    pattern.lastIndex = end;
+    if (!tag) return;
+    at = tag.end;
+    if (closing) continue;
+    if (wanted.has(tag.name)) yield { start, end: tag.end };
+    if (raw || !RAW.has(tag.name)) continue;
+    const ending = new RegExp(`</${tag.name}(?=[\\s/>])`, "gi");
+    ending.lastIndex = tag.end;
+    rawEnd = ending.exec(html)?.index ?? html.length;
+    if (tag.name === "iframe") at = rawEnd;
   }
 }
 

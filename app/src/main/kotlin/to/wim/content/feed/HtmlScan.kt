@@ -100,11 +100,23 @@ internal object HtmlScan {
 
     /**
      * [html] with every "<" and ">" in an attribute written as an entity (`alt="a > b"`), so that the
-     * patterns for tags, which end at the first ">", read the whole tag as a browser does.
+     * patterns for tags, which end at the first ">", read the whole tag as a browser does. A "<" that starts
+     * no tag (`a < b` in code) becomes one too.
      */
     fun withPlainAttributes(html: String): String {
         var out: StringBuilder? = null
         var copied = 0
+        val closings = HashMap<String, Closings>()
+
+        fun replace(
+            from: Int,
+            to: Int,
+            with: String,
+        ) {
+            val target = out ?: StringBuilder(html.length + 64).also { out = it }
+            target.append(html, copied, from).append(with)
+            copied = to
+        }
         var at = html.indexOf('<')
         while (at >= 0) {
             var i = at + 1
@@ -130,16 +142,15 @@ internal object HtmlScan {
                     }
                     val value = html.substring(i, end)
                     if ('<' in value || '>' in value) {
-                        val to = out ?: StringBuilder(html.length + 64).also { out = it }
-                        to.append(html, copied, i).append(value.replace("<", "&lt;").replace(">", "&gt;"))
-                        copied = end
+                        replace(i, end, value.replace("<", "&lt;").replace(">", "&gt;"))
                     }
                     i = end + 1
                 }
                 if (name in raw) {
-                    i = closing(name).toPattern().matcher(html).let { if (it.find(minOf(i, html.length))) it.start() else -1 }
-                    if (i < 0) break
+                    i = closings.getOrPut(name) { Closings(closing(name).hits(html).iterator()) }.after(i)?.first ?: break
                 }
+            } else if (i < html.length && html[i] !in "/!?") {
+                replace(at, i, "&lt;")
             }
             at = html.indexOf('<', i)
         }

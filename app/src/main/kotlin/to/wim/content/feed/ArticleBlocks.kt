@@ -181,11 +181,16 @@ object ArticleBlocks {
 
     private fun isSmall(attrs: Map<String, String>): Boolean {
         fun size(name: String) = attrs[name]?.trim()?.removeSuffix("px")?.toFloatOrNull()
+        // "100%": as wide as the text, whatever its height.
+        if (attrs["width"].orEmpty().trim().endsWith('%')) return false
         return (size("width") ?: size("height") ?: return false) <= SMALL_IMAGE
     }
 
     /** WordPress and wikis write formulas as small pictures, with the formula as alt text. */
-    private fun isFormula(attrs: Map<String, String>): Boolean = attrs["class"].orEmpty().contains(Regex("tex|math", RegexOption.IGNORE_CASE))
+    private fun isFormula(attrs: Map<String, String>): Boolean = formula.containsMatchIn(attrs["class"].orEmpty())
+
+    /** "latex", "wp-katex-image", "mathjax", not "img-text". */
+    private val formula = Regex("(?:^|[^a-z])(?:la|ka)?tex(?:[^a-z]|$)|math", RegexOption.IGNORE_CASE)
 
     /** ":slightly_smiling_face:" fits; a sentence about a picture doesn't. */
     private const val LONGEST_EMOJI = 24

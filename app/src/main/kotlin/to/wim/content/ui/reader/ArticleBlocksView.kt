@@ -77,6 +77,7 @@ import to.wim.content.R
 import to.wim.content.data.Mark
 import to.wim.content.feed.ArticleBlock
 import to.wim.content.feed.EmbedKind
+import to.wim.content.feed.hits
 import to.wim.content.ui.ExternalApps
 
 /**
@@ -177,7 +178,7 @@ private fun MarkedText(
                 buildAnnotatedString {
                     append(base)
                     // Each word knows its place: selected text comes without one, and the same words can be in it twice.
-                    for (word in WORD.findAll(base.text)) addStringAnnotation(PLACE, word.range.first.toString(), word.range.first, word.range.last + 1)
+                    for (word in WORD.hits(base.text)) addStringAnnotation(PLACE, word.range.first.toString(), word.range.first, word.range.last + 1)
                     for (mark in marks) {
                         val start = mark.start.coerceIn(0, base.length)
                         val end = mark.end.coerceIn(start, base.length)
@@ -415,7 +416,11 @@ fun InlineImage(
 ) {
     var failed by remember(url) { mutableStateOf(false) }
     var open by remember(url) { mutableStateOf(false) }
-    if (failed) return
+    // Without its picture a caption says little, unless the reader marked something in it.
+    if (failed) {
+        if (caption != null && paragraph != null && !paragraph.highlighting.marks[paragraph.index].isNullOrEmpty()) Caption(caption, paragraph)
+        return
+    }
     if (open) ImageViewer(url, caption) { open = false }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         AsyncImage(
@@ -430,10 +435,16 @@ fun InlineImage(
                     .clickable(onClickLabel = stringResource(R.string.reader_image_view), role = Role.Image) { open = true },
         )
         if (caption != null) {
-            MarkedText(remember(caption) { AnnotatedString(caption) }, MaterialTheme.typography.bodySmall, paragraph = paragraph, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Caption(caption, paragraph)
         }
     }
 }
+
+@Composable
+private fun Caption(
+    caption: String,
+    paragraph: Paragraph?,
+) = MarkedText(remember(caption) { AnnotatedString(caption) }, MaterialTheme.typography.bodySmall, paragraph = paragraph, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /**
  * Embedded content (a video, a post): an embed with a player shows that player straight away

@@ -1,7 +1,7 @@
 import { shallow } from "./shallow";
 
 /** A "<" in text without a tag's end after it ("Is x<y?"), unless it starts a tag that was cut off (`<a href="…`): that shows nowhere. */
-const LONE_LESS = /<(?!\/|!|[a-z][a-z0-9]*(?:\s+[\w-]+\s*=|\s*$))/gi;
+const LONE_LESS = /<(?!\/|!|[a-z][a-z0-9]*(?:\s+[\w-]+\s*=|\s*(?:\/\s*)?$|\s+(?:class|href|id|rel|src|style|target|title)\s*$))/gi;
 
 /** Plain text of an HTML fragment, with whitespace collapsed (like Html.toPlainText on Android). */
 export function toPlainText(html: string): string {

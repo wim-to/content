@@ -146,10 +146,16 @@ function withEmptyFrames(html: string): string {
   return out.join("") + html.slice(at);
 }
 
+/** A part of the text's width, not a size of its own. */
+const isShare = (width: string | null) => !!width?.trim().endsWith("%");
+
 /** A small drawing (an icon) keeps its size and stays in the line of text; a larger one is as wide as the text. */
 function fixDrawing(drawing: Element) {
-  const size = ["width", "height"].map((name) => pixels(drawing.getAttribute(name)));
-  const [width, height] = size.some((s) => s !== null) ? size : (drawing.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/).slice(2).map(pixels);
+  const stated = ["width", "height"].map((name) => drawing.getAttribute(name));
+  const size = stated.map(pixels);
+  // As wide as the text ("100%"): the measure of the drawing's own coordinates says nothing about that.
+  if (isShare(stated[0]!)) size[0] = null;
+  const [width, height] = size.some((s) => s !== null) ? size : isShare(stated[0]!) ? [null, null] : (drawing.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/).slice(2).map(pixels);
   drawing.removeAttribute("width");
   drawing.removeAttribute("height");
   const largest = Math.max(width ?? 0, height ?? 0);
@@ -166,7 +172,7 @@ function fixDrawing(drawing: Element) {
  */
 function fixImage(img: Element, baseUrl: string) {
   const width = pixels(img.getAttribute("width"));
-  const height = pixels(img.getAttribute("height"));
+  const height = isShare(img.getAttribute("width")) ? null : pixels(img.getAttribute("height"));
   const url = loadable(chosenSource(img), baseUrl);
   if (!url || isPixel(img)) {
     img.remove();

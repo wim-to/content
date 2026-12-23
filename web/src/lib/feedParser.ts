@@ -125,7 +125,7 @@ function parseRss(channel: Element, root: Element, baseUrl: string): ParsedFeed 
       id: guid ?? link ?? fallbackId(title, date, html),
       title: title || snippet(html, 80),
       link,
-      author: authorText ? toPlainText(authorText).replace(ADDRESS_AND_NAME, "$1") || null : null,
+      author: authorText ? authorName(toPlainText(authorText)) || null : null,
       html,
       publishedAt: date,
       imageUrl: itemImage(item, html, link ?? linkBase),
@@ -244,7 +244,22 @@ function atomText(element: Element): string {
 const EMPTY = new Set(["area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 
 /** RSS's own way to write an author: "ann@site.example (Ann)". The name is what readers want. */
-const ADDRESS_AND_NAME = /^\S+@\S+ ?\((.*[^\s)].*)\)$/;
+function authorName(author: string): string {
+  const open = author.indexOf("(");
+  if (open < 0 || !author.endsWith(")")) return author;
+  // Not with one pattern: a few thousand brackets kept that busy for minutes.
+  const address = author.slice(0, open).trimEnd();
+  const at = address.indexOf("@");
+  if (at < 1 || at === address.length - 1 || /\s/.test(address)) return author;
+  let depth = 0;
+  for (let i = open; i < author.length; i++) {
+    if (author[i] === "(") depth++;
+    // Closed before the end: more than a name in brackets.
+    else if (author[i] === ")" && --depth === 0 && i < author.length - 1) return author;
+  }
+  const name = author.slice(open + 1, -1);
+  return /[^\s()]/.test(name) ? name : author;
+}
 
 function serialize(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) return escapeHtml(node.nodeValue ?? "");
