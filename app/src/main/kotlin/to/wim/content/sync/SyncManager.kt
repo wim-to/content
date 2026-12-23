@@ -25,6 +25,10 @@ import to.wim.content.data.Library
 import to.wim.content.data.LibraryRepository
 import to.wim.content.data.Received
 import to.wim.content.data.SharedArticle
+import to.wim.content.data.SharedText
+import to.wim.content.feed.FetchError
+import to.wim.content.feed.FetchException
+import to.wim.content.feed.Fetched
 import to.wim.content.data.followTopics
 import to.wim.content.data.SharedBy
 import to.wim.content.data.Sharing
@@ -88,6 +92,8 @@ class SyncManager(
     /** The Instapaper sign-in, shared by the account's devices (SharedInstapaper). */
     private val instapaper: InstapaperAccount,
     private val http: OkHttpClient,
+    /** Loads a page: a newsletter email this phone doesn't have (keepNewsletterTexts). */
+    private val fetch: suspend (String) -> Fetched,
     private val clock: () -> Long = System::currentTimeMillis,
     /**
      * Another account than the one this device had is signed in ([AccountSwitch.Step.Replace]): what
@@ -315,18 +321,34 @@ class SyncManager(
     private val keptTexts = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<String, String>>()
 
     /**
-     * Stores the text of saved [newsletters] (item key to text) in the account, like any saved article's
-     * (data/SharedText.kt): the email itself is gone after 90 days, or with its tag. False when one
-     * couldn't be stored. Without an account nothing is stored, and no email is deleted either.
+     * Stores the text of saved [newsletters] in the account, like any saved article's (data/SharedText.kt):
+     * the email itself is gone after 90 days, or with its tag. A shorter text stored before is replaced. False
+     * when one couldn't be stored. Without an account nothing is stored, and no email is deleted either.
      */
-    suspend fun keepNewsletterTexts(newsletters: Map<String, String>): Boolean {
+    suspend fun keepNewsletterTexts(newsletters: List<NewsletterAddresses.Kept>): Boolean {
         val account = accountKey() ?: return true
-        val waiting = newsletters.filter { (key, html) -> html.isNotEmpty() && account to key !in keptTexts }
-        return waiting.entries.chunked(TEXTS_AT_ONCE).all { some ->
+        return newsletters.filter { account to it.key !in keptTexts }.chunked(TEXTS_AT_ONCE).all { some ->
             coroutineScope {
-                some.map { (key, html) -> async { (runCatching { storeText(key, html) }.getOrNull() != null).also { if (it) keptTexts += account to key } } }.awaitAll()
+                some.map { one -> async { attempt { keepText(one) }.also { if (it) keptTexts += account to one.key } } }.awaitAll()
             }.all { it }
         }
+    }
+
+    private suspend fun attempt(run: suspend () -> Boolean): Boolean =
+        try {
+            run()
+        } catch (e: SyncException) {
+            false
+        } catch (e: FetchException) {
+            // Gone at the feed loader already: there is nothing left to keep.
+            e.error == FetchError.NotFound
+        }
+
+    private suspend fun keepText(newsletter: NewsletterAddresses.Kept): Boolean {
+        val html = (newsletter.html ?: NewsletterAddresses.emailIn(fetch(newsletter.url).text())).orEmpty()
+        if (html.isEmpty()) return true
+        val stored = storeText(newsletter.key, html) ?: return false
+        return stored == html || !SharedText.isFuller(html, stored) || replaceText(newsletter.key, html)
     }
 
     /**

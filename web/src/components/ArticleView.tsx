@@ -101,8 +101,8 @@ export function ArticleView({
   }, [useFull, link, loaded, savedKey]);
   const keptHtml = newsletterText ? article.html : null;
   useEffect(() => {
-    if (savedKey && keptHtml) void app.keepNewsletterTexts([{ key: savedKey, html: keptHtml }]);
-  }, [savedKey, keptHtml]);
+    if (savedKey && link && keptHtml) void app.keepNewsletterTexts([{ key: savedKey, url: link, html: keptHtml }]);
+  }, [savedKey, link, keptHtml]);
   // With the extension: the whole article, loaded with the user's sign-ins, replaces a preview (#467, #468).
   // On its own: showing the first text ends the effect above.
   const textShown = loaded !== null;

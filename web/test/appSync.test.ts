@@ -1361,6 +1361,30 @@ describe("saved newsletters", () => {
     expect(server.calls.indexOf("POST /account/texts")).toBeLessThan(server.calls.indexOf("DELETE /account/newsletters"));
   });
 
+  it("replace a shorter text stored before their tag goes", async () => {
+    signedIn();
+    const app = await withNewsletter();
+    const key = app.get().library.items[0].key;
+    await app.storeText(key, "<p>word</p>");
+    expect(await app.removeFolder("t1")).toBe(true);
+    expect(await app.storedText(key)).toBe(text);
+  });
+
+  it("saved on another device have their email loaded before their tag goes, whole", async () => {
+    signedIn();
+    const app = await withNewsletter();
+    const key = app.get().library.items[0].key;
+    (app as unknown as { updateLibrary: (run: (lib: Library) => Library) => void }).updateLibrary((lib) => ({ ...lib, articles: [] }));
+    const real = server.fetch;
+    let page: () => Response = () => new Response("", { status: 500 });
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => (new URL(input).searchParams.get("url") === link ? page() : real(input, init)));
+    expect(await app.removeFolder("t1")).toBe(false);
+    page = () => new Response(`<!doctype html><html><head><title>Letter</title></head><body>${text}</body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    expect(await app.articleText(link)).toBe(text);
+    expect(await app.removeFolder("t1")).toBe(true);
+    expect(await app.storedText(key)).toBe(text);
+  });
+
   it("keep their tag when their text can't be stored", async () => {
     signedIn();
     const app = await withNewsletter();

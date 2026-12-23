@@ -160,22 +160,35 @@ object NewsletterAddresses {
         return tagless(library, addresses).filter { it.feedUrl !in kept && now - it.createdAt > ORPHAN_GRACE_MS }
     }
 
+    /** A saved newsletter: its item, its email's own link, and its text when this device has the email. */
+    data class Kept(
+        val key: String,
+        val url: String,
+        val html: String?,
+    )
+
     /**
-     * The saved newsletters of tag [folderId]'s newsletter feed (item key to text), as this device has
-     * them: removing the tag deletes the emails, so their text goes to the account first. As the web's
-     * savedNewsletters.
+     * The saved newsletters of tag [folderId]: removing the tag deletes the emails, so their text goes to
+     * the account first. One saved elsewhere, whose email isn't here (yet), is known by the address's
+     * code in its link. As the web's savedNewsletters.
      */
     fun savedIn(
         library: Library,
         folderId: String,
-    ): Map<String, String> {
-        val feeds = library.feeds.filter { it.folderId == folderId && isNewsletterFeed(it.url) }.mapTo(HashSet()) { it.url }
-        if (feeds.isEmpty()) return emptyMap()
-        return library.items
-            .filter { it.readingList != null }
-            .mapNotNull { item -> ReadingLists.feedArticle(item, library)?.takeIf { it.feedUrl in feeds }?.let { item.key to it.html } }
-            .toMap()
+    ): List<Kept> {
+        val feeds = library.feeds.filter { it.folderId == folderId }.mapNotNull { feed -> codeOfFeed(feed.url)?.let { feed.url to it } }.toMap()
+        if (feeds.isEmpty()) return emptyList()
+        return library.items.filter { it.readingList != null }.mapNotNull { item ->
+            val email = ReadingLists.feedArticle(item, library)?.takeIf { it.feedUrl in feeds }
+            if (email != null || codeOfEmail(item.url) in feeds.values) Kept(item.key, item.url, email?.html) else null
+        }
     }
+
+    /** The code of the address a newsletter email's link ([isNewsletterEmail]) belongs to; null for any other link. */
+    fun codeOfEmail(url: String?): String? = url?.trim()?.takeIf { isNewsletterEmail(it) }?.substringAfter("/newsletters/")?.substringBefore("/")
+
+    /** The email in its page ([isNewsletterEmail]'s link), whole: extracting an article from it would drop parts. As the web's emailIn. */
+    fun emailIn(page: String): String? = page.substringAfter("<body>", page).substringBeforeLast("</body>").ifBlank { null }
 
     /**
      * The library with one newsletter feed per address whose tag is here, under that tag and called

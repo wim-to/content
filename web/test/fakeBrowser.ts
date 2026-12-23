@@ -138,7 +138,10 @@ export class FakeServer {
     if (url.pathname === "/account/texts") {
       const at = `${key.split(".")[0]} ${body?.key ?? url.searchParams.get("key")}`;
       if (method === "GET") return this.texts.has(at) ? json(200, { html: this.texts.get(at) }) : json(404, null);
-      if (!this.texts.has(at)) this.texts.set(at, body.html);
+      if (!this.texts.has(at) || (body.replace && body.html.length >= this.texts.get(at)!.length * 1.2 + 200)) {
+        this.texts.set(at, body.html);
+        return json(201, { html: body.html });
+      }
       return json(200, { html: this.texts.get(at) });
     }
     switch (`${method} ${url.pathname}`) {

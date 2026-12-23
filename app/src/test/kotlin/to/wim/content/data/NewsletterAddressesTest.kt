@@ -170,9 +170,19 @@ class NewsletterAddressesTest {
         val articles = listOf(article(letters, "saved"), article(letters, "unsaved"), article(others, "elsewhere"), article(blog, "post"))
         var library = Library(feeds = listOf(letters, others, blog), folders = listOf(tech, news), articles = articles)
         for (one in articles) if (one.id != "unsaved") library = Saved.save(library, one.link!!, one.title, 1).first
+        // Saved on another device: its email isn't in the feed here yet.
+        val email = "https://in.example/newsletters/aaaaaaaaaaaa/e/${"1".repeat(16)}/${"2".repeat(32)}"
+        library = Saved.save(library, email, "There", 1).first
+        library = Saved.save(library, email.replace("aaaaaaaaaaaa", "bbbbbbbbbbbb"), "Of another tag", 1).first
         val saved = NewsletterAddresses.savedIn(library, "1")
-        assertEquals(listOf("<p>saved</p>"), saved.values.toList())
-        assertEquals("https://example.com/saved", library.items.single { it.key in saved }.url)
+        assertEquals(setOf("https://example.com/saved" to "<p>saved</p>", email to null), saved.map { it.url to it.html }.toSet())
+        assertEquals(saved.map { it.key }.toSet(), library.items.filter { i -> saved.any { it.url == i.url } }.map { it.key }.toSet())
+    }
+
+    @Test
+    fun `a newsletter's page gives the whole email`() {
+        assertEquals("<table><tr><td>Hi</td></tr></table>", NewsletterAddresses.emailIn("<!doctype html><html><head><title>x</title></head><body><table><tr><td>Hi</td></tr></table></body></html>"))
+        assertNull(NewsletterAddresses.emailIn("<html><body></body></html>"))
     }
 
     @Test

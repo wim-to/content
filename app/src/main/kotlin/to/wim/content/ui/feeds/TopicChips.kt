@@ -173,7 +173,7 @@ fun TopicChipRow(
             // Asked in the topic sheet's own dialog first.
             onRemove = {
                 editing = null
-                actions.onRemove(edited)
+                actions.onRemove(edited) {}
             },
             nameTaken = { topics.nameTaken(edited.id, it) },
         )

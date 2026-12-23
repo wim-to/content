@@ -7,6 +7,7 @@ class TopicEditActions(
     val onNew: (title: String, icon: String) -> Unit,
     /** A new name or icon; null: not changed, so what another device changed meanwhile stays. */
     val onEdit: (topic: Folder, title: String?, icon: String?) -> Unit,
-    val onRemove: (Folder) -> Unit,
+    /** Calls [removed] once it is gone; it stays when the text of its saved newsletters couldn't be stored. */
+    val onRemove: (topic: Folder, removed: () -> Unit) -> Unit,
     val onReorder: (ids: List<String>) -> Unit,
 )

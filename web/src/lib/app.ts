@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { t } from "./i18n";
-import { codeOfFeed, missingTags, orphans, reconcile, savedNewsletters, tagHashes, type NewsletterAddress } from "./newsletterAddresses";
+import { codeOfFeed, emailIn, isNewsletterEmail, missingTags, orphans, reconcile, savedNewsletters, tagHashes, type KeptNewsletter, type NewsletterAddress } from "./newsletterAddresses";
 import { instapaperBookmarkId } from "./instapaperLinks";
 import { forgetRecipient, rememberRecipient } from "./recipients";
 import { notificationsOn, renew as renewNotifications, turnOff as turnOffNotifications, turnOn as turnOnNotifications, type TurnOnResult } from "./notifications";
@@ -39,7 +39,7 @@ import { importOpml, parseOpml, writeOpml } from "./opml";
 import { describedBy, needsDescription, parsePageInfo } from "./pageInfo";
 import { decodeText, fetchViaProxy, FetchError, type FetchProblem } from "./proxy";
 import { extensionPresent, fetchViaExtension } from "./extension";
-import { resolveText, upgradeText } from "./sharedText";
+import { isFuller, resolveText, upgradeText } from "./sharedText";
 import { cached, forgetAll as forgetFullArticles } from "./fullArticleStore";
 import { extractArticle } from "./fullArticle";
 import { defaultReaderStyle, readerStyleOf, type ReaderStyle } from "./readerStyle";
@@ -841,21 +841,30 @@ class AppStore {
   private keptTexts = new Set<string>();
   /**
    * Stores the text of saved newsletters in the account, like any saved article's (sharedText.ts): the
-   * email itself is gone after 90 days, or with its tag. False when one couldn't be stored. Without an
-   * account nothing is stored, and no email is deleted either.
+   * email itself is gone after 90 days, or with its tag. A shorter text stored before is replaced. False
+   * when one couldn't be stored. Without an account nothing is stored, and no email is deleted either.
    */
-  keepNewsletterTexts = async (newsletters: { key: string; html: string }[]): Promise<boolean> => {
+  keepNewsletterTexts = async (newsletters: KeptNewsletter[]): Promise<boolean> => {
     const account = this.accountKey();
     if (!account) return true;
-    const waiting = newsletters.filter((n) => n.html && !this.keptTexts.has(`${account} ${n.key}`));
-    const stored = await Promise.all(
-      waiting.map(async (n) => {
-        const text = await new AccountClient(account).storeText(n.key, n.html).catch(() => null);
-        if (text) this.keptTexts.add(`${account} ${n.key}`);
-        return text !== null;
-      }),
+    const client = new AccountClient(account);
+    const keep = async ({ key, url, html }: KeptNewsletter): Promise<boolean> => {
+      const own = html ?? emailIn((await whenFree(() => fetchViaProxy(url, true), 3)).text);
+      if (!own) return true;
+      const stored = await client.storeText(key, own);
+      return stored !== null && (stored === own || !isFuller(own, stored) || (await client.replaceText(key, own)));
+    };
+    const kept = await Promise.all(
+      newsletters
+        .filter((n) => !this.keptTexts.has(`${account} ${n.key}`))
+        .map(async (n) => {
+          // Gone at the feed loader already: there is nothing left to keep.
+          const done = await keep(n).catch((e) => e instanceof FetchError && e.kind === "notFound");
+          if (done) this.keptTexts.add(`${account} ${n.key}`);
+          return done;
+        }),
     );
-    return stored.every(Boolean);
+    return kept.every(Boolean);
   };
   /** The topics in a new order, by id (#314: dragging their chips). */
   reorderTopics = (ids: string[]) => this.updateLibrary((lib) => reorderTopics(lib, ids));
@@ -1289,7 +1298,8 @@ class AppStore {
     const known = await cached(url);
     if (known) return known;
     const page = await whenFree(() => fetchViaProxy(url, true), 3);
-    return extractArticle(page.text, page.url);
+    // A newsletter's own page is the whole email: extracting would drop parts of it.
+    return isNewsletterEmail(url) ? emailIn(page.text) : extractArticle(page.text, page.url);
   };
 
   /** The text stored in the account for saved item `key` (sharedText.ts); null without an account. */
@@ -1675,7 +1685,7 @@ class AppStore {
           () => this.storedText(item.key),
           () => this.articleText(item.url),
           (own) => (goesOn() ? this.storeText(item.key, own) : Promise.resolve(null)),
-        ),
+        ).then((text) => (text && isNewsletterEmail(item.url) ? (extractArticle(text, item.url) ?? text) : text)),
       this.state.settings.newsletterUnread,
       notes,
     );

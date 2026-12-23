@@ -45,18 +45,41 @@ const EMAIL = /^https:\/\/[^/]+\/newsletters\/[a-z0-9]{12}\/(?:e\/[0-9a-f]{16}\/
  */
 export const isNewsletterEmail = (url: string | null | undefined): boolean => !!url && EMAIL.test(url.trim());
 
+/** A saved newsletter: its item, its email's own link, and its text when this browser has the email. */
+export interface KeptNewsletter {
+  key: string;
+  url: string;
+  html: string | null;
+}
+
 /**
- * The saved newsletters of tag `folderId`'s newsletter feed, with their text as this browser has it:
- * removing the tag deletes the emails, so their text goes to the account first. As Android's
- * NewsletterAddresses.savedIn.
+ * The saved newsletters of tag `folderId`: removing the tag deletes the emails, so their text goes to
+ * the account first. One saved elsewhere, whose email isn't here (yet), is known by the address's code
+ * in its link. As Android's NewsletterAddresses.savedIn.
  */
-export function savedNewsletters(lib: Library, folderId: string): { key: string; html: string }[] {
-  const feeds = new Set(lib.feeds.filter((f) => f.folderId === folderId && isNewsletterFeed(f.url)).map((f) => f.url));
+export function savedNewsletters(lib: Library, folderId: string): KeptNewsletter[] {
+  const feeds = new Map(lib.feeds.filter((f) => f.folderId === folderId).flatMap((f) => (codeOfFeed(f.url) ? [[f.url, codeOfFeed(f.url)] as const] : [])));
   if (feeds.size === 0) return [];
+  const codes = new Set(feeds.values());
   return lib.items.flatMap((i) => {
+    if (!i.readingList) return [];
     const article = feedArticleOf(i, lib);
-    return i.readingList && article && feeds.has(article.feedUrl) ? [{ key: i.key, html: article.html }] : [];
+    const email = article && feeds.has(article.feedUrl) ? article : null;
+    const code = codeOfEmail(i.url);
+    return email || (code && codes.has(code)) ? [{ key: i.key, url: i.url, html: email?.html ?? null }] : [];
   });
+}
+
+/** The code of the address a newsletter email's link (isNewsletterEmail) belongs to; null for any other link. */
+export const codeOfEmail = (url: string | null | undefined): string | null =>
+  isNewsletterEmail(url) ? (url!.split("/newsletters/")[1]?.split("/")[0] ?? null) : null;
+
+/** The email in its page (isNewsletterEmail's link), whole: extracting an article from it would drop parts. As Android's emailIn. */
+export function emailIn(page: string): string | null {
+  const start = page.indexOf("<body>");
+  const end = page.lastIndexOf("</body>");
+  const html = page.slice(start < 0 ? 0 : start + "<body>".length, end < 0 ? undefined : end);
+  return html.trim() ? html : null;
 }
 
 const SITE = /^https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)\/?$/i;
