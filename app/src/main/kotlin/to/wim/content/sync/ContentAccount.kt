@@ -109,7 +109,7 @@ class ContentAccount(
 
     private val questionFlow = MutableStateFlow<SignInQuestion?>(null)
 
-    /** A sign-in link was opened that would add this device's library to an account, or replace it: asked first. */
+    /** A sign-in link was opened that nobody asked for here, or that would replace this device's library: asked first. */
     val question: StateFlow<SignInQuestion?> = questionFlow
 
     private var answer: CompletableDeferred<Boolean>? = null

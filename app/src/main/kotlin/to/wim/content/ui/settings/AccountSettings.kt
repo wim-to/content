@@ -208,7 +208,7 @@ fun AccountSection(
     }
 }
 
-/** Asks before a sign-in link adds this device's library to an account, or replaces it with that account's. */
+/** Asks before a sign-in link nobody asked for here signs in, or one replaces this device's library with that account's. */
 @Composable
 fun SignInQuestionDialog(
     question: SignInQuestion,
@@ -220,7 +220,7 @@ fun SignInQuestionDialog(
         text = {
             Text(
                 when (question.replaces) {
-                    null -> stringResource(R.string.account_question_adds)
+                    null -> stringResource(if (question.empty) R.string.account_question_empty else R.string.account_question_adds)
                     "" -> stringResource(R.string.account_question_replaces_other)
                     else -> stringResource(R.string.account_question_replaces, question.replaces)
                 },

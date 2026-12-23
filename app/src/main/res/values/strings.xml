@@ -330,6 +330,7 @@
     <string name="account_link_other">Open that link where you’re signed in to the account it adds the address to.</string>
     <string name="account_question_title">Sign in as %1$s?</string>
     <string name="account_question_adds">What is on this device (feeds, saved articles, a connected Instapaper and your settings) is added to that account. If you didn’t ask for this link, cancel.</string>
+    <string name="account_question_empty">What you add on this device from now on goes to that account. If you didn’t ask for this link, cancel.</string>
     <string name="account_question_replaces">This device holds the library of %1$s. It’s removed here, with any changes that haven’t synced.</string>
     <string name="account_question_replaces_other">This device holds another account’s library. It’s removed here, with any changes that haven’t synced.</string>
     <string name="account_link_failed">Signing in didn\'t work. Try again.</string>

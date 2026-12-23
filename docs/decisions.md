@@ -2,6 +2,12 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-23: A sign-in link nobody asked for always asks first
+
+Decided by the owner. A link that wasn't asked for on this device or in this browser now asks "Sign in as …?" also when nothing is
+there yet. Before, an empty device signed in at once, and everything added later ended up in the sender's account. A link asked for
+here still signs in without a question. This replaces "only when there is a library to take along" of 2026-12-21.
+
 ## 2026-12-23: What the fifth full audit changed
 
 Details in `docs/audit/report.md`. The choices:

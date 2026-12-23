@@ -9,10 +9,12 @@ data class AccountRef(
 /**
  * Asked before an emailed link signs in as [email]. [replaces]: whose library this device holds and
  * would lose ("" when that has no address); null when the library here is added to the account.
+ * [empty]: nothing is here to add or lose, only what the user adds from now on.
  */
 data class SignInQuestion(
     val email: String,
     val replaces: String?,
+    val empty: Boolean = false,
 )
 
 /**
@@ -81,12 +83,15 @@ object AccountSwitch {
         asked: String?,
         hasLibrary: Boolean,
     ): SignInQuestion? {
-        if (!hasLibrary) return null
         val email = now.email.orEmpty()
-        if (step(last, now, keyChanged = true, owner = null) == Step.Replace) return SignInQuestion(email, last?.email.orEmpty())
-        // A link someone else sent would otherwise take this library into their account.
-        val expected = signedIn || (asked != null && asked.trim().equals(email.trim(), ignoreCase = true))
-        return if (expected) null else SignInQuestion(email, null)
+        val replaces = step(last, now, keyChanged = true, owner = null) == Step.Replace
+        // A link someone else sent would otherwise take this library, or all that is added later, into their account.
+        val expected = (signedIn && !replaces) || (asked != null && asked.trim().equals(email.trim(), ignoreCase = true))
+        return when {
+            hasLibrary && replaces -> SignInQuestion(email, last?.email.orEmpty())
+            expected -> null
+            else -> SignInQuestion(email, null, empty = !hasLibrary)
+        }
     }
 
     private fun same(

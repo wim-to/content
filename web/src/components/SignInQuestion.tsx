@@ -5,13 +5,13 @@ import { Empty } from "./ArticleList";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 
-/** Asks before a sign-in link adds this browser's library to an account, or replaces it with that account's. */
+/** Asks before a sign-in link nobody asked for here signs in, or one replaces this browser's library with that account's. */
 export function SignInQuestionDialog() {
   const { signInQuestion: question } = useApp();
   if (!question) return null;
-  const { replaces } = question;
+  const { replaces, empty } = question;
   const body =
-    replaces === null ? t("signInAdds") : replaces ? t("signInReplaces").replace("{account}", () => replaces) : t("signInReplacesOther");
+    replaces === null ? t(empty ? "signInEmpty" : "signInAdds") : replaces ? t("signInReplaces").replace("{account}", () => replaces) : t("signInReplacesOther");
   return (
     <Dialog
       popup

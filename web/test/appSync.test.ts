@@ -312,7 +312,7 @@ describe("accounts in one browser", () => {
     const opening = openTab("/signin#token=link");
     await settle();
     const { app: two } = await import("../src/lib/app");
-    expect(two.get().signInQuestion).toEqual({ email: "you@example.com", replaces: ME });
+    expect(two.get().signInQuestion).toEqual({ email: "you@example.com", replaces: ME, empty: false });
     two.confirmSignIn(true);
     await opening;
     await two.sync();
@@ -386,12 +386,29 @@ describe("accounts in one browser", () => {
     const opening = openTab("/signin#token=link");
     await settle();
     const { app: two } = await import("../src/lib/app");
-    expect(two.get().signInQuestion).toEqual({ email: "stranger@example.com", replaces: null });
+    expect(two.get().signInQuestion).toEqual({ email: "stranger@example.com", replaces: null, empty: false });
     two.confirmSignIn(false);
     await opening;
     expect(two.get().account).toBeNull();
     expect(server.feeds("b")).toEqual([]);
     expect(feeds(two)).toEqual([A]);
+  });
+
+  it("a link nobody asked for also asks in an empty browser", async () => {
+    server.account("b");
+    server.links.set("link", { key: "b.secret", email: "stranger@example.com" });
+    const opening = openTab("/signin#token=link");
+    await settle();
+    const { app: tab } = await import("../src/lib/app");
+    expect(tab.get().signInQuestion).toEqual({ email: "stranger@example.com", replaces: null, empty: true });
+    expect(tab.get().account).toBeNull();
+    tab.confirmSignIn(false);
+    await opening;
+    expect(tab.get().account).toBeNull();
+    // What is added now stays here.
+    tab.importOpml(opml(A));
+    await settle();
+    expect(server.feeds("b")).toEqual([]);
   });
 
   it("an account deleted on another device and made again gets this browser's library", async () => {
@@ -777,7 +794,7 @@ describe("other devices", () => {
       const opening = openTab("/signin#token=link");
       await settle();
       const { app: one } = await import("../src/lib/app");
-      expect(one.get().signInQuestion).toEqual({ email: "stranger@example.com", replaces: null });
+      expect(one.get().signInQuestion).toEqual({ email: "stranger@example.com", replaces: null, empty: false });
       one.confirmSignIn(false);
       await opening;
       expect(one.get().account).toBeNull();

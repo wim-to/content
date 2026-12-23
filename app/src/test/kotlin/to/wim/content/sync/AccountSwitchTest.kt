@@ -109,8 +109,16 @@ class AccountSwitchTest {
     fun aLinkNobodyAskedForHereIsAskedFirst() {
         assertEquals(SignInQuestion("anna@example.com", null), ask(null, anna))
         assertEquals(SignInQuestion("anna@example.com", null), ask(null, anna, asked = "ben@example.com"))
-        // Nothing here that could go along.
-        assertEquals(null, ask(null, anna, hasLibrary = false))
+    }
+
+    @Test
+    fun aLinkNobodyAskedForIsAlsoAskedOnAnEmptyDevice() {
+        // What is added later would otherwise go to the sender's account.
+        assertEquals(SignInQuestion("anna@example.com", null, empty = true), ask(null, anna, hasLibrary = false))
+        assertEquals(SignInQuestion("ben@example.com", null, empty = true), ask(anna, ben, signedIn = true, hasLibrary = false))
+        assertEquals(null, ask(null, anna, asked = "anna@example.com", hasLibrary = false))
+        assertEquals(null, ask(anna, ben, signedIn = true, asked = "ben@example.com", hasLibrary = false))
+        assertEquals(null, ask(anna, anna, signedIn = true, hasLibrary = false))
     }
 
     @Test
