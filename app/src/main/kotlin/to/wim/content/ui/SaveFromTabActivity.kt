@@ -45,6 +45,7 @@ import to.wim.content.ui.theme.RssReaderAppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The save sheet on a see-through screen (#95, #103): over the custom tab for its Save button, and
@@ -146,7 +147,14 @@ private fun SaveFromTab(
                 TopicEditActions(
                     onNew = { title, icon -> app.appScope.launch { app.library.addFolder(title, icon) } },
                     onEdit = { topic, title, icon -> app.appScope.launch { app.library.updateFolder(topic.id, title, icon) } },
-                    onRemove = { topic -> app.appScope.launch { app.library.removeFolder(topic.id) } },
+                    onRemove = { topic, removed ->
+                        app.appScope.launch {
+                            val gone = app.sync.removeTag(topic.id)
+                            withContext(Dispatchers.Main) {
+                                if (gone) removed() else Toast.makeText(app, resources.getString(R.string.folder_remove_failed, topic.title), Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
                     onReorder = { ids -> app.appScope.launch { app.library.reorderTopics(ids) } },
                 ),
             onSave = { url, choice ->

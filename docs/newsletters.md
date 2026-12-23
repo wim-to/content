@@ -104,9 +104,12 @@ any article: unread, Mark all as read, the chips' dots, the reader and Search al
   also keep every unread newsletter and every one the user kept (Saved, liked, tagged, a note or a
   highlight; `Library.keptBeyondCap`, the web's `keptBeyondCap`): once the feed loader has let the
   email go (100 per address, 90 days), the app's copy is the only one. RSS feeds keep only the 200
-  newest: their articles are web pages, and a busy feed would grow without end.
+  newest: their articles are web pages, and a busy feed would grow without end. Opening a saved
+  newsletter also stores its text in the account, for the other devices.
 - **Removing a tag** removes its Newsletters feed (`Library.removeFolder`, the web's `removeTopic`)
-  and its address (`DELETE /account/newsletters`). An address whose tag is gone otherwise
+  and its address (`DELETE /account/newsletters`). First the text of its saved newsletters goes to the
+  account (docs/account.md, "Stored texts"): the emails are gone after this. When that fails, the tag
+  stays and a message says so (`SyncManager.removeTag`, the web's `app.removeFolder`). An address whose tag is gone otherwise
   (removed while offline) is removed a day after it was made
   (`NewsletterAddresses.orphans`): sooner, its tag may still be on its way from another device. Only right after a sync that worked.
   A tag that was joined into another (two devices gave a tag the same name) keeps its address and feed,

@@ -223,6 +223,21 @@ describe("/account/texts", () => {
     expect(await (await call(env, "GET", `/account/texts?key=${encodeURIComponent(key)}`, web)).json()).toEqual({ html: whole });
   });
 
+  it("lets a saved newsletter's whole email replace an extraction that dropped a little, never the other way", async () => {
+    const { env } = accounts();
+    const web = await signIn(env);
+    const key = "in.example/newsletters/a/e/b";
+    const part = `<p>${"The newsletter itself. ".repeat(60)}</p>`;
+    const whole = `${part}<p>Your code: SAVE10</p>`;
+    await call(env, "POST", "/account/texts", web, { key, html: part });
+    let response = await call(env, "POST", "/account/texts", web, { key, html: whole, whole: true });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ html: whole });
+    response = await call(env, "POST", "/account/texts", web, { key, html: part, whole: true });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ html: whole });
+  });
+
   it("counts a text as fuller only with clearly more text in it", () => {
     const words = (n: number) => `<p>${"word ".repeat(n)}</p>`;
     expect(isFuller(words(10), null)).toBe(true);

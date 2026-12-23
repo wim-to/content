@@ -168,6 +168,7 @@
     <string name="folder_icon_none_found">Nessuna icona trovata. Prova un\'altra parola, come “news” o “car”.</string>
     <string name="folder_remove_title">Rimuovere il tag?</string>
     <string name="folder_remove_body">%1$s verrà rimosso. I suoi feed e articoli salvati restano, senza questo tag. Il suo indirizzo per le newsletter smetterà di funzionare.</string>
+    <string name="folder_remove_failed">%1$s non è stato rimosso: non è stato possibile conservare il testo delle newsletter salvate. Riprova più tardi.</string>
     <string name="folder_none">Senza tag</string>
     <string name="setting_mark_read_on_scroll_title">Segna come letto scorrendo</string>
     <string name="setting_hidden_words_title">Nascondi articoli con parole</string>

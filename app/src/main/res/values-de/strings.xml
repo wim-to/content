@@ -166,6 +166,7 @@
     <string name="folder_icon_none_found">Kein Symbol gefunden. Versuche ein anderes Wort, etwa “news” oder “car”.</string>
     <string name="folder_remove_title">Tag entfernen?</string>
     <string name="folder_remove_body">%1$s wird entfernt. Die Feeds und gespeicherten Artikel bleiben, ohne diesen Tag. Seine Newsletter-Adresse funktioniert dann nicht mehr.</string>
+    <string name="folder_remove_failed">%1$s wurde nicht entfernt: Der Text der gespeicherten Newsletter konnte nicht gesichert werden. Versuche es später erneut.</string>
     <string name="folder_none">Ohne Tag</string>
     <string name="setting_mark_read_on_scroll_title">Beim Scrollen als gelesen markieren</string>
     <string name="setting_hidden_words_title">Artikel mit Wörtern ausblenden</string>

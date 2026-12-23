@@ -14,6 +14,7 @@ import to.wim.content.data.FullArticles
 import to.wim.content.data.SharedText
 import to.wim.content.data.IconCatalog
 import to.wim.content.data.LibraryRepository
+import to.wim.content.data.NewsletterAddresses
 import to.wim.content.data.SettingsStore
 import to.wim.content.feed.FeedFetcher
 import to.wim.content.instapaper.InstapaperAccount
@@ -92,7 +93,7 @@ class RssReaderApp :
 
     /** Sync with the user's Content account. See sync/ and docs/account.md. */
     val sync: SyncManager by lazy {
-        SyncManager(this, appScope, library, settings, account, instapaper, http, onReplace = {
+        SyncManager(this, appScope, library, settings, account, instapaper, http, fetch = fetcher::fetch, onReplace = {
             services.leave()
             push.leftAccount()
             fullArticles.forgetAll()
@@ -118,7 +119,7 @@ class RssReaderApp :
                     stored = { sync.storedText(item.key) },
                     extract = { articleText(item.url) },
                     store = { html -> sync.storeText(item.key, html) },
-                )
+                )?.let { text -> if (NewsletterAddresses.isNewsletterEmail(item.url)) extractor.extract(text, item.url) ?: text else text }
             },
         )
     }
@@ -160,11 +161,14 @@ class RssReaderApp :
         }
     }
 
+    private val extractor: WebArticleExtractor by lazy { WebArticleExtractor(this) }
+
     val fullArticles: FullArticles by lazy {
         FullArticles(
             File(cacheDir, "articles"),
             fetch = fetcher::fetch,
-            extract = WebArticleExtractor(this)::extract,
+            // A newsletter's own page is the whole email: extracting would drop parts of it.
+            extract = { html, url -> if (NewsletterAddresses.isNewsletterEmail(url)) NewsletterAddresses.emailIn(html) else extractor.extract(html, url) },
             signedIn = { url -> SiteSignIns.forUrl(url, siteSignIns.loaded()) != null },
             renew = { url -> SiteSignIns.forUrl(url, siteSignIns.loaded())?.let { signInRenewals.renew(it) } ?: false },
         )
@@ -187,11 +191,11 @@ class RssReaderApp :
         appScope.launch {
             account.state.collect { state -> if (state is AccountState.SignedOut) push.signedOut() }
         }
-        // Once signed in and the settings are read: this phone's token to the feed loader again.
+        // Once signed in and the settings are read: this phone's token to the feed loader again. Also after
+        // signing in again (signed out on another device): the feed loader forgot it with the old key.
         appScope.launch {
-            account.state.first { it is AccountState.SignedIn }
             settings.settings.filterNotNull().first()
-            push.refresh()
+            account.state.map { (it as? AccountState.SignedIn)?.session?.key }.distinctUntilChanged().collect { key -> if (key != null) push.refresh() }
         }
         // Direct share (#235, #256): the people shared with, in other apps' share menus, while signed in;
         // the feed folders in the launcher's menu (#251).

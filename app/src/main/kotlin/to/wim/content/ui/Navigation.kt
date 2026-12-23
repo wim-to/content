@@ -104,6 +104,7 @@ import to.wim.content.feed.FeedDiscovery
 import to.wim.content.ui.home.HomeSection
 import to.wim.content.ui.home.SavedHome
 import to.wim.content.ui.reader.RemoveDialog
+import to.wim.content.ui.reader.SaveChoiceSaver
 import to.wim.content.ui.reader.SaveSheet
 import to.wim.content.ui.reader.ReaderHighlights
 import to.wim.content.ui.reader.SheetKind
@@ -407,12 +408,11 @@ fun RssReaderNavigation(
         TopicEditActions(
             onNew = { title, icon -> app.appScope.launch { repository.addFolder(title, icon) } },
             onEdit = { topic, title, icon -> app.appScope.launch { repository.updateFolder(topic.id, title, icon) } },
-            onRemove = { topic ->
+            onRemove = { topic, removed ->
                 app.appScope.launch {
                     // Its newsletter feed goes with it, and so does its address.
-                    val codes = library.feeds.filter { it.folderId == topic.id }.mapNotNull { NewsletterAddresses.codeOfFeed(it.url) }
-                    repository.removeFolder(topic.id)
-                    codes.forEach { app.sync.deleteNewsletter(it) }
+                    val gone = app.sync.removeTag(topic.id)
+                    withContext(Dispatchers.Main) { if (gone) removed() else showMessage(resources.getString(R.string.folder_remove_failed, topic.title)) }
                 }
             },
             onReorder = { ids -> app.appScope.launch { repository.reorderTopics(ids) } },
@@ -1138,7 +1138,12 @@ fun RssReaderNavigation(
                         var fullTextChoice by rememberSaveable(screen.articleKey) { mutableStateOf<Boolean?>(null) }
                         val isSummary = remember(article?.html, article?.link) { article != null && needsFullText(article.html, article.link) }
                         // A newsletter feed's article is the whole newsletter: never the website's text.
-                        val newsletter = NewsletterAddresses.codeOfFeed(fromFeed?.feedUrl ?: item?.let { ReadingLists.source(it, library) }?.url) != null
+                        // A saved one whose email is gone here has its text in the account (SyncManager.keepNewsletterTexts).
+                        val newsletter = NewsletterAddresses.isNewsletterFeed(fromFeed?.feedUrl)
+                        val newsletterKey = item?.takeIf { newsletter && it.readingList != null }?.key
+                        LaunchedEffect(newsletterKey) {
+                            if (newsletterKey != null && fromFeed != null) app.appScope.launch { app.sync.keepNewsletterTexts(listOf(NewsletterAddresses.Kept(newsletterKey, item.url, fromFeed.html))) }
+                        }
                         val wantFullText = article?.link != null && !newsletter && wantsFullText(fullTextChoice, current.fullArticles, fromFeed != null, isSummary, saved = item?.readingList != null)
                         var fullText by remember(screen.articleKey) { mutableStateOf<FullTextState>(FullTextState.Off) }
                         // Signed in to the article's site (#180): its text loads again, with the sign-in.
@@ -1374,7 +1379,8 @@ fun RssReaderNavigation(
     // which writes what it says on Save.
     val sheetItem = fileKey?.let { library.item(it) }
     if (sheetItem != null) {
-        val opened = remember(sheetItem.key, fileNote) { SaveChoices.of(sheetItem) }
+        // Kept with the choice (SaveSheet): what changed elsewhere meanwhile isn't taken for a change made here.
+        val opened = rememberSaveable(sheetItem.key, fileNote, saver = SaveChoiceSaver) { SaveChoices.of(sheetItem) }
         SaveSheet(
             kind = if (fileNote) SheetKind.Note else SheetKind.Topics,
             initial = opened,

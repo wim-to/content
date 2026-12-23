@@ -289,4 +289,15 @@ class AccountSyncTest {
         assertEquals(stored.copy(version = 4), SyncManager.withSettings(stored.copy(version = 4), note))
         assertEquals(stored, SyncManager.withSettings(stored, null))
     }
+
+    @Test
+    fun `after a damaged settings file the account's settings win over the defaults`() {
+        fun with(theme: String) = SyncDocument(feeds = doc("f").feeds, settings = mapOf(SyncSettings.THEME to theme))
+        val stored = SyncBase(3, SyncDocument.encode(with("Dark")), sending = SyncDocument.encode(with("Dark")))
+        val base = SyncManager.withSettings(stored, to.wim.content.data.SettingsStore.LOST)
+        val account = FakeAccount(3, SyncDocument.encode(with("Dark")))
+        val merged = runBlocking { SyncRound.run(account, base) { b, remote, _ -> SyncMerge.merge(b, with("System"), remote!!) } }
+        assertEquals("Dark", SyncDocument.decode(merged.text)!!.settings[SyncSettings.THEME])
+        assertEquals("Dark", SyncDocument.decode(account.text!!)!!.settings[SyncSettings.THEME])
+    }
 }

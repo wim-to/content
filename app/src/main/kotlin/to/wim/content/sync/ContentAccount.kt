@@ -96,7 +96,14 @@ class ContentAccount(
 
     /** Emails a sign-in link to [email] (or, signed in, a link that adds it to this account). */
     suspend fun sendLink(email: String) {
-        links.send(email, session()?.key)
+        val key = session()?.key
+        try {
+            links.send(email, key)
+        } catch (e: SyncException) {
+            // Signed out on another device: this phone's key says nothing any more, so an ordinary sign-in link.
+            if (e.problem != SyncProblem.SignedOut || key == null) throw e
+            links.send(email, null)
+        }
         dataStore.edit { it[LINK_ASKED] = email.trim() }
     }
 

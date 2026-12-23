@@ -2,6 +2,7 @@ package to.wim.content.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -9,6 +10,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CoroutineScope
@@ -25,7 +27,13 @@ import kotlinx.coroutines.flow.stateIn
 import to.wim.content.sync.SyncSettings
 import java.io.IOException
 
-private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "settings",
+    // A damaged file never reads again: the defaults, until the account's settings come back with a sync.
+    corruptionHandler = ReplaceFileCorruptionHandler { preferencesOf(SYNCED_BASE to SettingsStore.LOST) },
+)
+
+private val SYNCED_BASE = stringPreferencesKey("synced_base")
 
 /** The user's settings, stored with DataStore. */
 class SettingsStore(
@@ -211,29 +219,31 @@ class SettingsStore(
         default: T,
     ): T = enumValues<T>().firstOrNull { it.name == name } ?: default
 
-    private companion object {
-        val THEME_MODE = stringPreferencesKey("theme_mode")
-        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
-        val READER_FONT = stringPreferencesKey("reader_font")
-        val READER_TEXT_SIZE = intPreferencesKey("reader_text_size")
-        val READER_SPACING = stringPreferencesKey("reader_spacing")
-        val READER_BACKGROUND = stringPreferencesKey("reader_background")
-        val READER_AUTO_DARK = booleanPreferencesKey("reader_auto_dark")
-        val UNREAD_ONLY = booleanPreferencesKey("unread_only")
-        val FULL_ARTICLES = booleanPreferencesKey("full_articles")
-        val SHOW_IMAGES = booleanPreferencesKey("show_images")
-        val MARK_READ_ON_SCROLL = booleanPreferencesKey("mark_read_on_scroll")
-        val ALWAYS_OPEN_WEBSITE = booleanPreferencesKey("always_open_website")
-        val NEWSLETTER_UNREAD = booleanPreferencesKey("newsletter_unread")
-        val NEWSLETTER_DOT_BEFORE = booleanPreferencesKey("newsletter_dot")
-        val HIDDEN_WORDS = stringPreferencesKey("hidden_words")
-        val NEWSLETTER_SENDERS = stringPreferencesKey("newsletter_senders")
-        val LIST_VIEW = stringPreferencesKey("list_view")
-        val IMPORTS = stringPreferencesKey("service_imports")
-        val RECIPIENTS = stringPreferencesKey("share_recipients")
-        val SHARE_COUNTS = stringPreferencesKey("share_counts")
-        val NOTIFY_SHARED = booleanPreferencesKey("notify_shared")
-        val SYNCED_BASE = stringPreferencesKey("synced_base")
-        val LAST_SYNCED_AT = longPreferencesKey("last_synced_at")
+    companion object {
+        /** [syncedBase] after the settings were lost (a damaged file): what they were merged with says nothing any more. */
+        const val LOST = "lost"
+
+        private val THEME_MODE = stringPreferencesKey("theme_mode")
+        private val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        private val READER_FONT = stringPreferencesKey("reader_font")
+        private val READER_TEXT_SIZE = intPreferencesKey("reader_text_size")
+        private val READER_SPACING = stringPreferencesKey("reader_spacing")
+        private val READER_BACKGROUND = stringPreferencesKey("reader_background")
+        private val READER_AUTO_DARK = booleanPreferencesKey("reader_auto_dark")
+        private val UNREAD_ONLY = booleanPreferencesKey("unread_only")
+        private val FULL_ARTICLES = booleanPreferencesKey("full_articles")
+        private val SHOW_IMAGES = booleanPreferencesKey("show_images")
+        private val MARK_READ_ON_SCROLL = booleanPreferencesKey("mark_read_on_scroll")
+        private val ALWAYS_OPEN_WEBSITE = booleanPreferencesKey("always_open_website")
+        private val NEWSLETTER_UNREAD = booleanPreferencesKey("newsletter_unread")
+        private val NEWSLETTER_DOT_BEFORE = booleanPreferencesKey("newsletter_dot")
+        private val HIDDEN_WORDS = stringPreferencesKey("hidden_words")
+        private val NEWSLETTER_SENDERS = stringPreferencesKey("newsletter_senders")
+        private val LIST_VIEW = stringPreferencesKey("list_view")
+        private val IMPORTS = stringPreferencesKey("service_imports")
+        private val RECIPIENTS = stringPreferencesKey("share_recipients")
+        private val SHARE_COUNTS = stringPreferencesKey("share_counts")
+        private val NOTIFY_SHARED = booleanPreferencesKey("notify_shared")
+        private val LAST_SYNCED_AT = longPreferencesKey("last_synced_at")
     }
 }

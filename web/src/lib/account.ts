@@ -188,6 +188,15 @@ export class AccountClient {
   }
 
   /**
+   * Stores a saved newsletter's whole email as item `key`'s text, also over one with less in it (an
+   * extraction); the feed loader decides. Gives back the one that is stored.
+   */
+  async storeEmail(key: string, html: string): Promise<string | null> {
+    const response = await this.call("/account/texts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, html, whole: true }) });
+    return htmlOf(await response.json().catch(() => null));
+  }
+
+  /**
    * Replaces item `key`'s stored text with `html`, loaded with the user's own sign-ins (#467, #468),
    * when it has clearly more text than the stored one (the feed loader decides, as `isFuller` does);
    * true when it did, or when the item had none yet.

@@ -59,6 +59,8 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
   const remove = useCallback((id: string) => setPages((list) => list.filter((p) => p.id !== id)), []);
   const host: Host = { slot, top: top?.id ?? null, add, remove };
   const content = useRef<HTMLDivElement>(null);
+  // The field being typed in, once something was changed in it.
+  const typing = useRef<Element | null>(null);
   // A page that closed took the focus with it: back to what opened it.
   const hadPages = useRef(0);
   useEffect(() => {
@@ -88,8 +90,17 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
             e.preventDefault();
             giveFocusBack(content.current);
           }}
-          // Escape on a page goes back to the dialog under it; on the dialog itself it closes.
+          onInput={(e) => (typing.current = e.target as Element)}
+          onBlur={() => (typing.current = null)}
+          // Escape on a page goes back to the dialog under it; on the dialog itself it closes. In a field
+          // just typed in, it only ends the typing first, like a click beside the dialog.
           onEscapeKeyDown={(e) => {
+            const field = typing.current;
+            if (field instanceof HTMLElement && field === document.activeElement && field.matches("input, textarea, [contenteditable]")) {
+              e.preventDefault();
+              field.blur();
+              return;
+            }
             if (!top) return;
             e.preventDefault();
             top.back();

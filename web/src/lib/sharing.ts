@@ -4,7 +4,7 @@
  * whether or not it is in Saved too. A one-time copy.
  */
 
-import { itemOf, keyOfLink, newItem, putItem, type Item, type SharedBy } from "./items";
+import { itemForLink, keyOfLink, newItem, putItem, type Item, type SharedBy } from "./items";
 import type { Library } from "./library";
 
 export interface SharedArticle {
@@ -46,7 +46,8 @@ export function takeInShared(lib: Library, messages: InboxMessage[], now: number
     for (const shared of message.items) {
       const key = keyOfLink(shared.url);
       if (!key) continue;
-      const existing = itemOf(result, key);
+      // Also one saved under the other spelling of its link ("é" and %C3%A9).
+      const existing = itemForLink(result, shared.url);
       const base = existing ?? newItem(result, shared.url, shared.title, now, shared.description ?? "", shared.imageUrl ?? null);
       if (!base) continue;
       const at = message.at ?? now;

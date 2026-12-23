@@ -38,6 +38,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +65,9 @@ import to.wim.content.feed.FeedDiscovery
 import to.wim.content.ui.feeds.TopicChipRow
 import to.wim.content.ui.feeds.TopicEditActions
 import to.wim.content.ui.theme.ConnectedChoice
+
+/** Keeps a choice of the save sheet when Android ends the app. */
+val SaveChoiceSaver: Saver<SaveChoice, Any> = listSaver({ SaveChoices.encode(it) }, SaveChoices::decode)
 
 /** Which way into the save sheet (#143): the heading and Cancel depend on whether the save has happened. */
 enum class SheetKind {
@@ -123,7 +128,8 @@ fun SaveSheet(
     var address by rememberSaveable(key) { mutableStateOf(url.orEmpty()) }
     // A typed address may leave out https://.
     val link = remember(address) { url ?: FeedDiscovery.normalizeUrl(address)?.takeIf { ItemKeys.isWebLink(it) } }
-    var choice by remember(key) { mutableStateOf(if (sendOnly) initial.copy(keep = false) else initial) }
+    // Kept when Android ends the app meanwhile: the sheet opens again, with what was typed.
+    var choice by rememberSaveable(key, stateSaver = SaveChoiceSaver) { mutableStateOf(if (sendOnly) initial.copy(keep = false) else initial) }
     // Topics edited in the sheet (#307, #314): a topic renamed or removed changes the choice too, so
     // Save doesn't bring an old name back.
     val sheetTopicActions =
@@ -134,9 +140,11 @@ fun SaveSheet(
                     if (name != null) choice = SaveChoices.withTopicRenamed(choice, topic.title, name)
                     actions.onEdit(topic, name, icon)
                 },
-                onRemove = { topic ->
-                    choice = SaveChoices.withoutTopic(choice, topic.title)
-                    actions.onRemove(topic)
+                onRemove = { topic, removed ->
+                    actions.onRemove(topic) {
+                        choice = SaveChoices.withoutTopic(choice, topic.title)
+                        removed()
+                    }
                 },
                 onReorder = actions.onReorder,
             )

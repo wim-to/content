@@ -25,6 +25,9 @@ import to.wim.content.data.Library
 import to.wim.content.data.LibraryRepository
 import to.wim.content.data.Received
 import to.wim.content.data.SharedArticle
+import to.wim.content.feed.FetchError
+import to.wim.content.feed.FetchException
+import to.wim.content.feed.Fetched
 import to.wim.content.data.followTopics
 import to.wim.content.data.SharedBy
 import to.wim.content.data.Sharing
@@ -33,6 +36,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import to.wim.content.data.SettingsStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -86,6 +91,8 @@ class SyncManager(
     /** The Instapaper sign-in, shared by the account's devices (SharedInstapaper). */
     private val instapaper: InstapaperAccount,
     private val http: OkHttpClient,
+    /** Loads a page: a newsletter email this phone doesn't have (keepNewsletterTexts). */
+    private val fetch: suspend (String) -> Fetched,
     private val clock: () -> Long = System::currentTimeMillis,
     /**
      * Another account than the one this device had is signed in ([AccountSwitch.Step.Replace]): what
@@ -309,6 +316,51 @@ class SyncManager(
         html: String,
     ): String? = keyInStep()?.let { AccountClient(http, it).storeText(key, html) }
 
+    /** The saved newsletters (account and item) whose text went to the account while the app runs: once each. */
+    private val keptTexts = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<String, String>>()
+
+    /**
+     * Stores the text of saved [newsletters] in the account, like any saved article's (data/SharedText.kt):
+     * the email itself is gone after 90 days, or with its tag. A shorter text stored before is replaced. False
+     * when one couldn't be stored. Without an account nothing is stored, and no email is deleted either.
+     */
+    suspend fun keepNewsletterTexts(newsletters: List<NewsletterAddresses.Kept>): Boolean {
+        val account = accountKey() ?: return true
+        return newsletters.filter { account to it.key !in keptTexts }.chunked(TEXTS_AT_ONCE).all { some ->
+            coroutineScope {
+                some.map { one -> async { attempt { keepText(one) }.also { if (it) keptTexts += account to one.key } } }.awaitAll()
+            }.all { it }
+        }
+    }
+
+    private suspend fun attempt(run: suspend () -> Boolean): Boolean =
+        try {
+            run()
+        } catch (e: SyncException) {
+            false
+        } catch (e: FetchException) {
+            // Gone at the feed loader already: there is nothing left to keep.
+            e.error == FetchError.NotFound
+        }
+
+    private suspend fun keepText(newsletter: NewsletterAddresses.Kept): Boolean {
+        val html = (newsletter.html ?: NewsletterAddresses.emailIn(fetch(newsletter.url).text())).orEmpty()
+        return html.isEmpty() || keyInStep()?.let { AccountClient(http, it).storeEmail(newsletter.key, html) } != null
+    }
+
+    /**
+     * Removes tag [id]; its newsletters are deleted with its address, so the text of the saved ones is in
+     * the account first. False, and nothing changed, when that didn't work.
+     */
+    suspend fun removeTag(id: String): Boolean {
+        val before = library.current()
+        if (!keepNewsletterTexts(NewsletterAddresses.savedIn(before, id))) return false
+        val codes = before.feeds.filter { it.folderId == id }.mapNotNull { NewsletterAddresses.codeOfFeed(it.url) }
+        library.removeFolder(id)
+        codes.forEach { deleteNewsletter(it) }
+        return true
+    }
+
     /**
      * The account's key once this device is in step with it ([settle]), else null: right after another
      * account signed in, the library here, and a service sync still running, are the old one's.
@@ -417,19 +469,27 @@ class SyncManager(
         settledKey = key
     }
 
+    /** The key the account last refused (signed out on another device), until a sync with it works. */
+    private var refusedKey: String? = null
+
     private suspend fun syncLocked() {
+        var used: String? = null
         _status.value =
             try {
                 val session = account.session()
                 settle(session)
                 val key = session?.key ?: return
-                _status.value = SyncStatus.Syncing
+                used = key
+                // Signed out on another device: it stays that while it is tried again, with the form to sign in.
+                if (refusedKey != key) _status.value = SyncStatus.Syncing
                 syncWith(AccountClient(http, key))
                 synced = library.library.value to clock()
                 settings.setLastSyncedAt(clock())
+                refusedKey = null
                 SyncStatus.Idle
             } catch (e: SyncException) {
-                SyncStatus.Failed(e.problem)
+                if (e.problem == SyncProblem.SignedOut) refusedKey = used
+                SyncStatus.Failed(if (e.problem != SyncProblem.Storage && used != null && used == refusedKey) SyncProblem.SignedOut else e.problem)
             } catch (e: IOException) {
                 Log.w("RssReader", "Sync couldn't store", e)
                 SyncStatus.Failed(SyncProblem.Storage)
@@ -704,6 +764,9 @@ class SyncManager(
     }
 
     internal companion object {
+        /** How many texts of saved newsletters go to the account at the same time. */
+        const val TEXTS_AT_ONCE = 4
+
         /** How long after a failure the newsletter addresses are tried again (unless the tags change). */
         const val NEWSLETTER_RETRY_MS = 10 * 60 * 1000L
 
@@ -753,6 +816,12 @@ class SyncManager(
             stored: SyncBase,
             note: String?,
         ): SyncBase {
+            if (note == SettingsStore.LOST) {
+                // The settings here are the defaults again (their file was damaged), not choices: the account's
+                // document is read afresh, and its settings win.
+                fun without(text: String) = SyncDocument.decode(text)?.let { SyncDocument.encode(it.copy(settings = it.settings.filterKeys { name -> name == SyncSettings.INSTAPAPER_TOKEN })) }
+                return stored.copy(version = SyncBase.NO_VERSION, text = without(stored.text) ?: stored.text, sending = stored.sending?.let(::without))
+            }
             val newer = note?.let(::baseFrom)?.takeIf { it.version > stored.version } ?: return stored
             val document = SyncDocument.decode(stored.text) ?: return stored
             val settings = SyncDocument.decode(newer.text)?.settings ?: return stored

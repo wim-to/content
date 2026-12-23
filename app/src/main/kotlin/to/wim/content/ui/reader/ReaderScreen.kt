@@ -305,7 +305,7 @@ fun ReaderScreen(
                 // Room under the text, so its end can scroll clear of the toolbar.
                 bottomSpace = if (hasToolbar) ReaderToolbarHeight + ReaderToolbarMargin else 0.dp,
                 item = item,
-                newsletter = feed?.let { FeedKinds.of(it) } == FeedKind.Newsletter,
+                newsletter = feed?.let { FeedKinds.of(it) } == FeedKind.Newsletter || NewsletterAddresses.isNewsletterEmail(article.link),
                 modifier = Modifier.padding(innerPadding),
             )
             if (hasToolbar) {

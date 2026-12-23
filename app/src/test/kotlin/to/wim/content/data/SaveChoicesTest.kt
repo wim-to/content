@@ -206,4 +206,12 @@ class SaveChoicesTest {
         assertEquals(ReadingState.Archived, back?.readingList?.state)
         assertEquals("From the phone", back?.note)
     }
+
+    @Test
+    fun `a choice comes back as it was when Android ended the app`() {
+        val full = SaveChoice(place = Place.Folder("Work"), liked = true, tags = listOf("a", "b"), note = "Two\nlines", keep = false, sendTo = listOf("x@example.com"))
+        for (choice in listOf(full, SaveChoice(place = Place.Archive), SaveChoice(place = Place.ToRead, sendTo = listOf("y@example.com")))) {
+            assertEquals(choice, SaveChoices.decode(SaveChoices.encode(choice)))
+        }
+    }
 }

@@ -168,6 +168,7 @@
     <string name="folder_icon_none_found">Aucune icône trouvée. Essayez un autre mot, comme « news » ou « car ».</string>
     <string name="folder_remove_title">Supprimer le tag ?</string>
     <string name="folder_remove_body">Le tag %1$s sera supprimé. Ses flux et articles enregistrés restent, sans ce tag. Son adresse de newsletters ne fonctionnera plus.</string>
+    <string name="folder_remove_failed">Le tag %1$s n’a pas été supprimé : le texte de ses newsletters enregistrées n’a pas pu être conservé. Réessayez plus tard.</string>
     <string name="folder_none">Sans tag</string>
     <string name="setting_mark_read_on_scroll_title">Marquer comme lu en défilant</string>
     <string name="setting_hidden_words_title">Masquer les articles avec des mots</string>
