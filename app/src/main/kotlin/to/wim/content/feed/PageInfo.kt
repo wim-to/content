@@ -22,8 +22,7 @@ data class PageInfo(
                 names.firstNotNullOfOrNull { name ->
                     doc.selectFirst("meta[property=$name], meta[name=$name]")?.attr("content")?.trim()?.takeIf { it.isNotEmpty() }
                 }
-            val image =
-                doc.selectFirst("meta[property=og:image], meta[name=twitter:image]")?.absUrl("content")?.takeIf { it.startsWith("https://") }
+            val image = meta("og:image", "twitter:image")?.let { WebAddress.resolve(url, it) }?.takeIf { it.startsWith("https://") }
             return PageInfo(
                 title = meta("og:title", "twitter:title") ?: doc.title().trim().takeIf { it.isNotEmpty() },
                 description = meta("og:description", "description", "twitter:description")?.take(MAX_DESCRIPTION),

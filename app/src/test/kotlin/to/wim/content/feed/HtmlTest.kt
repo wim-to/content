@@ -33,6 +33,12 @@ class HtmlTest {
     }
 
     @Test
+    fun `a smaller-than sign in the text stays`() {
+        assertEquals("a < b and 1<2 > 0", Html.toPlainText("a < b <b>and</b> 1<2 > 0"))
+        assertEquals("a < b and c > d", Html.snippet("a &lt; b <i>and</i> c &gt; d", maxLength = 50))
+    }
+
+    @Test
     fun `snippet cuts long text at a word`() {
         val snippet = Html.snippet("word ".repeat(100), maxLength = 22)
         assertTrue(snippet.endsWith("…"))

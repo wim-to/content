@@ -150,7 +150,8 @@ End-to-end encryption (a passphrase on every device) was considered and not chos
   `claimPushAddress`; the directory keeps only the account id and device hash under a hash of the
   address). A device that drops off the list of 50 loses its address too.
 - **An address whose account was deleted has no account**: sharing with it answers 404 until it
-  signs in again, and a link to add it to an account that was deleted since no longer works.
+  signs in again, and a link to add it to an account that was deleted since no longer works. Signing in
+  with an address that was added to a deleted account opens the address's own account.
 - **Delete synced data** (Settings › Account) deletes the document, the item rows and every device key in
   one step, and then empties its newsletter inboxes; one that can't be emptied then is tried again every ten minutes. Every
   device is signed out of sync; the library stays on each device. Signing in again starts a new

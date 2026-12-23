@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -39,6 +40,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -195,8 +198,10 @@ fun ReaderScreen(
     val toolbarShown by remember {
         derivedStateOf { ReaderToolbarVisibility.shown(scrollBehavior.state.collapsedFraction, atEnd = !scrollState.canScrollForward) }
     }
+    // Whether the text on screen is the one to show: a long one is made ready in the background first.
+    var textShown by remember(article?.key) { mutableStateOf(false) }
     // The position is worked out on the text that stays: not while the full text is still loading (#270).
-    if (item != null && onList) ReadingProgress(scrollState, item.item.progress, ready = fullText !is FullTextState.Loading, item.onProgress)
+    if (item != null && onList) ReadingProgress(scrollState, item.item.progress, ready = textShown && fullText !is FullTextState.Loading, item.onProgress)
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -299,6 +304,7 @@ fun ReaderScreen(
                 onSignInAgain = actions.onSignIn?.takeIf { actions.signedIn },
                 onOpenSender = actions.onOpenSender,
                 scrollState = scrollState,
+                onTextShown = { textShown = it },
                 highlights = highlights,
                 highlightsOpen = highlightsOpen,
                 onHighlightsOpenChange = { highlightsOpen = it },
@@ -410,6 +416,7 @@ private fun ArticleBody(
     /** Signed in to the site: a full article that didn't load offers to sign in again (its sign-in may have run out). */
     onSignInAgain: (() -> Unit)?,
     scrollState: ScrollState,
+    onTextShown: (Boolean) -> Unit,
     /** A newsletter: tapping its sender opens the sender's page. */
     onOpenSender: (() -> Unit)? = null,
     highlights: ReaderHighlights?,
@@ -427,31 +434,15 @@ private fun ArticleBody(
     val html = (fullText as? FullTextState.Shown)?.html ?: article.html
     val baseUrl = article.link ?: article.feedUrl
     val hero = article.imageUrl?.takeIf { showImages }
-    val blocks =
-        remember(html, baseUrl, hero, showImages, newsletter) {
-            ArticleBlocks
-                .split(if (newsletter) EmailCleanup.clean(html) else html, baseUrl)
-                // The hero already shows this picture; without pictures, keep only text and embeds.
-                .filterNot { it is ArticleBlock.Image && (!showImages || ArticleBlocks.isSameImage(it.url, hero)) }
-        }
+    // Nothing until it is ready: the place in the article would be lost in a shorter page.
+    val source = ArticleSource(html, baseUrl, hero, showImages, newsletter)
+    val prepared = preparedArticle(article.key, source)
+    SideEffect { onTextShown(prepared?.source == source) }
+    if (prepared == null) return
+    val blocks = prepared.blocks
     val links = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
     val bodyStyle = readerBodyStyle(style)
-    // The text's paragraphs, in order, as one text that highlights are anchored in (#102).
-    val articleText =
-        remember(blocks) {
-            ArticleText(
-                blocks
-                    .flatMap { b ->
-                        when (b) {
-                            is ArticleBlock.Text -> listOf(b.html)
-                            is ArticleBlock.Heading -> listOf(b.html)
-                            is ArticleBlock.Quote -> b.paragraphs
-                            is ArticleBlock.ListBlock -> b.items.map { it.html }
-                            else -> emptyList()
-                        }
-                    }.map(::paragraphText),
-            )
-        }
+    val articleText = prepared.text
     val placed = remember(articleText, highlights?.highlights) { highlights?.let { articleText.place(it.highlights) } }
     var openHighlight by rememberSaveable(article.key) { mutableStateOf<String?>(null) }
     // A new highlight waiting for its note (Note in the selection menu).
@@ -603,6 +594,61 @@ private fun ArticleBody(
     }
 }
 
+/** What an article's page is made from. */
+private data class ArticleSource(
+    val html: String,
+    val baseUrl: String,
+    val hero: String?,
+    val showImages: Boolean,
+    val newsletter: Boolean,
+)
+
+/** An article ready to show. */
+private class PreparedArticle(
+    val source: ArticleSource,
+) {
+    val blocks: List<ArticleBlock> =
+        ArticleBlocks
+            .split(if (source.newsletter) EmailCleanup.clean(source.html) else source.html, source.baseUrl)
+            // The hero already shows this picture; without pictures, keep only text and embeds.
+            .filterNot { it is ArticleBlock.Image && (!source.showImages || ArticleBlocks.isSameImage(it.url, source.hero)) }
+
+    /** The text's paragraphs, in order, as one text that highlights are anchored in (#102). */
+    val text =
+        ArticleText(
+            blocks
+                .flatMap { b ->
+                    when (b) {
+                        is ArticleBlock.Text -> listOf(b.html)
+                        is ArticleBlock.Heading -> listOf(b.html)
+                        is ArticleBlock.Quote -> b.paragraphs
+                        is ArticleBlock.ListBlock -> b.items.map { it.html }
+                        else -> emptyList()
+                    }
+                }.map(::paragraphText),
+        )
+}
+
+/**
+ * [source] ready to show. A usual article at once, so it opens without an empty moment; a long one in the
+ * background (null until then), so it can't hold up the app. After a change (the full article came) the
+ * one before stays until the new one is ready.
+ */
+@Composable
+private fun preparedArticle(
+    articleKey: String,
+    source: ArticleSource,
+): PreparedArticle? {
+    var ready by remember(articleKey) { mutableStateOf(if (source.html.length <= PREPARED_AT_ONCE) PreparedArticle(source) else null) }
+    LaunchedEffect(articleKey, source) {
+        if (ready?.source != source) ready = withContext(Dispatchers.Default) { PreparedArticle(source) }
+    }
+    return ready
+}
+
+/** Up to this many characters of HTML an article is made ready at once. */
+private const val PREPARED_AT_ONCE = 50_000
+
 /** The highlight sheets of the reader: one highlight, a new one's note, and the list. */
 @Composable
 private fun HighlightDialogs(
@@ -688,7 +734,7 @@ private fun ReadingProgress(
         // Scrolled by hand meanwhile: that is where the reader is.
         var byHand = false
         val watch = launch { byHand = snapshotFlow { scrollState.isScrollInProgress }.first { it } }
-        val max = snapshotFlow { scrollState.maxValue }.debounce(ReadingPosition.SETTLE_MS).first { it > 0 }
+        val max = snapshotFlow { scrollState.maxValue }.debounce(ReadingPosition.SETTLE_MS).first { it in 1 until Int.MAX_VALUE }
         watch.cancel()
         if (!byHand) place.scrollTo(max)?.let { scrollState.scrollTo(it) }
         place.found(ReadingPosition.of(scrollState.value, scrollState.maxValue), byHand)

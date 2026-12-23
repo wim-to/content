@@ -15,7 +15,8 @@ object Html {
             RegexOption.IGNORE_CASE,
         )
     private val openingTag = Regex("""<[a-zA-Z][^>]*>""")
-    private val tags = Regex("""<[^>]*>""")
+    /** A "<" before a space or a number is a character of the text ("a < b"). */
+    private val tags = Regex("""<[a-zA-Z/!?][^>]*>""")
     private val blockBreaks = Regex("""<(br|/p|/div|/li|/h[1-6]|/blockquote|/tr|/td|/th)\b[^>]*>""", RegexOption.IGNORE_CASE)
     private val spaces = Regex("""\s+""")
     private val entity = Regex("""&(#[xX][0-9a-fA-F]{1,6}|#\d{1,7}|[a-zA-Z][a-zA-Z0-9]{1,31});""")

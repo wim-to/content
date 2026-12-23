@@ -133,4 +133,16 @@ class AnchorsTest {
         val end = "İ".repeat(40) + " THE LAST WORDS OF IT"
         assertEquals("THE LAST WORDS OF IT", found(Anchors.resolve(highlight("x the last words of it", "the last words of it"), end), end))
     }
+
+    @Test
+    fun `many highlights that each stand in many places are found quickly`() {
+        val text = "the cat sat ".repeat(20_000)
+        val start = System.nanoTime()
+        val find = Anchors.resolver(text)
+        repeat(100) { i ->
+            val made = Highlight(id = "h", quote = "the cat", prefix = "sat ", suffix = " sat", occurrence = i + 1, createdAt = 1)
+            assertEquals(Anchor.Exact(12 * (i + 1), 12 * (i + 1) + 7), find(made))
+        }
+        assertTrue((System.nanoTime() - start) / 1_000_000 < 3_000)
+    }
 }

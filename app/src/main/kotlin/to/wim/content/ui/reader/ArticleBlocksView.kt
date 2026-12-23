@@ -409,7 +409,7 @@ fun EmbedBlock(
         return
     }
     Column(Modifier.fillMaxWidth()) {
-        EmbedPlayer(embed, onOpenLink = onOpen)
+        EmbedPlayer(embed, showPreview = showThumbnail, onOpenLink = onOpen)
         val service = embed.kind.label
         if (service != null) {
             TextButton(

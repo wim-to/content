@@ -55,6 +55,13 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("loading feeds and pages", () => {
+  it("follows a feed once, however a file writes its address", async () => {
+    const app = await openTab();
+    app.importOpml(opml("https://a.example/caf%C3%A9"));
+    app.importOpml(opml("https://A.example/caf%c3%a9", "https://b.example/feed"));
+    expect(app.get().library.feeds.map((f) => f.url)).toEqual(["https://a.example/caf%C3%A9", "https://b.example/feed"]);
+  });
+
   it("loads the full text behind an http link over https", async () => {
     const app = await openTab();
     answer = async (url) => page(url, `<html><body>${story}</body></html>`);

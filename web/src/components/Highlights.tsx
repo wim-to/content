@@ -1,6 +1,6 @@
 import { Highlighter, NotebookPen, Trash2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createHighlight, resolve, type Anchor } from "@/lib/anchors";
+import { createHighlight, resolver, type Anchor } from "@/lib/anchors";
 import { barPlace } from "@/lib/barPlace";
 import { playAll, playEmbed } from "@/lib/embedPlayer";
 import { mark, offsetOf, pageText } from "@/lib/highlightDom";
@@ -53,9 +53,9 @@ export function HighlightedText({
       }
     }
     if (!highlights) return;
-    const text = pageText(el).text;
+    const resolve = resolver(pageText(el).text);
     for (const h of highlights) {
-      const anchor = resolve(h, text);
+      const anchor = resolve(h);
       if (anchor.kind !== "notFound") mark(el, anchor.start, anchor.end, h.id, anchor.kind === "approximate");
     }
   }, [html, highlights, opensPictures]);

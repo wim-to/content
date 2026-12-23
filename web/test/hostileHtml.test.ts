@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { resolver } from "../src/lib/anchors";
 import { cleanEmail } from "../src/lib/emailCleanup";
 import { parseFeed } from "../src/lib/feedParser";
 import { escapeHtml, toPlainText } from "../src/lib/html";
@@ -37,6 +38,30 @@ describe("texts made to freeze the app", () => {
     expect(toPlainText("One<script>alert(1)</script>two <style>p{}</style><p>three</p><br/>four")).toBe("One two three four");
     expect(toPlainText("<table><tr><th>Land</th><td>12</td></tr></table>")).toBe("Land 12");
     expect(toPlainText("a < b and 1<2")).toBe("a < b and 1<2");
+  });
+});
+
+describe("texts made to freeze the app, inside one page", () => {
+  const quick = (run: () => unknown) => {
+    const start = performance.now();
+    run();
+    expect(performance.now() - start).toBeLessThan(3000);
+  };
+
+  it("reads long text before a view in browser link once", () => {
+    quick(() => cleanEmail("<p>Can't see this email" + " ".repeat(200_000) + 'x <a href="https://a.example/v">View in browser</a></p>'));
+  });
+
+  it("reads a drawing's color with a long gap in it once", () => {
+    quick(() => sanitizeArticle(`<svg><path fill="url(#a)${" ".repeat(200_000)}!" d="M0 0"/></svg>`, BASE));
+  });
+
+  it("finds many highlights that each stand in many places", () => {
+    const text = "the cat sat ".repeat(20_000);
+    const find = resolver(text);
+    quick(() => {
+      for (let i = 0; i < 100; i++) find({ id: `${i}`, quote: "the cat", prefix: "sat ", suffix: " sat", occurrence: i, note: "", createdAt: 1 });
+    });
   });
 });
 

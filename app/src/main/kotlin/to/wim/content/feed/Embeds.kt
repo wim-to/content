@@ -62,6 +62,9 @@ data class EmbedSize(
  * `embeds.ts`: [ArticleBlocks.embedFor] gives every iframe its card from here.
  */
 object Embeds {
+    /** Longer addresses of an iframe are only a link. */
+    private const val MAX_PLAYER_ADDRESS = 4096
+
     private val youTube = Regex("""(?:youtube(?:-nocookie)?\.com/(?:embed/|watch\?v=|v/|shorts/|live/)|youtu\.be/)([A-Za-z0-9_-]{6,20})""")
     private val youTubePlaylist = Regex("""youtube(?:-nocookie)?\.com/(?:embed/?(?:videoseries)?|playlist)\?(?:.*&)?list=([A-Za-z0-9_-]+)""")
     private val vimeo = Regex("""vimeo\.com/(?:video/)?(\d+)(?:/([0-9a-f]{6,20})(?![\w-]))?""")
@@ -130,6 +133,8 @@ object Embeds {
         url: String,
         statedHeight: Int? = null,
     ): ArticleBlock.Embed {
+        // No player has an address this long, and the patterns take much longer the longer it is.
+        if (url.length > MAX_PLAYER_ADDRESS) return ArticleBlock.Embed(EmbedKind.Other, url, null)
         youTubePlaylist.find(url)?.let {
             val list = it.groupValues[1]
             return ArticleBlock.Embed(
@@ -258,7 +263,10 @@ object Embeds {
      * player for a video file. Loaded with [PLAYER_ORIGIN] as its address, so the services see
      * Content's web app as the page embedding them, as they require. Null without a player.
      */
-    fun playerPage(embed: ArticleBlock.Embed): String? {
+    fun playerPage(
+        embed: ArticleBlock.Embed,
+        showPreview: Boolean = true,
+    ): String? {
         val player = embed.player ?: return null
         val src = Html.escape(player)
         // A player of a fixed height (Spotify, SoundCloud, Apple, Bandcamp) gets exactly that height,
@@ -266,7 +274,9 @@ object Embeds {
         val fixed = embed.size.height?.takeIf { embed.kind != EmbedKind.Video }
         val content =
             if (embed.kind == EmbedKind.Video) {
-                """<video src="$src" controls playsinline></video>"""
+                // Nothing of the video loads before Play; its preview shows until then.
+                val poster = embed.thumbnailUrl?.takeIf { showPreview }?.let { """ poster="${Html.escape(it)}"""" }.orEmpty()
+                """<video src="$src"$poster controls playsinline preload="none"></video>"""
             } else {
                 val height = fixed?.let { """ style="height:${it}px"""" }.orEmpty()
                 """<iframe src="$src"$height allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>"""
@@ -285,11 +295,14 @@ object Embeds {
      * of a page of our own didn't load at all on Android (2026-11-02); the view loads them only once
      * it has its height, so they pick the right layout. Null without a player.
      */
-    fun playerLoad(embed: ArticleBlock.Embed): PlayerLoad? {
+    fun playerLoad(
+        embed: ArticleBlock.Embed,
+        showPreview: Boolean = true,
+    ): PlayerLoad? {
         val player = embed.player ?: return null
         // Twitch checks that it plays inside Content's web app, so it needs a page around it.
         if (embed.kind != EmbedKind.Video && embed.kind != EmbedKind.Twitch) return PlayerLoad.Url(player)
-        return playerPage(embed)?.let(PlayerLoad::Page)
+        return playerPage(embed, showPreview)?.let(PlayerLoad::Page)
     }
 
     /**

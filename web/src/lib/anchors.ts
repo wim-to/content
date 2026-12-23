@@ -147,12 +147,20 @@ export function createHighlight(text: string, start: number, end: number, id: st
 }
 
 /** Finds highlight in text. */
-export function resolve(highlight: Highlight, text: string): Anchor {
+export const resolve = (highlight: Highlight, text: string): Anchor => resolver(text)(highlight);
+
+/** Finds highlights in text, which is folded once for all of them. */
+export function resolver(text: string): (highlight: Highlight) => Anchor {
   const folded = new Folded(text);
+  let lower: string | undefined;
+  return (highlight) => resolveIn(folded, () => (lower ??= lowerCase(folded.text)), highlight);
+}
+
+function resolveIn(folded: Folded, lower: () => string, highlight: Highlight): Anchor {
   const quote = fold(highlight.quote);
   if (!quote) return { kind: "notFound" };
   // Letter case as a last resort for the quote itself (a heading in capitals, for example).
-  return exact(folded, folded.text, quote, highlight) ?? exact(folded, lowerCase(folded.text), lowerCase(quote), highlight) ?? approximate(folded, quote, highlight);
+  return exact(folded, folded.text, quote, lower, highlight) ?? exact(folded, lower(), lowerCase(quote), lower, highlight) ?? approximate(folded, quote, lower(), highlight);
 }
 
 function allIndexes(haystack: string, needle: string): number[] {
@@ -165,7 +173,7 @@ function allIndexes(haystack: string, needle: string): number[] {
   return out;
 }
 
-function exact(folded: Folded, haystack: string, quote: string, highlight: Highlight): Anchor | null {
+function exact(folded: Folded, haystack: string, quote: string, lowerText: () => string, highlight: Highlight): Anchor | null {
   const starts = allIndexes(haystack, quote);
   if (starts.length === 0) return null;
   let start = starts[0];
@@ -173,18 +181,16 @@ function exact(folded: Folded, haystack: string, quote: string, highlight: Highl
     // Several: the one whose surroundings fit best; on a tie, the one counted when it was made.
     const prefix = lowerCase(new Folded(highlight.prefix).text);
     const suffix = lowerCase(new Folded(highlight.suffix).text);
-    const lower = lowerCase(haystack);
-    const scores = starts.map((s) => commonSuffix(lower.slice(0, s), prefix) + commonPrefix(lower.slice(s + quote.length), suffix));
-    const best = Math.max(...scores);
-    const bestOnes = starts.map((_, i) => i).filter((i) => scores[i] === best);
-    start = starts[bestOnes.includes(highlight.occurrence) ? highlight.occurrence : bestOnes[0]];
+    const lower = lowerText();
+    const scores = starts.map((s) => commonSuffix(lower.slice(Math.max(0, s - prefix.length), s), prefix) + commonPrefix(lower.slice(s + quote.length, s + quote.length + suffix.length), suffix));
+    const best = scores.reduce((a, b) => Math.max(a, b));
+    start = starts[scores[highlight.occurrence] === best ? highlight.occurrence : scores.indexOf(best)];
   }
   return { kind: "exact", start: folded.originalIndex(start), end: folded.originalEnd(start + quote.length) };
 }
 
 /** The text changed inside the quote: its surroundings, or its first and last words, mark where it most likely is. */
-function approximate(folded: Folded, quote: string, highlight: Highlight): Anchor {
-  const text = lowerCase(folded.text);
+function approximate(folded: Folded, quote: string, text: string, highlight: Highlight): Anchor {
   const q = lowerCase(quote);
   const prefix = lowerCase(fold(highlight.prefix)).slice(-CONTEXT).trim();
   const suffix = lowerCase(fold(highlight.suffix)).slice(0, CONTEXT).trim();

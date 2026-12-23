@@ -5,7 +5,7 @@ import { instapaperBookmarkId } from "./instapaperLinks";
 import { forgetRecipient, rememberRecipient } from "./recipients";
 import { notificationsOn, renew as renewNotifications, turnOff as turnOffNotifications, turnOn as turnOnNotifications, type TurnOnResult } from "./notifications";
 import { AccountClient, emailLinkToken, finishEmailLink, belongsToAnother, keyRefused, lastAccountOf, LiveUpdates, sendEmailLink, SIGNIN_PATH, SyncError, type AccountSession, type LastAccount, type EmailLinkProblem, type SyncProblem } from "./account";
-import { findFeed } from "./discovery";
+import { feedKey, findFeed } from "./discovery";
 import { parseFeed } from "./feedParser";
 import {
   authorizeUrl,
@@ -735,7 +735,8 @@ class AppStore {
     const result = await findFeed(input, this.fetch);
     if (result.kind === "invalid" || result.kind === "none") return result.kind;
     if (result.kind === "failed") return result.error.kind;
-    if (this.state.library.feeds.some((f) => f.url === result.url)) return "already";
+    const key = feedKey(result.url);
+    if (this.state.library.feeds.some((f) => feedKey(f.url) === key)) return "already";
     const now = Date.now();
     this.updateLibrary((lib) =>
       L.mergeFeed(

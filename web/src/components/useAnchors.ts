@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { resolve, type Anchor } from "@/lib/anchors";
+import { resolver, type Anchor } from "@/lib/anchors";
 import { pageText } from "@/lib/highlightDom";
 import type { Highlight } from "@/lib/items";
 
@@ -8,7 +8,7 @@ export function useAnchors(html: string, highlights: Highlight[]): Map<string, A
   return useMemo(() => {
     const el = document.createElement("div");
     el.innerHTML = html;
-    const text = pageText(el).text;
-    return new Map(highlights.map((h) => [h.id, resolve(h, text)]));
+    const resolve = resolver(pageText(el).text);
+    return new Map(highlights.map((h) => [h.id, resolve(h)]));
   }, [html, highlights]);
 }

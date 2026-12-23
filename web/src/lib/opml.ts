@@ -1,5 +1,5 @@
 import { escapeHtml } from "./html";
-import { normalizeUrl } from "./discovery";
+import { feedKey, normalizeUrl } from "./discovery";
 import { replaceHtmlEntities } from "./feedParser";
 import { isNewsletterFeed } from "./newsletterAddresses";
 import { addFeed, addFolder, newFeed, type Library } from "./library";
@@ -29,8 +29,7 @@ export function parseOpml(text: string): OpmlEntry[] {
   // Hand-made files: HTML's entities, and a "&" that belongs to a name or an address.
   const root = parse(clean) ?? parse(replaceHtmlEntities(clean.replace(/&(?!(?:[a-z][a-z0-9]{1,31}|#\d{1,7}|#x[0-9a-f]{1,6});)/gi, "&amp;")));
   if (root?.localName.toLowerCase() !== "opml") return [];
-  const body = Array.from(root.children).find((c) => c.localName.toLowerCase() === "body");
-  if (!body) return [];
+  const body = Array.from(root.children).find((c) => c.localName.toLowerCase() === "body") ?? root;
   const entries: OpmlEntry[] = [];
   const walk = (el: Element, folder: string | null) => {
     for (const outline of Array.from(el.children).filter((c) => c.localName.toLowerCase() === "outline")) {
@@ -72,8 +71,11 @@ export function writeOpml(title: string, lib: Library): string {
 export function importOpml(lib: Library, entries: OpmlEntry[], newId: () => string): [Library, number] {
   let out = lib;
   let added = 0;
+  const known = new Set(lib.feeds.map((f) => feedKey(f.url)));
   for (const e of entries) {
-    if (out.feeds.some((f) => f.url === e.url)) continue;
+    const key = feedKey(e.url);
+    if (known.has(key)) continue;
+    known.add(key);
     let folderId: string | null = null;
     if (e.folder) {
       const existing = out.folders.find((f) => f.title.toLowerCase() === e.folder!.toLowerCase());

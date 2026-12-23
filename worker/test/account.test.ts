@@ -238,6 +238,12 @@ describe("/account/texts", () => {
     expect(await response.json()).toEqual({ html: whole });
   });
 
+  it("measures a text of only unfinished tags in one go", () => {
+    const start = Date.now();
+    expect(isFuller("<".repeat(400_000), "short")).toBe(true);
+    expect(Date.now() - start).toBeLessThan(2000);
+  });
+
   it("counts a text as fuller only with clearly more text in it", () => {
     const words = (n: number) => `<p>${"word ".repeat(n)}</p>`;
     expect(isFuller(words(10), null)).toBe(true);

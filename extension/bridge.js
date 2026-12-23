@@ -18,10 +18,17 @@ window.addEventListener("message", (event) => {
     return;
   }
   if (message.type !== "fetch" || typeof message.id !== "string" || typeof message.url !== "string") return;
-  chrome.runtime.sendMessage({ type: "fetch", url: message.url }, (answer) => {
+  const reply = (answer) => {
     const result = answer ?? { ok: false, problem: "offline" };
     window.postMessage({ source: "content-extension", type: "fetched", id: message.id, ...result }, window.location.origin);
-  });
+  };
+  try {
+    chrome.runtime.sendMessage({ type: "fetch", url: message.url }, reply);
+  } catch {
+    // The extension was updated or removed while this page was open: the page goes on without it.
+    delete document.documentElement.dataset.contentExtension;
+    reply();
+  }
 });
 
 document.documentElement.dataset.contentExtension = VERSION;

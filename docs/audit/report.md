@@ -1,3 +1,41 @@
+# Full audit 3, 2026-12-23
+
+All five areas again, by five new reviewers, then two critical reviews of the fixes. Nothing Critical or High, so the rounds end here.
+
+**Counts:** Critical 0, High 0, Medium 7, Low about 25. Fixed, or listed under "Not changed". Three of the Medium points (an
+item made to freeze the app when it is opened) are close to what the first full audit called High; they are fixed too.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Speed | An email or drawing made for it froze the web app when opened (long gaps before "View in browser", in a drawing's color) | Medium | FIXED |
+| Speed | Android: a very long article held up the app while it was made ready; that now happens in the background | Medium | FIXED |
+| Speed | Many highlights in a long text took a search of the whole text each (both) | Medium | FIXED |
+| Speed | Web: Saved as cards drew every card at once; now in parts of 100 | Medium | FIXED |
+| Security | A video could count who opened an article, which pictures can't, and web videos loaded before Play (both) | Medium | FIXED |
+| Bugs | One feed could be followed twice when its address was written differently (both, and between phone and web) | Medium | FIXED |
+| Bugs | An email address added to an account that was deleted could only open the empty account | Medium | FIXED |
+| Security | Web: a tracking pixel could become an article's picture in the list | Low | FIXED |
+| Security | Server: a text of only "<" kept it busy for a minute | Low | FIXED |
+| Bugs | OPML files without a body (web); "<" in a title (Android); a page's second picture when the first is empty (Android); the feed form sent twice (web); a page open while the extension was updated waited for nothing | Low | FIXED |
+| Screens | Large text on Android: cut letters in round icons, OPML buttons and settings tiles; long words on web cards; focus rings cut off in lists; filled icons between outlined ones; two words for feeds and highlights in Spanish | Low | FIXED |
+
+The critical reviews found two mistakes in these fixes before they went out, both corrected: a long article could open at its end
+instead of where you left off, and a sign-in link could be used up while the server restarted.
+
+**Not changed, proposals:** joining feeds that were already added twice; asking a site whether a feed changed before downloading it
+(needs a change of Android's database); a smaller list of icons to download on the web (2.5 MB, 699 KB packed); a way to take an added email address off an
+account; removing two unused files (`ManageIcons.tsx`, `ChipOrder.kt`).
+
+**Not changed, small:** Escape on a settings page closes the whole dialog (web, as shadcn/ui does); the line under a title wraps
+untidily at 200% (web); a site icon that failed is tried again after a restart; an address added to an account that was deleted
+and then made again still opens that one.
+
+**Dependencies:** `npm audit` names 4 High and 1 Moderate, all in what Defuddle uses outside a browser (linkedom); the web app never runs that part.
+
+**Not checked:** a real phone, a real Instapaper account and the live server.
+
+**Checks at the end:** web 629, server 176 and Android 778 tests pass (before: 619, 173 and 769); lint and types clean.
+
 # Focused round 2, 2026-12-23
 
 Only sync, accounts and lost data, by three new reviewers. A new full audit follows.

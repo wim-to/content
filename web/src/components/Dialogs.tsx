@@ -44,6 +44,8 @@ export function AddFeedDialog({ open, onOpenChange, folderId }: Props & { folder
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const add = async () => {
+    // Enter again while it is being added.
+    if (busy) return;
     setBusy(true);
     setError(null);
     const result = await app.addFeed(input, chosen);

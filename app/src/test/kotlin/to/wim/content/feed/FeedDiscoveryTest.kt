@@ -2,6 +2,7 @@ package to.wim.content.feed
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FeedDiscoveryTest {
@@ -86,5 +87,17 @@ class FeedDiscoveryTest {
         assertEquals("https://example.com/blog/feed?page=2", FeedDiscovery.resolve("https://example.com/blog/feed?page=1", "?page=2"))
         assertEquals("https://example.com/my%20feed.xml", FeedDiscovery.resolve("https://example.com/blog", "/my feed.xml"))
         assertEquals("https://my_blog.example.com/feed", FeedDiscovery.resolve("https://my_blog.example.com/a/b", "/feed"))
+    }
+
+    /** testdata/feed-addresses.txt holds for both apps: the web app's test/feedAddresses.test.ts reads it too. */
+    @Test
+    fun `knows the same feed by its address as the web app does`() {
+        val lines = java.io.File("../testdata/feed-addresses.txt").readLines().filterNot { it.startsWith("#") || it.isBlank() }
+        assertTrue(lines.size > 10)
+        for (line in lines) {
+            val (one, two, expected) = line.split(" | ")
+            assertEquals(line, expected, if (FeedDiscovery.feedKey(one) == FeedDiscovery.feedKey(two)) "same" else "other")
+        }
+        assertEquals("https://example.com/", FeedDiscovery.feedAddress("https://Example.com"))
     }
 }

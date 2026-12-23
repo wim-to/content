@@ -23,7 +23,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   for YouTube videos i.ytimg.com and for Dailymotion videos dailymotion.com. Those servers see your
   IP address, like any visit. Turn this off in Settings › Article view › Show images. Tracking
   pixels, including the open-tracking pixels of mail platforms in newsletters (Mailchimp, SendGrid,
-  Substack, beehiiv and the like), and pictures of 0 or 1 pixel are never loaded.
+  Substack, beehiiv and the like), and pictures or videos of 0 to 2 pixels are never loaded.
 - **Embedded players, as soon as you open the article.** An article's embedded video or audio
   (YouTube, Vimeo, Spotify, SoundCloud, Dailymotion, Apple Music, Apple Podcasts, Bandcamp, TikTok),
   and its embedded posts, maps, code and GIFs (Bluesky, Mastodon servers, Threads, Reddit, Twitch,
@@ -31,7 +31,8 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   tap (or click) play. It loads from that service (YouTube's from youtube-nocookie.com), with
   its own scripts, and may set its own cookies, under that service's privacy policy; it sees your
   IP address and that Content's web app is the page showing it. A video the article's own site
-  hosts plays in the app's own player, from that site. X and Instagram posts don't play inside:
+  hosts plays in the app's own player, from that site, and loads only when you play it (its preview
+  picture is a picture like the others). X and Instagram posts don't play inside:
   tapping one opens it in its app or your browser, as do embeds of other kinds.
 - **Website icons.** Once per feed, the app loads the home page of the feed's website to find
   the site's small icon (favicon), and then downloads that icon (from the site, or wherever the

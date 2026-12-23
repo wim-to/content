@@ -1,5 +1,6 @@
 package to.wim.content.data
 
+import to.wim.content.feed.FeedDiscovery
 import to.wim.content.feed.Opml
 import to.wim.content.feed.ParsedFeed
 import to.wim.content.feed.ParsedItem
@@ -252,8 +253,9 @@ data class Library(
     ): Pair<Library, Int> {
         var library = this
         var added = 0
+        val known = feeds.mapTo(HashSet()) { FeedDiscovery.feedKey(it.url) }
         for (entry in entries) {
-            if (library.feed(entry.url) != null) continue
+            if (!known.add(FeedDiscovery.feedKey(entry.url))) continue
             val folderId =
                 entry.folder?.let { title ->
                     library.folders.firstOrNull { it.title.equals(title, ignoreCase = true) }?.id
@@ -277,6 +279,9 @@ data class Library(
     fun feedsIn(folderId: String?): List<Feed> = feeds.filter { it.folderId == folderId }
 
     fun article(key: String): Article? = articlesByKey[key]
+
+    /** Whether the feed at [url] is followed, however its address is written ([FeedDiscovery.feedKey]). */
+    fun follows(url: String): Boolean = FeedDiscovery.feedKey(url).let { key -> feeds.any { FeedDiscovery.feedKey(it.url) == key } }
 
     /** Adds [feed] at the end, unless a feed with the same address is already there. */
     fun addFeed(feed: Feed): Library = if (feed(feed.url) != null) this else copy(feeds = feeds + feed)

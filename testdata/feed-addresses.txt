@@ -1,0 +1,15 @@
+# address one app may have kept | the same feed as another app writes it | same or other. Read by the tests of the phone and the web app.
+https://Example.com | https://example.com/ | same
+https://example.com | https://example.com/ | same
+http://example.com/feed | https://example.com/feed | same
+https://example.com:443/feed | https://example.com/feed | same
+https://example.com/caf%c3%a9/feed | https://example.com/café/feed | same
+https://example.com/a[1]/feed | https://example.com/a%5B1%5D/feed | same
+https://example.com/feed?a='x' | https://example.com/feed?a=%27x%27 | same
+https://example.com/a|b | https://example.com/a%7Cb | same
+https://example.com/feed?u=https://other.example/x | https://example.com/feed?u=https://other.example/x | same
+https://example.com/feed | https://example.com/Feed | other
+https://example.com/feed | https://example.com/feed/ | other
+https://example.com/feed | https://www.example.com/feed | other
+https://example.com/feed?a=1 | https://example.com/feed?a=2 | other
+https://example.com/a%2Fb | https://example.com/a/b | other

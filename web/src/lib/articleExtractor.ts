@@ -115,11 +115,16 @@ const LONG_HEADING = 100;
  * real headings ("Zonde van de schil") stay.
  */
 export function introsAsParagraphs(html: string): string {
+  // Whether there was text before, kept while going through the headings (reading everything before each again took long).
+  let opening = true;
+  let read = 0;
   return html.replace(/<(h[1-6])>([\s\S]*?)<\/\1>/g, (heading, _tag: string, inner: string, offset: number) => {
     const text = toPlainText(inner);
-    if (!/[.!?…]["'”’»)]*$/.test(text)) return heading;
     // Only pictures (and their captions) before it.
-    const opens = toPlainText(html.slice(0, offset).replace(/<figure>[\s\S]*?<\/figure>/g, "")) === "";
+    const opens = opening && toPlainText(html.slice(read, offset).replace(/<figure>[\s\S]*?<\/figure>/g, "")) === "";
+    opening = opens && text === "";
+    read = offset + heading.length;
+    if (!/[.!?…]["'”’»)]*$/.test(text)) return heading;
     return opens || text.length > LONG_HEADING ? `<p><strong>${inner}</strong></p>` : heading;
   });
 }

@@ -398,6 +398,27 @@ describe("sanitize", () => {
     expect(Array.from(document.querySelectorAll("a.embed")).map((a) => a.getAttribute("href"))).toEqual(["https://posts.example/1"]);
   });
 
+  it("loads nothing of a video before Play, and follows the pictures' rules for it", () => {
+    const clean = (html: string) => sanitizeArticle(html, "https://a.example/post");
+    document.body.innerHTML = clean('<video src="/v.mp4" poster="/p.jpg" autoplay></video>');
+    playAll(document.body);
+    const video = document.querySelector<HTMLVideoElement>(".embed-player video")!;
+    expect([video.preload, video.getAttribute("poster")]).toEqual(["none", "https://a.example/p.jpg"]);
+    const pixels = [
+      '<video src="/v.mp4" width="1" height="1"></video>',
+      '<video src="/v.mp4" style="width:1px;height:1px"></video>',
+      '<video src="https://pixel.wp.com/v.gif"></video>',
+      '<video><source src="https://pixel.wp.com/v.gif"></video>',
+    ];
+    for (const html of pixels) expect(clean(`<p>x</p>${html}`), html).not.toMatch(/v\.mp4|pixel\.wp/);
+    expect(clean('<video poster="https://pixel.wp.com/p.gif"><source src="https://pixel.wp.com/v.gif"><source src="/v.mp4"></video>')).toMatch(/^(?!.*pixel\.wp).*a\.example\/v\.mp4/s);
+  });
+
+  it("only links to a player with an address no service has", () => {
+    const long = embedFor("https://www.youtube.com/embed/dQw4w9WgXcQ?x=" + "a".repeat(5000), "https://a.example/")!;
+    expect([long.kind, long.player]).toEqual(["other", null]);
+  });
+
   it("knows the posts, maps, pens and GIFs of the common services, as Android does", () => {
     const bluesky = embedOf("https://embed.bsky.app/embed/did:plc:abc123/app.bsky.feed.post/3kxyz");
     expect([bluesky.kind, bluesky.url, bluesky.player, bluesky.size?.fitsContent]).toEqual(["bluesky", "https://bsky.app/profile/did:plc:abc123/post/3kxyz", "https://embed.bsky.app/embed/did:plc:abc123/app.bsky.feed.post/3kxyz", true]);

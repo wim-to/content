@@ -48,9 +48,10 @@ import to.wim.content.ui.LocalScreenSettled
 @Composable
 fun EmbedPlayer(
     embed: ArticleBlock.Embed,
+    showPreview: Boolean,
     onOpenLink: (String) -> Unit,
 ) {
-    val load = remember(embed) { Embeds.playerLoad(embed) } ?: return
+    val load = remember(embed, showPreview) { Embeds.playerLoad(embed, showPreview) } ?: return
     var fullScreen by remember { mutableStateOf<FullScreen?>(null) }
     val size = embed.size
     // A post (Bluesky, Mastodon, …) takes the height of what it shows: measured a few times while it loads.

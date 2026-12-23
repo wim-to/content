@@ -1,6 +1,7 @@
 package to.wim.content.ui.home
 
 import to.wim.content.R
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
 import to.wim.content.data.NewsletterAddresses
@@ -27,7 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import to.wim.content.data.Feed
 
@@ -98,7 +98,7 @@ fun FeedIcon(
             Text(
                 text = feed?.title?.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "",
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
-                fontSize = (size.value * 0.55f).sp,
+                fontSize = with(LocalDensity.current) { (size * 0.55f).toSp() },
                 style = MaterialTheme.typography.labelLarge,
             )
         }

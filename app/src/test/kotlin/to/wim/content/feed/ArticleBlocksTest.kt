@@ -115,8 +115,38 @@ class ArticleBlocksTest {
         assertTrue(page.contains("<iframe src=\"https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/a&amp;x=&quot;&gt;&lt;script&gt;\""))
         assertFalse(page.contains("<script>"))
         val video = Embeds.playerPage(Embeds.video("https://example.com/v.mp4", null))!!
-        assertTrue(video.contains("<video src=\"https://example.com/v.mp4\" controls playsinline></video>"))
+        assertTrue(video.contains("<video src=\"https://example.com/v.mp4\" controls playsinline preload=\"none\"></video>"))
         assertNull(Embeds.playerPage(ArticleBlock.Embed(EmbedKind.Other, "https://example.com/", null)))
+    }
+
+    @Test
+    fun `a video follows the pictures' rules, and shows its preview until Play`() {
+        val pixels =
+            listOf(
+                """<video src="/v.mp4" width="1" height="1"></video>""",
+                """<video src="/v.mp4" style="width:1px;height:1px"></video>""",
+                """<video src="https://pixel.wp.com/v.gif"></video>""",
+                """<video><source src="https://pixel.wp.com/v.gif"></video>""",
+            )
+        for (html in pixels) assertEquals(html, emptyList<ArticleBlock>(), ArticleBlocks.split(html, base))
+        val video = ArticleBlocks.split("""<video poster="https://pixel.wp.com/p.gif"><source src="https://pixel.wp.com/v.gif"><source src="http://example.com/v.mp4"></video>""", base).single()
+        assertEquals(Embeds.video("https://example.com/v.mp4", null), video)
+        val previewed = Embeds.video("https://example.com/v.mp4", "https://example.com/p.jpg?a=1&b=2")
+        assertTrue(Embeds.playerPage(previewed)!!.contains("poster=\"https://example.com/p.jpg?a=1&amp;b=2\""))
+        assertFalse(Embeds.playerPage(previewed, showPreview = false)!!.contains("poster"))
+    }
+
+    @Test
+    fun `an address inside a picture's address stays as it is`() {
+        val image = ArticleBlocks.split("""<img src="https://resize.example/?u=http://example.com/p.jpg">""", base).single() as ArticleBlock.Image
+        assertEquals("https://resize.example/?u=http://example.com/p.jpg", image.url)
+    }
+
+    @Test
+    fun `an address no player has is only a link`() {
+        val long = Embeds.of("https://www.youtube.com/embed/dQw4w9WgXcQ?x=" + "a".repeat(5000))
+        assertEquals(EmbedKind.Other, long.kind)
+        assertNull(long.player)
     }
 
     @Test
