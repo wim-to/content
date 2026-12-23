@@ -22,7 +22,9 @@ object FeedDates {
             """^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?)?\s*(Z|z|UTC|GMT|[+-]\d{2}(?::?\d{2})?)?$""",
         )
     /** "PM", and the zone after it. */
-    private val HALF_DAY = Regex("""^([AaPp][Mm]\b)?(.*)$""")
+    private val HALF_DAY = Regex("""^([AaPp]\.?[Mm]\b\.?)?(.*)$""")
+    /** "GMT+0200", "+0200 (CEST)": what says the same as the offset. */
+    private val AROUND_OFFSET = Regex("""^\s*(?:GMT|UTC|UT)(?=[+-])|(?<=\S)\s*\([^()]*\)\s*$""", RegexOption.IGNORE_CASE)
     private const val OLDEST_YEAR = 1900
     private val months = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
     private val zones =
@@ -56,7 +58,7 @@ object FeedDates {
         val hours = hour.toIntOrNull() ?: 0
         val hourOfDay = if (half.isEmpty() || hours > 12) hours else hours % 12 + if (half[0] in "pP") 12 else 0
         // A zone nobody knows: the day is still right.
-        val offsetSeconds = zoneOffsetSeconds(zone.trim()) ?: 0
+        val offsetSeconds = zoneOffsetSeconds(zone.replace(AROUND_OFFSET, "").trim()) ?: 0
         return toEpochMillis(year, month, day.toInt(), hourOfDay, minute.toIntOrNull() ?: 0, second.toIntOrNull() ?: 0, 0, offsetSeconds)
     }
 
@@ -80,7 +82,7 @@ object FeedDates {
     /** "+0200", "-07:00", "+05" or a zone name; null when unknown. */
     private fun zoneOffsetSeconds(zone: String): Int? {
         zones[zone.uppercase()]?.let { return it * 3600 }
-        val m = Regex("""^([+-])(\d{2}):?(\d{2})?$""").find(zone) ?: return null
+        val m = Regex("""^([+-])(\d{1,2}):?(\d{2})?$""").find(zone) ?: return null
         val sign = if (m.groupValues[1] == "-") -1 else 1
         val hours = m.groupValues[2].toInt()
         val minutes = m.groupValues[3].toIntOrNull() ?: 0

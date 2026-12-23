@@ -223,7 +223,7 @@ object FeedParser {
         val items =
             itemElements.map { item ->
                 val guidElement = item.child("guid", rssNamespaces)
-                val guid = guidElement?.textContent?.trim()?.takeIf { it.isNotEmpty() }
+                val guid = guidElement?.textContent?.let(XmlRepair::xmlText)?.trim()?.takeIf { it.isNotEmpty() }
                 val guidIsLink = guidElement?.getAttribute("isPermaLink")?.equals("false", ignoreCase = true) != true
                 val link =
                     item.childText("link", rssNamespaces)?.let { webLink(linkBase, it) }
@@ -334,7 +334,9 @@ object FeedParser {
     }
 
     /** The text of an Atom text construct (type text, html or xhtml), as HTML. */
-    private fun atomText(element: Element): String =
+    private fun atomText(element: Element): String = XmlRepair.xmlText(rawAtomText(element))
+
+    private fun rawAtomText(element: Element): String =
         when (element.getAttribute("type").lowercase()) {
             "xhtml" -> {
                 val div = element.child("div", setOf(XHTML_NS, null, ""))

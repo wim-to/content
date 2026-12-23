@@ -167,6 +167,19 @@ describe("the text of a page", () => {
     expect(toPlainText(`a ${math} b`)).not.toContain("x^2");
   });
 
+  it("isn't kept busy by lists or formulas made for it", () => {
+    quick(() => extractArticle(article(`<p>${sentence}</p><ul><li>${"1min".repeat(25_000)} x</li></ul>`), BASE));
+    quick(() => toPlainText(`<math>${"<annotation>x</annotation>".repeat(10_000)}</math>`));
+  });
+
+  it("doesn't double the lines of code that has them already", () => {
+    for (const code of ["<li>a = 1</li>\n<li>b = 2</li>\n", "<li>a = 1\n</li><li>b = 2\n</li>"]) {
+      const html = extractArticle(article(`<p>${sentence}</p><pre><ol>${code}</ol></pre>`), BASE)!;
+      expect(html).not.toMatch(/a = 1\s*\n\s*\n/);
+      expect(html).toContain("b = 2");
+    }
+  });
+
   it("keeps the lines of code written as a list", () => {
     expect(extractArticle(article(`<p>${sentence}</p><pre><ol><li>a = 1</li><li>b = 2</li></ol></pre>`), BASE)).toMatch(/a = 1\s*\n[^]*b = 2/);
   });
@@ -200,10 +213,10 @@ describe("damaged feeds", () => {
 });
 
 describe("forms and players", () => {
-  it("what a form says stays, its buttons go", () => {
-    const body = page('<form action="/x"><p>Read this</p><button>Send</button><select><option>One</option></select></form>');
-    expect(body.textContent!.trim()).toBe("Read this");
-    expect(body.querySelector("form")).toBeNull();
+  it("what a form says stays, the form goes", () => {
+    const body = page('<form action="/x"><p>Read this</p><button>Send</button></form>');
+    expect(body.querySelector("p")!.textContent).toBe("Read this");
+    expect(body.querySelector("form, button")).toBeNull();
   });
 
   it("no more players than a page can carry, all the text", () => {

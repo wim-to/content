@@ -176,7 +176,7 @@ object TextLayout {
                     when {
                         name == "br" -> b.buffer.append('\n')
                         // Code written as an element for each line.
-                        closing && name in CODE_LINES && !b.buffer.endsWith('\n') -> b.buffer.append('\n')
+                        closing && name in CODE_LINES -> if (!endsLine(b.buffer) && !startsLine(tokens, index)) b.buffer.append('\n')
                         else -> b.buffer.append(m.value)
                     }
 
@@ -301,6 +301,25 @@ object TextLayout {
         return shown.joinToString(" · ") { (cell, text) -> text.ifEmpty { null }?.let { cell } ?: "–" }
     }
 
+    /** Whether [text] ends in a line break, the tags after it aside. */
+    private fun endsLine(text: CharSequence): Boolean {
+        var last = text.length - 1
+        while (last >= 0 && text[last] == '>') last = text.lastIndexOf('<', last) - 1
+        return last >= 0 && text[last] == '\n'
+    }
+
+    /** Whether the text from [index] on starts with a line break, the closing tags before it aside. */
+    private fun startsLine(
+        tokens: List<Hit>,
+        index: Int,
+    ): Boolean {
+        var next = index
+        while (next < tokens.size && next < index + MOST_CLOSED_AT_ONCE && tokens[next].groupValues[1] == "/") next++
+        val text = tokens.getOrNull(next)?.takeIf { it.groupValues[2].isEmpty() } ?: return false
+        return text.value.trimStart(' ', '\t', '\r').startsWith('\n')
+    }
+
+    private const val MOST_CLOSED_AT_ONCE = 20
     private val CODE_LINES = setOf("div", "li", "p", "tr")
 
     /** Inside a cell these only start a new line. */

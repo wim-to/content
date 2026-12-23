@@ -628,7 +628,8 @@ private fun ArticleBody(
 
 private val DraftSaver =
     listSaver<Highlight?, Any>(
-        save = { if (it == null) emptyList() else listOf(it.id, it.quote, it.prefix, it.suffix, it.occurrence, it.note, it.createdAt) },
+        // Not a quote so long that the state the system keeps would be too large.
+        save = { if (it == null || it.quote.length + it.note.length > 100_000) emptyList() else listOf(it.id, it.quote, it.prefix, it.suffix, it.occurrence, it.note, it.createdAt) },
         restore = { v ->
             if (v.isEmpty()) null else Highlight(v[0] as String, v[1] as String, v[2] as String, v[3] as String, v[4] as Int, v[5] as String, v[6] as Long)
         },

@@ -183,6 +183,8 @@ describe("dates", () => {
     expect(parseFeedDate("Tuesday, June 3rd, 2008, 11:05:30 PM GMT")).toBe(june3 + 12 * 3_600_000);
     expect(parseFeedDate("Jun 3, 2008 12:00 AM")).toBe(Date.UTC(2008, 5, 3));
     expect(parseFeedDate("June 2008")).toBeNull();
+    expect(parseFeedDate("June 3, 2008, 11:05:30 p.m.")).toBe(june3 + 12 * 3_600_000);
+    for (const zone of ["+0200 (CEST)", "GMT+0200", "UTC+02:00", "GMT+2"]) expect(parseFeedDate(`Tue, 03 Jun 2008 13:05:30 ${zone}`), zone).toBe(june3);
   });
 });
 

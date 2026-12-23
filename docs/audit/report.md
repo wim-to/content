@@ -22,6 +22,11 @@ owner asked for. 10 Medium and about 30 Low.
 | Bugs | Web: an address with a space in it was tried as a feed | Low | FIXED |
 | Security | Web: no Strict-Transport-Security header | Low | FIXED |
 
+**The fixes were reviewed by two others** before the merge: nothing Critical or High, 4 Medium and 9 Low. Fixed: three slow spots on
+pages made for it (a list of digits, thousands of lists, thousands of notes in one formula), Arabic lists at the wrong side of the
+page on Android, code that got empty lines between its lines, dates with "p.m." or "GMT+2", and code laid out from the right on a
+phone in Arabic.
+
 **Dependencies:** `domutils` has a known weakness, but only comes along with the article finder's version for servers; it isn't in the
 web app that visitors load. The server has none.
 

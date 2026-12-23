@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import to.wim.content.ui.theme.InTextDirection
 import to.wim.content.R
 import to.wim.content.data.Mark
@@ -358,7 +360,8 @@ fun CodeBlock(
     block: ArticleBlock.Code,
     style: TextStyle,
     paragraph: Paragraph? = null,
-) {
+) = CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    // Code starts at the left, in every language.
     MarkedText(
         remember(block.text) { AnnotatedString(block.text) },
         style = style.copy(fontFamily = FontFamily.Monospace, fontSize = style.fontSize * 0.85f, lineHeight = 1.4.em),
@@ -392,7 +395,7 @@ fun ListBlockView(
             val widest = block.items.map { it.marker }.distinct().maxOfOrNull { measurer.measure(it, style, softWrap = false).size.width } ?: 0
             with(density) { maxOf(28.dp, widest.toDp() + 8.dp) }
         }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         block.items.forEachIndexed { i, item ->
             Row(Modifier.padding(start = (20 * (item.depth - 1)).dp)) {
                 Text(

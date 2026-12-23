@@ -6,6 +6,8 @@
 const RFC822 = /^(?:[A-Za-z]+,?\s*)?(\d{1,2})[\s-]+([A-Za-z]{3})[A-Za-z]*\.?[\s-]+(\d{2,4})(?:,?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(.*))?$/;
 /** "June 3, 2008 11:05", rewritten to the order of RFC 822. */
 const MONTH_FIRST = /^(?:[A-Za-z]+,\s*)?([A-Za-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})\b/;
+/** "GMT+0200", "+0200 (CEST)": what says the same as the offset. */
+const AROUND_OFFSET = /^\s*(?:GMT|UTC|UT)(?=[+-])|(?<=\S)\s*\([^()]*\)\s*$/gi;
 const OLDEST_YEAR = 1900;
 const ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?)?\s*(Z|z|UTC|GMT|[+-]\d{2}(?::?\d{2})?)?$/;
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -24,7 +26,7 @@ export function parseFeedDate(raw: string | null | undefined): number | null {
 function zoneOffset(zone: string): number | null {
   const named = ZONES[zone.toUpperCase()];
   if (named !== undefined) return named * 3600;
-  const m = /^([+-])(\d{2}):?(\d{2})?$/.exec(zone);
+  const m = /^([+-])(\d{1,2}):?(\d{2})?$/.exec(zone);
   if (!m) return null;
   const hours = Number(m[2]);
   const minutes = Number(m[3] ?? 0);
@@ -48,11 +50,11 @@ function parseRfc822(text: string): number | null {
   if (month === 0) return null;
   let year = Number(m[3]);
   if (m[3].length <= 2) year += year < 50 ? 2000 : 1900;
-  const [, half, zone] = /^([AaPp][Mm]\b)?(.*)$/.exec(m[7] ?? "")!;
+  const [, half, zone] = /^([AaPp]\.?[Mm]\b\.?)?(.*)$/.exec(m[7] ?? "")!;
   let hours = Number(m[4] ?? 0);
   if (half && hours <= 12) hours = (hours % 12) + (/^p/i.test(half) ? 12 : 0);
   // A zone nobody knows: the day is still right.
-  const offset = zoneOffset(zone.trim()) ?? 0;
+  const offset = zoneOffset(zone.replace(AROUND_OFFSET, "").trim()) ?? 0;
   return toMillis(year, month, Number(m[1]), hours, Number(m[5] ?? 0), Number(m[6] ?? 0), 0, offset);
 }
 

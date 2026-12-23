@@ -80,16 +80,22 @@ function prepared(page: Document): Document {
   // A wiki hides its formula behind a picture of it.
   for (const math of Array.from(page.querySelectorAll(".mwe-math-element math"))) math.closest(".mwe-math-element")!.replaceWith(math);
   // Code as a numbered list: its lines, or they would run together.
-  for (const line of Array.from(page.querySelectorAll("pre li"))) line.append("\n");
+  for (const line of Array.from(page.querySelectorAll("pre li"))) {
+    const next = line.nextSibling;
+    if (!line.textContent!.endsWith("\n") && !(next?.nodeType === Node.TEXT_NODE && /^\s*\n/.test(next.textContent!))) line.append("\n");
+  }
   // A picture whose addresses are only with its versions.
   for (const img of Array.from(page.querySelectorAll("picture > img:not([src], [srcset], [data-src], [data-srcset], [data-lazy-src])"))) {
     const versions = img.parentElement!.querySelector("source[srcset], source[data-srcset]");
     if (versions) img.setAttribute("srcset", versions.getAttribute("srcset") || versions.getAttribute("data-srcset")!);
   }
   // What comes before the first of the text (author, date, share buttons) is the page's own.
-  const first = Array.from(page.querySelectorAll("p")).find((p) => (p.textContent ?? "").trim().length > SHORT_LINE && !p.closest(PAGE_PARTS));
-  for (const list of first ? Array.from(page.querySelectorAll("ul, ol, dl")) : []) {
-    if (first!.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING && isShortList(list)) itemsOf(list).at(-1)!.append(KEEP);
+  // In the order of the page: asking of every list whether it comes after a paragraph takes seconds with thousands of them.
+  let inText = false;
+  for (const part of Array.from(page.querySelectorAll("p, ul, ol, dl"))) {
+    if (part.localName !== "p") {
+      if (inText && isShortList(part)) itemsOf(part).at(-1)!.append(KEEP);
+    } else if (!inText) inText = (part.textContent ?? "").trim().length > SHORT_LINE && !part.closest(PAGE_PARTS);
   }
   return page;
 }
@@ -103,13 +109,13 @@ const itemsOf = (list: Element) => Array.from(list.children).filter((item) => (l
 
 /** Whether Defuddle may take a list of the article for one of the page: a few words an item, and nothing a page's own list has. */
 function isShortList(list: Element): boolean {
-  if (list.children.length > MOST_SHORT_ITEMS) return false;
+  // First, so that nothing below reads a long text.
+  if (list.children.length > MOST_SHORT_ITEMS || (list.textContent ?? "").length >= LONGEST_SHORT_LIST) return false;
   const items = itemsOf(list);
   return (
     items.length > 0 &&
     items.every((item) => (item.textContent ?? "").trim() !== "" && !ABOUT_ARTICLE.test(item.textContent!)) &&
     !items.every(isLink) &&
-    (list.textContent ?? "").length < LONGEST_SHORT_LIST &&
     !list.closest(`li, td, th, ${PAGE_PARTS}`) &&
     !list.querySelector("time, button") &&
     !/meta|share|social|tag|byline|author|date|crumb|related|menu/i.test(`${list.getAttribute("class") ?? ""} ${list.id} ${list.parentElement?.getAttribute("class") ?? ""}`)
@@ -119,7 +125,7 @@ function isShortList(list: Element): boolean {
 /** Defuddle leaves longer lists alone: 8 items, and as many names in a list with them. */
 const MOST_SHORT_ITEMS = 32;
 /** What a page says of the article itself: a date, a time, how long reading takes, who wrote it. */
-const ABOUT_ARTICLE = /\b(?:19|20)\d{2}\b|\b\d{1,2}:\d{2}\b|\d\s*[Mm]in\w*\.? (?:read|lees|lecture|Lesezeit|de lectura|di lettura)|^\s*(?:[Bb]y|[Dd]oor|[Vv]on|[Pp]ar|[Pp]or|[Dd]i)\s+\p{Lu}/u;
+const ABOUT_ARTICLE = /\b(?:19|20)\d{2}\b|\b\d{1,2}:\d{2}\b|\d\s*[Mm]in[a-z]{0,8}\.? (?:read|lees|lecture|Lesezeit|de lectura|di lettura)|^\s*(?:[Bb]y|[Dd]oor|[Vv]on|[Pp]ar|[Pp]or|[Dd]i)\s+\p{Lu}/u;
 /** An item that is (almost) only a link: a share button, a tag, another article. */
 const isLink = (item: Element) => Array.from(item.querySelectorAll("a")).reduce((sum, a) => sum + (a.textContent ?? "").trim().length, 0) * 2 > (item.textContent ?? "").trim().length;
 

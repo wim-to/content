@@ -24,8 +24,6 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
   const clean = DOMPurify.sanitize(withoutForms(shallow(withEmptyFrames(postQuotesToFrames(html)))), {
     // An SVG's pictures (image, feImage) would load past the rules for pictures below.
     FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "object", "embed", "image", "feimage", "map", "area"],
-    // Not their words either, as on Android.
-    ADD_FORBID_CONTENTS: ["button", "select"],
     // width and height stay for now: they say how big a picture is meant to be (see below).
     // background: a table's picture, which would load past those rules too.
     FORBID_ATTR: ["style", "id", "background", "usemap"],

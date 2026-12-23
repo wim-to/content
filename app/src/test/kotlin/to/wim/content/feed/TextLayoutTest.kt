@@ -75,6 +75,13 @@ class TextLayoutTest {
     @Test
     fun `lines of code in blocks of their own stay lines`() {
         assertEquals(listOf(ArticleBlock.Code("a = 1\nb = 2")), TextLayout.blocks("<pre><div>a = 1</div><div>b = 2</div></pre>"))
+        for (html in listOf(
+            "<div><span>a = 1\n</span></div><div><span>b = 2\n</span></div>",
+            "<table><tbody>\n<tr><td>a = 1</td></tr>\n<tr><td>b = 2</td></tr></tbody></table>",
+            "<ol><li>a = 1</li>\n<li>b = 2</li>\n</ol>",
+        )) {
+            assertEquals(html, "a = 1\nb = 2", (TextLayout.blocks("<pre>$html</pre>").single() as ArticleBlock.Code).text.trim())
+        }
     }
 
     @Test
