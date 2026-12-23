@@ -67,6 +67,9 @@ class HtmlTest {
     fun `a formula that KaTeX drew twice comes once`() {
         val formula = """<span class="katex"><span class="katex-mathml"><math><mi>x</mi></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span>x</span></span></span></span>"""
         assertEquals("a x b x c", Html.toPlainText("a $formula b $formula c"))
+        // The first copy was emptied by the feed, or another formula has only one: nothing goes.
+        assertEquals("a x b", Html.toPlainText("""a <span class="katex-mathml"></span><span class="katex-html">x</span> b"""))
+        assertEquals("a x b y", Html.toPlainText("""a <span class="katex-mathml">x</span> <i>b</i> <span class="katex-html">y</span>"""))
         // Nothing that isn't beside its other copy, or never ends, is dropped.
         assertEquals("a y", Html.toPlainText("""a <span class="katex-html">y</span>"""))
         assertEquals("x y z", Html.toPlainText("""<span class="katex-mathml">x</span> <span class="katex-html">y <span>z"""))

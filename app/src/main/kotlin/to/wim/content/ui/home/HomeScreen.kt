@@ -230,6 +230,8 @@ class HomeActions(
     val onNewArticlesOnTop: () -> Unit = {},
     val onAddFeed: () -> Unit,
     val onImportOpml: () -> Unit,
+    /** Tries again to open the stored library, after that failed. */
+    val onRetryLoad: () -> Unit,
     /** Emails a sign-in link from the welcome screen; gives back whether it was sent (#166). */
     val onSendLink: (email: String, result: (LinkSent) -> Unit) -> Unit = { _, result -> result(LinkSent.Failed) },
     val onOpenSettings: () -> Unit,
@@ -483,7 +485,11 @@ fun HomeScreen(
                 ) {
                 // Each place keeps its own list and where it was scrolled to while another one shows.
                 sections.SaveableStateProvider(tab.name) {
-                if (inbox != null) {
+                if (!state.loaded && state.loadFailed) {
+                    EmptyState(painterResource(R.drawable.ic_info), stringResource(R.string.library_failed), body = stringResource(R.string.library_failed_body)) {
+                        Button(onClick = actions.onRetryLoad) { Text(stringResource(R.string.retry)) }
+                    }
+                } else if (inbox != null) {
                     CookieRefreshBox(
                         isRefreshing = state.refreshing,
                         onRefresh = actions.onRefresh,
@@ -518,7 +524,6 @@ fun HomeScreen(
                 ) {
                     val content =
                         when {
-                            !state.loaded && state.loadFailed -> HomeContent.Failed
                             !state.loaded -> HomeContent.Loading
                             state.feeds.isEmpty() -> HomeContent.NoFeeds
                             !state.hasAnyArticles && state.refreshing -> HomeContent.Loading
@@ -547,8 +552,6 @@ fun HomeScreen(
                                     Welcome(actions.onSendLink, actions.onAddFeed, actions.onImportOpml)
                                 }
                             HomeContent.Loading -> ArticleSkeletons()
-                            HomeContent.Failed ->
-                                EmptyState(painterResource(R.drawable.ic_info), stringResource(R.string.library_failed), body = stringResource(R.string.library_failed_body))
                             HomeContent.NoArticles -> NothingToShow(unread = null, state.refreshing, actions.onRefresh)
                             HomeContent.Empty -> {
                                 val newsletterFeed =
@@ -571,7 +574,7 @@ fun HomeScreen(
     }
 }
 
-private enum class HomeContent { NoFeeds, Loading, Failed, NoArticles, Empty, Articles }
+private enum class HomeContent { NoFeeds, Loading, NoArticles, Empty, Articles }
 
 private const val SKELETON_ROWS = 6
 

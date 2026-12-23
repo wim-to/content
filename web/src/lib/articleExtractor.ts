@@ -66,9 +66,8 @@ function prepared(page: Document): Document {
   for (const audio of Array.from(page.querySelectorAll("audio"))) audio.remove();
   for (const img of Array.from(page.querySelectorAll("img"))) if (isEmoji(img)) img.replaceWith(img.getAttribute("alt") ?? "");
   for (const img of Array.from(page.querySelectorAll("img")).slice(MOST_PICTURES)) img.remove();
-  // Hundreds of forms or fields take Defuddle a minute, and none is part of an article.
+  // Hundreds of fields take Defuddle long, and none is part of an article (forms and buttons: shallow.ts).
   for (const field of Array.from(page.querySelectorAll('input:not([type="checkbox" i]), select, textarea')).slice(MOST_FIELDS)) field.remove();
-  for (const form of Array.from(page.querySelectorAll("form")).slice(MOST_FORMS)) form.replaceWith(...Array.from(form.childNodes));
   // Defuddle removes one that is loaded only once you scroll to it: it has no address yet.
   for (const frame of Array.from(page.querySelectorAll("iframe"))) {
     const address = frameAddress(frame);
@@ -85,6 +84,9 @@ function prepared(page: Document): Document {
   // Code with an element for each line: they would run together. The inner ones first: a line ends once.
   for (const line of Array.from(page.querySelectorAll('pre div, pre li, pre tr, pre span[style*="display:block" i], pre span[style*="display: block" i]')).reverse()) {
     const next = line.nextSibling;
+    const last = line.lastChild;
+    // A line break at its end does nothing in a browser, but is one here.
+    if (last?.nodeName === "BR" && last.previousSibling) continue;
     if (!line.textContent!.endsWith("\n") && !(next?.nodeType === Node.TEXT_NODE && /^\s*\n/.test(next.textContent!))) line.append("\n");
   }
   // A list of short lines is taken for one of the page's own, and all of the code goes with it.
@@ -123,7 +125,6 @@ const BLOCKS = /^(?:p|h[1-6]|ul|ol|dl|blockquote|pre|figure|table|div|hr|section
 
 /** More than any article's page needs. */
 const MOST_FIELDS = 100;
-const MOST_FORMS = 30;
 
 const PAGE_PARTS = "header, footer, nav, aside";
 

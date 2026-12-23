@@ -26,6 +26,10 @@ const RUBY = new Set(["rt", "rp", "rb", "rtc"]);
 const PLAYERS = new Set(["video", "audio"]);
 const MOST_PLAYERS = 100;
 
+/** An article has none of these; a browser and the article finder take long over thousands of them. What is in them stays. */
+const CONTROLS = new Set(["form", "button"]);
+const MOST_CONTROLS = 300;
+
 /** With fewer tags than this nothing can take long, and the HTML stays exactly as it is. */
 const FEW_TAGS = 500;
 
@@ -82,6 +86,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
   let closedAround = 0;
   let depth = 0;
   let players = 0;
+  let controls = 0;
   /** Open drawings and formulas. */
   let drawings = 0;
   let styles = 0;
@@ -199,7 +204,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (!known) open.set(name, (known = []));
     while (known.at(-1)?.closed) known.pop();
     const apart = NESTS_IN_DRAWING.has(name);
-    const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES) && (!PLAYERS.has(name) || players++ < MOST_PLAYERS);
+    const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES) && (!PLAYERS.has(name) || players++ < MOST_PLAYERS) && (!CONTROLS.has(name) || controls++ < MOST_CONTROLS);
     const opened: Opened = { name, kept, closed: false };
     known.push(opened);
     if (!kept) continue;

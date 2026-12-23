@@ -326,9 +326,10 @@
     <string name="account_email">Indirizzo email</string>
     <string name="account_email_send">Inviami un link di accesso</string>
     <string name="account_email_sent">Inviato a %1$s. Apri il link di quell’email su questo dispositivo.</string>
-    <string name="account_email_too_soon">Hai appena chiesto un link. Guarda nella posta in arrivo o riprova tra qualche minuto.</string>
+    <string name="account_email_too_soon">È troppo presto per un altro link. Guarda nella posta in arrivo o riprova tra qualche minuto.</string>
     <string name="library_failed">Impossibile aprire i tuoi articoli</string>
     <string name="library_failed_body">Forse sono troppi per la memoria di questo telefono, o lo spazio di archiviazione è pieno. Chiudi Content e riaprilo.</string>
+    <string name="retry">Riprova</string>
     <string name="account_email_failed">Non è stato possibile inviare l’email. Controlla l’indirizzo e la connessione.</string>
     <string name="account_sign_out">Esci</string>
     <string name="account_sign_out_others">Esci dagli altri dispositivi</string>

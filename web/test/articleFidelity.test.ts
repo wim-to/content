@@ -171,10 +171,15 @@ describe("the text of a page", () => {
     const katex = '<span class="katex"><span class="katex-mathml"><math><mi>x</mi></math></span><span class="katex-html" aria-hidden="true"><span>x</span></span></span>';
     expect(sanitizeArticle(`<p>a ${katex} b</p>`, BASE).match(/x/g)).toHaveLength(1);
     expect(toPlainText(`a ${katex} b`)).toBe("a x b");
+    // The feed emptied the first copy, or another formula has only one.
+    expect(toPlainText('a <span class="katex-mathml"></span><span class="katex-html">x</span> b')).toBe("a x b");
+    expect(toPlainText('a <span class="katex-mathml">x</span> <i>b</i> <span class="katex-html">y</span>')).toBe("a x b y");
   });
 
   it("isn't kept busy by forms made for it", () => {
-    quick(() => extractArticle(article(`<p>${sentence}</p>${"<form><input>".repeat(40_000)}`), BASE));
+    quick(() => extractArticle(article(`<p>${sentence}</p>${"<form><input>".repeat(20_000)}`), BASE));
+    quick(() => extractArticle(article(`<p>${sentence}</p>${"<form><input></form>".repeat(10_000)}`), BASE));
+    quick(() => extractArticle(article(`<p>${sentence}</p><form>${"<button></button>".repeat(10_000)}</form>`), BASE));
   });
 
   it("isn't kept busy by lists or formulas made for it", () => {
@@ -191,7 +196,7 @@ describe("the text of a page", () => {
   });
 
   it("keeps the lines of code with an element for each", () => {
-    for (const code of ["<div>a = 1</div><div></div><div>b = 2</div>", "<table><tr><td>a = 1</td></tr><tr><td></td></tr><tr><td>b = 2</td></tr></table>", "<ol><li>a = 1</li><li></li><li>b = 2</li></ol>"]) {
+    for (const code of ["<div>a = 1</div><div></div><div>b = 2</div>", "<table><tr><td>a = 1</td></tr><tr><td></td></tr><tr><td>b = 2</td></tr></table>", "<ol><li>a = 1</li><li></li><li>b = 2</li></ol>", "<div>a = 1<br></div><div><br></div><div>b = 2<br></div>"]) {
       expect(extractArticle(article(`<p>${sentence}</p><pre>${code}</pre>`), BASE)).toContain("a = 1\n\nb = 2");
     }
   });

@@ -18,12 +18,12 @@ object LibraryRows {
     fun folder(
         position: Int,
         folder: Folder,
-    ) = FolderRow(folder.id, position, folder.title, folder.icon)
+    ) = FolderRow(folder.id, position, short(folder.title), folder.icon)
 
     fun feed(
         position: Int,
         feed: Feed,
-    ) = FeedRow(feed.url, position, short(feed.title), Library.shortLink(feed.siteUrl), feed.folderId, Library.shortLink(feed.iconUrl), feed.renamed, Json.write(feed.tags))
+    ) = FeedRow(feed.url, position, short(feed.title), Library.shortLink(feed.siteUrl), feed.folderId, Library.shortLink(feed.iconUrl), feed.renamed, Json.write(feed.tags.map(::short)))
 
     fun article(a: Article) = ArticleRow(a.key, a.feedUrl, a.id, a.title, a.link, a.author, a.html, a.publishedAt, a.fetchedAt, a.read, a.imageUrl, a.authorUrl)
 
@@ -49,7 +49,7 @@ object LibraryRows {
             folder = i.folder,
             service = i.service,
             liked = i.liked,
-            tags = Json.write(i.tags),
+            tags = Json.write(i.tags.map(::short)),
             note = i.note,
             highlights = Json.write(i.highlights.map(::highlightMap)),
             progress = i.progress,

@@ -317,9 +317,10 @@
     <string name="account_email">Email address</string>
     <string name="account_email_send">Email me a sign-in link</string>
     <string name="account_email_sent">Sent to %1$s. Open the link in that email on this device.</string>
-    <string name="account_email_too_soon">You asked for a link a moment ago. Look in your inbox, or try again in a few minutes.</string>
+    <string name="account_email_too_soon">Too soon for another link. Look in your inbox, or try again in a few minutes.</string>
     <string name="library_failed">Your articles couldn’t be opened</string>
     <string name="library_failed_body">There may be too many for this phone’s memory, or its storage is full. Close Content and open it again.</string>
+    <string name="retry">Retry</string>
     <string name="account_email_failed">The email couldn\'t be sent. Check the address and your connection.</string>
     <string name="account_sign_out">Sign out</string>
     <string name="account_sign_out_others">Sign out other devices</string>

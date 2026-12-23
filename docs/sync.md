@@ -60,7 +60,8 @@ The account's document (it was `rss-reader-sync.json` in Google Drive before), U
 - `folders` are the **topics** (2026-10-31): a feed's `folderId` is its topic, and a saved item's
   `tags` are its topics by name (case ignored). Each app gives every tag a topic (id `topic:<name>`,
   the same on every device) and joins topics with the same name after every change: the one with
-  the smallest id stays, at the place of the first, so that devices that do it at once agree
+  the smallest id stays, at the place of the first, so that devices that do it at once agree. A feed that was put in the other one
+  meanwhile goes along, by the name (`merge`)
   (`data/Topics.kt`, `web/src/lib/topics.ts`). The format itself is unchanged.
 - `icon` is a Material Symbols name from the app's icon catalog.
 - A feed's `tags` (#187) are left out when it has none, so the file reads the same for older

@@ -21,7 +21,14 @@ about 15 Low.
 | Screens | Deleting the synced data didn't say that saved articles, notes and highlights go too; Dutch and French wording | Low | FIXED |
 | Architecture | The server's main file exported a number, which the local test server refuses | Low | FIXED |
 
-**Left as they are, small:** a double tap on Back goes back twice; the reader builds all paragraphs of an article at once; on the web
+**The fixes were reviewed by two others** before the merge: nothing Critical or High, 3 Medium and 10 Low. Fixed: a feed put in a
+topic that another device had just joined with one of the same name lost its topic (both); pages with thousands of closed forms or
+buttons were still slow; the message about a library that can't be opened showed only in Feeds, had no Retry, and sharing to the app
+showed nothing; a library with such a long title from an earlier version is now repaired when it is opened; empty lines in code whose
+lines end in a line break; a formula of which a feed had emptied one copy.
+
+**Left as they are, small:** what Instapaper answered is forgotten when the web page is reloaded; while the library can't be opened,
+Settings counts nothing; a page with thousands of formulas takes the article finder long; a double tap on Back goes back twice; the reader builds all paragraphs of an article at once; on the web
 some German words touch at 200% text on a narrow phone; two articles of a feed with the same id count as one; the storage of the phone
 app has no tests of its own, only its parts.
 

@@ -326,9 +326,10 @@
     <string name="account_email">Adresse e-mail</string>
     <string name="account_email_send">M’envoyer un lien de connexion</string>
     <string name="account_email_sent">Envoyé à %1$s. Ouvrez le lien de cet e-mail sur cet appareil.</string>
-    <string name="account_email_too_soon">Vous venez de demander un lien. Regardez dans votre boîte de réception ou réessayez dans quelques minutes.</string>
+    <string name="account_email_too_soon">Il est trop tôt pour un autre lien. Regardez dans votre boîte de réception ou réessayez dans quelques minutes.</string>
     <string name="library_failed">Vos articles n’ont pas pu être ouverts</string>
     <string name="library_failed_body">Il y en a peut-être trop pour la mémoire de ce téléphone, ou son stockage est plein. Fermez Content et ouvrez-le à nouveau.</string>
+    <string name="retry">Réessayer</string>
     <string name="account_email_failed">L’e-mail n’a pas pu être envoyé. Vérifiez l’adresse et votre connexion.</string>
     <string name="account_sign_out">Se déconnecter</string>
     <string name="account_sign_out_others">Déconnecter les autres appareils</string>

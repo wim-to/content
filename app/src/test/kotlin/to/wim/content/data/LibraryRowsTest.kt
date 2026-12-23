@@ -137,5 +137,7 @@ class LibraryRowsTest {
         assertTrue(item.description.orEmpty().length <= 100_000)
         assertNull(item.imageUrl)
         assertNull(ItemKeys.of("https://a/$long"))
+        assertTrue(LibraryRows.folder(0, Folder("f", long)).title.length <= Library.MAX_NAME_LENGTH)
+        assertTrue(LibraryRows.item(Item(key = "a/1", url = "https://a/1", title = "t", createdAt = 1, tags = listOf(long))).tags.length < 100_000)
     }
 }

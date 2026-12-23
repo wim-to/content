@@ -186,4 +186,16 @@ class SyncMergeTest {
         assertEquals("new", merged("new"))
         assertEquals("", merged("old"))
     }
+
+    @Test
+    fun `a feed added to a topic that became another one with its name goes along`() {
+        val local = base.copy(feeds = base.feeds + feed("new", folderId = "f1"))
+        val remote = base.copy(folders = listOf(SyncFolder("a0", " news", "folder"), base.folders[1]), feeds = base.feeds.map { if (it.folderId == "f1") it.copy(folderId = "a0") else it })
+        val merged = SyncMerge.merge(base, local, remote)
+        assertEquals("a0", merged.feeds.first { it.url == "new" }.folderId)
+        assertEquals("a0", merged.feeds.first { it.url == "a" }.folderId)
+        // Removed there, not renamed: no topic.
+        val gone = SyncMerge.merge(base, local, base.copy(folders = listOf(base.folders[1])))
+        assertEquals(null, gone.feeds.first { it.url == "new" }.folderId)
+    }
 }

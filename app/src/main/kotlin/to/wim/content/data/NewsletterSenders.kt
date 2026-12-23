@@ -80,7 +80,11 @@ class NewsletterSenders(
 
     /** Every newsletter feed's senders in [library]. */
     fun all(library: Library): List<NewsletterSender> =
-        library.feeds.filter { NewsletterAddresses.isNewsletterFeed(it.url) }.flatMap { list(library.articles, it.url) }
+        library.feeds.filter { NewsletterAddresses.isNewsletterFeed(it.url) }.map { it.url }.toSet().let { urls ->
+            // Looked through once, not for each feed.
+            val articles = library.articles.filter { it.feedUrl in urls }.groupBy { it.feedUrl }
+            urls.flatMap { list(articles[it].orEmpty(), it) }
+        }
 
     /**
      * The senders of newsletter feed [feedUrl] among [articles], by name (case ignored): each

@@ -1107,6 +1107,7 @@ fun RssReaderNavigation(
                                     },
                                     onAddFeed = { addDialogOpen = true },
                                     onImportOpml = importOpml,
+                                    onRetryLoad = repository::open,
                                     onOpenSettings = { push(Screen.Settings) },
                                     onShowFeeds = { section = HomeSection.Feeds },
                                     onShowSaved = { section = HomeSection.Saved },

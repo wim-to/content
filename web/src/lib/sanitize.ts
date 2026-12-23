@@ -1,6 +1,6 @@
 import DOMPurify from "dompurify";
 import { EMBED_SERVICES, embedFor, frameAddress, postQuotesToFrames, statedHeight, videoEmbed, type Embed } from "./embeds";
-import { DRAWN_FORMULA } from "./html";
+import { drawnFormulas } from "./html";
 import { cleanEmail, isPixelStyle } from "./emailCleanup";
 import { t, type Key } from "./i18n";
 import { isEmoji, isPixel, isTracker, pixels } from "./pixels";
@@ -36,7 +36,7 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
   }) ?? document.createDocumentFragment();
   for (const img of Array.from(clean.querySelectorAll("img"))) if (isEmoji(img)) img.replaceWith(img.getAttribute("alt")!.trim());
   // KaTeX draws a formula twice, and hides one of the two with its own styles.
-  for (const drawn of Array.from(clean.querySelectorAll(DRAWN_FORMULA))) drawn.remove();
+  for (const drawn of drawnFormulas(clean)) drawn.remove();
   // Only for that: a site's classes would get this app's own styles.
   for (const element of Array.from(clean.querySelectorAll("[class]"))) element.removeAttribute("class");
   for (const frame of Array.from(clean.querySelectorAll("iframe"))) {

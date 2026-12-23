@@ -2,6 +2,7 @@ package to.wim.content.data
 
 import android.content.Context
 import android.database.SQLException
+import android.database.sqlite.SQLiteException
 import android.util.Log
 import to.wim.content.data.db.ItemTextRow
 import to.wim.content.data.db.LibraryDao
@@ -97,9 +98,15 @@ class LibraryRepository(
     private val writeLock = Mutex()
 
     init {
+        open()
+    }
+
+    /** Reads the library from storage; also what Retry does after [loadFailed]. */
+    fun open() {
+        loadFailedState.value = false
         scope.launch {
             try {
-                state.value = writeLock.withLock { load() }
+                writeLock.withLock { if (state.value == null) state.value = load() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -115,7 +122,15 @@ class LibraryRepository(
     }
 
     private suspend fun load(): Library {
-        val read = LibraryRows.library(dao.read())
+        val tables =
+            try {
+                dao.read()
+            } catch (e: SQLiteException) {
+                Log.w("LibraryRepository", "Reading again with long texts cut", e)
+                dao.shorten()
+                dao.read()
+            }
+        val read = LibraryRows.library(tables)
         val settled = tidied(read)
         if (settled !== read) dao.write(LibraryChanges.between(read, settled))
         return settled
