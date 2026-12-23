@@ -33,6 +33,11 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.RssReader">
+        <!-- During a backup or restore Android starts only the agent, never the app itself: that would
+             make an empty library before the restored one is there. -->
+        <property
+            android:name="android.app.backup.PROPERTY_USE_RESTRICTED_BACKUP_MODE"
+            android:value="true" />
         <!-- Rotating, folding and night mode keep the screen as it is, with what was typed or being
              loaded; Compose lays it out again by itself. -->
         <activity

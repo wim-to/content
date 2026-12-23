@@ -6,10 +6,13 @@ import android.app.backup.BackupDataOutput
 import android.app.backup.FullBackupDataOutput
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import android.os.ParcelFileDescriptor
-import java.io.EOFException
 import java.io.File
 import java.io.FileInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * Android's backup to the user's Google account stops, without saying so, for an app with more than
@@ -20,20 +23,38 @@ import java.io.FileInputStream
 class LibraryBackupAgent : BackupAgent() {
     /** Called twice for a backup: to measure it, and to make it. */
     override fun onFullBackup(data: FullBackupDataOutput) {
+        // After a restore the copy is all there is until the app is opened, and this can come first.
+        LibraryBackup.takeIn(this)
+        val library = getDatabasePath(LibraryDatabase.NAME)
         val copy = LibraryBackup.copyIn(filesDir)
-        // Fails rather than going on without it: then the last backup, with the library, stays.
-        if (data.transportFlags and FLAG_DEVICE_TO_DEVICE_TRANSFER == 0) {
-            val library = getDatabasePath(LibraryDatabase.NAME)
-            if (library.exists()) LibraryBackup.write(library, copy, LibraryBackup.room(data.quota))
-        }
+        val copied =
+            data.transportFlags and FLAG_DEVICE_TO_DEVICE_TRANSFER != 0 ||
+                !library.exists() ||
+                try {
+                    LibraryBackup.write(library, copy, LibraryBackup.room(data.quota))
+                    true
+                } catch (e: SQLiteException) {
+                    LibraryBackup.delete(copy)
+                    false
+                }
         try {
             super.onFullBackup(data)
+            // Without a copy (no space for it, say) the library itself. When that is too large Android stops
+            // and keeps the last backup; an exception here would pass for a backup without a library.
+            if (!copied) for (file in LibraryBackup.files(library)) fullBackupFile(file, data)
         } finally {
-            LibraryBackup.delete(copy)
+            if (library.exists()) LibraryBackup.delete(copy)
         }
     }
 
-    /** A backup made by version 6.19.10 or older holds the library itself, which the rules now keep out both ways. */
+    /** Whether this restore already made place for its library. */
+    private var madePlace = false
+
+    /**
+     * A restored library takes the place of one that is there, as Android's own restore does, never mixed
+     * with its files. A backup made by version 6.19.10 or older, or without a copy, holds the library
+     * itself, which the rules keep out both ways: that is written here.
+     */
     override fun onRestoreFile(
         data: ParcelFileDescriptor,
         size: Long,
@@ -42,23 +63,19 @@ class LibraryBackupAgent : BackupAgent() {
         mode: Long,
         mtime: Long,
     ) {
-        if (type != TYPE_FILE || destination == null || !LibraryBackup.isLibrary(destination, getDatabasePath(LibraryDatabase.NAME))) {
+        val library = getDatabasePath(LibraryDatabase.NAME)
+        val whole = type == TYPE_FILE && destination != null && LibraryBackup.isLibrary(destination, library)
+        val copy = type == TYPE_FILE && destination != null && LibraryBackup.isLibrary(destination, LibraryBackup.copyIn(filesDir))
+        if ((whole || copy) && !madePlace) {
+            LibraryBackup.delete(library)
+            madePlace = true
+        }
+        if (destination == null || !whole) {
             super.onRestoreFile(data, size, destination, type, mode, mtime)
             return
         }
-        destination.parentFile?.mkdirs()
         // Not closed: the next file comes from the same place.
-        val input = FileInputStream(data.fileDescriptor)
-        destination.outputStream().use { output ->
-            val buffer = ByteArray(64 * 1024)
-            var left = size
-            while (left > 0) {
-                val count = input.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
-                if (count < 0) throw EOFException("The backup of the library ends too early")
-                output.write(buffer, 0, count)
-                left -= count
-            }
-        }
+        LibraryBackup.receive(FileInputStream(data.fileDescriptor), size, destination)
     }
 
     // For the other kind of backup (key/value), which fullBackupOnly turns off.
@@ -85,16 +102,65 @@ object LibraryBackup {
 
     fun copyIn(filesDir: File): File = File(filesDir, "backup/library.db")
 
-    /** Whether [file] is the database [library] or one of the files SQLite keeps next to it. */
+    /**
+     * Whether [file] is the database [library] or one of the files SQLite keeps next to it. Android's restore
+     * names them by their real place (`/data/data`), an app by a link to it (`/data/user/0`).
+     */
     fun isLibrary(
         file: File,
         library: File,
-    ): Boolean = file.parentFile == library.parentFile && file.name in names(library.name)
+    ): Boolean = file.name in names(library.name) && file.parentFile?.canonicalFile == library.parentFile?.canonicalFile
+
+    /** What there is of [database]: its own file and those SQLite keeps next to it. */
+    fun files(database: File): List<File> = names(database.name).map { File(database.parentFile, it) }.filter { it.exists() }
 
     private fun names(name: String) = listOf(name, "$name-wal", "$name-shm", "$name-journal")
 
     fun delete(database: File) {
-        for (name in names(database.name)) File(database.parentFile, name).delete()
+        for (file in files(database)) file.delete()
+    }
+
+    /**
+     * Writes the next [size] bytes of [input] to [file]. All of them are read, also when there is no space
+     * to write them: Android waits for that, with the restore of every other app.
+     */
+    fun receive(
+        input: InputStream,
+        size: Long,
+        file: File,
+    ) {
+        file.parentFile?.mkdirs()
+        var output: OutputStream? =
+            try {
+                file.outputStream()
+            } catch (e: IOException) {
+                null
+            }
+        var whole = output != null
+        val buffer = ByteArray(64 * 1024)
+        var left = size
+        while (left > 0) {
+            val count = input.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+            if (count < 0) break
+            left -= count
+            try {
+                output?.write(buffer, 0, count)
+            } catch (e: IOException) {
+                whole = false
+                output = output.closeQuietly()
+            }
+        }
+        output.closeQuietly()
+        if (!whole || left > 0) file.delete()
+    }
+
+    private fun OutputStream?.closeQuietly(): OutputStream? {
+        try {
+            this?.close()
+        } catch (e: IOException) {
+            // Nothing more to do: the file goes.
+        }
+        return null
     }
 
     /** Makes [copy] from [library], at most [room] bytes when leaving out texts can do that. */
@@ -111,7 +177,7 @@ object LibraryBackup {
         if (copy.length() <= room) return
         open(copy, SQLiteDatabase.OPEN_READWRITE).use { database ->
             // The tables need room of their own, and a text a little more than its length.
-            for (part in listOf(70, 35, 0)) {
+            for (part in listOf(90, 70, 35, 0)) {
                 for (statement in leaveOut(room / 100 * part)) database.execSQL(statement)
                 database.execSQL("VACUUM")
                 if (copy.length() <= room) break
@@ -152,7 +218,9 @@ object LibraryBackup {
         if (!copy.exists()) return
         if (!library.exists()) {
             library.parentFile?.mkdirs()
-            if (copy.renameTo(library)) return
+            // Never without it: it is the only one.
+            copy.renameTo(library)
+            return
         }
         delete(copy)
     }

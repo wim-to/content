@@ -10,7 +10,11 @@ Details in `docs/audit/report.md`. The choices:
   still Android's own file backup (`fullBackupOnly`), with an agent that makes the copy. This replaces the choice of 2026-10-15 to have no agent.
   Rejected: leaving all article texts out (a saved newsletter's text may be nowhere else), and texts in a database of their own (a
   larger change of what is stored, on every phone). Copying from phone to phone has no limit and takes the library as it is.
-- **If the copy can't be made, the backup fails,** so that the last good one stays.
+- **If the copy can't be made, the library goes as it is.** Up to 25 MB that works; above it Android stops and keeps the last backup.
+  An error in the agent would pass for a backup without a library.
+- **Android starts only the agent during a backup or restore** (`PROPERTY_USE_RESTRICTED_BACKUP_MODE`), as before Android 16: the app
+  itself would make an empty library before the restored one is there. A restored library takes the place of the one there, if any.
+- **Of a picture that is there twice, the one for browsers without scripts stays** (Android): the other is often a tiny blurred version.
 - **Signing in again to the same account keeps combining,** which can bring back what was removed elsewhere, but never loses anything.
 - **A message in a list scrolls along with it** on the web.
 

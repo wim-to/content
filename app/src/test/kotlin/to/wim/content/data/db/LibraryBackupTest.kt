@@ -7,6 +7,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.nio.file.Files
 
 class LibraryBackupTest {
     @get:Rule
@@ -32,6 +33,27 @@ class LibraryBackupTest {
         assertTrue(LibraryBackup.isLibrary(file("databases/library.db-wal"), library))
         assertFalse(LibraryBackup.isLibrary(file("databases/other.db"), library))
         assertFalse(LibraryBackup.isLibrary(file("files/backup/library.db"), library))
+        // The app reaches its own files through a link.
+        Files.createSymbolicLink(File(folder.root, "user").toPath(), folder.root.toPath())
+        assertTrue(LibraryBackup.isLibrary(library, File(folder.root, "user/databases/library.db")))
+    }
+
+    @Test
+    fun `a restored file is read to its end, also when it can't be written`() {
+        val stream = "library, next file".byteInputStream()
+        LibraryBackup.receive(stream, 7, file("databases/library.db"))
+        assertEquals("library", file("databases/library.db").readText())
+        assertEquals(", next file", stream.readBytes().decodeToString())
+
+        // A folder in its place, as if there is no space.
+        val rest = "library, next file".byteInputStream()
+        file("databases/taken/inside").writeText("")
+        LibraryBackup.receive(rest, 7, file("databases/taken"))
+        assertEquals(", next file", rest.readBytes().decodeToString())
+
+        // Half a library is none.
+        LibraryBackup.receive("lib".byteInputStream(), 7, file("databases/library.db"))
+        assertFalse(file("databases/library.db").exists())
     }
 
     @Test

@@ -58,6 +58,7 @@ sealed interface ArticleBlock {
 object ArticleBlocks {
     private val special = HtmlScan.openingOf("figure", "iframe", "video", "img")
     private val alone = setOf("iframe", "img")
+    private val players = Regex("""<(?:iframe|video)\b""", RegexOption.IGNORE_CASE)
     private val withoutText = HtmlScan.openingOf("script", "style", "template")
     private val linkTag = Regex("""<a\b[^>]*>""", RegexOption.IGNORE_CASE)
     private val noscript = HtmlScan.openingOf("noscript")
@@ -248,7 +249,10 @@ object ArticleBlocks {
         }
     }
 
-    /** [html] without a `<noscript>` that only has the picture right before it once more, for browsers without scripts. */
+    /**
+     * [html] with a picture once where a `<noscript>` right after it has it again, for browsers without scripts:
+     * that one, as the first may be a tiny blurred version until the page's script puts the real one there.
+     */
     private fun withoutSpares(
         html: String,
         baseUrl: String,
@@ -259,11 +263,14 @@ object ArticleBlocks {
             val before = html.substring(maxOf(last, element.start - MOST_BETWEEN), element.start)
             val shown = img.hits(HtmlScan.upToLastTag(before)).lastOrNull() ?: continue
             val inner = HtmlScan.upToLastTag(element.inner.orEmpty())
+            if (players.containsMatchIn(inner)) continue
             val spare = img.hits(inner).singleOrNull() ?: continue
             if (Html.toPlainText(before.substring(shown.range.last + 1)).isNotBlank() || Html.toPlainText(element.inner.orEmpty()).isNotBlank()) continue
             val name = imageFor(shown.value, baseUrl)?.let { pictureName(it) ?: it } ?: continue
             if (name != imageFor(spare.value, baseUrl)?.let { pictureName(it) ?: it }) continue
-            out.append(html, last, element.start)
+            val from = element.start - before.length
+            val better = if ("srcset" in attributes(shown.value) || "data-srcset" in attributes(shown.value)) shown.value else spare.value
+            out.append(html, last, from + shown.range.first).append(better).append(html, from + shown.range.last + 1, element.start)
             last = element.end
         }
         return if (last == 0) html else out.append(html, last, html.length).toString()

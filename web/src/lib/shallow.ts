@@ -73,8 +73,13 @@ const SPECIAL = new Set([
 ]);
 const THROUGH_ITEM = new Set(["p", "div", "address"]);
 
-/** In these the end tag of a text style or link that was opened outside does nothing: it stays open. */
-const BORDERS = new Set(["applet", "object", "table", "template"]);
+/** In these the end tag of anything that was opened outside does nothing: it stays open. */
+const BORDERS = new Set(["applet", "caption", "object", "select", "table", "td", "template", "th"]);
+/** End tags that a border never stops. */
+const REACHES = new Set(["template", "svg", "math", "html", "body"]);
+const CELLS = new Set(["td", "th", "caption"]);
+/** The end tags of a table, which a cell or caption doesn't stop. */
+const TABLE_PARTS = new Set(["table", "tbody", "tfoot", "thead", "tr", "td", "th", "caption", "colgroup"]);
 const DRAWING_BORDERS = new Set(["annotation-xml", "desc", "foreignobject", "mi", "mn", "mo", "ms", "mtext"]);
 
 /** Their end tag closes nothing in them. */
@@ -124,7 +129,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (!NESTS_IN_DRAWING.has(tag.name)) depth--;
   };
   const specialIn = (tag: Opened) => {
-    for (let i = stack.length - 1; i >= 0 && stack[i] !== tag; i--) if (!stack[i]!.closed && SPECIAL.has(stack[i]!.name)) return true;
+    for (let i = stack.length - 1; i >= 0 && stack[i] !== tag; i--) if (!stack[i]!.closed && (SPECIAL.has(stack[i]!.name) && (drawing || !DRAWING_BORDERS.has(stack[i]!.name)))) return true;
     return false;
   };
   /** Counts the open one of [names] as closed, when nothing that isn't in [through] is open in it. */
@@ -187,14 +192,16 @@ export function shallow(html: string, deepest = DEEPEST): string {
       const known = open.get(name);
       while (known?.at(-1)?.closed) known.pop();
       const ended = known?.at(-1);
-      if (ended?.kept && !ENDS_ALONE.has(name) && !SPECIAL.has(name) && specialIn(ended)) {
+      if (ended?.kept && !ENDS_ALONE.has(name) && (!SPECIAL.has(name) || (!drawing && DRAWING_BORDERS.has(name))) && specialIn(ended)) {
         // A browser passes over it.
         out.push(whole);
         continue;
       }
-      if (ended?.kept && (STYLES.has(name) || name === "a")) {
+      if (ended?.kept && !REACHES.has(name)) {
         while (borders.at(-1)?.closed) borders.pop();
-        if ((borders.at(-1)?.order ?? 0) > ended.order) {
+        let i = borders.length - 1;
+        if (TABLE_PARTS.has(name)) while (i >= 0 && (borders[i]!.closed || CELLS.has(borders[i]!.name))) i--;
+        if ((borders[i]?.order ?? 0) > ended.order) {
           out.push(whole);
           continue;
         }

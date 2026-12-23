@@ -364,8 +364,8 @@ article there again.
 **Highlight** in the menu over it, or **Note** to write a note with it: on the phone they come
 first, then Copy, Share, Select all and the apps that act on text, such as Translate (#251). In
 the web app, select text with the mouse and pick **Highlight** or **Note** in the small bar above it.
-The passage gets a yellow marker; tap or click it to change its note or remove it. A quote mark
-with the count in the floating toolbar lists every highlight of the article. Highlighting a feed article
+The passage gets a yellow marker; tap or click it to change its note or remove it. The quote mark with
+the count lists every highlight of the article. Highlighting a feed article
 saves it to **To read**, so the highlight is kept. A highlight is kept as its passage and a few
 words around it, not a position, so it is found again in the feed's text, the full article or a
 newer version; when the text changed it is lighter and underlined ("approximate"), and when it
@@ -516,8 +516,8 @@ account about once a day, while the phone is charging and on Wi-Fi. Setting up a
 that backup, or copying data from the old phone, restores them when the app is installed again
 from the same source. Downloaded full articles are not backed up; they load again when needed.
 Android backs up at most 25 MB per app. With more in it than that (from about 25 feeds that send whole
-articles), your library still goes entirely, but the texts of older feed articles stay out: after
-restoring they show their title and link, and get their text again when their feed is refreshed or
+articles), your library still goes entirely, but the texts of older feed articles stay out (with a great
+many saved articles also those of the oldest saved ones): after restoring they show their title and link, and get their text again when their feed is refreshed or
 you open them. Copying from phone to phone takes everything.
 
 ## Language

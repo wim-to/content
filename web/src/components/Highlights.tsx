@@ -112,6 +112,26 @@ export function HighlightedText({
 
   return (
     <>
+      {/* Before the text: after it, it would be part of a selection that ends just past the last paragraph. */}
+      {bar ? (
+        <div
+          role="toolbar"
+          aria-label={t("highlightsTitle")}
+          className="fixed z-30 flex -translate-x-1/2 -translate-y-full gap-1 rounded-lg border bg-card p-1 shadow-lg"
+          style={{ left: `clamp(min(8.5rem, 50vw), ${bar.x}px, max(100vw - 8.5rem, 50vw))`, top: bar.y, visibility: bar.shown ? undefined : "hidden" }}
+          // Keeps the selection while a button is pressed.
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <Button variant="ghost" size="sm" onClick={() => make(false)}>
+            <Highlighter />
+            {t("highlightAction")}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => make(true)}>
+            <NotebookPen />
+            {t("note")}
+          </Button>
+        </div>
+      ) : null}
       <div
         ref={root}
         dir="auto"
@@ -143,25 +163,6 @@ export function HighlightedText({
           if (id && document.getSelection()?.isCollapsed !== false) onOpen(id);
         }}
       />
-      {bar ? (
-        <div
-          role="toolbar"
-          aria-label={t("highlightsTitle")}
-          className="fixed z-30 flex -translate-x-1/2 -translate-y-full gap-1 rounded-lg border bg-card p-1 shadow-lg"
-          style={{ left: `clamp(min(8.5rem, 50vw), ${bar.x}px, max(100vw - 8.5rem, 50vw))`, top: bar.y, visibility: bar.shown ? undefined : "hidden" }}
-          // Keeps the selection while a button is pressed.
-          onMouseDown={(e) => e.preventDefault()}
-        >
-          <Button variant="ghost" size="sm" onClick={() => make(false)}>
-            <Highlighter />
-            {t("highlightAction")}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => make(true)}>
-            <NotebookPen />
-            {t("note")}
-          </Button>
-        </div>
-      ) : null}
     </>
   );
 }

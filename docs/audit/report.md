@@ -19,6 +19,13 @@ about 15 Low.
 | Screens | French: "?", ":" and "»" could start a line; long words ran out of two lines of text; some words differed between the apps | Low | FIXED |
 | Docs | Privacy policy: which settings sync, the text of removed articles, permissions. User guide: six small things | Low | FIXED |
 
+**The fixes were reviewed by two others** before the merge, who found one Critical and one High in the new backup, both fixed before
+anyone had it (a third then found nothing serious left): a phone set up from a backup lost its library when Android made the next backup before the app was opened, and backups
+made by earlier versions lost theirs on restoring. Also fixed: an error while making the copy could pass for an empty backup; Android
+kept the blurred version of a picture instead of the sharp one; three more ways to freeze the web app with a page made for it; Edit
+feed on the web still didn't choose a new tag; the bar with Highlight got into the selected text after a triple click. The backup was
+tried with Android's own code on a computer, not yet on a phone with a Google account.
+
 **Proposal:** remember what was last synced after signing out, so that signing in again to the same account also takes over what was
 removed elsewhere. Not done now: when it goes wrong, for example after Delete synced data, it empties a library; combining never loses anything.
 

@@ -61,6 +61,15 @@ describe("shallow", () => {
       expect(new DOMParser().parseFromString(html, "text/html").querySelectorAll(name).length, name).toBeLessThan(25_000);
       expect(html.split(`<${name} `).length - 1, name).toBe(20);
     }
+    for (const part of [
+      (n: number) => `<p><b id="${n}"><table></p></b></table><p>x`,
+      (n: number) => `<b id="${n}"><select></b></select><p>x`,
+      (n: number) => `<table><b id="${n}"><tr><td></b></td></tr></table><p>x`,
+      (n: number) => `<annotation-xml><b color="${n}"><applet></annotation-xml></b></applet><p>x`,
+    ]) {
+      const html = shallow(Array.from({ length: 1000 }, (_, n) => part(n)).join(""));
+      expect(html.split(/<b (?:id|color)/).length - 1, part(0)).toBeLessThan(60);
+    }
     // One that ends after the table, or in the cell it started in, is over.
     const fine = "<p><b>a<table><tr><td><b>x</b></td></tr></table></b></p>".repeat(300);
     expect(shallow(fine)).toBe(fine);

@@ -100,15 +100,15 @@
         <item quantity="one">%1$s deelde %2$d artikel met jou</item>
         <item quantity="other">%1$s deelde %2$d artikels met jou</item>
     </plurals>
-    <string name="site_sign_in_menu">Aanmelden bij deze site</string>
-    <string name="site_sign_in_again_menu">Opnieuw aanmelden bij deze site</string>
-    <string name="site_sign_in_again">Opnieuw aanmelden</string>
-    <string name="site_sign_in_title">Aanmelden bij %1$s</string>
+    <string name="site_sign_in_menu">Inloggen bij deze site</string>
+    <string name="site_sign_in_again_menu">Opnieuw inloggen bij deze site</string>
+    <string name="site_sign_in_again">Opnieuw inloggen</string>
+    <string name="site_sign_in_title">Inloggen bij %1$s</string>
     <string name="site_sign_in_done">Klaar</string>
     <string name="site_sign_in_saved">Aangemeld bij %1$s. De artikels laden volledig.</string>
     <string name="site_sign_in_nothing">%1$s gaf geen aanmelding. Meld je eerst aan op de pagina en tik dan op Klaar.</string>
     <string name="site_sign_ins_title">Sites waar je aangemeld bent</string>
-    <string name="site_sign_ins_none">Betaal je voor een site? Open een van haar artikels, dan ⋮ › Aanmelden bij deze site. De aanmelding blijft op deze telefoon en gaat alleen naar die site.</string>
+    <string name="site_sign_ins_none">Betaal je voor een site? Open een van haar artikels, dan ⋮ › Inloggen bij deze site. De aanmelding blijft op deze telefoon en gaat alleen naar die site.</string>
     <string name="site_sign_ins_hint">Hun aanmeldingen blijven op deze telefoon en gaan alleen naar die site, zodat artikels waarvoor je betaalt volledig laden.</string>
     <string name="site_sign_in_remove">Verwijderen</string>
     <string name="site_sign_in_remove_title">Inloggegevens van %1$s verwijderen?</string>
@@ -332,12 +332,12 @@
     <string name="account_link_expired">Die link is al gebruikt of te oud. Vraag een nieuwe.</string>
     <string name="account_link_taken">Dat adres hoort al bij een ander Content-account.</string>
     <string name="account_link_other">Open die link waar je aangemeld bent bij het account waaraan het adres wordt toegevoegd.</string>
-    <string name="account_question_title">Aanmelden als %1$s?</string>
+    <string name="account_question_title">Inloggen als %1$s?</string>
     <string name="account_question_adds">Wat er op dit apparaat staat (feeds, bewaarde artikels, een verbonden Instapaper en je instellingen) komt bij dat account. Heb je deze link niet gevraagd, annuleer dan.</string>
     <string name="account_question_empty">Wat je vanaf nu op dit apparaat toevoegt, komt bij dat account. Heb je deze link niet gevraagd, annuleer dan.</string>
     <string name="account_question_replaces">Dit apparaat bevat de bibliotheek van %1$s. Die verdwijnt hier, samen met wijzigingen die nog niet gesynchroniseerd zijn.</string>
     <string name="account_question_replaces_other">Dit apparaat bevat de bibliotheek van een ander account. Die verdwijnt hier, samen met wijzigingen die nog niet gesynchroniseerd zijn.</string>
-    <string name="account_link_failed">Aanmelden is niet gelukt. Probeer opnieuw.</string>
+    <string name="account_link_failed">Inloggen is niet gelukt. Probeer opnieuw.</string>
     <string name="action_refresh">Vernieuwen</string>
     <string name="share_copy_link">Link kopiëren</string>
     <string name="share_more">Meer</string>
@@ -377,7 +377,7 @@
     <string name="add_choice_newsletter">Nieuwsbrieffeed</string>
     <string name="add_choice_newsletter_body">Abonneer je met een e-mailadres per tag</string>
     <string name="newsletter_own_sign_in_first">Meld je aan voor een adres per tag.</string>
-    <string name="newsletter_own_sign_in">Aanmelden</string>
+    <string name="newsletter_own_sign_in">Inloggen</string>
     <string name="newsletter_own_offline">Het adres kon niet geladen worden. Controleer je verbinding.</string>
     <string name="newsletter_own_pending">Dit adres is nog niet klaar. Probeer het zo meteen opnieuw.</string>
     <string name="newsletter_own_copy">Adres kopiëren</string>
