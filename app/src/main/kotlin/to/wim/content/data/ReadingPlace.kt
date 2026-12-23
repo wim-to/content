@@ -76,7 +76,8 @@ class ReadingPlace(
         byHand: Boolean = false,
     ) {
         when {
-            !opened -> known = if (byHand) start else position
+            // Saved while reading it: nothing was stored yet, so where the reader is is new.
+            !opened -> known = if (byHand || start == 0f) start else position
             // Another version of the text, at another height, with the reader still where it opened.
             !resized && !byHand && last.let { it == null || !moved(it) } -> known = position ?: known
         }

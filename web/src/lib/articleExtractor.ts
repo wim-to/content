@@ -64,6 +64,12 @@ export function extractArticle(html: string, pageUrl: string): string | null {
 /** The page without what Defuddle takes very long over or throws away with a word in it. */
 function prepared(page: Document): Document {
   for (const audio of Array.from(page.querySelectorAll("audio"))) audio.remove();
+  // Lines with nothing between them are one; Defuddle takes very long over thousands.
+  for (const line of Array.from(page.querySelectorAll("hr"))) {
+    let next = line.nextSibling;
+    if (next?.nodeType === Node.TEXT_NODE && !next.textContent!.trim()) next = next.nextSibling;
+    if (next?.nodeName === "HR") line.remove();
+  }
   // For Defuddle they are what the page wrote again, but not with thousands of things in one: that takes a browser very long.
   for (const field of Array.from(page.querySelectorAll(`[${FIELDSET}]`))) {
     if (field.childNodes.length > MOST_IN_FIELDSET) continue;

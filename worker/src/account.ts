@@ -39,6 +39,7 @@
  * version of the save that last changed them: "changes since a version" is one list in version order.
  */
 
+import { clientOf } from "./limits";
 import { pushAddressOf, type PushTarget } from "./push";
 import { emailClaim, emailMail } from "./email";
 import type { Env } from "./index";
@@ -124,7 +125,7 @@ export async function handleAccount(request: Request, env: Env, url: URL): Promi
 
   // Counted apart from loading feeds: refreshing many of those must not keep read marks from syncing.
   if (env.LIMITER) {
-    const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+    const ip = clientOf(request);
     const { success } = await env.LIMITER.limit({ key: `account:${ip}` });
     if (!success) return plain(429, "Too many requests", cors);
   }

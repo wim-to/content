@@ -17,6 +17,7 @@
  * connected service (#215): signing in to it opens no Content account.
  */
 
+import { clientOf } from "./limits";
 import { limitedText, TIMEOUT_MS } from "./account";
 import type { Env } from "./index";
 
@@ -74,7 +75,7 @@ export async function handleInstapaper(request: Request, env: Env, fetcher: Fetc
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
   if (env.LIMITER) {
-    const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+    const ip = clientOf(request);
     const { success } = await env.LIMITER.limit({ key: `instapaper:${ip}` });
     if (!success) return plain(429, "Too many requests", cors);
   }

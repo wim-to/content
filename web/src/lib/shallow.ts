@@ -13,6 +13,11 @@ const DEEPEST = 250;
 /** Open text styles at once: a browser opens every one again in each next paragraph. */
 const MOST_STYLES = 20;
 
+/** Open tags within a line at once (`<span>`, `<time>`): with text from right to left and blocks in them, the time to lay them out explodes. */
+const MOST_INLINE = 25;
+/** Of these as many again, so that a pile of `<span>` around an article doesn't cost them. */
+const MEANS = new Set(["del", "ins", "mark", "picture", "q", "ruby", "sub", "sup"]);
+
 /**
  * How many tags may count as closed by the end of the one around them (`<div><span>x</div>`), as a
  * browser does. Where it wouldn't have, that adds this much extra depth, twice, at most.
@@ -119,12 +124,15 @@ export function shallow(html: string, deepest = DEEPEST): string {
   /** Open drawings and formulas. */
   let drawings = 0;
   let styles = 0;
+  /** Per kind: [MEANS] and the others. */
+  const inline = { means: 0, others: 0 };
   /** Whether there was a drawing so far: from then on it isn't certain what the browser is in. */
   let drawing = false;
   const close = (tag: Opened) => {
     tag.closed = true;
     if (!tag.kept) return;
     if (STYLES.has(tag.name)) styles--;
+    if (tag.inline) inline[tag.inline]--;
     if (tag.name === "svg" || tag.name === "math") drawings--;
     if (!NESTS_IN_DRAWING.has(tag.name)) depth--;
   };
@@ -215,6 +223,12 @@ export function shallow(html: string, deepest = DEEPEST): string {
         out.push(`</${aid.name}>`);
         close(aid);
       }
+      if (ended?.kept && !drawing && !ended.around?.closed && (STYLES.has(name) || name === "a")) {
+        // With only such tags opened in it, they end with it. Not when what it stood in has ended: then a browser had ended it too.
+        let i = stack.length;
+        while (i > 0 && stack[i - 1]!.order > ended.order && (stack[i - 1]!.closed || !SPECIAL.has(stack[i - 1]!.name))) i--;
+        if (i === 0 || stack[i - 1]!.order < ended.order) for (const inside of stack.splice(i)) if (!inside.closed) close(inside);
+      }
       if (ended?.kept) {
         while (!ENDS_ALONE.has(name) && stack.length > 0) {
           const inside = stack.pop()!;
@@ -263,8 +277,9 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (!known) open.set(name, (known = []));
     while (known.at(-1)?.closed) known.pop();
     const apart = NESTS_IN_DRAWING.has(name);
-    const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES) && (!PLAYERS.has(name) || players++ < MOST_PLAYERS) && (!CONTROLS.has(name) || controls++ < MOST_CONTROLS) && (!HIDDEN.has(name) || hidden <= MOST_HIDDEN);
-    const element: Opened = { name, kept, closed: false, order: ++opened };
+    const within = apart || drawings > 0 || SPECIAL.has(name) || STYLES.has(name) || RUBY.has(name) || PLAYERS.has(name) ? null : MEANS.has(name) ? "means" : "others";
+    const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES) && (!within || inline[within] < MOST_INLINE) && (!PLAYERS.has(name) || players++ < MOST_PLAYERS) && (!CONTROLS.has(name) || controls++ < MOST_CONTROLS) && (!HIDDEN.has(name) || hidden <= MOST_HIDDEN);
+    const element: Opened = { name, kept, closed: false, order: ++opened, inline: within, around: stack.at(-1) };
     known.push(element);
     if (!kept) continue;
     if (!STYLES.has(name) && name !== "a") stack.push(element);
@@ -272,6 +287,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (name === "svg" || name === "math") drawings++;
     if (!apart) depth++;
     if (STYLES.has(name)) styles++;
+    if (within) inline[within]++;
     out.push(whole);
   }
   if (at < html.length) out.push(html.slice(at));
@@ -304,6 +320,10 @@ interface Opened {
   /** False: left out. */
   kept: boolean;
   closed: boolean;
+  /** What it counts as for [MOST_INLINE]. */
+  inline: "means" | "others" | null;
+  /** What it was opened in. */
+  around: Opened | undefined;
   /** How many were opened up to this one. */
   order: number;
 }

@@ -178,12 +178,18 @@ export function ArticleView({
   useEffect(() => page.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
     const el = page.current;
+    // Not saved, or not anymore: saved again it starts anew.
+    if (!progressKey) {
+      restored.current = false;
+      known.current = null;
+    }
     if (!progressKey || !el || restored.current || !textReady) return;
     restored.current = true;
     const top = scrollFor(startAt, el.scrollHeight, el.clientHeight);
     if (top !== null) el.scrollTop = top;
     position.current = positionOf(el.scrollTop, el.scrollHeight, el.clientHeight);
-    known.current = position.current;
+    // Saved while reading it: nothing was stored yet, so where the reader is is new.
+    known.current = startAt === 0 ? 0 : position.current;
   }, [progressKey, startAt, textReady, html]);
   useEffect(() => {
     const el = page.current;
@@ -294,13 +300,15 @@ export function ArticleView({
       </Dialog>
       <div ref={page} tabIndex={-1} className={cn("min-h-0 flex-1 overflow-y-auto print:overflow-visible outline-none bg-card text-foreground", pageClass(style, appDark))}>
         <div className="mx-auto max-w-2xl px-5 pt-8 pb-16">
-          <div className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
+          {/* The dot stands left of the date: on a line of its own that is outside this box, and gone. */}
+          <div className="-m-1 mb-2 overflow-hidden p-1 text-sm text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-4">
             {/* A newsletter shows who sent it, with their website's icon. */}
             {sender && newsletter ? (
               // A newsletter's sender opens its page (rename, unsubscribe), as on Android.
               <button
                 type="button"
-                className="flex min-w-0 cursor-pointer items-center gap-2 rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="flex max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 aria-label={t("newsletterSenderAbout").replace("{name}", () => sender.title)}
                 onClick={() => {
                   const own = senderOfArticle(rules, app.libraryNow().articles, article);
@@ -311,13 +319,18 @@ export function ArticleView({
                 <span className="truncate font-medium text-foreground">{sender.title}</span>
               </button>
             ) : (
-              <>
+              <span className="flex max-w-full min-w-0 items-center gap-2">
                 <FeedIcon feed={sender ?? feed} className="size-5" envelopeBadge={hasEnvelopeBadge(feed, sender)} />
                 <span className="truncate font-medium text-foreground">{(sender ?? feed)?.title}</span>
-              </>
+              </span>
             )}
-            <span aria-hidden="true">·</span>
-            <time className="max-w-[70%] shrink-0" dateTime={new Date(sortTime(article)).toISOString()}>{formatDateTime(sortTime(article))}</time>
+            <span className="relative">
+              <span aria-hidden="true" className="absolute -start-2.5">
+                ·
+              </span>
+              <time dateTime={new Date(sortTime(article)).toISOString()}>{formatDateTime(sortTime(article))}</time>
+            </span>
+          </div>
           </div>
           <h1 dir="auto" className={cn("text-3xl leading-tight font-bold wrap-anywhere", style.font === "serif" ? "font-serif" : "font-sans")}>
             {/* The title opens the article on its website, as on Android. */}

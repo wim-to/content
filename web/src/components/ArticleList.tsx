@@ -378,6 +378,10 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
         </WithRowMenu>
       );
     });
+  // Signed in every account has a feed for newsletters, which no one added; chosen itself it has a screen of its own.
+  const noFeeds =
+    library.feeds.length === 0 ||
+    (library.articles.length === 0 && library.feeds.every((feed) => isNewsletterFeed(feed.url)) && !(selection.kind === "feed" && isNewsletterFeed(selection.feedUrl)));
   return (
     <section className="relative flex h-full min-w-0 flex-col" aria-label={title}>
       <CollapsingHeader hidden={header.hidden} onShow={header.show}>
@@ -441,7 +445,7 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
               </Button>
             </div>
           </Empty>
-        ) : library.feeds.length === 0 ? (
+        ) : noFeeds ? (
           <Empty icon={Rss} title={t("noFeedsTitle")} text={t("noFeedsText")}>
             <Button onClick={onAddFeed}>{t("addFeed")}</Button>
             <Button variant="outline" onClick={onImport}>

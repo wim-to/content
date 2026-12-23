@@ -5,6 +5,7 @@ import android.app.backup.BackupDataInput
 import android.app.backup.BackupDataOutput
 import android.app.backup.FullBackupDataOutput
 import android.content.Context
+import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.os.ParcelFileDescriptor
@@ -97,6 +98,9 @@ object LibraryBackup {
     /** What Android keeps for an app at most, when it doesn't say. */
     private const val LIMIT = 25L * 1024 * 1024
 
+    /** What a byte of text takes at most: of short ones it isn't certain what is their own. */
+    private const val MOST_PER_BYTE = 3.0
+
     /** Room for the copy in a backup of at most [quota] bytes: some is left for the settings and other files. */
     fun room(quota: Long): Long = (if (quota in 1..LIMIT) quota else LIMIT) / 10 * 8
 
@@ -163,7 +167,10 @@ object LibraryBackup {
         return null
     }
 
-    /** Makes [copy] from [library], at most [room] bytes when leaving out texts can do that. */
+    /**
+     * Makes [copy] from [library], at most [room] bytes. What was synced goes first: a restored library is combined
+     * with the account's anyway. Then texts, and only then the oldest articles themselves.
+     */
     fun write(
         library: File,
         copy: File,
@@ -176,14 +183,64 @@ object LibraryBackup {
         }
         if (copy.length() <= room) return
         open(copy, SQLiteDatabase.OPEN_READWRITE).use { database ->
-            // The tables need room of their own, and a text a little more than its length.
-            for (part in listOf(90, 70, 35, 0)) {
-                for (statement in leaveOut(room / 100 * part)) database.execSQL(statement)
-                database.execSQL("VACUUM")
+            database.execSQL("DELETE FROM sync_rows")
+            database.execSQL("VACUUM")
+            // Aims a little lower every time, as what a row takes is only known afterwards.
+            for (part in listOf(97, 90, 80, 65, 50, 30)) {
                 if (copy.length() <= room) break
+                database.leaveOut(copy.length(), room / 100 * part)
+                database.execSQL("VACUUM")
             }
         }
     }
+
+    /** Leaves out what has to go for a database of [size] bytes to become one of [aim]. */
+    private fun SQLiteDatabase.leaveOut(
+        size: Long,
+        aim: Long,
+    ) {
+        val savedTexts = number("SELECT COALESCE(SUM(LENGTH(CAST(html AS BLOB))), 0) FROM item_texts")
+        val texts = savedTexts + number("SELECT COALESCE(SUM(LENGTH(CAST(html AS BLOB))), 0) FROM articles")
+        // A text takes more than its length: SQLite leaves pages half empty.
+        val perByte = if (texts == 0L) 1.0 else ((size - rowsLength()).toDouble() / texts).coerceIn(1.0, MOST_PER_BYTE)
+        // Tens of thousands of articles are too much without their text too. Saved texts keep half the room then.
+        val roomForRows = aim - minOf((savedTexts * perByte).toLong(), aim / 2)
+        if (rowsLength() > roomForRows) {
+            // Read marks can take more than everything else; the newest matter most.
+            val articles = lengthOf("articles")
+            val others = rowsLength() - articles - lengthOf("read_elsewhere")
+            val roomForMarks = maxOf(aim / 4, roomForRows - others - articles)
+            execSQL(leaveOutMarks(roomForMarks))
+            val roomForArticles = (roomForRows - others - roomForMarks).coerceAtLeast(0)
+            if (rowsLength() > roomForRows && articles > roomForArticles) {
+                val count = number("SELECT COUNT(*) FROM articles")
+                val gone = (count * (articles - roomForArticles) / articles + 1).coerceAtMost(count)
+                for (statement in leaveOutArticles(gone)) execSQL(statement)
+                execSQL(leaveOutMarks(roomForMarks))
+            }
+        }
+        for (statement in leaveOutTexts(((aim - rowsLength()) / perByte).toLong().coerceAtLeast(0))) execSQL(statement)
+    }
+
+    /** About what the tables take without the texts in them. */
+    private fun SQLiteDatabase.rowsLength(): Long =
+        names("SELECT name FROM sqlite_master WHERE type = 'table'", 0).sumOf { lengthOf(it) }
+
+    private fun SQLiteDatabase.names(
+        query: String,
+        column: Int,
+    ): List<String> = rawQuery(query, null).use { buildList { while (it.moveToNext()) add(it.getString(column)) } }
+
+    /** What is in a key or index is there twice. */
+    private fun SQLiteDatabase.lengthOf(table: String): Long {
+        val columns = names("PRAGMA table_info(`$table`)", 1) - "html"
+        val indexed = listOf("key", "id", "url", "feedUrl", "name", "itemKey", "service", "source").filter { it in columns }
+        val length = (columns + indexed).joinToString(" + ") { "COALESCE(LENGTH(CAST(`$it` AS BLOB)), 0)" }
+        // Each row has some bytes of its own, and a page is never quite full.
+        return number("SELECT COALESCE(SUM($length + 30), 0) FROM `$table`") * 115 / 100
+    }
+
+    private fun SQLiteDatabase.number(query: String): Long = DatabaseUtils.longForQuery(this, query, null)
 
     /** A damaged file is left as it is: Android's own answer is to delete it. */
     private fun open(
@@ -192,15 +249,30 @@ object LibraryBackup {
     ): SQLiteDatabase = SQLiteDatabase.openDatabase(file.path, null, flags) { }
 
     /**
-     * The statements that leave at most [texts] bytes of texts. What was synced goes first: a restored
-     * library is combined with the account's anyway. The saved articles' texts stay longest, the feeds'
+     * The statements that take out the oldest [count] articles of the feeds. A read one leaves its mark, as when
+     * its feed is removed (Library.removeFeed): it comes back read when the feed still has it.
+     */
+    private fun leaveOutArticles(count: Long): List<String> {
+        val oldest = "rowid IN (SELECT rowid FROM articles ORDER BY COALESCE(publishedAt, fetchedAt), rowid LIMIT $count)"
+        return listOf(
+            "INSERT OR IGNORE INTO read_elsewhere (`key`, time) SELECT `key`, COALESCE(publishedAt, fetchedAt) FROM articles WHERE `read` = 1 AND $oldest",
+            "DELETE FROM articles WHERE $oldest",
+        )
+    }
+
+    /** The statement that leaves the newest read marks of articles that aren't in the library, about [length] bytes. */
+    private fun leaveOutMarks(length: Long): String =
+        "DELETE FROM read_elsewhere WHERE rowid IN (SELECT id FROM (SELECT rowid AS id, " +
+            "SUM((2 * LENGTH(CAST(`key` AS BLOB)) + 45) * 115 / 100) OVER (ORDER BY time DESC, rowid ROWS UNBOUNDED PRECEDING) AS total FROM read_elsewhere) WHERE total > $length)"
+
+    /**
+     * The statements that leave at most [texts] bytes of texts. The saved articles' texts stay longest, the feeds'
      * own before those from a website (a newsletter's text is nowhere else); then the feeds' newest
      * articles. The others keep their title and link, and get their text again when their feed is
      * refreshed or they are opened.
      */
-    private fun leaveOut(texts: Long): List<String> =
+    private fun leaveOutTexts(texts: Long): List<String> =
         listOf(
-            "DELETE FROM sync_rows",
             "DELETE FROM item_texts WHERE rowid IN (SELECT id FROM (SELECT rowid AS id, " +
                 "SUM(LENGTH(CAST(html AS BLOB))) OVER (ORDER BY source <> 'feed', savedAt DESC, rowid ROWS UNBOUNDED PRECEDING) AS total FROM item_texts) WHERE total > $texts)",
             "UPDATE articles SET html = '' WHERE html <> '' AND rowid IN (SELECT id FROM (SELECT rowid AS id, " +

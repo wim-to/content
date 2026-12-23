@@ -1,3 +1,4 @@
+import { needsFullText } from "../src/lib/fullArticle";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { extractArticle } from "../src/lib/articleExtractor";
@@ -190,6 +191,31 @@ it("many drawings, or drawings nested too deep, take no longer", () => {
   shallow("<svg></svg>".repeat(200_000));
   shallow("<b>".repeat(100_000) + "<div></div>".repeat(200_000));
   expect(performance.now() - start).toBeLessThan(5_000);
+}, 60_000);
+
+it("tags within a line are never open by the hundred: right to left, that takes a browser very long to lay out", () => {
+  const depthOf = (html: string) => {
+    const doc = new DOMParser().parseFromString(shallow(html), "text/html");
+    return Math.max(...Array.from(doc.querySelectorAll("time, span"), (e) => { let n = 0; for (let p: Element | null = e; p; p = p.parentElement) n++; return n; }));
+  };
+  expect(depthOf("<time>א<hr>&nbsp;".repeat(1_000))).toBeLessThan(50);
+  expect(depthOf("<span>א<p>x</p>".repeat(1_000))).toBeLessThan(50);
+  // One left open in a link or a style ends with it, as in a browser; and a pile of them costs no <sup>.
+  const count = (html: string, name: string) => shallow(html).split(`<${name}>`).length - 1;
+  expect(count("<p>" + "<a href=x><span>x</a><sup>1</sup><b><span>y</b>".repeat(300) + "</p>", "sup")).toBe(300);
+  expect(count("<span>".repeat(30) + "<p>x<sup>1</sup></p>".repeat(300) + "</span>".repeat(30), "sup")).toBe(300);
+  // Closed ones all stay, also after such a run.
+  const closed = "<p><span><time>x</time></span></p>".repeat(2_000);
+  expect(shallow(closed)).toBe(closed);
+  const after = shallow(`<div>${"<span>".repeat(600)}</div>${closed}`);
+  expect(after.split("<time>").length).toBe(2_001);
+});
+
+it("a page with thousands of lines or of links to itself is read in time", () => {
+  const start = performance.now();
+  extractArticle(`<article><p>${"word ".repeat(400)}</p>${"<hr>\n".repeat(20_000)}<p>${"word ".repeat(400)}</p></article>`, "https://e.com/");
+  needsFullText(`<p>${"word ".repeat(400)}${'<a href="https://e.com/post">x</a>'.repeat(20_000)}<a href="https://e.com/">e</a></p>`, "https://e.com/post");
+  expect(performance.now() - start).toBeLessThan(10_000);
 }, 60_000);
 
 it("a page with tags that are never closed is searched for its article in time", () => {

@@ -169,8 +169,9 @@ internal fun ContentSheet(
             Layout(
                 content = {
                     key("sheet") { Box { content() } }
-                    pages.pages.forEach { page ->
-                        key(page) {
+                    // By its place: a page is a new object when Android builds the screen again, and what was typed in it would be gone.
+                    pages.pages.forEachIndexed { index, page ->
+                        key(index) {
                             CompositionLocalProvider(LocalInSheetPage provides true) { Box { page.content() } }
                         }
                     }

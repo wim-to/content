@@ -45,7 +45,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   (resend.com, from hey@wim.to), under Resend's privacy policy: Resend sees the address
   and the email. The link works once, for 30 minutes. The feed loader doesn't store the address:
   it keeps only a scrambled code of it (HMAC, with a secret only the feed loader has) to find your
-  account, the ids of used links, and for an hour the times it emailed that code (so nobody can
+  account, the ids of used links, and the times it emailed that code in the last hour, until the next time someone asks (so nobody can
   have a stream of emails sent to you). The app keeps the address on your device, to show it and
   your picture: signed in with an address, the app loads your picture from Gravatar
   (gravatar.com/avatar/ followed by a scrambled form, SHA-256, of the address), under Gravatar's
@@ -131,7 +131,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   are never synced and never sent to the owner's feed loader. From then on the app sends them only
   to that site (and its subdomains), over https, when it loads that site's feeds and articles, so
   articles you pay for load in full. Those cookies are the sign-in browser's own (Android's
-  WebView cookie store, which only that small browser and these requests use), so a sign-in the
+  WebView cookie store, which only that small browser, these requests and the players in articles use; each site only gets its own), so a sign-in the
   site renews stays valid, as in a browser; what the site sends back with its pages is kept
   there too. A copy taken at Done, in the file above, is used only when that store has none. When
   signing in goes through the site's sign-in service on another host (such as the Mediahuis
@@ -152,7 +152,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   tag gets an email address, and so does No tag (content+<a random code>@in.wim.to). The feed loader
   knows a tag only by a hash of its id, never by its name. Newsletters sent to it are received by the owner's feed loader (a Cloudflare
   Worker, through Cloudflare Email Routing) and kept in your account, encrypted like everything in
-  it: the sender's name, the sender's website (the domain of their address, such as example.com,
+  it: the sender's name (or their address when they give no name), the sender's website (the domain of their address, such as example.com,
   not the address itself), the subject and the email's HTML, without attachments. At most the newest
   100 per address, and none older than 90 days. They reach your devices as a feed, at an address
   only your account knows. Each newsletter's own link (for Open in browser, Share or Save) opens

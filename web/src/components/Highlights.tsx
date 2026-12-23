@@ -175,7 +175,7 @@ function Status({ anchor }: { anchor: Anchor | undefined }) {
 
 function Quote({ text, lines }: { text: string; lines: number }) {
   return (
-    <blockquote dir="auto" className="border-s-[3px] border-primary ps-3 text-start text-sm italic" style={{ display: "-webkit-box", WebkitLineClamp: lines, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+    <blockquote dir="auto" className="border-s-[3px] border-primary ps-3 text-start text-sm wrap-anywhere italic" style={{ display: "-webkit-box", WebkitLineClamp: lines, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
       {text}
     </blockquote>
   );

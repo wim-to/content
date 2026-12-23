@@ -688,6 +688,14 @@ describe("full articles", () => {
     // WordPress puts these under whole articles too.
     expect(needsFullText(long + '<p>The post <a href="https://a.example/post/">T</a> appeared first on <a href="https://a.example">A</a>.</p>', "https://a.example/post")).toBe(false);
     expect(needsFullText(long + '<p><a href="https://a.example/post/#comments">3 comments</a></p>', "https://a.example/post")).toBe(false);
+    expect(needsFullText(long + '<p>So they say.<a href="https://a.example/post#fn1">1</a></p>', "https://a.example/post")).toBe(false);
+    expect(needsFullText(long + '<p><a href="https://a.example/post#xtor=RSS-1">Read on</a></p>', "https://a.example/post#xtor=RSS-1")).toBe(true);
+    expect(needsFullText(long + '<p><a href="https://a.example/post#rss">Read on</a></p>', "https://a.example/post#rss")).toBe(true);
+    expect(needsFullText(long + '<p><a href="https://a.example/post#continue-reading">Read on</a></p>', "https://a.example/post")).toBe(true);
+    expect(needsFullText(long + '<p><a href="https://a.example/post#more-12">Read on</a></p>', "https://a.example/post")).toBe(true);
+    expect(needsFullText(long + '<p><a href="https://a.example/post?utm_source=rss&amp;utm_medium=feed">Read on</a></p>', "https://a.example/post")).toBe(true);
+    expect(needsFullText(long + '<p><a href="https://a.example/post">Read on</a></p>', "https://a.example/post/?utm_source=rss")).toBe(true);
+    expect(needsFullText(long + '<p><a href="https://a.example/post?page=2">Read on</a></p>', "https://a.example/post")).toBe(false);
     expect(needsFullText(long + '<p><a href="https://a.example/post/">Read more</a></p><p><a href="https://a.example/">A</a></p>', "https://a.example/post")).toBe(true);
   });
 

@@ -66,6 +66,7 @@ object Embeds {
     private const val MAX_PLAYER_ADDRESS = 4096
 
     private val youTube = Regex("""(?:youtube(?:-nocookie)?\.com/(?:embed/|watch\?v=|v/|shorts/|live/)|youtu\.be/)([A-Za-z0-9_-]{6,20})""")
+    private val youTubeChannel = Regex("""[A-Za-z0-9_-]{10,40}""")
     private val youTubePlaylist = Regex("""youtube(?:-nocookie)?\.com/(?:embed/?(?:videoseries)?|playlist)\?(?:.*&)?list=([A-Za-z0-9_-]+)""")
     private val vimeo = Regex("""vimeo\.com/(?:video/)?(\d+)(?:/([0-9a-f]{6,20})(?![\w-]))?""")
     private val vimeoCode = Regex("""^[0-9a-fA-F]+$""")
@@ -147,6 +148,16 @@ object Embeds {
         }
         youTube.find(url)?.let {
             val id = it.groupValues[1]
+            // What a channel sends live now.
+            val channel = if (id == "live_stream") query(url, "channel")?.takeIf(youTubeChannel::matches) else null
+            if (channel != null) {
+                return ArticleBlock.Embed(
+                    EmbedKind.YouTube,
+                    "https://www.youtube.com/channel/$channel/live",
+                    null,
+                    player = "https://www.youtube-nocookie.com/embed/live_stream?channel=$channel&rel=0&playsinline=1",
+                )
+            }
             return ArticleBlock.Embed(
                 EmbedKind.YouTube,
                 "https://www.youtube.com/watch?v=$id",

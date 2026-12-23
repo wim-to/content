@@ -27,6 +27,7 @@
  * encrypted in the recipient's account, like its items, and deleted once a device takes them in.
  */
 
+import { clientOf } from "./limits";
 import { allowedOrigins, corsHeaders, derive, hex, limitedText, plain, sha256 } from "./account";
 import { accountNow, emailIdOf, normalEmail } from "./email";
 import { checkTarget, type Env } from "./index";
@@ -69,7 +70,7 @@ export async function handleShare(request: Request, env: Env, url: URL, fetcher:
   if (!route) return plain(["/account/share", "/account/share/check", "/account/inbox", "/account/inbox/done", "/account/profile", "/account/push", "/account/push/key"].includes(url.pathname) ? 405 : 404, "Not available", cors);
   if (!env.ACCOUNTS || !env.ACCOUNT_KEY) return plain(503, "Accounts aren't set up on this server", cors);
   if (env.LIMITER) {
-    const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+    const ip = clientOf(request);
     const { success } = await env.LIMITER.limit({ key: `share:${ip}` });
     if (!success) return plain(429, "Too many requests", cors);
   }

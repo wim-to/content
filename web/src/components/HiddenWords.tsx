@@ -70,13 +70,13 @@ function HiddenWordsDialog({ initial, onClose }: { initial: string; onClose: () 
             {entries.map((entry) => (
               <li key={entry}>
                 <span className="inline-flex h-8 max-w-full items-center gap-1 rounded-lg border pr-1 pl-3 text-sm">
-                  <span className="max-w-48 truncate">{entry}</span>
+                  <span className="max-w-48 min-w-0 truncate">{entry}</span>
                   <button
                     type="button"
                     onClick={() => setEntries(withoutEntry(entries, entry))}
                     aria-label={t("hiddenWordsRemove").replace("{name}", () => entry)}
                     title={t("hiddenWordsRemove").replace("{name}", () => entry)}
-                    className="inline-flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     <X className="size-4" aria-hidden="true" />
                   </button>

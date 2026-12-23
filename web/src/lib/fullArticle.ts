@@ -26,20 +26,20 @@ export function needsFullText(html: string, link?: string | null): boolean {
 }
 
 /**
- * Whether html has a link to link (ignoring http/https, "www.", a #fragment and a trailing slash).
- * Not counted, as WordPress puts them under whole articles too: a link to the comments, and one in a
- * paragraph that links to the site's home page as well ("The post … appeared first on …").
+ * Whether html has a link to link (ignoring http/https, "www.", a trailing slash and utm_ parameters).
+ * Not counted, as whole articles have them too: one to a place in the article (a footnote, the comments; not
+ * "#more-12", where it goes on after its teaser, or "#xtor=RSS-1", which counts visits), and one in a
+ * paragraph that links to the site's home page as well (WordPress: "The post … appeared first on …").
  */
 function linksTo(html: string, link: string): boolean {
   const target = normalized(link);
   if (!target) return false;
   const doc = new DOMParser().parseFromString(`<body>${shallow(html)}</body>`, "text/html");
   const home = target.split("/")[0];
-  const goesTo = (a: Element, address: string | undefined) => normalized(a.getAttribute("href") ?? "") === address;
-  return Array.from(doc.querySelectorAll("a[href]")).some((a) => {
-    if (!goesTo(a, target) || /#(?:comments?|respond)\b/i.test(a.getAttribute("href") ?? "")) return false;
-    return !Array.from(a.closest("p")?.querySelectorAll("a[href]") ?? []).some((other) => other !== a && goesTo(other, home));
-  });
+  // Every link is read once: a paragraph can have thousands.
+  const links = Array.from(doc.querySelectorAll("a[href]"), (a) => ({ href: a.getAttribute("href") ?? "", paragraph: a.closest("p") }));
+  const toHome = new Set(links.filter(({ href }) => normalized(href) === home).map(({ paragraph }) => paragraph));
+  return links.some(({ href, paragraph }) => normalized(href) === target && (!/#(?!more\b|continue|read|[^#]*=)./i.test(href) || href.split("#")[1] === link.split("#")[1]) && !(paragraph && toHome.has(paragraph)));
 }
 
 function normalized(href: string): string {
@@ -49,7 +49,9 @@ function normalized(href: string): string {
     .replace(/\/$/, "")
     .replace(/^[a-z][a-z0-9+.-]*:\/\//i, "")
     .replace(/^www\./i, "")
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/(?<=[?&])utm_[a-z]+=[^&]*(?:&|$)/g, "")
+    .replace(/\/?[?&]$/, "");
 }
 
 /** The most recently used full articles this browser keeps (the Android app keeps 300 files). */
