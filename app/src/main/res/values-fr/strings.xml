@@ -244,7 +244,7 @@
     <string name="section_instapaper">Instapaper</string>
     <string name="instapaper_sign_in">Se connecter avec Instapaper</string>
     <string name="instapaper_sign_out">Se déconnecter</string>
-    <string name="instapaper_sign_out_body">Se déconnecter déconnecte Instapaper sur tous vos appareils.</string>
+    <string name="instapaper_sign_out_body">La déconnexion d’Instapaper s’applique à tous vos appareils.</string>
     <string name="instapaper_sign_in_done">Connecté à Instapaper</string>
     <string name="instapaper_sign_in_failed">La connexion à Instapaper a échoué. Réessayez.</string>
     <string name="instapaper_problem_signed_out">Votre connexion à Instapaper ne fonctionne plus. Reconnectez-vous.</string>

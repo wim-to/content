@@ -14,7 +14,7 @@ export function SwitchRow({ icon: Icon, title, summary, checked, onChange, disab
     >
       {Icon ? <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" /> : null}
       {/* As in ui/group.tsx: with very large text the switch moves under the text. */}
-      <span className="min-w-[min(8rem,100%)] flex-1 wrap-break-word">
+      <span className="min-w-[min(7rem,100%)] flex-1 wrap-break-word">
         <span className="block text-sm font-medium">{title}</span>
         {summary ? <span className="block text-sm text-muted-foreground">{summary}</span> : null}
       </span>

@@ -32,7 +32,7 @@ other comes in too, and it takes over when the first is removed there.
   minus five minutes (taking a change twice is harmless). A time ahead of that clock starts over with `since=1`.
 - **Merging:** each article is merged three ways with the article as last seen or sent at Instapaper
   (its row in the account, or the `service_rows` table without one): a change on one side wins; both changed, the later change wins
-  (Instapaper's only change time is the reading progress's, so otherwise Reader's); an edit beats a
+  (Instapaper's only change time is the reading progress's, so otherwise Content's); an edit beats a
   removal; tags as a set (`ServiceSync.merge`). An article seen there but not imported stays there
   until it changes.
 - **Sending changes:** what differs from the last-seen article is sent: new articles
@@ -40,13 +40,13 @@ other comes in too, and it takes over when the first is removed there.
   shows, see below; then `/move` to archive), archive (`/move`), like
   (`/like`), tags (`/tags`, removed by id), the title and reading progress (`POST /bookmarks/{id}`
   with `progress`), and removal from the reading list (`DELETE /bookmarks/{id}`). A failure (offline,
-  `429`, a server error) stops the sync and keeps everything in Reader; the rest goes next time. A
+  `429`, a server error) stops the sync and keeps everything in Content; the rest goes next time. A
   refused token (`401`) signs out.
 - **Folders** became tags (#187). Content neither reads nor changes Instapaper's folders: an
   article in one there is in To read here, and stays in its folder there. When the update first
   runs, each saved article's folder becomes a tag, which then goes to Instapaper as a tag.
 - **Liked** maps to Instapaper's liked (the old "star"), again since #206; **archived** to its archive.
-- **The text** is always Reader's own (#134): a saved article is read like a feed article, through
+- **The text** is always Content's own (#134): a saved article is read like a feed article, through
   `ArticleExtractor`. Instapaper's parsed text (`GET /bookmarks/{id}/parse`) is not used: it is only
   given to the account that registered the app, and no Instaparser key is bought (#113). Texts kept
   before are deleted when the app starts.
@@ -109,7 +109,7 @@ changed there since the last look comes in (`since`), what changed here goes the
 tags, like, archive, folder, reading progress); the web app asks the same import question
 (`app.chooseInstapaperImport`, #251), and Settings › Saved › Instapaper says how many came in.
 `web/src/lib/instapaperSync.ts` is Instapaper's side (`InstapaperReadingList.kt`'s twin), through the
-Worker. It runs after every sync with the Reader account (when the page opens, a moment after a
+Worker. It runs after every sync with the Content account (when the page opens, a moment after a
 change, and when it comes back into view). What Instapaper had is kept in the account
 (`web/src/lib/sharedNotes.ts`), with a copy in
 IndexedDB (`instapaperSync`) for after signing out, with the Instapaper user it is about, is never used for another user, and
@@ -119,7 +119,7 @@ is forgotten on sign-out; Saved stays.
 
 1. Settings › Saved › Instapaper › **Sign in** opens `https://www.instapaper.com/oauth2/authorize` with the
    client ID, the callback address, `response_type=code` and a random `state` (kept on the device).
-2. The user approves Reader on Instapaper's page. Instapaper sends them back to the callback
+2. The user approves Content on Instapaper's page. Instapaper sends them back to the callback
    address with `?code=...&state=...`.
 3. The app checks `state`, then asks the feed loader (`POST /instapaper/token`) to swap the code for
    an access token. That swap needs the **client secret**, which can't live in an app or in the web
@@ -174,7 +174,7 @@ delete, reorder) and tags (list, create, rename). The Android app calls Instapap
 ## One-time setup (owner)
 
 1. **Register the application** at <https://www.instapaper.com/developers/applications> (title
-   Reader; application URL the GitHub repository). Callback URIs, one per line:
+   Content; application URL the GitHub repository). Callback URIs, one per line:
    `https://content.wim.to/instapaper/callback`. The client ID goes into
    `worker/wrangler.toml` (`INSTAPAPER_CLIENT_ID`), `web/src/lib/config.ts` and `InstapaperAuth.kt`; it
    is public.
@@ -191,7 +191,7 @@ delete, reorder) and tags (list, create, rename). The Android app calls Instapap
    the web app's page.
 4. **Review.** A new Instapaper application is *Owner Only*: it works only for the account that
    registered it. Submit it for review in Instapaper's developer pages before other people use it;
-   until then, other accounts see "Instapaper hasn't approved Reader for your account yet" (HTTP 403).
+   until then, other accounts see "Instapaper hasn't approved Content for your account yet" (HTTP 403).
 
 If the callback address ever changes, it must be changed in four places that must match exactly: the
 Instapaper application, `INSTAPAPER_REDIRECT_URI` in `worker/wrangler.toml`,

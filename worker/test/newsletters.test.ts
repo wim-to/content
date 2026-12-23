@@ -859,6 +859,13 @@ describe("a newsletter in plain text", () => {
     );
   });
 
+  it("leaves out the marks around a link, not the ones in it", () => {
+    const linked = (text: string) => [...textAsHtml(text).matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+    expect(linked("*https://a.example/b*, _https://a.example/c_ and 'https://a.example/d'.")).toEqual(["https://a.example/b", "https://a.example/c", "https://a.example/d"]);
+    expect(linked("Your code: https://a.example/?t=ab_ and https://a.example/x*")).toEqual(["https://a.example/?t=ab_", "https://a.example/x*"]);
+    expect(linked("[https://a.example/e](https://a.example/f) [https://a.example/g]")).toEqual(["https://a.example/e", "https://a.example/f", "https://a.example/g"]);
+  });
+
   it("is quick for a long run of brackets", () => {
     const start = performance.now();
     textAsHtml("https://a" + ")".repeat(500_000) + " https://b(" + ")".repeat(500_000));

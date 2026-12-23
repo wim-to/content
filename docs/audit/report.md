@@ -25,6 +25,15 @@ about 20 Low.
 | Screens | Signing out of Instapaper didn't say that it does so on every device (both) | Low | FIXED |
 | Docs | User guide and overview: old names, archiving on the web, forwarded emails, what syncs | Low | FIXED |
 
+**The fixes were reviewed by two others** before the merge: nothing Critical or High, 3 Medium and about 15 Low. Fixed: a new slowness
+on the web with boxes that are never closed, which also lost list items; the two top tiles of Settings on the web stood narrow on a wide
+window; rare tags that crash a browser tab or keep it busy; pictures with a name that says nothing ("5000.jpg", "image.png") counted
+as the same (both); a tiny picture is now used when an article has no other (both); switches dropped under their text on a narrow
+phone; the line about signing out of Instapaper shows only with an account; French wording; names in the user guide.
+
+**Left as they are, small:** a short highlight over a space that used to be lost isn't found again; a few long words still break at 200%
+text; on Android a link with odd characters in it is written slightly differently than on the web.
+
 # Full audit 9, 2026-12-23 (fourth of the new rounds)
 
 One round over all five areas by six new reviewers. **One High**, so the count of two clean rounds in a row starts again. 9 Medium and

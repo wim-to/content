@@ -789,7 +789,7 @@ export function SettingsDialog({
       onClick={onClick}
       className={cn(
         "flex cursor-pointer gap-3 rounded-lg border bg-card p-4 text-left transition-colors hover:bg-accent",
-        wide ? "col-span-full items-center gap-4" : "flex-col items-start",
+        wide ? "w-full items-center gap-4" : "flex-col items-start",
       )}
     >
       <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -805,11 +805,11 @@ export function SettingsDialog({
       {page === null ? (
         <div className="space-y-4">
           {/* Side by side, or under each other when large text leaves no room for that. */}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(7rem,100%),1fr))] gap-3">
             {big(Rss, t("rssFeeds"), plural("feedsCount", rssCount), () => onManageFeeds("rss"))}
             {big(Mail, t("newsletterFeeds"), plural("newsletterCount", newsletterCount), () => onManageFeeds("newsletter"))}
-            {big(TagIcon, t("manageTitle"), plural("topicsCount", library.folders.length), onManageTopics, true)}
           </div>
+          {big(TagIcon, t("manageTitle"), plural("topicsCount", library.folders.length), onManageTopics, true)}
           <nav aria-label={t("settings")}>
             <Group>
               <GroupLink icon={UserRound} title={titles.account} summary={account?.email ?? t("accountSignedOut")} onClick={() => setPage("account")} />

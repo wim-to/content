@@ -185,10 +185,10 @@ content.wim.to in the browser (sign in there with the same address); in the web 
 Android** says it is coming to the Google Play Store (no link until it is there).
 
 Of the settings, those of what the app does sync: Load full articles, Always open the website, Mark as read
-on scroll, Hide articles with words, Mark incoming newsletters as unread, your newsletter senders' names, and
-the Instapaper sign-in. How the app looks (theme, the reader's
-font, size, spacing and page colour, Show images and the list view) stays on each device, so a
-phone and a laptop can each have their own.
+on scroll, Hide articles with words, Mark incoming newsletters as unread, your newsletter senders' names, the
+people you share with, and the Instapaper sign-in. How the app looks (theme, the reader's font, size,
+spacing and page colour, Show images and the list view) syncs between phones and between browsers,
+but not from one to the other: a phone and a laptop can each have their own.
 
 The app syncs while it is on screen: when you open it, **at once when another device changes
 something** (an article read on the laptop turns read on the phone within a second or two), about a
@@ -479,7 +479,7 @@ with Content closed, and clicking it opens the inbox. Per browser; signing out t
 off.
 
 **Saving from other apps.** In Chrome or any app that shares links, tap Share and pick
-**Content**. Only the **Save to Content** sheet opens, over the app you were in (the rest of Content
+**Content**. Only the **Save** sheet opens, over the app you were in (the rest of Content
 stays closed): the site, then the **List** (To read, or **Archive** for a link you keep
 for reference), the **Tags** with **Like** in front, and a **Note**. **Save** saves
 it and says where it went, and you are back in that app; **Cancel** saves nothing. **Add link** in
@@ -602,7 +602,7 @@ between devices). There are no options (#251):
   from Instapaper reads exactly like one saved from a feed.
 - If Instapaper doesn't answer or asks to wait, nothing is lost: the rest goes the next time.
 
-**Sign out** disconnects Instapaper on all your devices (they share the sign-in through your Content account). Saved stays.
+**Sign out** disconnects Instapaper; signed in to your Content account, on all your devices (they share the sign-in through it). Saved stays.
 
 Until Instapaper has approved Content, only the owner's own account works; other accounts see
 "Instapaper hasn't approved Content for your account yet." Setup and details: `instapaper.md`.

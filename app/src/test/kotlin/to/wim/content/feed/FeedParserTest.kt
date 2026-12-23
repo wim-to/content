@@ -371,10 +371,16 @@ class FeedParserTest {
 
     @Test
     fun `a small picture isn't the article's own`() {
-        fun picture(media: String) =
-            parse("""<rss xmlns:media="http://search.yahoo.com/mrss/"><channel><title>F</title><item><guid>1</guid><title>T</title>$media<description>&lt;img src="https://a.example/big.jpg"&gt;</description></item></channel></rss>""").items.single().imageUrl
+        fun picture(
+            media: String,
+            html: String = """&lt;img src="https://a.example/big.jpg"&gt;""",
+        ) =
+            parse("""<rss xmlns:media="http://search.yahoo.com/mrss/"><channel><title>F</title><item><guid>1</guid><title>T</title>$media<description>$html</description></item></channel></rss>""").items.single().imageUrl
         assertEquals("https://a.example/big.jpg", picture("""<media:thumbnail url="https://a.example/s72-c/big.jpg" width="72" height="72"/>"""))
         assertEquals("https://a.example/lead.jpg", picture("""<media:thumbnail url="https://a.example/lead.jpg" width="240"/>"""))
         assertEquals("https://a.example/lead.jpg", picture("""<media:thumbnail url="https://a.example/lead.jpg"/>"""))
+        assertEquals("https://a.example/lead.jpg", picture("""<media:thumbnail url="https://a.example/lead.jpg" width="0"/>"""))
+        // Better than none.
+        assertEquals("https://a.example/small.jpg", picture("""<media:thumbnail url="https://a.example/small.jpg" width="72"/>""", "No picture"))
     }
 }

@@ -148,7 +148,7 @@ object FeedDiscovery {
     internal fun linkTags(html: String): List<Map<String, String>> =
         linkTag
             // Without comments, and a ">" in an attribute is part of it (`title="a > b"`), as in the web app.
-            .hits(HtmlScan.withPlainAttributes(HtmlScan.withoutComments(html)))
+            .hits(HtmlScan.withPlainAttributes(HtmlScan.withoutCommentsAndScripts(html)))
             .map { tag ->
                 attribute.hits(tag.value).associate { m ->
                     val value = m.groupValues.subList(3, 6).firstOrNull { it.isNotEmpty() }.orEmpty()

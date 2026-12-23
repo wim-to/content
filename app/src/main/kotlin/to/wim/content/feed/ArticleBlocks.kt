@@ -153,16 +153,25 @@ object ArticleBlocks {
     }
 
     /** A picture's file name without the size in it; null when that says nothing ("image.php?id=5"); one without a type has to be long (Unsplash). */
-    private fun pictureName(url: String): String? =
-        url
-            .substringBefore('?')
-            .substringBefore('#')
-            // Another picture's address in this one (Substack).
-            .replace("%2F", "/", ignoreCase = true)
-            .substringAfterLast('/')
-            .lowercase()
-            .replace(pictureSize, "")
-            .takeIf { name -> pictureFile.containsMatchIn(name) || (name.length >= 16 && name.any { it in '0'..'9' }) }
+    private fun pictureName(url: String): String? {
+        // Next.js and Substack have another picture's address in their own.
+        val own = nextPicture.find(url)?.let { it.groupValues[1].replace("%3f", "%3F").substringBefore("%3F") } ?: url
+        val path = own.substringBefore('?').substringBefore('#').replace("%2F", "/", ignoreCase = true).lowercase()
+        val name = path.substringAfterLast('/').replace(pictureSize, "")
+        val file = pictureFile.find(name)
+        return when {
+            // Then only the same picture in the same place.
+            file != null && saysNothing.matches(name.substring(0, file.range.first)) -> path.substringBeforeLast('/', "") + "/" + name
+            file != null || (name.length >= 16 && name.any { it in '0'..'9' }) -> name
+            else -> null
+        }
+    }
+
+    private val nextPicture = Regex("""/_next/image/?\?(?:[^#]*&)?url=([^&#]+)""")
+
+    /** What many sites call every picture: "image.png", the Guardian's "5000.jpg", YouTube's "hqdefault.jpg". */
+    private val saysNothing =
+        Regex("""\d{0,5}|(?:image|img|image-asset|picture|pic|file|cover|header|hero|banner|thumb|thumbnail|preview|original|full|large|medium|small|master|main|index|default|unnamed|untitled|download|screenshot|(?:hq|mq|sd|maxres)default)[-_]?\d{0,3}""")
 
     private val pictureSize = Regex("""(?:-\d+x\d+|@\dx)(?=\.[a-z]+$)""")
     private val pictureFile = Regex("""\.(?:jpe?g|png|webp|gif|avif)$""")
@@ -242,7 +251,7 @@ object ArticleBlocks {
     /** The same picture once: sites write it for phones and for computers. */
     private fun withoutRepeats(blocks: List<ArticleBlock>): List<ArticleBlock> {
         val seen = HashSet<String>()
-        return blocks.filter { block -> block !is ArticleBlock.Image || pictureName(block.url)?.let(seen::add) != false }
+        return blocks.filter { block -> block !is ArticleBlock.Image || seen.add(pictureName(block.url) ?: block.url) }
     }
 
     private fun videoBlock(

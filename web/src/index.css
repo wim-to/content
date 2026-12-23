@@ -149,7 +149,7 @@ body {
 
 /* Windows' high contrast leaves out every background: what is chosen or unread shows by the system's own colours. */
 @media (forced-colors: active) {
-  :is([aria-current="page"], [aria-current="true"], [role="radio"][aria-checked="true"]):not(:focus-visible) {
+  :is([aria-current="page"], [aria-current="true"], [role="radio"][aria-checked="true"], [aria-pressed="true"]):not(:focus-visible) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
@@ -304,6 +304,9 @@ body {
   font-size: 0.9rem;
 }
 .article code { font-size: 0.9em; }
+/* Fixed marks: Chromium counts the ones of its own again for every <q>, minutes for thousands. */
+.article q::before { content: "\201C"; }
+.article q::after { content: "\201D"; }
 /* Whole words in a table: with "anywhere" its columns shrink to a letter each instead of scrolling. */
 .article table { display: block; overflow-x: auto; font-size: 0.95rem; overflow-wrap: break-word; }
 .article td, .article th { border: 1px solid var(--border); padding: 0.3em 0.5em; }

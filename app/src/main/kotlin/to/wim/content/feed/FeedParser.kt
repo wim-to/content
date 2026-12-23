@@ -317,7 +317,7 @@ object FeedParser {
         base: String,
     ): String? {
         val media = item.children("group", setOf(MEDIA_NS)).flatMap { it.childElements() } + item.childElements()
-        val candidates =
+        val (small, candidates) =
             media.filter { it.namespaceURI == MEDIA_NS && (it.localName == "content" || it.localName == "thumbnail") }
                 .filter { el ->
                     el.localName == "thumbnail" ||
@@ -325,19 +325,22 @@ object FeedParser {
                         el.getAttribute("type").startsWith("image/") ||
                         IMAGE_FILE.containsMatchIn(el.getAttribute("url"))
                 }
-                // Blogger's 72 pixels, GitHub's portrait of who released it: not the article's picture.
-                .filterNot { (it.getAttribute("width").toIntOrNull() ?: SMALLEST_PICTURE) < SMALLEST_PICTURE }
                 .sortedByDescending { it.getAttribute("width").toIntOrNull() ?: 0 }
-                .map { it.getAttribute("url") } +
+                // Blogger's 72 pixels, GitHub's portrait of who released it: only when there is nothing else. 0 says nothing.
+                .partition { (it.getAttribute("width").toIntOrNull() ?: 0) in 1 until SMALLEST_PICTURE }
+                .let { (small, large) -> small.map { it.getAttribute("url") } to large.map { it.getAttribute("url") } }
+        val others =
                 item.childElements()
                     .filter { (it.localName == "enclosure" || (it.localName == "link" && it.getAttribute("rel") == "enclosure")) }
                     .filter { it.getAttribute("type").startsWith("image/") || IMAGE_FILE.containsMatchIn(it.getAttribute("url") + it.getAttribute("href")) }
                     .map { it.getAttribute("url").ifEmpty { it.getAttribute("href") } } +
                 item.children("image", setOf(ITUNES_NS)).map { it.getAttribute("href") }
-        return candidates.firstNotNullOfOrNull { ArticleBlocks.imageUrl(it, base) } ?: ArticleBlocks.firstImage(html, base)
+        return (candidates + others).firstNotNullOfOrNull { ArticleBlocks.imageUrl(it, base) }
+            ?: ArticleBlocks.firstImage(html, base)
+            ?: small.firstNotNullOfOrNull { ArticleBlocks.imageUrl(it, base) }
     }
 
-    /** A picture that says it is less wide than this isn't used as an article's own. */
+    /** A picture that says it is less wide than this is an article's own only when it has no other. */
     private const val SMALLEST_PICTURE = 100
 
     private val IMAGE_FILE = Regex("""\.(jpe?g|png|webp|gif|avif)(\?|$)""", RegexOption.IGNORE_CASE)

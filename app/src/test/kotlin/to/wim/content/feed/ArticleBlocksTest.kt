@@ -229,6 +229,22 @@ class ArticleBlocksTest {
         assertTrue(ArticleBlocks.isSameImage("https://a.com/x/photo@2x.png", "https://cdn.a.com/photo.png"))
         assertFalse(ArticleBlocks.isSameImage("https://a.com/one.jpg", "https://a.com/two.jpg"))
         assertFalse(ArticleBlocks.isSameImage(null, "https://a.com/one.jpg"))
+        // Names that many sites give every picture.
+        assertTrue(ArticleBlocks.isSameImage("https://i.guim.co.uk/img/a/master/5000.jpg?width=140", "https://i.guim.co.uk/img/a/master/5000.jpg?width=700"))
+        for (name in listOf("5000.jpg", "hqdefault.jpg", "image.png", "image-asset.jpeg", "IMAGE-2.png"))
+            assertFalse(name, ArticleBlocks.isSameImage("https://a.com/1/$name", "https://a.com/2/$name"))
+        assertTrue(ArticleBlocks.isSameImage("https://a.com/_next/image?url=%2Fimg%2Fcat.jpg&w=640&q=75", "https://a.com/_next/image?w=1200&url=%2Fimg%2Fcat.jpg"))
+        assertFalse(ArticleBlocks.isSameImage("https://a.com/_next/image?url=%2Fimg%2Fcat.jpg&w=640", "https://a.com/_next/image?url=%2Fimg%2Fdog.jpg&w=640"))
+    }
+
+    @Test
+    fun `two pictures in one figure both stay, unless they are the same`() {
+        fun pictures(vararg urls: String) =
+            ArticleBlocks.split("<figure>${urls.joinToString("") { "<img src=\"$it\">" }}</figure>", base).filterIsInstance<ArticleBlock.Image>().size
+        assertEquals(2, pictures("https://a.com/2024/01/image.png", "https://a.com/2024/02/image.png"))
+        assertEquals(2, pictures("https://a.com/image.php?id=5", "https://a.com/image.php?id=6"))
+        assertEquals(1, pictures("https://a.com/image.php?id=5", "https://a.com/image.php?id=5"))
+        assertEquals(1, pictures("https://a.com/cat-300x200.jpg", "https://a.com/cat.jpg"))
     }
 
     @Test

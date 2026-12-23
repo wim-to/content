@@ -812,7 +812,7 @@ const fr: Pack = {
   searchStartBody: "Trouve des mots dans les articles de vos flux, et dans les titres, descriptions, tags, notes et surlignages de vos éléments enregistrés.",
   instapaperSignIn: "Se connecter avec Instapaper",
   instapaperSignOut: "Se déconnecter",
-  instapaperSignOutBody: "Se déconnecter déconnecte Instapaper sur tous vos appareils.",
+  instapaperSignOutBody: "La déconnexion d’Instapaper s’applique à tous vos appareils.",
   instapaperSignedIn: "Connecté à Instapaper",
   instapaperSignInFailed: "La connexion à Instapaper a échoué. Réessayez.",
   instapaperAuth: "Votre connexion à Instapaper ne fonctionne plus. Reconnectez-vous.",

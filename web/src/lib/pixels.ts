@@ -55,10 +55,17 @@ export function isSameImage(a: string, b: string): boolean {
   return name !== null && name === pictureName(b);
 }
 
+/** What many sites call every picture: "image.png", the Guardian's "5000.jpg", YouTube's "hqdefault.jpg". */
+const SAYS_NOTHING = /^(?:\d{0,5}|(?:image|img|image-asset|picture|pic|file|cover|header|hero|banner|thumb|thumbnail|preview|original|full|large|medium|small|master|main|index|default|unnamed|untitled|download|screenshot|(?:hq|mq|sd|maxres)default)[-_]?\d{0,3})$/;
+
 /** A picture's file name without the size in it; null when that says nothing ("image.php?id=5"); one without a type has to be long (Unsplash). */
 function pictureName(url: string): string | null {
-  // Substack has another picture's address in its own.
-  const path = url.split(/[?#]/, 1)[0]!.replace(/%2F/gi, "/");
-  const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase().replace(/(?:-\d+x\d+|@\dx)(?=\.[a-z]+$)/, "");
-  return /\.(?:jpe?g|png|webp|gif|avif)$/.test(name) || (name.length >= 16 && /\d/.test(name)) ? name : null;
+  // Next.js and Substack have another picture's address in their own.
+  const own = /\/_next\/image\/?\?(?:[^#]*&)?url=([^&#]+)/.exec(url)?.[1]?.split(/%3F/i, 1)[0] ?? url;
+  const path = own.split(/[?#]/, 1)[0]!.replace(/%2F/gi, "/").toLowerCase();
+  const name = path.slice(path.lastIndexOf("/") + 1).replace(/(?:-\d+x\d+|@\dx)(?=\.[a-z]+$)/, "");
+  const file = /^(.*)\.(?:jpe?g|png|webp|gif|avif)$/.exec(name);
+  // Then only the same picture in the same place.
+  if (file && SAYS_NOTHING.test(file[1]!)) return path.slice(0, path.lastIndexOf("/") + 1) + name;
+  return file || (name.length >= 16 && /\d/.test(name)) ? name : null;
 }

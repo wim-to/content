@@ -133,7 +133,7 @@ and JSON data (`null` once deleted):
 - The article id is the item's `guid` (RSS) or `id` (Atom), else its link, else `hash:` + the hex of
   Java's `String.hashCode` of `title|date|first 500 characters of the text` (see
   `FeedParser.fallbackId`). The web app computes the same ids.
-- **No article text** is in a row: not the feed's text, not Reader's extraction, not the description.
+- **No article text** is in a row: not the feed's text, not Content's extraction, not the description.
   Every device downloads or extracts the text again. Tests check the payload (`ItemSyncTest`,
   `syncRows.test.ts`).
 - A feed article dated more than two years ago is read when its feed is refreshed (#317): its mark

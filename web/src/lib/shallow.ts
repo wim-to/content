@@ -30,11 +30,19 @@ const MOST_PLAYERS = 100;
 const CONTROLS = new Set(["form", "button"]);
 const MOST_CONTROLS = 300;
 
-/** Left out, what is in them stays: Chromium goes through an option again for everything that is added in it. */
-const NEVER = new Set(["option", "optgroup"]);
+/** Left out, what is in them stays: Chromium goes through an option again for everything that is added in it, and a few hundred nested marquees crash it. */
+const NEVER = new Set(["option", "optgroup", "marquee"]);
 
-/** What a `<fieldset>` becomes, for the article finder, which leaves them out: a `<div>` with this attribute. */
-export const FIELDSET = "data-fieldset";
+/** Of the head of a page or hidden; a browser takes long over tens of thousands of them. The rest is left out. */
+const HIDDEN = new Set(["link", "style", "template"]);
+const MOST_HIDDEN = 1_000;
+
+/**
+ * What a `<fieldset>` becomes when a page has very much in them, for the article finder, which leaves them
+ * out: a `<div>` with this attribute.
+ */
+export const FIELDSET = "data-content-fieldset";
+const MUCH_IN_FIELDSETS = 3_000;
 
 /** With fewer tags than this nothing can take long, and the HTML stays exactly as it is. */
 const FEW_TAGS = 500;
@@ -93,7 +101,9 @@ export function shallow(html: string, deepest = DEEPEST): string {
   let depth = 0;
   let players = 0;
   let controls = 0;
-  let bases = 0;
+  let hidden = 0;
+  let based = false;
+  const boxes = muchInFieldsets(html);
   /** Open drawings and formulas. */
   let drawings = 0;
   let styles = 0;
@@ -150,10 +160,22 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (!tag) return out.join("");
     const { end, selfClosing } = tag;
     // A browser looks for the legend of a fieldset again for everything that is added in it.
-    const name = tag.name === "fieldset" ? "div" : tag.name;
+    const box = boxes && tag.name === "fieldset";
+    const name = box ? "div" : tag.name;
     at = end;
-    if (NEVER.has(name) || (name === "base" && bases++ > 0)) continue;
-    const whole = tag.name === "fieldset" ? (closing ? "</div>" : `<div ${FIELDSET}${attributes(html, start + 9, tag)}`) : name === "bdi" && !closing ? `<bdi dir="ltr"${attributes(html, start + 4, tag)}` : attributes(html, start, tag);
+    if (NEVER.has(name)) continue;
+    if (name === "base") {
+      // Only the first one with an address counts, and a browser goes through all of them for every next one.
+      if (based || !/[\s/"']href\s*=/i.test(html.slice(start, end))) continue;
+      based = true;
+    }
+    if (!closing && HIDDEN.has(name) && ++hidden > MOST_HIDDEN && name !== "template") {
+      if (name === "style") at = afterText(html, name, end);
+      continue;
+    }
+    const written = attributes(html, start, tag);
+    // Without a direction a browser works out that of a <bdi> again for everything that is added; its own comes first.
+    const whole = box ? (closing ? "</div>" : `<div ${FIELDSET}${written.slice(9)}`) : name === "bdi" && !closing ? `${written.slice(0, -1)} dir="ltr">` : written;
     if (closing) {
       const known = open.get(name);
       while (known?.at(-1)?.closed) known.pop();
@@ -165,8 +187,6 @@ export function shallow(html: string, deepest = DEEPEST): string {
       }
       known?.pop();
       if (ended) close(ended);
-      // Or they pile up, and every next paragraph goes through all of them.
-      while (stack.at(-1)?.closed) stack.pop();
       while (name === "ruby" && ended?.kept && RUBY.has(stack.at(-1)?.name ?? "")) {
         const aid = stack.pop()!;
         // Written out, so that it is certain.
@@ -175,15 +195,21 @@ export function shallow(html: string, deepest = DEEPEST): string {
         close(aid);
       }
       if (ended?.kept) {
-        while (!ENDS_ALONE.has(name) && stack.length > 0 && closedAround < MOST_CLOSED_AROUND) {
+        while (!ENDS_ALONE.has(name) && stack.length > 0) {
           const inside = stack.pop()!;
           if (inside === ended) break;
           if (inside.closed) continue;
-          close(inside);
           const certain = inside.name === "p" || (!drawing && (NESTS_IN_DRAWING.has(inside.name) || (HOLDS_ITEMS.has(name) && CLOSED_BY_NEXT.has(inside.name))));
+          if (!certain && closedAround >= MOST_CLOSED_AROUND) {
+            stack.push(inside);
+            break;
+          }
           if (!certain) closedAround++;
+          close(inside);
         }
       }
+      // Or they pile up, and every next paragraph goes through all of them.
+      while (stack.at(-1)?.closed) stack.pop();
       // The end of a tag that was left out would close another one.
       if (ended?.kept !== false) out.push(whole);
       continue;
@@ -216,7 +242,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (!known) open.set(name, (known = []));
     while (known.at(-1)?.closed) known.pop();
     const apart = NESTS_IN_DRAWING.has(name);
-    const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES) && (!PLAYERS.has(name) || players++ < MOST_PLAYERS) && (!CONTROLS.has(name) || controls++ < MOST_CONTROLS);
+    const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES) && (!PLAYERS.has(name) || players++ < MOST_PLAYERS) && (!CONTROLS.has(name) || controls++ < MOST_CONTROLS) && (!HIDDEN.has(name) || hidden <= MOST_HIDDEN);
     const opened: Opened = { name, kept, closed: false };
     known.push(opened);
     if (!kept) continue;
@@ -228,6 +254,27 @@ export function shallow(html: string, deepest = DEEPEST): string {
   }
   if (at < html.length) out.push(html.slice(at));
   return out.join("");
+}
+
+/** Where what comes after the text of the `<style>` that opened up to [from] starts. */
+function afterText(html: string, name: string, from: number): number {
+  const ending = new RegExp(`</${name}(?=[\\s/>])`, "gi");
+  ending.lastIndex = from;
+  const stop = ending.exec(html)?.index;
+  return (stop === undefined ? null : readTag(html, stop + 2)?.end) ?? html.length;
+}
+
+/** Whether there are very many tags from the first fieldset to the last one's end. Hardly any page has. */
+function muchInFieldsets(html: string): boolean {
+  const first = html.search(/<fieldset[\s/>]/i);
+  if (first < 0) return false;
+  let opened = 0;
+  let last = first;
+  for (const { index, 0: tag } of html.matchAll(/<\/?fieldset(?=[\s/>])/gi)) {
+    opened += tag[1] === "/" ? -1 : 1;
+    last = index;
+  }
+  return moreThan(MUCH_IN_FIELDSETS, html.slice(first, opened > 0 ? html.length : last));
 }
 
 interface Opened {

@@ -189,7 +189,7 @@ fun SettingsScreen(
                     ManageButton(R.string.settings_newsletter_feeds, pluralStringResource(R.plurals.newsletter_count, state.newsletters, state.newsletters), "mail", { actions.onManageFeeds(FeedKind.Newsletter) }, modifier, wide)
                 }
                 // Large text breaks "Newsletters" in half a phone's width: then under each other, like the tags.
-                if (LocalDensity.current.fontScale > 1.5f) {
+                if (LocalDensity.current.fontScale >= 1.3f) {
                     feeds(Modifier, true)
                 } else {
                     // Both tiles as tall as the taller one, also when one count takes two lines.
@@ -262,7 +262,7 @@ private fun ManageButton(
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 badge()
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(title), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(title), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -365,8 +365,11 @@ fun SettingsPageScreen(
                                 onNewsletterUnreadChange = actions.onNewsletterUnreadChange,
                             )
                         }
-                        // What connecting does or, connected, what signing out does, as footer text under the group.
-                        if (instapaper.instapaper !is InstapaperState.Loading) SettingsExplanation(if (connected) R.string.instapaper_sign_out_body else R.string.services_reading_body)
+                        // What connecting does or, connected, what signing out does (with an account, which the sign-in travels with), as footer text under the group.
+                        when {
+                            connected -> if (state.account is AccountState.SignedIn) SettingsExplanation(R.string.instapaper_sign_out_body)
+                            instapaper.instapaper !is InstapaperState.Loading -> SettingsExplanation(R.string.services_reading_body)
+                        }
                     }
                 }
             }

@@ -173,37 +173,42 @@ export function fallbackId(title: string, date: number | null, html: string): st
   return "hash:" + javaHashCode(`${title}|${date ?? "null"}|${html.slice(0, 500)}`).toString(16);
 }
 
-/** A picture that says it is less wide than this isn't used as an article's own. */
+/** A picture that says it is less wide than this is an article's own only when it has no other. */
 const SMALLEST_PICTURE = 100;
 
 function itemImage(item: Element, html: string, base: string): string | null {
   const own = elements(item);
   const media = children(item, "group", [MEDIA_NS]).flatMap(elements).concat(own);
+  const widthOf = (el: Element) => Number(el.getAttribute("width")) || 0;
+  const pictures = media
+    .filter((el) => el.namespaceURI === MEDIA_NS && (el.localName === "content" || el.localName === "thumbnail"))
+    .filter(
+      (el) =>
+        el.localName === "thumbnail" ||
+        el.getAttribute("medium") === "image" ||
+        (el.getAttribute("type") ?? "").startsWith("image/") ||
+        IMAGE_FILE.test(el.getAttribute("url") ?? ""),
+    )
+    .sort((a, b) => widthOf(b) - widthOf(a));
+  // Blogger's 72 pixels, GitHub's portrait of who released it: only when there is nothing else. 0 says nothing.
+  const isSmall = (el: Element) => widthOf(el) > 0 && widthOf(el) < SMALLEST_PICTURE;
+  const addresses = (els: Element[]) => els.map((el) => el.getAttribute("url") ?? "");
   const candidates = [
-    ...media
-      .filter((el) => el.namespaceURI === MEDIA_NS && (el.localName === "content" || el.localName === "thumbnail"))
-      .filter(
-        (el) =>
-          el.localName === "thumbnail" ||
-          el.getAttribute("medium") === "image" ||
-          (el.getAttribute("type") ?? "").startsWith("image/") ||
-          IMAGE_FILE.test(el.getAttribute("url") ?? ""),
-      )
-      // Blogger's 72 pixels, GitHub's portrait of who released it: not the article's picture.
-      .filter((el) => !(Number(el.getAttribute("width") || SMALLEST_PICTURE) < SMALLEST_PICTURE))
-      .sort((a, b) => (Number(b.getAttribute("width")) || 0) - (Number(a.getAttribute("width")) || 0))
-      .map((el) => el.getAttribute("url") ?? ""),
+    ...addresses(pictures.filter((el) => !isSmall(el))),
     ...own
       .filter((el) => el.localName === "enclosure" || (el.localName === "link" && el.getAttribute("rel") === "enclosure"))
       .filter((el) => (el.getAttribute("type") ?? "").startsWith("image/") || IMAGE_FILE.test((el.getAttribute("url") ?? "") + (el.getAttribute("href") ?? "")))
       .map((el) => el.getAttribute("url") || el.getAttribute("href") || ""),
     ...children(item, "image", [ITUNES_NS]).map((el) => el.getAttribute("href") ?? ""),
   ];
-  for (const c of candidates) {
-    const url = imageUrl(c, base);
-    if (url) return url;
-  }
-  return firstImage(html, base);
+  const first = (urls: string[]) => {
+    for (const c of urls) {
+      const url = imageUrl(c, base);
+      if (url) return url;
+    }
+    return null;
+  };
+  return first(candidates) ?? firstImage(html, base) ?? first(addresses(pictures.filter(isSmall)));
 }
 
 /** An https picture address, resolved against [base]; null for inline or insecure ones. */

@@ -1,4 +1,4 @@
-# Reader account
+# Content account
 
 Signing in with an emailed link (#166, Settings › Account) signs in to the user's **Content
 account**: the feed loader (`worker/`, on Cloudflare) keeps the user's feeds, folders, read articles,

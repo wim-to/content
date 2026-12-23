@@ -15,7 +15,7 @@ const NAME = "Instapaper";
  * doing. Everything in Saved syncs both ways, highlights included: there is nothing to choose.
  */
 export function InstapaperSettings() {
-  const { instapaper, instapaperBusy, instapaperProblem, instapaperImportChoice, settings, syncStatus } = useApp();
+  const { instapaper, instapaperBusy, instapaperProblem, instapaperImportChoice, settings, syncStatus, account } = useApp();
   // Nothing goes to Instapaper while the account can't be synced (App.sync).
   const waits = app.accountFailed(syncStatus);
   // Instapaper is a connected service, separate from the Content account (#166).
@@ -66,7 +66,8 @@ export function InstapaperSettings() {
       </GroupRow>
       <NewsletterUnreadSwitch checked={settings.newsletterUnread} />
     </Group>
-      <p className="px-1 text-xs text-muted-foreground">{t("instapaperSignOutBody")}</p>
+      {/* The sign-in travels with the account. */}
+      {account ? <p className="px-1 text-xs text-muted-foreground">{t("instapaperSignOutBody")}</p> : null}
     </div>
   );
 }

@@ -419,6 +419,11 @@ describe("sanitize", () => {
     expect(isSameImage("https://a.com/image.php?id=5", "https://a.com/image.php?id=5")).toBe(true);
     expect(isSameImage("https://a.com/image.php?id=5", "https://a.com/image.php?id=6")).toBe(false);
     expect(isSameImage("https://a.com/1/large", "https://a.com/2/large")).toBe(false);
+    // Names that many sites give every picture.
+    expect(isSameImage("https://i.guim.co.uk/img/a/master/5000.jpg?width=140", "https://i.guim.co.uk/img/a/master/5000.jpg?width=700")).toBe(true);
+    for (const name of ["5000.jpg", "hqdefault.jpg", "image.png", "image-asset.jpeg", "IMAGE-2.png"]) expect(isSameImage(`https://a.com/1/${name}`, `https://a.com/2/${name}`), name).toBe(false);
+    expect(isSameImage("https://a.com/_next/image?url=%2Fimg%2Fcat.jpg&w=640&q=75", "https://a.com/_next/image?w=1200&url=%2Fimg%2Fcat.jpg")).toBe(true);
+    expect(isSameImage("https://a.com/_next/image?url=%2Fimg%2Fcat.jpg&w=640", "https://a.com/_next/image?url=%2Fimg%2Fdog.jpg&w=640")).toBe(false);
   });
 
   it("takes a page's title, not that of a drawing in it", () => {

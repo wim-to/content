@@ -85,9 +85,12 @@ describe("shallow", () => {
     expect(shallow(`${MANY}<div class=a DIR = "auto" title="dir=auto">x</div><p dir=rtl>y<p dir='LTR'>z<p dir="&#97;uto">q`)).toBe(
       `${written}<div class=a dix = "auto" title="dir=auto">x</div><p dir=rtl>y<p dir='LTR'>z<p dix="&#97;uto">q`,
     );
-    expect(shallow(`${MANY}<base href="/a"><base href="/b"><bdi class=n>x</bdi><fieldset class=f><legend>l</legend>x</fieldset>`)).toBe(
-      `${written}<base href="/a" /><bdi dir="ltr" class=n>x</bdi><div data-fieldset class=f><legend>l</legend>x</div>`,
+    expect(shallow(`${MANY}<base target=_top><base href="/a"><base href="/b"><bdi class=n>x</bdi><bdi dir=rtl>y</bdi><fieldset class=f>x</fieldset>`)).toBe(
+      `${written}<base href="/a" /><bdi class=n dir="ltr">x</bdi><bdi dir=rtl dir="ltr">y</bdi><fieldset class=f>x</fieldset>`,
     );
+    const much = "<i></i>".repeat(1_600);
+    expect(shallow(`<fieldset class=f><legend>l</legend>${much}</fieldset>`)).toBe(`<div data-content-fieldset class=f><legend>l</legend>${much}</div>`);
+    expect(shallow(`<fieldset>x</fieldset>${much}`)).toBe(`<fieldset>x</fieldset>${much}`);
   });
 
   it("stays quick after a thousand tags closed by the one around them", () => {
@@ -95,6 +98,22 @@ describe("shallow", () => {
     for (const html of [`${"<main><q>x</main>".repeat(1010)}${"<li></li>".repeat(20_000)}`, `${"<nav><q>x</nav>".repeat(1010)}${"<dir></dir>".repeat(17_000)}`]) shallow(html);
     // Was 7 seconds.
     expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it("counts on after tags without an end that the one around them closes", () => {
+    expect(depth(shallow("<div><div>x</div>".repeat(20_000)))).toBeLessThan(2_600);
+    const lists = `${"<main><q>x</main>".repeat(1_100)}${"<ul><li>one<li>two</ul>".repeat(300)}`;
+    const items = (html: string) => new DOMParser().parseFromString(html, "text/html").querySelectorAll("ul > li").length;
+    expect(items(shallow(lists))).toBe(600);
+  }, 60_000);
+
+  it("leaves out what crashes a browser or keeps it busy, not the text", () => {
+    expect(shallow("<div><marquee>x</div>".repeat(400))).toBe("<div>x</div>".repeat(400));
+    const styles = shallow(`${"<link rel=x>".repeat(2_000)}${"<style>a{}</style>".repeat(2_000)}<p>after`);
+    expect(styles.match(/<link/g)).toHaveLength(1_000);
+    expect(styles).not.toContain("a{}");
+    expect(styles.endsWith("<p>after")).toBe(true);
+    expect(depth(shallow("<template>".repeat(5_000)))).toBeLessThan(600);
   });
 
   it("closes the right tag again after one that was left out", () => {

@@ -217,6 +217,9 @@ describe("rare feeds, as on Android", () => {
       parseFeed(`<rss xmlns:media="http://search.yahoo.com/mrss/"><channel><title>F</title><item><guid>1</guid><title>T</title>${media}<description><![CDATA[${html}]]></description></item></channel></rss>`, "https://a.example/").items[0]!.imageUrl;
     expect(picture('<media:thumbnail url="https://a.example/s72-c/big.jpg" width="72" height="72"/>')).toBe("https://a.example/big.jpg");
     expect(picture('<media:thumbnail url="https://a.example/lead.jpg" width="240"/>')).toBe("https://a.example/lead.jpg");
+    expect(picture('<media:thumbnail url="https://a.example/lead.jpg" width="0"/>')).toBe("https://a.example/lead.jpg");
+    // Better than none.
+    expect(picture('<media:thumbnail url="https://a.example/small.jpg" width="72"/>', "<p>No picture</p>")).toBe("https://a.example/small.jpg");
     expect(picture('<media:thumbnail url="https://a.example/lead.jpg"/>')).toBe("https://a.example/lead.jpg");
     expect(picture("", '<img src="https://a.example/me.jpg" width="40" height="40"><img src="https://a.example/big.jpg" width="100%" height="20">')).toBe("https://a.example/big.jpg");
   });
