@@ -175,7 +175,7 @@ works once, for 30 minutes. No password. Your Gravatar picture shows next to you
 have one. Opening a sign-in link for another address while you are signed in switches to that
 account: the library on this phone or browser is replaced by that account's (a new account starts
 empty), and the account you were in keeps its own; Content asks first. It also asks first when you
-didn't ask for the link on this device (so also when you asked for it on another one). **Add an email address** adds a second address to the same library.
+didn't ask for the link on this device (so also when you asked for it on another one). **Add an email address** (only for an account that has none yet, from before you signed in with an address) adds one to the same library.
 Open that email's link on a phone or browser where you are signed in. Instapaper is only a
 connected service (#215), not a way to sign in (Settings › Saved › Instapaper): connecting or
 disconnecting it doesn't sign you in or out.
@@ -196,7 +196,9 @@ second after you read an article or change a feed, when you refresh, and when yo
 The line under your name in Settings › Account says when it last did, or what went wrong.
 
 - **Sign out** stops syncing on this device. Your feeds stay, and Instapaper stays connected.
-  Signing in again with the same address picks up where you were. Signing in with
+  Signing in again with the same address picks up where you were: what is on this device and what is in
+  the account are combined, so something you removed on another device in the meantime, and that is still
+  here, comes back. Signing in with
   another account's address after signing out starts with that account's library, as a switch does:
   what was here (the feeds, Saved, the people you shared with, your hidden words, notifications)
   stays with the account it belongs to, including its Instapaper connection.
@@ -245,7 +247,7 @@ See [account.md](account.md) and [sync.md](sync.md) for how it works.
   every place: under **Add feed** it asks **RSS feed** (the Add feed sheet) or **Newsletter feed**, and
   under **Save article** **Save article** (the save sheet, which asks for the address).
   **Settings** is the button at the end of the search bar: your Gravatar picture while signed in, else a cogwheel. On the web, a wide window
-  shows the sidebar at the left all the time (☰ in a narrow one), with the same places.
+  shows the sidebar at the left all the time, with the same places; a narrow one has them at the bottom, as the phone does.
 - **Search** (tap the search bar; on the web also the **/** key) searches everything: the articles of all your feeds that are on the device (titles,
   text, feed names and authors) and Saved, archived articles too (titles, websites, descriptions,
   tags, notes and highlights). Every word you type must appear; capitals and accents
@@ -354,16 +356,16 @@ saves the article to **To read** (by default), or sends it to the app you chose 
 saved (right away, without leaving the article) the toolbar is **Archive** (in words; once
 archived, the To read icon puts it back), **Like**, **Tags** and Share; one tap on Archive archives
 it, the article stays open and says **Archived** with **Undo**. No button has a colour of its own:
-the words show the next step. ⋮ then shows a saved article's options. Before Share, a quote mark with a count opens the article's highlights and
-notes. Content remembers how far you read and opens the
+the words show the next step. ⋮ then shows a saved article's options. How many highlights it has stands under its title, and opens them (for an article that isn't saved: a
+quote mark with a count before Share). Content remembers how far you read and opens the
 article there again.
 
 **Highlights and notes.** Press and hold on a word, drag the handles over a passage, and tap
 **Highlight** in the menu over it, or **Note** to write a note with it: on the phone they come
 first, then Copy, Share, Select all and the apps that act on text, such as Translate (#251). In
 the web app, select text with the mouse and pick **Highlight** or **Note** in the small bar above it.
-The passage gets a yellow marker; tap or click it to change its note or remove it. A quote mark
-with the count in the floating toolbar lists every highlight of the article. Highlighting a feed article
+The passage gets a yellow marker; tap or click it to change its note or remove it. The quote mark with
+the count lists every highlight of the article. Highlighting a feed article
 saves it to **To read**, so the highlight is kept. A highlight is kept as its passage and a few
 words around it, not a position, so it is found again in the feed's text, the full article or a
 newer version; when the text changed it is lighter and underlined ("approximate"), and when it
@@ -496,7 +498,7 @@ of pages, one per part of the app, each with its icon and, where it has one, its
 the list. On the phone the app's version is at the bottom. The web app's Settings is the same, in one dialog.
 
 - **Account:** your Content account: sign in with an emailed link to sync; signed in, your
-  address, **Sync now**, **Sign out**, **Sign out other devices**, **Delete synced data**, **Add an email address** and
+  address, **Sync now**, **Sign out**, **Sign out other devices**, **Delete synced data**, **Add an email address** (only when the account has none) and
   **Notify me when something is shared with me** (see Sync between devices).
 - **Feed:** what only Feed's articles do: **Mark as read on scroll** and **Hide articles with
   words**; then **Move to or from another reader** (**Import OPML** / **Export OPML**, with the steps
@@ -513,6 +515,10 @@ in the phone's settings, Android backs up your feeds, read state and settings to
 account about once a day, while the phone is charging and on Wi-Fi. Setting up a new phone with
 that backup, or copying data from the old phone, restores them when the app is installed again
 from the same source. Downloaded full articles are not backed up; they load again when needed.
+Android backs up at most 25 MB per app. With more in it than that (from about 25 feeds that send whole
+articles), your library still goes entirely, but the texts of older feed articles stay out (with a great
+many saved articles also those of the oldest saved ones): after restoring they show their title and link, and get their text again when their feed is refreshed or
+you open them. Copying from phone to phone takes everything.
 
 ## Language
 
@@ -553,8 +559,7 @@ Instapaper, it is also kept in your Instapaper account (see Instapaper account).
   way to make it unread again. While one is unread, **Mark all as read** is the round button at the
   bottom right, as in Feeds and the Inbox (in the web app it ends the list), with **Undo**. What
   you read on one device is read on the others. Emails imported when you connected Instapaper come in read.
-- **To read looks like your feeds**: the same rows, in the view you chose for the
-  feed list (Small, Medium, Large), with how many articles and about how long they take at the top.
+- **To read** shows how many articles there are and about how long they take at the top.
   **The Archive looks like a page of notes**: cards in two columns, each with its picture, the title,
   a few lines of your first highlight (quoted) or else the article's description, a glimpse of your
   note in small letters, its tags as small chips, then the site, a marker icon with how many
@@ -569,10 +574,8 @@ Instapaper, it is also kept in your Instapaper account (see Instapaper account).
 - **Manage tags** (Settings, or Edit tags in a sheet): your tags as a list: drag by the grip to reorder,
   tap to rename, change the icon or remove one (a name already taken isn't accepted).
 - **In the web app** Saved is the same: the same tabs, chips and cards, and **+** › **Save article**
-  in the search bar. In an article the top bar is the reading (the full
-  article, Aa, ⋮) and the bar under it the library, with Share at its right end: **Save** before it is saved (it opens the same sheet), then
-  the same two menus as on the phone: **its list** (To read or Archive) and **its
-  tags** (Like, your tags). Archiving keeps the article open and shows a message with **Undo**. Keys: **j**/**k** next
+  in the search bar. In an article everything is in the top bar: **Save** before it is saved (it opens the same sheet), then
+  **Archive**, **Like**, **Tags** and Share, followed by Aa and ⋮. Archiving keeps the article open and shows a message with **Undo**. Keys: **j**/**k** next
   and previous, **m** read or unread, **o** open on the website, **r** refresh, **/** search, and
   **Esc** closes a menu, then the article.
 - **Settings › Saved › Instapaper**: the service Saved is also kept in. Everything in Saved syncs. Feeds are
@@ -627,5 +630,5 @@ block. The **Content extension** (Chrome, Edge, Firefox and other Chromium brows
 |---|---|
 | "No feed found at this address" | Try the site's feed address instead; look for an RSS or feed link on the site. |
 | "Couldn't connect" | Check the internet connection and pull down to try again. |
-| A feed shows only short summaries | That is what the site publishes; tap **Read on website**. |
+| A feed shows only short summaries | That is what the site publishes; tap ⋮ › **Open in browser** (**Read on website** in the web app). |
 | Not sure Save worked | The **Save** sheet opens and the message says "Saved to To read"; the article is in **Saved › To read**. |

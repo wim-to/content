@@ -254,6 +254,7 @@ function EditFeedDialog({ feed, onClose }: { feed: Feed; onClose: () => void }) 
             selected={(topic) => chosen === topic.id}
             // One topic: clicking the chosen one again is No topic.
             onToggle={(topic) => setTopicId(chosen === topic.id ? null : topic.id)}
+            onCreated={(id) => setTopicId(id)}
             leading={
               <button type="button" aria-pressed={chosen === null} onClick={() => setTopicId(null)} className={cn(chip, chosen === null ? chipOn : "hover:bg-muted")}>
                 {t("noFolder")}
@@ -694,7 +695,7 @@ export function FolderDialog({
     >
       <div className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="folder-title">{t("title")}</Label>
+          <Label htmlFor="folder-title">{t("name")}</Label>
           <Input
             id="folder-title"
             autoFocus

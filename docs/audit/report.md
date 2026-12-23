@@ -1,3 +1,38 @@
+# Full audit 11, 2026-12-23 (sixth of the new rounds)
+
+One round over all five areas by six new reviewers. **One High**, so the count of two clean rounds in a row starts again. 7 Medium and
+about 15 Low.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Data | Android stopped backing up the app, without saying so, once the library was over 25 MB (about 25 feeds with whole articles): a new phone then started empty or with an old library | High | FIXED |
+| Performance | Android: a text with thousands of unfinished links froze the app when it was opened | Medium | FIXED |
+| Performance | Web: text styles that end inside a table weren't counted, so a page made for it could still freeze the app | Medium | FIXED |
+| Security | Report a problem, which is public, was offered for private emails and PDFs from Instapaper (both) | Medium | FIXED |
+| Bugs | A tag made with Edit tags › New tag wasn't chosen for the article or feed it was made for (both) | Medium | FIXED |
+| Screens | Web: messages with a button had a column of a few letters left for their text on a phone | Medium | FIXED |
+| Screens | Web: the message about feeds that failed covered the articles in a low window | Medium | FIXED |
+| Sync | What was removed on another device while this one was signed out comes back when it signs in again | Medium | The guide now says so; PROPOSAL below |
+| Bugs | Whole WordPress articles counted as summaries because of the line under them (both) | Low | FIXED |
+| Bugs | Android: a picture that loads late stood in the text twice | Low | FIXED |
+| Bugs | Web: a triple click on the last paragraph offered no highlight | Low | FIXED |
+| Screens | French: "?", ":" and "»" could start a line; long words ran out of two lines of text; some words differed between the apps | Low | FIXED |
+| Docs | Privacy policy: which settings sync, the text of removed articles, permissions. User guide: six small things | Low | FIXED |
+
+**The fixes were reviewed by two others** before the merge, who found one Critical and one High in the new backup, both fixed before
+anyone had it (a third then found nothing serious left): a phone set up from a backup lost its library when Android made the next backup before the app was opened, and backups
+made by earlier versions lost theirs on restoring. Also fixed: an error while making the copy could pass for an empty backup; Android
+kept the blurred version of a picture instead of the sharp one; three more ways to freeze the web app with a page made for it; Edit
+feed on the web still didn't choose a new tag; the bar with Highlight got into the selected text after a triple click. The backup was
+tried with Android's own code on a computer, not yet on a phone with a Google account.
+
+**Proposal:** remember what was last synced after signing out, so that signing in again to the same account also takes over what was
+removed elsewhere. Not done now: when it goes wrong, for example after Delete synced data, it empties a library; combining never loses anything.
+
+**Left as they are, small:** a tag removed right after it was made or renamed on another device can come back; browsers may clear a
+site's storage when the disk is full (Firefox asks a question to prevent it; signed in nothing is lost); taking 20,000 articles at once into a Saved
+that has as many takes the web app half a minute.
+
 # Full audit 10, 2026-12-23 (fifth of the new rounds)
 
 One round over all five areas by six new reviewers. **Two High**, so the count of two clean rounds in a row starts again. 5 Medium and

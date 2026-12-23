@@ -3,6 +3,7 @@ package to.wim.content.feed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import to.wim.content.data.needsFullText
 
 /** A feed can hold anything: what repeats an unclosed tag thousands of times may not freeze the app. */
 class HostileHtmlTest {
@@ -86,6 +87,23 @@ class HostileHtmlTest {
         val blocks = TextLayout.blocks("<p>One</p><p>Two <td style=\"font-family:Ar")
         assertEquals(listOf("One", "Two"), blocks.map { Html.toPlainText((it as ArticleBlock.Text).html) })
         assertEquals("a < b", Html.toPlainText((TextLayout.blocks("<p>x</p>a < b").last() as ArticleBlock.Text).html))
+    }
+
+    @Test
+    fun `tags without an end don't freeze the look for a link to the article`() {
+        for (piece in listOf("<a ", "<a href", "<a href=x", "<a href=\"x", "<a>", "<p>", "<p ", "href=", "<a  href   ")) {
+            for (end in listOf("", ">", "</p>")) {
+                quick("link $piece$end") { needsFullText("word ".repeat(400) + piece.repeat(200_000 / piece.length) + end, "https://a.example/post") }
+            }
+        }
+        quick("space in a tag") { needsFullText("word ".repeat(400) + "<a href" + " ".repeat(200_000) + ">", "https://a.example/post") }
+    }
+
+    @Test
+    fun `lazy pictures with a spare copy don't freeze the reader`() {
+        for (piece in listOf("<noscript><img src=/a.jpg></noscript>", "<noscript>", "<img src=/a.jpg><noscript>", "<noscript><img ")) {
+            quick("noscript $piece") { ArticleBlocks.split(piece.repeat(200_000 / piece.length), "https://example.com/") }
+        }
     }
 
     @Test

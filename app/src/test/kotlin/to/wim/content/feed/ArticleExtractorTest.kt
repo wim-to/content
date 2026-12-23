@@ -56,7 +56,13 @@ class ArticleExtractorTest {
         assertTrue(needsFullText(teaser, link))
         assertTrue(needsFullText(teaser.replace("https://example.com", "http://www.example.com"), link))
         // Links elsewhere don't make a long text a summary.
-        assertFalse(needsFullText("<p>${"word ".repeat(400)}</p><p><a href=\"https://example.com/other\">More</a></p>", link))
+        val text = "<p>${"word ".repeat(400)}</p>"
+        assertFalse(needsFullText("$text<p><a href=\"https://example.com/other\">More</a></p>", link))
+        assertTrue(needsFullText("$text<p><a title='a > b' href=$link>More</a></p>", link))
+        // WordPress puts these under whole articles too.
+        assertFalse(needsFullText("$text<p>The post <a href=\"$link/\">T</a> appeared first on <a href=\"https://example.com\">A</a>.</p>", link))
+        assertFalse(needsFullText("$text<p><a href=\"$link/#comments\">3 comments</a></p>", link))
+        assertTrue(needsFullText("$text<p><a href=\"$link\">Read more</a></p><p><a href=\"https://example.com/\">A</a></p>", link))
     }
 
     @Test

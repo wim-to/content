@@ -6,7 +6,8 @@
  * (2026-11-12) is the whole email already: no text switch, and its link is the email itself as a
  * page, so Open website reads Show original email; and no Report a problem (2026-11-15), whose
  * public report would hold the private email and its link. A newsletter offers Unsubscribe
- * instead (2026-11-15), after Show original email.
+ * instead (2026-11-15), after Show original email. An email or PDF from Instapaper (its address is
+ * Instapaper's own page) can't be reported either.
  */
 export type ReaderMenuEntry = "markRead" | "toggleText" | "openWebsite" | "originalEmail" | "unsubscribe" | "report" | "remove";
 
@@ -17,6 +18,7 @@ export function readerMenu({
   canLoad,
   newsletter = false,
   canUnsubscribe = false,
+  isPrivate = false,
 }: {
   feedArticle: boolean;
   saved: boolean;
@@ -26,13 +28,15 @@ export function readerMenu({
   newsletter?: boolean;
   /** A newsletter feed's email, whose sender the feed loader can unsubscribe from (unsubscribe.ts). */
   canUnsubscribe?: boolean;
+  /** An email or PDF from Instapaper. */
+  isPrivate?: boolean;
 }): ReaderMenuEntry[] {
   const entries: ReaderMenuEntry[] = [];
   if (feedArticle && !saved) entries.push("markRead");
   if (canLoad && !saved && !newsletter) entries.push("toggleText");
   if (hasLink) entries.push(newsletter ? "originalEmail" : "openWebsite");
   if (newsletter && canUnsubscribe) entries.push("unsubscribe");
-  if (hasLink && !newsletter) entries.push("report");
+  if (hasLink && !newsletter && !isPrivate) entries.push("report");
   if (saved) entries.push("remove");
   return entries;
 }

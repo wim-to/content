@@ -20,6 +20,10 @@ describe("readerMenu", () => {
     expect(readerMenu({ feedArticle: true, saved: false, hasLink: true, canLoad: true, newsletter: true })).toEqual(["markRead", "originalEmail"]);
   });
 
+  it("offers no public report for an email or PDF from Instapaper", () => {
+    expect(readerMenu({ feedArticle: false, saved: true, hasLink: true, canLoad: true, isPrivate: true })).toEqual(["openWebsite", "remove"]);
+  });
+
   it("offers a newsletter feed's email Unsubscribe after Show original email, other articles never", () => {
     expect(readerMenu({ feedArticle: true, saved: false, hasLink: true, canLoad: true, newsletter: true, canUnsubscribe: true })).toEqual(["markRead", "originalEmail", "unsubscribe"]);
     expect(readerMenu({ feedArticle: true, saved: true, hasLink: true, canLoad: true, newsletter: true, canUnsubscribe: true })).toEqual(["originalEmail", "unsubscribe", "remove"]);

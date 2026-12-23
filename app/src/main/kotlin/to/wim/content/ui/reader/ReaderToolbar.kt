@@ -64,6 +64,8 @@ object ReaderMenu {
         newsletter: Boolean = false,
         /** A newsletter feed's email, whose sender the feed loader can unsubscribe from (NewsletterUnsubscribe). */
         canUnsubscribe: Boolean = false,
+        /** An email or PDF from Instapaper, with only Instapaper's own page as its address: the report is public. */
+        private: Boolean = false,
     ): List<Entry> =
         buildList {
             if (feedArticle && !saved) add(Entry.MarkUnread)
@@ -72,7 +74,7 @@ object ReaderMenu {
             if (hasLink) add(if (newsletter) Entry.OriginalEmail else Entry.OpenInBrowser)
             if (newsletter && canUnsubscribe) add(Entry.Unsubscribe)
             if (canSignIn && !newsletter) add(if (signedIn) Entry.SignInAgain else Entry.SignIn)
-            if (canReport && !newsletter) add(Entry.Report)
+            if (canReport && !newsletter && !private) add(Entry.Report)
             if (saved) add(Entry.Remove)
         }
 }

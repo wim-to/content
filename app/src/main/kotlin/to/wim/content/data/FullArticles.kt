@@ -5,6 +5,7 @@ import to.wim.content.feed.FetchError
 import to.wim.content.feed.FetchException
 import to.wim.content.feed.Fetched
 import to.wim.content.feed.Html
+import to.wim.content.feed.HtmlScan
 import to.wim.content.feed.hits
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,17 +31,42 @@ fun needsFullText(
     link: String? = null,
 ): Boolean = Html.toPlainText(feedHtml).length < FULL_TEXT_THRESHOLD || link != null && linksTo(feedHtml, link)
 
-private val hrefs = Regex("""<a\b[^>]*\bhref\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+// A link, or where a paragraph starts or ends. Every character is read about once, whatever is in the text.
+private val linksAndParagraphs = Regex("""<(/?p|a)\b[^>]*>""", RegexOption.IGNORE_CASE)
+private val href = Regex("""(?<![^\s"'/])href\s*+=\s*+(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""", RegexOption.IGNORE_CASE)
+private val toComments = Regex("#(?:comments?|respond)\\b", RegexOption.IGNORE_CASE)
 
-/** Whether [html] has a link to [link] (ignoring http/https, "www.", a #fragment and a trailing slash). */
+/**
+ * Whether [html] has a link to [link] (ignoring http/https, "www.", a #fragment and a trailing slash).
+ * Not counted, as WordPress puts them under whole articles too: a link to the comments, and one in a
+ * paragraph that links to the site's home page as well ("The post … appeared first on …").
+ */
 private fun linksTo(
     html: String,
     link: String,
 ): Boolean {
     fun String.normalized() =
-        Html.decodeEntities(trim()).substringBefore('#').removeSuffix("/").substringAfter("://").removePrefix("www.").lowercase()
+        trim().substringBefore('#').removeSuffix("/").substringAfter("://").removePrefix("www.").lowercase()
     val target = link.normalized()
-    return target.isNotEmpty() && hrefs.hits(html).any { it.groupValues[1].normalized() == target }
+    if (target.isEmpty()) return false
+    val home = target.substringBefore('/')
+    var inParagraph = false
+    var toArticle = false
+    var toHome = false
+    for (tag in linksAndParagraphs.hits(HtmlScan.upToLastTag(HtmlScan.withPlainAttributes(html)))) {
+        if (!tag.groupValues[1].equals("a", ignoreCase = true)) {
+            if (toArticle && !(inParagraph && toHome)) return true
+            inParagraph = !tag.groupValues[1].startsWith('/')
+            toArticle = false
+            toHome = false
+            continue
+        }
+        val address = href.hits(tag.value).firstOrNull()?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.let(Html::decodeEntities) ?: continue
+        val to = address.normalized()
+        if (to == target && !toComments.containsMatchIn(address)) toArticle = true
+        if (to == home) toHome = true
+    }
+    return toArticle && !(inParagraph && toHome)
 }
 
 /**

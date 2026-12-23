@@ -63,9 +63,9 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   another of your devices changed something; never in the background) it reads and saves your data
   in your account on the owner's feed loader (a Cloudflare Worker, built from `worker/`, at
   content-worker.wim.to): one document with your feed list (addresses, names,
-  folders, website and icon addresses), your folders and two settings (Load full articles and Mark
-  as read on scroll; not the view settings such as theme, text settings, pictures and list view, the
-  Unread filter, or the Save and Share targets, which stay on each device); and one record per item:
+  folders, website and icon addresses), your folders and your settings (such as theme, text settings,
+  pictures, list view, the words that hide articles, names you gave newsletter senders and the people you
+  shared with; not the Unread filter, which stays on each device); and one record per item:
   which articles you read (feed address, article id and date; a mark goes when you make the article unread
   or delete the account, and has no other end date), and each article
   you saved (its address, title, picture address, the feed it came
@@ -74,7 +74,8 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   For each article you saved it also keeps one copy of its text as the reader shows it (the
   article cleaned up from its web page, with picture addresses but not the pictures), stored by
   the first of your devices that opens it, so every device shows the same text and your
-  highlights line up. If you connected Instapaper, it also holds your Instapaper access token and
+  highlights line up. That copy stays when you remove the article from Saved, so it is there when you save
+  the article again; **Delete synced data** deletes it. If you connected Instapaper, it also holds your Instapaper access token and
   user name (with your settings), so your other devices are connected too without signing in to
   Instapaper again; disconnecting on any device removes it. While Instapaper is connected it also keeps, for each of
   those articles, what was last seen of it at Instapaper (its number, address, title, tags, like, archive, progress and
@@ -184,7 +185,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   empty message to that address; the push service sees that a message went to your browser, not what
   was shared or by whom, and your browser shows "Something was shared with you".
   On Android, Settings › Account › Notify me when something is shared with me asks Android's
-  permission to show notifications (the app's only permission besides the internet) and turns on
+  permission to show notifications (see Permissions below) and turns on
   Google's Firebase Cloud Messaging (firebase.google.com, under Google's privacy policy): the phone
   registers with Firebase, which gives it a token, and the token goes to the feed loader, kept like a
   browser's push address. When someone shares with you, the feed loader asks Firebase to deliver a
@@ -229,7 +230,8 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   name (`datastore/instapaper`). Android's backup and phone-to-phone transfer leave both out.
 
 Android's own backup (to your Google account, if you turned that on) and phone-to-phone transfer
-include the feed list, articles, read state, settings and Saved, not the cache, the account key or the Instapaper sign-in. With them goes a code of the account they
+include the feed list, articles, read state, settings and Saved (in a large library without the texts of
+older articles, as Android backs up at most 25 MB), not the cache, the account key or the Instapaper sign-in. With them goes a code of the account they
 belong to (it opens nothing), so a restored library is never added to someone else's account. After
 signing out offline, the app keeps the old account key until the server has heard of it. Removing a feed deletes its articles; uninstalling the app deletes everything.
 
@@ -246,6 +248,9 @@ picture, so the picture's website learns nothing until you open the app.
 ## Permissions
 
 - **Internet:** to download feeds and articles, and to sync.
+- **Notifications:** to tell you when something is shared with you. Android asks you only when you turn that on.
+- **Network state, keeping the phone awake for a moment, and receiving Google's messages:** come with
+  Firebase Cloud Messaging, which delivers those notifications, and are used only for that.
 
 The app also declares that it looks for apps that accept shared links, so Settings › Save and
 share and Content's share sheet can list them, and for apps that act on selected text (#251), so

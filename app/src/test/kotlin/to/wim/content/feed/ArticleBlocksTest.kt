@@ -441,6 +441,14 @@ class ArticleBlocksTest {
         // The same picture for phones and for browsers without scripts; a picture on a player; words next to a picture.
         assertEquals("a.jpg View", text("""<figure><img src="/a.jpg"><img src="/a-300x200.jpg"><noscript><img src="/large.jpg"></noscript><figcaption>View</figcaption></figure>"""))
         assertEquals("a.jpg null", text("""<figure><noscript><img src="/a.jpg"></noscript></figure>"""))
+        // The same outside a figure; another picture, or one whose lazy version has no address, stays.
+        assertEquals("One|a.jpg null|Two", text("""<p>One</p><p><img src="/a-50x33.jpg"><noscript><img src="/a.jpg"></noscript></p><p>Two</p>"""))
+        assertEquals("a.jpg null", text("""<figure><img src="/a-50x33.jpg"><noscript><img src="/a.jpg"></noscript></figure>"""))
+        assertEquals("a.jpg null", text("""<img srcset="/a.jpg 2000w" src="/b.jpg"><noscript><img src="/a-300x200.jpg"></noscript>"""))
+        assertEquals("a.jpg null|YouTube|a.jpg null", text("""<img src="/a.jpg"><noscript><iframe src="https://www.youtube.com/embed/abc123XYZ_-"></iframe><img src="/a.jpg"></noscript>"""))
+        assertEquals("a.jpg null|b.jpg null", text("""<img src="/a.jpg"><noscript><img src="/b.jpg"></noscript>"""))
+        assertEquals("a.jpg null", text("""<img src="data:image/gif;base64,AA"><noscript><img src="/a.jpg"></noscript>"""))
+        assertEquals("a.jpg null|Text|a.jpg null", text("""<img src="/a.jpg"><p>Text</p><noscript><img src="/a.jpg"></noscript>"""))
         assertEquals("YouTube", text("""<figure><img src="/a.jpg"><iframe src="https://www.youtube.com/embed/abc123XYZ_-"></iframe></figure>"""))
         assertEquals("a.jpg View|Photo: Ann", text("""<figure><img src="/a.jpg"><span>Photo: Ann</span><figcaption>View</figcaption></figure>"""))
     }

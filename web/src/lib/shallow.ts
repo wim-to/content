@@ -73,6 +73,15 @@ const SPECIAL = new Set([
 ]);
 const THROUGH_ITEM = new Set(["p", "div", "address"]);
 
+/** In these the end tag of anything that was opened outside does nothing: it stays open. */
+const BORDERS = new Set(["applet", "caption", "object", "select", "table", "td", "template", "th"]);
+/** End tags that a border never stops. */
+const REACHES = new Set(["template", "svg", "math", "html", "body"]);
+const CELLS = new Set(["td", "th", "caption"]);
+/** The end tags of a table, which a cell or caption doesn't stop. */
+const TABLE_PARTS = new Set(["table", "tbody", "tfoot", "thead", "tr", "td", "th", "caption", "colgroup"]);
+const DRAWING_BORDERS = new Set(["annotation-xml", "desc", "foreignobject", "mi", "mn", "mo", "ms", "mtext"]);
+
 /** Their end tag closes nothing in them. */
 const ENDS_ALONE = new Set([...STYLES, "a", "html", "head", "body", "form"]);
 
@@ -97,6 +106,9 @@ export function shallow(html: string, deepest = DEEPEST): string {
   const open = new Map<string, Opened[]>();
   /** All of them but the text styles, which stay open after what is around them ends. */
   const stack: Opened[] = [];
+  /** The open ones of [BORDERS], the last opened last. */
+  const borders: Opened[] = [];
+  let opened = 0;
   let closedAround = 0;
   let depth = 0;
   let players = 0;
@@ -117,7 +129,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (!NESTS_IN_DRAWING.has(tag.name)) depth--;
   };
   const specialIn = (tag: Opened) => {
-    for (let i = stack.length - 1; i >= 0 && stack[i] !== tag; i--) if (!stack[i]!.closed && SPECIAL.has(stack[i]!.name)) return true;
+    for (let i = stack.length - 1; i >= 0 && stack[i] !== tag; i--) if (!stack[i]!.closed && (SPECIAL.has(stack[i]!.name) && (drawing || !DRAWING_BORDERS.has(stack[i]!.name)))) return true;
     return false;
   };
   /** Counts the open one of [names] as closed, when nothing that isn't in [through] is open in it. */
@@ -180,10 +192,19 @@ export function shallow(html: string, deepest = DEEPEST): string {
       const known = open.get(name);
       while (known?.at(-1)?.closed) known.pop();
       const ended = known?.at(-1);
-      if (ended?.kept && !ENDS_ALONE.has(name) && !SPECIAL.has(name) && specialIn(ended)) {
+      if (ended?.kept && !ENDS_ALONE.has(name) && (!SPECIAL.has(name) || (!drawing && DRAWING_BORDERS.has(name))) && specialIn(ended)) {
         // A browser passes over it.
         out.push(whole);
         continue;
+      }
+      if (ended?.kept && !REACHES.has(name)) {
+        while (borders.at(-1)?.closed) borders.pop();
+        let i = borders.length - 1;
+        if (TABLE_PARTS.has(name)) while (i >= 0 && (borders[i]!.closed || CELLS.has(borders[i]!.name))) i--;
+        if ((borders[i]?.order ?? 0) > ended.order) {
+          out.push(whole);
+          continue;
+        }
       }
       known?.pop();
       if (ended) close(ended);
@@ -243,10 +264,11 @@ export function shallow(html: string, deepest = DEEPEST): string {
     while (known.at(-1)?.closed) known.pop();
     const apart = NESTS_IN_DRAWING.has(name);
     const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES) && (!PLAYERS.has(name) || players++ < MOST_PLAYERS) && (!CONTROLS.has(name) || controls++ < MOST_CONTROLS) && (!HIDDEN.has(name) || hidden <= MOST_HIDDEN);
-    const opened: Opened = { name, kept, closed: false };
-    known.push(opened);
+    const element: Opened = { name, kept, closed: false, order: ++opened };
+    known.push(element);
     if (!kept) continue;
-    if (!STYLES.has(name) && name !== "a") stack.push(opened);
+    if (!STYLES.has(name) && name !== "a") stack.push(element);
+    if (BORDERS.has(name) || (drawings > 0 && DRAWING_BORDERS.has(name))) borders.push(element);
     if (name === "svg" || name === "math") drawings++;
     if (!apart) depth++;
     if (STYLES.has(name)) styles++;
@@ -282,6 +304,8 @@ interface Opened {
   /** False: left out. */
   kept: boolean;
   closed: boolean;
+  /** How many were opened up to this one. */
+  order: number;
 }
 
 function moreThan(count: number, html: string): boolean {

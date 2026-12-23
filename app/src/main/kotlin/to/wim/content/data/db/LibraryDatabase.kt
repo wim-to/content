@@ -315,6 +315,11 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun dao(): LibraryDao
 
     companion object {
-        fun open(context: Context): LibraryDatabase = Room.databaseBuilder(context.applicationContext, LibraryDatabase::class.java, "library.db").build()
+        const val NAME = "library.db"
+
+        fun open(context: Context): LibraryDatabase {
+            LibraryBackup.takeIn(context)
+            return Room.databaseBuilder(context.applicationContext, LibraryDatabase::class.java, NAME).build()
+        }
     }
 }

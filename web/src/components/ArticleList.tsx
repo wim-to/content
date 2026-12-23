@@ -408,7 +408,6 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
               }
             />
           ) : null}
-          <RefreshFailures library={library} problems={problems} />
         </>
       ) : null}
       </CollapsingHeader>
@@ -422,6 +421,8 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
         }}
         ref={listRef}
       >
+        {/* Along with the list: in a low window it would leave no room for the articles. */}
+        {library.feeds.length > 0 ? <RefreshFailures library={library} problems={problems} /> : null}
         {!loaded || (refreshing && library.articles.length === 0) ? (
           <Skeletons />
         ) : library.feeds.length === 0 && !account ? (
@@ -1271,7 +1272,7 @@ function RowButton({
             {article.title}
           </h3>
         </div>
-        {text && view !== "small" ? <p className={cn("mt-1 text-sm text-muted-foreground", view === "large" ? "line-clamp-3" : "line-clamp-2")}>{text}</p> : null}
+        {text && view !== "small" ? <p className={cn("mt-1 text-sm wrap-anywhere text-muted-foreground", view === "large" ? "line-clamp-3" : "line-clamp-2")}>{text}</p> : null}
       </div>
       {view === "medium" && image ? (
         <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-18 shrink-0 rounded-lg bg-muted object-cover [@media(hover:none)]:mt-10" onError={hide} />
@@ -1361,18 +1362,18 @@ function groupByDay(articles: Article[]): [string, Article[]][] {
   return [...groups];
 }
 
-/** Under the search bar after a refresh: the feeds that failed, those a site blocks on a line of their own with what helps. */
+/** At the top of the list after a refresh: the feeds that failed, those a site blocks on a line of their own with what helps. */
 function RefreshFailures({ library, problems }: { library: Library; problems: ReadonlyMap<string, string> }) {
   if (problems.size === 0) return null;
   if (allOffline(library, problems))
     return (
-      <div className="px-4 pt-2 pb-2">
+      <div className="px-2 pt-2 pb-2">
         <Alert tone="warning">{t("syncOffline")}</Alert>
       </div>
     );
   const { blocked, failed } = refreshFailures(library, problems, extensionPresent());
   return (
-    <div className="space-y-2 px-4 pt-2 pb-2 empty:hidden">
+    <div className="space-y-2 px-2 pt-2 pb-2 empty:hidden">
       {failed.length > 0 ? <Alert tone="warning">{plural("feedsFailed", failed.length).replace("{names}", () => someNames(failed))}</Alert> : null}
       {blocked.length > 0 ? <Alert tone="warning">{plural("feedsBlocked", blocked.length).replace("{names}", () => someNames(blocked))}</Alert> : null}
     </div>

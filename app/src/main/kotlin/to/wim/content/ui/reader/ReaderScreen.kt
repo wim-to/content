@@ -11,6 +11,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import to.wim.content.data.InstapaperLinks
 import to.wim.content.data.Item
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -242,6 +243,7 @@ fun ReaderScreen(
                             signedIn = actions.signedIn,
                             newsletter = feed?.let { FeedKinds.of(it) } == FeedKind.Newsletter || NewsletterAddresses.isNewsletterEmail(article?.link),
                             canUnsubscribe = actions.onUnsubscribe != null,
+                            private = InstapaperLinks.bookmarkId(article?.link) != null,
                         )
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         entries.forEach { entry ->

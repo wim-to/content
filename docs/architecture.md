@@ -61,7 +61,9 @@ RssReaderApp ── SettingsStore ── DataStore "settings" (Preferences)
 
 ## Data flow
 
-1. On start the repository reads the database (`library.db`); the list shows stored articles at once.
+1. On start the repository reads the database (`library.db`); the list shows stored articles at once. Android's
+   backup to the cloud gets a copy of it that stays under Android's 25 MB (`data/db/LibraryBackupAgent.kt`), which takes the
+   library's place at the first start after restoring.
 2. The first time the list appears after the app starts (and on pull-to-refresh), every feed is
    downloaded and parsed, and then all results are merged in one update (`Library.mergeAll`), so
    the list changes once, in date order. Dates in the future count as now. In the merge new articles are added unread, known ones keep their read state,

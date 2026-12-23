@@ -147,7 +147,7 @@ fun TopicChipRow(
     }
 
     if (managing && actions != null) {
-        ManageTopicsSheet(topics = topics, actions = actions, onDismiss = { managing = false })
+        ManageTopicsSheet(topics = topics, actions = actions, onCreated = onCreated, onDismiss = { managing = false })
     }
     if (creating && actions != null) {
         FolderSheet(
@@ -187,13 +187,15 @@ fun TopicChipRow(
  * Manage topics as a sheet: from Settings, and from Edit topics in the Add feed, Edit feed and
  * Save/Organise sheets, as a page of that sheet (with a back arrow instead of Done). The topics as editing chips (drag to reorder, tap to rename,
  * change the icon or remove; a name already taken joins the two), then New topic. Every change is
- * stored at once, so the sheet has **Done** at the bottom right instead of Cancel.
+ * stored at once, so the sheet has **Done** at the bottom right instead of Cancel. [onCreated]: the
+ * sheet it was opened from chooses the new topic.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ManageTopicsSheet(
     topics: List<Folder>,
     actions: TopicEditActions,
+    onCreated: (String) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     ContentSheet(onDismiss = onDismiss) {
@@ -205,7 +207,7 @@ fun ManageTopicsSheet(
         ) {
             SheetHeader(stringResource(R.string.manage_title), onCancel = onDismiss)
             Text(stringResource(R.string.manage_topics_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TopicChipRow(topics = topics, selected = { false }, onToggle = {}, actions = actions, onCreated = {}, alwaysEditing = true)
+            TopicChipRow(topics = topics, selected = { false }, onToggle = {}, actions = actions, onCreated = onCreated, alwaysEditing = true)
             // Every change is stored at once: Done at the bottom right (on a page, the back arrow).
             if (!LocalInSheetPage.current) {
                 // Done only closes: a text button.
