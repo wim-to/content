@@ -137,6 +137,8 @@ fun AccountSection(
             },
         )
         }
+        // Signed out on another device: the way back in is right here, as on the web.
+        if (signedOutThere) EmailLinkForm(R.string.account_email_send, onSendLink)
         SettingsBlock {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!signedOutThere) {
@@ -146,14 +148,16 @@ fun AccountSection(
                 if (!signedOutThere) {
                     TextButton(onClick = { confirmOthers = true }) { Text(stringResource(R.string.account_sign_out_others)) }
                 }
-                TextButton(
-                    onClick = { confirmDelete = true },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.account_delete_data)) }
+                if (!signedOutThere) {
+                    TextButton(
+                        onClick = { confirmDelete = true },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) { Text(stringResource(R.string.account_delete_data)) }
+                }
             }
         }
         if (notifyShared != null) NotifySharedSwitch(notifyShared, onNotifyShared)
-        if (email == null) {
+        if (email == null && !signedOutThere) {
             // Opened with Instapaper: an address added once opens the same account.
             TileItem(
                 title = stringResource(R.string.account_add_email),

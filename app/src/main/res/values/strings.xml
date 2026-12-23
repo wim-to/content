@@ -168,6 +168,7 @@
     <string name="folder_icon_none_found">No icon found. Try another word, such as “news” or “car”.</string>
     <string name="folder_remove_title">Remove tag?</string>
     <string name="folder_remove_body">%1$s will be removed. Its feeds and saved articles stay, without this tag. Its newsletter address stops working.</string>
+    <string name="folder_remove_failed">%1$s wasn’t removed: the text of its saved newsletters couldn’t be kept. Try again later.</string>
     <string name="folder_none">No tag</string>
     <string name="setting_mark_read_on_scroll_title">Mark as read on scroll</string>
     <string name="setting_hidden_words_title">Hide articles with words</string>

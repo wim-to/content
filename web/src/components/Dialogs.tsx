@@ -725,8 +725,7 @@ export function FolderDialog({
           title={t("removeFolderTitle")}
           body={t("removeFolderBody").replace("{name}", folder.title)}
           onConfirm={() => {
-            app.removeFolder(folder.id);
-            onRemoved?.(folder.title);
+            void app.removeFolder(folder.id).then((removed) => removed && onRemoved?.(folder.title));
             onClose();
           }}
           onClose={() => setConfirming(false)}

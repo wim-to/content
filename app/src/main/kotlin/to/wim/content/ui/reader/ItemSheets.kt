@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -123,7 +124,8 @@ fun SaveSheet(
     var address by rememberSaveable(key) { mutableStateOf(url.orEmpty()) }
     // A typed address may leave out https://.
     val link = remember(address) { url ?: FeedDiscovery.normalizeUrl(address)?.takeIf { ItemKeys.isWebLink(it) } }
-    var choice by remember(key) { mutableStateOf(if (sendOnly) initial.copy(keep = false) else initial) }
+    // Kept when Android ends the app meanwhile: the sheet opens again, with what was typed.
+    var choice by rememberSaveable(key, stateSaver = listSaver({ SaveChoices.encode(it) }, SaveChoices::decode)) { mutableStateOf(if (sendOnly) initial.copy(keep = false) else initial) }
     // Topics edited in the sheet (#307, #314): a topic renamed or removed changes the choice too, so
     // Save doesn't bring an old name back.
     val sheetTopicActions =

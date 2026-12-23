@@ -15,6 +15,16 @@ function saved(key: string, at: number, tags: string[] = []): Item {
 describe("sharing with other Content users (#167) and the inbox (#246)", () => {
   const share = (id: string, from: SharedBy, url: string) => ({ id, from, items: [{ url, title: url }] });
 
+  it("knows an article that was saved under the other spelling of its link", () => {
+    for (const [mine, theirs] of [["https://x.example/café", "https://x.example/caf%C3%A9"], ["https://x.example/caf%C3%A9", "https://x.example/café"]]) {
+      const lib = saveLink(emptyLibrary(), mine, "Mine", 1)[0];
+      const { library } = takeInShared(lib, [share("m", ann, theirs)], 100);
+      expect(library.items).toHaveLength(1);
+      expect(library.items[0].readingList).not.toBeNull();
+      expect(inboxItems(library)).toHaveLength(1);
+    }
+  });
+
   it("puts shared articles in the inbox, unread, with who shared them", () => {
     const { library, received } = takeInShared(emptyLibrary(), [{ id: "m1", from: ann, items: [{ url: "https://a.example/1", title: "One" }, { url: "https://a.example/2", title: "Two" }] }], 100);
     expect(received).toEqual({ from: [ann], count: 2 });

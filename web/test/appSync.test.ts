@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { choiceOf, emptyChoice, type SaveChoice } from "../src/lib/saveChoice";
+import type { Library } from "../src/lib/library";
 import { FakeServer, FakeStorage } from "./fakeBrowser";
 
 const KEY = "a.secret";
@@ -1256,4 +1257,143 @@ describe("addresses, notifications and imports", () => {
     one.importOpml(`<opml><body><outline text="My name" xmlUrl="${A}"/><outline text="${B}" xmlUrl="${B}"/></body></opml>`);
     expect(one.get().library.feeds.map((f) => !!f.renamed)).toEqual([true, false]);
   });
+});
+
+describe("notifications in the web app", () => {
+  let sub: object | null;
+  const install = (on: boolean) => {
+    const make = () => ({ endpoint: "https://push.example/1", unsubscribe: async () => ((sub = null), true) });
+    sub = on ? make() : null;
+    const registration = { pushManager: { getSubscription: async () => sub, subscribe: async () => (sub = make()) } };
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { addEventListener() {}, getRegistration: async () => registration, register: async () => registration, ready: Promise.resolve(registration) } });
+    vi.stubGlobal("PushManager", class {});
+    vi.stubGlobal("Notification", { permission: "granted", requestPermission: async () => "granted" });
+  };
+  afterEach(() => { delete (navigator as unknown as Record<string, unknown>).serviceWorker; });
+
+  it("get this browser's address to the server again after signing in again", async () => {
+    install(true); signedIn();
+    const one = await openTab();
+    server.refused.add(KEY);
+    await one.sync();
+    expect(one.get().syncStatus).toMatchObject({ problem: "signedOut" });
+    await one.sendEmailLink(ME);
+    server.links.set("t", { key: "a.new", email: ME });
+    const two = await openTab("/signin#token=t");
+    await settle(); await two.sync(); await settle();
+    const three = await openTab(); await settle();
+    expect(three.get().account?.key).toBe("a.new");
+    const on = await three.notificationsOn();
+    const told = server.calls.filter((c) => c.includes("/account/push"));
+    expect(on).toBe(true);
+    expect(told.length).toBeGreaterThan(0);
+  });
+
+  it("stay off when the server could not be told", async () => {
+    install(false); signedIn();
+    const real = server.fetch;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+      const p = new URL(input).pathname;
+      if (p === "/account/push/key") return new Response(JSON.stringify({ publicKey: "BNxDkb73QhMVGb40MyiJtum9jpTaOHqeEmpxRWuVRvHiF-0dKAJarvVQxJoM6AUVeopOE4rOKo859OK-wcTK8Sk" }));
+      if (p === "/account/push") throw new Error("offline");
+      return real(input, init);
+    });
+    const one = await openTab();
+    const r = await one.turnOnNotifications();
+    const on = await one.notificationsOn();
+    expect(r).toBe("failed");
+    expect(on).toBe(false);
+  });
+});
+
+it("typed address and 'sent' message survive the minute's sync while signed out there", async () => {
+  signedIn();
+  const one = await openTab();
+  server.refused.add(KEY);
+  await one.sync();
+  await settle();
+  const { act, root } = await mount("Dialogs", "SettingsDialog", { open: true, onOpenChange() {}, onManageFeeds() {}, onManageTopics() {}, onMessage() {} });
+  await act(async () => [...document.querySelectorAll("button")].find((b) => /Account/i.test(b.textContent ?? ""))!.click());
+  const input = () => document.querySelector<HTMLInputElement>("#account-email");
+  expect(input()).toBeTruthy();
+  await act(async () => type(input()!, "me@exam"));
+  expect(input()!.value).toBe("me@exam");
+  const real = server.fetch;
+  let called = 0;
+  vi.stubGlobal("fetch", async (...a: any[]) => { called++; await new Promise((r) => setTimeout(r, 150)); return (real as any)(...a); });
+  let p: Promise<void>;
+  await act(async () => { p = one.sync(); await new Promise((r) => setTimeout(r, 40)); });
+  const during = [one.get().syncStatus.kind, input() ? "form" : "no form"];
+  await act(async () => { await p; });
+  const after = [called, one.get().syncStatus.kind, input()?.value];
+  await act(async () => root.unmount());
+  expect([during, after]).toEqual([["failed", "form"], [1, "failed", "me@exam"]]);
+});
+
+describe("saved newsletters", () => {
+  const code = "k7q2m9abcdef";
+  const feed = `https://w.example/newsletters/${code}/${"0".repeat(32)}`;
+  const link = `https://w.example/newsletters/${code}/e/${"1".repeat(16)}/${"2".repeat(32)}`;
+  const text = `<p>${"word ".repeat(500)}THE END</p>`;
+
+  async function withNewsletter() {
+    const { addFeed, addFolder, mergeFeed, newFeed } = await import("../src/lib/library");
+    const { saveLink } = await import("../src/lib/saved");
+    const app = await openTab();
+    const change = (app as unknown as { updateLibrary: (run: (lib: Library) => Library) => void }).updateLibrary.bind(app);
+    change((lib) => {
+      const tagged = addFeed(addFolder(lib, { id: "t1", title: "News", icon: "folder" }), { ...newFeed(feed, "Newsletters"), folderId: "t1" });
+      const filled = mergeFeed(tagged, feed, { title: "Newsletters", siteUrl: null, items: [{ id: "1", title: "Letter", link, author: null, html: text, publishedAt: 5, imageUrl: null }] }, 10);
+      return saveLink(filled, link, "Letter", 20)[0];
+    });
+    return app;
+  }
+
+  it("have their text in the account before their tag and its emails go", async () => {
+    signedIn();
+    const app = await withNewsletter();
+    const key = app.get().library.items[0].key;
+    expect(await app.removeFolder("t1")).toBe(true);
+    expect(app.get().library.feeds).toHaveLength(0);
+    expect(app.get().library.items).toHaveLength(1);
+    expect(await app.storedText(key)).toBe(text);
+    await settle();
+    expect(server.calls.indexOf("POST /account/texts")).toBeLessThan(server.calls.indexOf("DELETE /account/newsletters"));
+  });
+
+  it("keep their tag when their text can't be stored", async () => {
+    signedIn();
+    const app = await withNewsletter();
+    const said: string[] = [];
+    app.onMessage((message) => said.push(message));
+    const real = server.fetch;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+      if (new URL(input).pathname === "/account/texts") throw new Error("offline");
+      return real(input, init);
+    });
+    expect(await app.removeFolder("t1")).toBe(false);
+    expect(app.get().library.folders.map((f) => f.title)).toEqual(["News"]);
+    expect(app.get().library.feeds).toHaveLength(1);
+    expect(said.join()).toContain("News wasn’t removed");
+    expect(server.calls).not.toContain("DELETE /account/newsletters");
+  });
+});
+
+it("Escape in a dialog ends the typing first, then closes it", async () => {
+  await openTab();
+  const { createElement, act } = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { Dialog } = await import("../src/components/ui/dialog");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let closed = 0;
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => root.render(createElement(Dialog, { open: true, onOpenChange: () => closed++, title: "Note", closeLabel: "Close" } as never, createElement("textarea", { defaultValue: "" }))));
+  const field = document.querySelector("textarea")!;
+  const escape = () => act(async () => void (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  await act(async () => (field.focus(), type(field, "A long thought")));
+  await escape();
+  expect(closed).toBe(0);
+  await escape();
+  expect(closed).toBe(1);
+  await act(async () => root.unmount());
 });

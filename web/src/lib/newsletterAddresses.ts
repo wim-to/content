@@ -8,6 +8,7 @@
  * NewsletterAddresses.kt.
  */
 
+import { feedArticleOf } from "./saved";
 import { feedFoldersToTags, moveFeed, removeFeed, type Article, type Feed, type Folder, type Library } from "./library";
 
 export interface NewsletterAddress {
@@ -43,6 +44,20 @@ const EMAIL = /^https:\/\/[^/]+\/newsletters\/[a-z0-9]{12}\/(?:e\/[0-9a-f]{16}\/
  * before 2026-11-15): such a link is private, so Report a problem never sends it. As Android's isNewsletterEmail.
  */
 export const isNewsletterEmail = (url: string | null | undefined): boolean => !!url && EMAIL.test(url.trim());
+
+/**
+ * The saved newsletters of tag `folderId`'s newsletter feed, with their text as this browser has it:
+ * removing the tag deletes the emails, so their text goes to the account first. As Android's
+ * NewsletterAddresses.savedIn.
+ */
+export function savedNewsletters(lib: Library, folderId: string): { key: string; html: string }[] {
+  const feeds = new Set(lib.feeds.filter((f) => f.folderId === folderId && isNewsletterFeed(f.url)).map((f) => f.url));
+  if (feeds.size === 0) return [];
+  return lib.items.flatMap((i) => {
+    const article = feedArticleOf(i, lib);
+    return i.readingList && article && feeds.has(article.feedUrl) ? [{ key: i.key, html: article.html }] : [];
+  });
+}
 
 const SITE = /^https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)\/?$/i;
 

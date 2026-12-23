@@ -33,6 +33,28 @@ data class SaveChoice(
  * tested.
  */
 object SaveChoices {
+    /** A choice as a list of texts, so the sheet has it again after Android ended the app (what was typed too). */
+    fun encode(choice: SaveChoice): ArrayList<String> {
+        val place = choice.place
+        val where = listOf(if (place is Place.Folder) "folder" else if (place is Place.Archive) "archive" else "toread", (place as? Place.Folder)?.name.orEmpty())
+        return ArrayList(where + listOf("${choice.liked}", "${choice.keep}", choice.note, "${choice.tags.size}") + choice.tags + choice.sendTo)
+    }
+
+    /** What [encode] made. */
+    fun decode(saved: List<String>): SaveChoice {
+        val tags = saved[5].toInt()
+        return SaveChoice(
+            place = if (saved[0] == "folder") Place.Folder(saved[1]) else if (saved[0] == "archive") Place.Archive else Place.ToRead,
+            liked = saved[2].toBoolean(),
+            keep = saved[3].toBoolean(),
+            note = saved[4],
+            tags = saved.drop(TEXTS_BEFORE_TAGS).take(tags),
+            sendTo = saved.drop(TEXTS_BEFORE_TAGS + tags),
+        )
+    }
+
+    private const val TEXTS_BEFORE_TAGS = 6
+
     /** Where an item is now, and what it has: the sheet starts from this. */
     fun of(item: Item): SaveChoice =
         SaveChoice(

@@ -187,11 +187,11 @@ class RssReaderApp :
         appScope.launch {
             account.state.collect { state -> if (state is AccountState.SignedOut) push.signedOut() }
         }
-        // Once signed in and the settings are read: this phone's token to the feed loader again.
+        // Once signed in and the settings are read: this phone's token to the feed loader again. Also after
+        // signing in again (signed out on another device): the feed loader forgot it with the old key.
         appScope.launch {
-            account.state.first { it is AccountState.SignedIn }
             settings.settings.filterNotNull().first()
-            push.refresh()
+            account.state.map { (it as? AccountState.SignedIn)?.session?.key }.distinctUntilChanged().collect { key -> if (key != null) push.refresh() }
         }
         // Direct share (#235, #256): the people shared with, in other apps' share menus, while signed in;
         // the feed folders in the launcher's menu (#251).

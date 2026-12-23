@@ -2,6 +2,15 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-23: Saved newsletters have their text in the account
+
+Found in the second focused round (`docs/audit/report.md`):
+- **Removing a tag stores the text of its saved newsletters in the account first**, as removing it deletes the emails. When that
+  doesn't work (offline, a full account) the tag stays and a message says so. Rejected: removing it anyway and trying later, as
+  the emails would be gone already.
+- **Opening a saved newsletter stores its text too**, like that of any saved article, so it outlives the 90 days.
+- **A damaged settings file on Android** gives the default settings, and the account's settings replace them at the next sync.
+
 ## 2026-12-23: What the second full audit changed
 
 Details in `docs/audit/report.md`. The choices:

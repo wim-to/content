@@ -89,6 +89,8 @@ to on Android, the extension on the web) replaces a stored text that has clearly
 a paywall's preview, and Instapaper gets the new text too (#467, #468). Texts are compressed and encrypted like item rows (tied to their account
 and item), and are deleted with the rest of the account. A text that is no longer saved stays until
 the account is deleted (later: removed with its item).
+A saved newsletter has its text stored too, when it is opened and before its tag is removed: its
+email is deleted after 90 days or with the tag (docs/newsletters.md).
 
 ## Encryption
 

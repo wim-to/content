@@ -166,6 +166,7 @@
     <string name="folder_icon_none_found">Geen icoon gevonden. Probeer een ander woord, zoals “news” of “car”.</string>
     <string name="folder_remove_title">Tag verwijderen?</string>
     <string name="folder_remove_body">%1$s wordt verwijderd. De feeds en bewaarde artikels blijven, zonder deze tag. Het nieuwsbriefadres werkt dan niet meer.</string>
+    <string name="folder_remove_failed">%1$s is niet verwijderd: de tekst van de bewaarde nieuwsbrieven kon niet behouden worden. Probeer het later opnieuw.</string>
     <string name="folder_none">Geen tag</string>
     <string name="setting_mark_read_on_scroll_title">Als gelezen markeren bij scrollen</string>
     <string name="setting_hidden_words_title">Artikels met woorden verbergen</string>

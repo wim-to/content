@@ -410,9 +410,7 @@ fun RssReaderNavigation(
             onRemove = { topic ->
                 app.appScope.launch {
                     // Its newsletter feed goes with it, and so does its address.
-                    val codes = library.feeds.filter { it.folderId == topic.id }.mapNotNull { NewsletterAddresses.codeOfFeed(it.url) }
-                    repository.removeFolder(topic.id)
-                    codes.forEach { app.sync.deleteNewsletter(it) }
+                    if (!app.sync.removeTag(topic.id)) showMessage(resources.getString(R.string.folder_remove_failed, topic.title))
                 }
             },
             onReorder = { ids -> app.appScope.launch { repository.reorderTopics(ids) } },
@@ -1138,7 +1136,12 @@ fun RssReaderNavigation(
                         var fullTextChoice by rememberSaveable(screen.articleKey) { mutableStateOf<Boolean?>(null) }
                         val isSummary = remember(article?.html, article?.link) { article != null && needsFullText(article.html, article.link) }
                         // A newsletter feed's article is the whole newsletter: never the website's text.
-                        val newsletter = NewsletterAddresses.codeOfFeed(fromFeed?.feedUrl ?: item?.let { ReadingLists.source(it, library) }?.url) != null
+                        // A saved one whose email is gone here has its text in the account (SyncManager.keepNewsletterTexts).
+                        val newsletter = NewsletterAddresses.isNewsletterFeed(fromFeed?.feedUrl)
+                        val newsletterKey = item?.takeIf { newsletter && it.readingList != null }?.key
+                        LaunchedEffect(newsletterKey) {
+                            if (newsletterKey != null && fromFeed != null) app.appScope.launch { app.sync.keepNewsletterTexts(mapOf(newsletterKey to fromFeed.html)) }
+                        }
                         val wantFullText = article?.link != null && !newsletter && wantsFullText(fullTextChoice, current.fullArticles, fromFeed != null, isSummary, saved = item?.readingList != null)
                         var fullText by remember(screen.articleKey) { mutableStateOf<FullTextState>(FullTextState.Off) }
                         // Signed in to the article's site (#180): its text loads again, with the sign-in.

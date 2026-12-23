@@ -1,3 +1,27 @@
+# Focused round 2, 2026-12-23
+
+Only sync, accounts and lost data, by three new reviewers. A new full audit follows.
+
+**Counts:** Critical 0, High 1, Medium 3, Low 6. All fixed.
+
+| What | Severity | Status |
+| --- | --- | --- |
+| Removing a tag deleted its newsletters' emails, and with them the text of the ones you had saved (both). Their text now goes to your account first; if that fails, the tag stays | High | FIXED |
+| Android: a damaged settings file stopped every change of a setting and all syncing for good. The app now starts with the default settings and takes back the account's | Medium | FIXED |
+| Signed out from another device, notifications didn't come back after signing in again (both) | Medium | FIXED |
+| Web: notifications that couldn't be turned on at the server stayed on in the browser | Medium | FIXED |
+| Signed out from another device, the form to sign in again came and went on the web, and was missing on Android | Low | FIXED |
+| Android: a sign-in link asked for with a refused key wasn't sent | Low | FIXED |
+| Saved newsletters are gone at the server after 90 days: opening one now stores its text in the account (both) | Low | FIXED |
+| Web: a link shared to the app in another spelling than the saved one opened an empty save sheet | Low | FIXED |
+| Web: Escape in a field just typed in closed the dialog and lost the text | Low | FIXED |
+| Android: text typed in the save sheet was lost when Android ended the app in the background | Low | FIXED |
+
+**Not changed:** asking the browser to never clear the web app's data (Firefox shows a question for it); an account that is
+full (250 MB of texts) can't take the text of saved newsletters, so a tag that has them can't be removed until there is room.
+
+**Checked and sound:** two and three made-up devices, thousands of random runs, without a new failure.
+
 # Full audit 2, 2026-12-23
 
 All five areas again, by five new reviewers, then two critical reviews of the fixes. Because one finding was High, a new
@@ -246,7 +270,8 @@ Round 8 (all six came with #491; nothing older was found):
 | An article with a link too long for the account was sent to Instapaper again at every sync | Low |
 | Web: a sync that broke off unexpectedly kept the other devices waiting for up to 90 seconds | Low |
 
-Made-up devices with older versions next to new ones (three devices, dropped connections) found no problem.
+Made-up devices with older versions next to new ones (three devices, dropped connections) found no problem. (Corrected 2026-12-23: other
+random runs, seeds 800368, 811035 and 820925, do show the known, accepted mix with app 6.18 and older: an article archived there shows as to read.)
 
 Round 7:
 

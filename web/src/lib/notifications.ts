@@ -47,7 +47,13 @@ export async function turnOn(client: AccountClient): Promise<TurnOnResult> {
     const registration = await navigator.serviceWorker.register(serviceWorkerUrl(), { scope: "/" });
     await navigator.serviceWorker.ready;
     const sub = (await registration.pushManager.getSubscription()) ?? (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: applicationServerKey(publicKey) }));
-    await client.setPush(sub.endpoint);
+    try {
+      await client.setPush(sub.endpoint);
+    } catch (e) {
+      // The switch looks at the browser: it would say on while nothing can arrive.
+      await sub.unsubscribe().catch(() => false);
+      throw e;
+    }
     return "on";
   } catch {
     return "failed";
@@ -61,7 +67,14 @@ export async function turnOff(client: AccountClient | null): Promise<void> {
   await sub?.unsubscribe().catch(() => false);
 }
 
-/** Keeps the service worker's text in this page's language, when notifications are on. */
-export async function refreshServiceWorker(): Promise<void> {
-  if (await notificationsOn()) await navigator.serviceWorker.register(serviceWorkerUrl(), { scope: "/" }).catch(() => undefined);
+/**
+ * When notifications are on: keeps the service worker's text in this page's language, and gives the
+ * feed loader this browser's push address again. It forgets that with the key, so after signing in
+ * again (signed out on another device) nothing would arrive. As Android's PushNotifications.refresh.
+ */
+export async function renew(client: AccountClient | null): Promise<void> {
+  if (!(await notificationsOn())) return;
+  await navigator.serviceWorker.register(serviceWorkerUrl(), { scope: "/" }).catch(() => undefined);
+  const sub = await subscription();
+  if (client && sub) await client.setPush(sub.endpoint).catch(() => undefined);
 }

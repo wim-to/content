@@ -168,6 +168,7 @@
     <string name="folder_icon_none_found">No se encontró ningún icono. Prueba otra palabra, como “news” o “car”.</string>
     <string name="folder_remove_title">¿Quitar la etiqueta?</string>
     <string name="folder_remove_body">Se quitará %1$s. Sus feeds y artículos guardados se quedan, sin esta etiqueta. Su dirección de boletines dejará de funcionar.</string>
+    <string name="folder_remove_failed">No se quitó %1$s: no se pudo conservar el texto de sus boletines guardados. Inténtalo más tarde.</string>
     <string name="folder_none">Sin etiqueta</string>
     <string name="setting_mark_read_on_scroll_title">Marcar como leído al desplazarse</string>
     <string name="setting_hidden_words_title">Ocultar artículos con palabras</string>

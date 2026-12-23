@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { t } from "./i18n";
-import { codeOfFeed, missingTags, orphans, reconcile, tagHashes, type NewsletterAddress } from "./newsletterAddresses";
+import { codeOfFeed, missingTags, orphans, reconcile, savedNewsletters, tagHashes, type NewsletterAddress } from "./newsletterAddresses";
 import { instapaperBookmarkId } from "./instapaperLinks";
 import { forgetRecipient, rememberRecipient } from "./recipients";
-import { notificationsOn, refreshServiceWorker, turnOff as turnOffNotifications, turnOn as turnOnNotifications, type TurnOnResult } from "./notifications";
+import { notificationsOn, renew as renewNotifications, turnOff as turnOffNotifications, turnOn as turnOnNotifications, type TurnOnResult } from "./notifications";
 import { AccountClient, emailLinkToken, finishEmailLink, belongsToAnother, keyRefused, lastAccountOf, LiveUpdates, sendEmailLink, SIGNIN_PATH, SyncError, type AccountSession, type LastAccount, type EmailLinkProblem, type SyncProblem } from "./account";
 import { findFeed } from "./discovery";
 import { parseFeed } from "./feedParser";
@@ -283,7 +283,7 @@ class AppStore {
         this.showInbox(true);
         void this.sync();
       });
-      void refreshServiceWorker();
+      void this.renewNotifications();
     }
     // "Save to Content" from the browser extension (#168): ?save=<address>&title=<title>.
     const toSave = new URLSearchParams(location.search).get("save");
@@ -824,11 +824,38 @@ class AppStore {
   /** Renames a topic (null: keeps its name, or its icon) on its feeds and saved articles; another topic's name changes nothing. */
   updateFolder = (id: string, title: string | null, icon: string | null) => this.updateLibrary((lib) => renameTopic(lib, id, title, icon));
   /** Its feeds and saved articles stay, without the topic; its newsletter feed goes with it, and so does its address. */
-  removeFolder = (id: string) => {
+  removeFolder = async (id: string): Promise<boolean> => {
+    // Its newsletters are deleted with its address: the text of the saved ones is in the account first.
+    if (!(await this.keepNewsletterTexts(savedNewsletters(this.state.library, id)))) {
+      const name = this.state.library.folders.find((f) => f.id === id)?.title ?? "";
+      this.messageHandler?.(t("removeFolderFailed").replace("{name}", name));
+      return false;
+    }
     const codes = this.state.library.feeds.filter((f) => f.folderId === id).flatMap((f) => codeOfFeed(f.url) ?? []);
     this.updateLibrary((lib) => removeTopic(lib, id));
     const key = this.accountKey();
     if (key) for (const code of codes) void new AccountClient(key).deleteNewsletter(code).catch(() => undefined);
+    return true;
+  };
+  /** The saved newsletters (account and item) whose text went to the account on this visit: once each. */
+  private keptTexts = new Set<string>();
+  /**
+   * Stores the text of saved newsletters in the account, like any saved article's (sharedText.ts): the
+   * email itself is gone after 90 days, or with its tag. False when one couldn't be stored. Without an
+   * account nothing is stored, and no email is deleted either.
+   */
+  keepNewsletterTexts = async (newsletters: { key: string; html: string }[]): Promise<boolean> => {
+    const account = this.accountKey();
+    if (!account) return true;
+    const waiting = newsletters.filter((n) => n.html && !this.keptTexts.has(`${account} ${n.key}`));
+    const stored = await Promise.all(
+      waiting.map(async (n) => {
+        const text = await new AccountClient(account).storeText(n.key, n.html).catch(() => null);
+        if (text) this.keptTexts.add(`${account} ${n.key}`);
+        return text !== null;
+      }),
+    );
+    return stored.every(Boolean);
   };
   /** The topics in a new order, by id (#314: dragging their chips). */
   reorderTopics = (ids: string[]) => this.updateLibrary((lib) => reorderTopics(lib, ids));
@@ -1042,6 +1069,8 @@ class AppStore {
     this.tell("changed");
     this.set({ accountNotice: "signedIn" });
     this.updateLive();
+    // The server forgot this browser's push address with the old key.
+    if (!replaces) void this.renewNotifications();
     void this.sync();
   }
 
@@ -1077,6 +1106,8 @@ class AppStore {
 
   /** Notifications in this browser (#235, notifications.ts): on, or off and why it can't be on. */
   notificationsOn = () => notificationsOn();
+
+  private renewNotifications = () => renewNotifications(this.state.account ? new AccountClient(this.state.account.key) : null);
 
   turnOnNotifications = async (): Promise<TurnOnResult | "signedOut"> => {
     const account = this.state.account;
@@ -1808,10 +1839,15 @@ class AppStore {
 
   private accountSynced: Promise<void> = Promise.resolve();
 
+  /** The key the account last refused (signed out on another device), until a sync with it works. */
+  private refusedKey: string | null = null;
+
   /** One tab at a time: two would save each other's half of a sync as the base for the next. */
   private syncOnce(): Promise<void> {
-    if (!this.accountKey() || this.frozen) return Promise.resolve();
-    this.set({ syncStatus: { kind: "syncing" } });
+    const key = this.accountKey();
+    if (!key || this.frozen) return Promise.resolve();
+    // Signed out on another device: it stays that while it is tried again, with the form to sign in.
+    if (this.refusedKey !== key) this.set({ syncStatus: { kind: "syncing" } });
     return locked("content-sync", () => this.syncAccountOnce());
   }
 
@@ -1929,13 +1965,15 @@ class AppStore {
       });
       await this.keepNewsletters(client);
       this.updateSettings({ lastSyncedAt: Date.now() }, false);
+      this.refusedKey = null;
       this.set({ syncStatus: { kind: "idle" } });
       if (newFeeds) void this.refresh(false);
     } catch (e) {
       // Signed out meanwhile: the problem was the old account's.
       if (this.accountKey() !== key) return this.set({ syncStatus: { kind: "idle" } });
       const problem = e instanceof SyncError ? e.problem : "storage";
-      this.set({ syncStatus: { kind: "failed", problem } });
+      if (problem === "signedOut") this.refusedKey = key;
+      this.set({ syncStatus: { kind: "failed", problem: this.refusedKey === key && problem === "offline" ? "signedOut" : problem } });
     }
   }
 }

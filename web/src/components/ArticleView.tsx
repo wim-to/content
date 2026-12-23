@@ -9,7 +9,7 @@ import { cachedNow, keep } from "@/lib/fullArticleStore";
 import { formatDateTime, plural, t, type Key } from "@/lib/i18n";
 import { itemForArticle, type Highlight } from "@/lib/items";
 import { articleKey, sortTime, type Article } from "@/lib/library";
-import { hostOf, isItemArticle, siteOf, sourceOf } from "@/lib/saved";
+import { feedArticleOf, hostOf, isItemArticle, siteOf, sourceOf } from "@/lib/saved";
 import { FetchError } from "@/lib/proxy";
 import { resolveText } from "@/lib/sharedText";
 import { sanitizeArticle } from "@/lib/sanitize";
@@ -66,7 +66,9 @@ export function ArticleView({
   const link = article.link;
   // A newsletter feed's article is the whole newsletter: never the website's text.
   const newsletter = !!feed && kindOf(feed) === "newsletter";
-  const canLoad = !!link && !newsletter;
+  // A saved one whose email is gone here has its text in the account (app.keepNewsletterTexts).
+  const newsletterText = newsletter && (!saved || !!feedArticleOf(saved, library));
+  const canLoad = !!link && !newsletterText;
   const [useFull, setUseFull] = useState(() => canLoad && wantsFullText(settings.fullArticles, !fromSaved, needsFullText(article.html, link), !!saved));
   const [full, setFull] = useState<Full | null>(() => {
     const known = link ? cachedNow(link) : null;
@@ -97,6 +99,10 @@ export function ArticleView({
       cancelled = true;
     };
   }, [useFull, link, loaded, savedKey]);
+  const keptHtml = newsletterText ? article.html : null;
+  useEffect(() => {
+    if (savedKey && keptHtml) void app.keepNewsletterTexts([{ key: savedKey, html: keptHtml }]);
+  }, [savedKey, keptHtml]);
   // With the extension: the whole article, loaded with the user's sign-ins, replaces a preview (#467, #468).
   // On its own: showing the first text ends the effect above.
   const textShown = loaded !== null;
@@ -118,7 +124,7 @@ export function ArticleView({
   const base = article.link ?? siteUrl ?? article.feedUrl;
   const feedHtml = article.html;
   const showImages = settings.showImages;
-  const html = useSanitized(fullHtml ?? feedHtml, base, showImages, newsletter);
+  const html = useSanitized(fullHtml ?? feedHtml, base, showImages, newsletter || isNewsletterEmail(link));
   const showHero = settings.showImages && article.imageUrl && !html.includes(article.imageUrl);
 
   // Share (#246): Send with Content and the people shared with before, then Other apps.

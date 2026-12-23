@@ -162,6 +162,20 @@ class NewsletterAddressesTest {
     }
 
     @Test
+    fun `the saved newsletters of a tag, whose emails go with it`() {
+        val letters = Feed(feedOf("aaaaaaaaaaaa"), "Newsletters", folderId = "1", renamed = true)
+        val others = Feed(feedOf("bbbbbbbbbbbb"), "Newsletters", folderId = "topic:news", renamed = true)
+        val blog = Feed("https://example.com/feed.xml", "Blog", folderId = "1")
+        fun article(feed: Feed, id: String) = Article(author = null, feedUrl = feed.url, id = id, title = id, link = "https://example.com/$id", html = "<p>$id</p>", publishedAt = 1, fetchedAt = 1)
+        val articles = listOf(article(letters, "saved"), article(letters, "unsaved"), article(others, "elsewhere"), article(blog, "post"))
+        var library = Library(feeds = listOf(letters, others, blog), folders = listOf(tech, news), articles = articles)
+        for (one in articles) if (one.id != "unsaved") library = Saved.save(library, one.link!!, one.title, 1).first
+        val saved = NewsletterAddresses.savedIn(library, "1")
+        assertEquals(listOf("<p>saved</p>"), saved.values.toList())
+        assertEquals("https://example.com/saved", library.items.single { it.key in saved }.url)
+    }
+
+    @Test
     fun `Newsletter feeds lists every tag in its order, then No tag, each with its address`() {
         val a = address("aaaaaaaaaaaa", "topic:news")
         val rows = NewsletterAddresses.rows(listOf(tech, news), listOf(a))

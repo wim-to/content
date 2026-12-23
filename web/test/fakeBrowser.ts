@@ -102,6 +102,8 @@ export class FakeServer {
   readonly calls: string[] = [];
   /** Device keys the server no longer knows. */
   readonly refused = new Set<string>();
+  /** The stored texts, by account and item. */
+  readonly texts = new Map<string, string>();
   /** What an emailed link's token gives. */
   readonly links = new Map<string, { key: string; email: string }>();
   /** Runs before an answer; may throw (offline) or change something meanwhile. */
@@ -133,6 +135,12 @@ export class FakeServer {
     const key = (headers.get("Authorization") ?? "").replace("Bearer ", "");
     const account = this.accounts.get(key.split(".")[0]);
     if (!account || this.refused.has(key)) return json(401, null);
+    if (url.pathname === "/account/texts") {
+      const at = `${key.split(".")[0]} ${body?.key ?? url.searchParams.get("key")}`;
+      if (method === "GET") return this.texts.has(at) ? json(200, { html: this.texts.get(at) }) : json(404, null);
+      if (!this.texts.has(at)) this.texts.set(at, body.html);
+      return json(200, { html: this.texts.get(at) });
+    }
     switch (`${method} ${url.pathname}`) {
       case "GET /account/sync":
         return headers.get("If-None-Match") === `"${account.document.version}"` ? json(304, null) : json(200, account.document);

@@ -161,6 +161,23 @@ object NewsletterAddresses {
     }
 
     /**
+     * The saved newsletters of tag [folderId]'s newsletter feed (item key to text), as this device has
+     * them: removing the tag deletes the emails, so their text goes to the account first. As the web's
+     * savedNewsletters.
+     */
+    fun savedIn(
+        library: Library,
+        folderId: String,
+    ): Map<String, String> {
+        val feeds = library.feeds.filter { it.folderId == folderId && isNewsletterFeed(it.url) }.mapTo(HashSet()) { it.url }
+        if (feeds.isEmpty()) return emptyMap()
+        return library.items
+            .filter { it.readingList != null }
+            .mapNotNull { item -> ReadingLists.feedArticle(item, library)?.takeIf { it.feedUrl in feeds }?.let { item.key to it.html } }
+            .toMap()
+    }
+
+    /**
      * The library with one newsletter feed per address whose tag is here, under that tag and called
      * [title] (Newsletters, in the app's language, when it is added); the newsletter feeds of any
      * other address are removed (not those of a tag that is [joined]), and one that ended up under another tag goes back. [addresses]

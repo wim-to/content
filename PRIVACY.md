@@ -1,6 +1,6 @@
 # Privacy policy
 
-_Last updated: 2026-12-23 (what a notification holds, and signing in)_
+_Last updated: 2026-12-23 (the text of saved newsletters)_
 
 Reader has no analytics, advertising or crash reporting. It works without an account. If you sign
 in with your email address, Reader keeps your feed list,
@@ -159,7 +159,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   images off prevents that). Each newsletter shows its sender with the icon of the sender's website
   (its `/favicon.ico`, loaded from that website, as for a saved article from a website you don't
   follow); that website sees your IP address, like any visit. Removing the address, or deleting your account, deletes it and its
-  emails at once. Nothing is sent from these addresses. **Get a new address** (2026-11-15) gives a
+  emails at once. The text of a newsletter you saved is kept in your account like that of any saved article, until you delete the account. Nothing is sent from these addresses. **Get a new address** (2026-11-15) gives a
   tag a new random code; the feed loader keeps the old code, linked to the same tag's emails, for
   14 days so mail to it still arrives, and then refuses mail to it and forgets it.
 - **Unsubscribing from a newsletter (2026-11-15, only when you tap Unsubscribe).** The feed loader
