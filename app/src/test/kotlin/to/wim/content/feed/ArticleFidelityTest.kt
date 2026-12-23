@@ -170,4 +170,10 @@ class ArticleFidelityTest {
         assertEquals(listOf(true), shape("<p>a <img class=\"img-text\" width=\"20\" alt=\"Share on X\" src=\"https://a.example/x.png\"></p>").map { "Share" !in it })
         assertEquals(true, shape("<p>a <img class=\"wp-katex\" width=\"20\" alt=\"x^2\" src=\"https://a.example/x.png\"></p>").single().contains("x^2"))
     }
+
+    @Test
+    fun `text in a form shows, a formula shows once`() {
+        assertEquals(listOf("Read this"), shape("<form><p>Read this</p><button>Send</button></form>"))
+        assertEquals("a x b", Html.toPlainText("a <math><semantics><mi>x</mi><annotation encoding=\"application/x-tex\">x_1</annotation></semantics></math> b").replace(Regex("\\s+"), " "))
+    }
 }

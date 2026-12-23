@@ -1,6 +1,7 @@
 import { parseFeedDate } from "./dates";
 import { escapeHtml, javaHashCode, snippet, toPlainText } from "./html";
 import { shallow } from "./shallow";
+import { onlyFeed, outsideCdata, repairedXml } from "./xmlRepair";
 import { isPixelStyle } from "./emailCleanup";
 import { isEmoji, isPixel, isTracker } from "./pixels";
 import { chosenSource } from "./srcset";
@@ -61,7 +62,14 @@ function parseXml(text: string): Element | null {
     return doc.getElementsByTagName("parsererror").length > 0 ? null : doc.documentElement;
   };
   // Hand-made feeds often use HTML entities XML doesn't know (&nbsp;, &mdash;, …).
-  return parse(trimmed) ?? parse(replaceHtmlEntities(trimmed));
+  const known = parse(trimmed);
+  if (known) return known;
+  const numbered = replaceHtmlEntities(trimmed);
+  const root = parse(numbered);
+  // A web page, which is no feed however it is repaired.
+  if (root || !onlyFeed(numbered)) return root;
+  const repaired = repairedXml(numbered);
+  return parse(repaired) ?? parse(onlyFeed(repaired)!);
 }
 
 /**
@@ -84,22 +92,7 @@ export function replaceHtmlEntities(text: string): string {
     }
     return out;
   };
-  let out = "";
-  let from = 0;
-  const copied = /<!--|<!\[CDATA\[/g;
-  while (from < text.length) {
-    // Up to the next comment or CDATA, which are copied as they are.
-    copied.lastIndex = from;
-    const next = copied.exec(text);
-    const start = next?.index ?? -1;
-    out += text.slice(from, start < 0 ? undefined : start).replace(/&([a-zA-Z][a-zA-Z0-9]{1,31});/g, (whole, name: string) => (own.has(name) ? whole : numbered(name)));
-    if (start < 0) return out;
-    const closing = text.indexOf(next![0] === "<!--" ? "-->" : "]]>", start + 4);
-    const end = closing < 0 ? text.length : closing + 3;
-    out += text.slice(start, end);
-    from = end;
-  }
-  return out;
+  return outsideCdata(text, (part) => part.replace(/&([a-zA-Z][a-zA-Z0-9]{1,31});/g, (whole, name: string) => (own.has(name) ? whole : numbered(name))));
 }
 
 function parseRss(channel: Element, root: Element, baseUrl: string): ParsedFeed {

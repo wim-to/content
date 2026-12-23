@@ -33,6 +33,18 @@ class FeedDatesTest {
         assertNull(FeedDates.parse("yesterday"))
         assertNull(FeedDates.parse("Tue, 31 Feb 2008 11:05:30 GMT"))
         assertNull(FeedDates.parse("2008-13-03T11:05:30Z"))
-        assertNull(FeedDates.parse("Tue, 03 Jun 2008 11:05:30 XYZ"))
+        assertNull(FeedDates.parse("0001-01-01T00:00:00Z"))
+        assertNull(FeedDates.parse("June 2008"))
+    }
+
+    @Test
+    fun `reads a date with an unknown zone, without a time or with the month first`() {
+        assertEquals(june3, FeedDates.parse("Tue, 03 Jun 2008 11:05:30 XYZ"))
+        assertEquals(1_212_451_200_000L, FeedDates.parse("Tue, 3 Jun 2008"))
+        assertEquals(june3, FeedDates.parse("June 3, 2008 11:05:30"))
+        assertEquals(june3 + 12 * 3_600_000, FeedDates.parse("Tuesday, June 3rd, 2008, 11:05:30 PM GMT"))
+        assertEquals(1_212_451_200_000L, FeedDates.parse("Jun 3, 2008 12:00 AM"))
+        assertEquals(june3 + 12 * 3_600_000, FeedDates.parse("June 3, 2008, 11:05:30 p.m."))
+        for (zone in listOf("+0200 (CEST)", "GMT+0200", "UTC+02:00", "GMT+2")) assertEquals(zone, june3, FeedDates.parse("Tue, 03 Jun 2008 13:05:30 $zone"))
     }
 }

@@ -82,10 +82,12 @@ class SiteSignInsTest {
     fun `the sign-in service gets only its own cookies from the sign-in browser, never the site's`() {
         val signIn = standaard.copy(renewUrl = "https://www.standaard.be/auth/login", hosts = listOf("login.mediahuis.be"))
         val browser = mapOf("https://login.mediahuis.be/authorize" to "idp=1")
-        assertEquals("idp=1", SiteSignIns.cookieFor("https://login.mediahuis.be/authorize", listOf(signIn)) { browser[it] })
-        assertNull(SiteSignIns.cookieFor("https://login.mediahuis.be/other", listOf(signIn)) { browser[it] })
-        assertNull(SiteSignIns.cookieFor("http://login.mediahuis.be/authorize", listOf(signIn)) { browser[it] })
-        assertNull(SiteSignIns.cookieFor("https://mediahuis.be/authorize", listOf(signIn)) { "x=1" })
+        assertEquals("idp=1", SiteSignIns.cookieFor("https://login.mediahuis.be/authorize", listOf(signIn), renewing = true) { browser[it] })
+        // A feed that only links there doesn't get them.
+        assertNull(SiteSignIns.cookieFor("https://login.mediahuis.be/authorize", listOf(signIn)) { browser[it] })
+        assertNull(SiteSignIns.cookieFor("https://login.mediahuis.be/other", listOf(signIn), renewing = true) { browser[it] })
+        assertNull(SiteSignIns.cookieFor("http://login.mediahuis.be/authorize", listOf(signIn), renewing = true) { browser[it] })
+        assertNull(SiteSignIns.cookieFor("https://mediahuis.be/authorize", listOf(signIn), renewing = true) { "x=1" })
         // Only sign-ins on the site itself count as signed in.
         assertNull(SiteSignIns.forUrl("https://login.mediahuis.be/authorize", listOf(signIn)))
         assertEquals(listOf(signIn), SiteSignIns.decode(SiteSignIns.encode(listOf(signIn))))
@@ -100,5 +102,13 @@ class SiteSignInsTest {
         assertTrue(SiteSignIns.CookieRemoval("https://www.example.com/", "__Host-sid=; Max-Age=0; Path=/; Secure") in removals)
         assertTrue(SiteSignIns.CookieRemoval("https://example.com/", "a=; Max-Age=0; Path=/; Secure; Domain=example.com") in removals)
         assertTrue(removals.any { it.setCookie == "a=; Max-Age=0; Path=/account; Secure" })
+    }
+
+    @Test
+    fun `a link in a feed never takes the sign-in service's cookies along`() {
+        val withService = standaard.copy(hosts = listOf("login.example.net"))
+        val live = { _: String -> "account=1" }
+        assertNull(SiteSignIns.cookieFor("https://login.example.net/delete", listOf(withService), renewing = false, live))
+        assertEquals("account=1", SiteSignIns.cookieFor("https://login.example.net/renew", listOf(withService), renewing = true, live))
     }
 }

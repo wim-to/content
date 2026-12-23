@@ -124,6 +124,20 @@ object TextLayout {
         return items
     }
 
+    /** The places of the opening tags of the tables that name their columns (a `<th>`). */
+    private fun tablesWithHeads(tokens: List<Hit>): Set<Int> {
+        val open = ArrayDeque<Int>()
+        val found = mutableSetOf<Int>()
+        tokens.forEachIndexed { i, token ->
+            val closing = token.groupValues[1] == "/"
+            when (token.groupValues[2].lowercase()) {
+                "table" -> if (closing) open.removeLastOrNull() else open.addLast(i)
+                "th" -> open.lastOrNull()?.let(found::add)
+            }
+        }
+        return found
+    }
+
     private const val MOST_LOOKED_AT = 2_000
 
     /**
@@ -136,6 +150,9 @@ object TextLayout {
     ): List<ArticleBlock> {
         val b = Builder()
         val tokens = token.hits(whole(html)).toList()
+        val withHeads = tablesWithHeads(tokens)
+        /** The tables it is in, by the place of their opening tag. */
+        val tables = ArrayDeque<Int>()
         var index = 0
         while (index < tokens.size) {
             val m = tokens[index]
@@ -155,7 +172,13 @@ object TextLayout {
                     b.blocks += block
                 }
 
-                b.inPre && name != "pre" -> if (name == "br") b.buffer.append('\n') else b.buffer.append(m.value)
+                b.inPre && name != "pre" ->
+                    when {
+                        name == "br" -> b.buffer.append('\n')
+                        // Code written as an element for each line.
+                        closing && name in CODE_LINES -> if (!endsLine(b.buffer) && !startsLine(tokens, index)) b.buffer.append('\n')
+                        else -> b.buffer.append(m.value)
+                    }
 
                 name == "br" -> {
                     // Two line breaks in a row separate paragraphs; one stays a line break.
@@ -219,11 +242,16 @@ object TextLayout {
                     b.flush()
                     var end = index
                     while (end < tokens.size && !tokens[end].groupValues[2].let { it.equals("tr", true) || it.equals("table", true) }) end++
-                    tableRow(tokens.subList(index, end))?.let {
+                    tableRow(tokens.subList(index, end), columns = tables.lastOrNull()?.let(withHeads::contains) == true)?.let {
                         b.buffer.append(it)
                         b.flush()
                         index = end
                     }
+                }
+
+                name == "table" -> {
+                    b.flush()
+                    if (closing) tables.removeLastOrNull() else tables.addLast(index - 1)
                 }
 
                 name in paragraphTags -> b.flush()
@@ -239,9 +267,13 @@ object TextLayout {
     /**
      * A table's row as one line, its cells apart by a dot: each on a line of its own, nobody could tell
      * which number belongs to which name. Null for a row that only lays out a page (one cell, or cells
-     * with paragraphs of text, lists or headings): that stays as it is.
+     * with paragraphs of text, lists or headings): that stays as it is. [columns]: the table names its
+     * columns; in others an empty cell is only space between two.
      */
-    private fun tableRow(tokens: List<Hit>): String? {
+    private fun tableRow(
+        tokens: List<Hit>,
+        columns: Boolean,
+    ): String? {
         val cells = mutableListOf<StringBuilder>()
         var close = ""
         for (token in tokens) {
@@ -262,10 +294,33 @@ object TextLayout {
             }
         }
         cells.lastOrNull()?.append(close)
-        val filled = cells.map { it.toString().trim() to Html.toPlainText(it.toString()) }.filter { it.second.isNotEmpty() }
-        if (filled.size < 2 || filled.any { it.second.length > LONGEST_CELL }) return null
-        return filled.joinToString(" · ") { it.first }
+        val filled = cells.map { it.toString().trim() to Html.toPlainText(it.toString()) }
+        if (filled.count { it.second.isNotEmpty() } < 2 || filled.any { it.second.length > LONGEST_CELL }) return null
+        // An empty cell in between is shown as one, or the values after it would seem to belong to the column before theirs.
+        val shown = if (columns) filled.dropLastWhile { it.second.isEmpty() } else filled.filter { it.second.isNotEmpty() }
+        return shown.joinToString(" · ") { (cell, text) -> text.ifEmpty { null }?.let { cell } ?: "–" }
     }
+
+    /** Whether [text] ends in a line break, the tags after it aside. */
+    private fun endsLine(text: CharSequence): Boolean {
+        var last = text.length - 1
+        while (last >= 0 && text[last] == '>') last = text.lastIndexOf('<', last) - 1
+        return last >= 0 && text[last] == '\n'
+    }
+
+    /** Whether the text from [index] on starts with a line break, the closing tags before it aside. */
+    private fun startsLine(
+        tokens: List<Hit>,
+        index: Int,
+    ): Boolean {
+        var next = index
+        while (next < tokens.size && next < index + MOST_CLOSED_AT_ONCE && tokens[next].groupValues[1] == "/") next++
+        val text = tokens.getOrNull(next)?.takeIf { it.groupValues[2].isEmpty() } ?: return false
+        return text.value.trimStart(' ', '\t', '\r').startsWith('\n')
+    }
+
+    private const val MOST_CLOSED_AT_ONCE = 20
+    private val CODE_LINES = setOf("div", "li", "p", "tr")
 
     /** Inside a cell these only start a new line. */
     private val CELL_BREAKS = setOf("p", "div", "br")

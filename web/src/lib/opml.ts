@@ -3,18 +3,13 @@ import { feedKey, normalizeUrl } from "./discovery";
 import { replaceHtmlEntities } from "./feedParser";
 import { isNewsletterFeed } from "./newsletterAddresses";
 import { addFeed, addFolder, newFeed, type Library } from "./library";
+import { repairedXml, xmlText } from "./xmlRepair";
 
 export interface OpmlEntry {
   url: string;
   title: string;
   folder: string | null;
 }
-
-/**
- * Without the characters XML has no place for (a feed's name can hold one): a single one makes the whole
- * file unreadable. Left out when writing, and when reading a file that has them.
- */
-export const xmlText = (text: string) => text.replace(/[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu, "");
 
 /** An attribute whose name may be written in other capitals (xmlurl). */
 const named = (el: Element, name: string) => el.getAttribute(name) ?? Array.from(el.attributes).find((a) => a.name.toLowerCase() === name.toLowerCase())?.value;
@@ -27,7 +22,7 @@ export function parseOpml(text: string): OpmlEntry[] {
   };
   const clean = xmlText(text).trimStart();
   // Hand-made files: HTML's entities, and a "&" that belongs to a name or an address.
-  const root = parse(clean) ?? parse(replaceHtmlEntities(clean.replace(/&(?!(?:[a-z][a-z0-9]{1,31}|#\d{1,7}|#x[0-9a-f]{1,6});)/gi, "&amp;")));
+  const root = parse(clean) ?? parse(replaceHtmlEntities(repairedXml(clean)));
   if (root?.localName.toLowerCase() !== "opml") return [];
   const body = Array.from(root.children).find((c) => c.localName.toLowerCase() === "body") ?? root;
   const entries: OpmlEntry[] = [];

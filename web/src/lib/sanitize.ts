@@ -21,7 +21,7 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
   // iframe (and so its card).
   // Posts written for a service's script (Bluesky, Mastodon, Threads, Reddit) become their iframes.
   // The height a site gives an iframe in its style is kept as data-stated-height (styles are removed).
-  const clean = DOMPurify.sanitize(shallow(withEmptyFrames(postQuotesToFrames(html))), {
+  const clean = DOMPurify.sanitize(withoutForms(shallow(withEmptyFrames(postQuotesToFrames(html)))), {
     // An SVG's pictures (image, feImage) would load past the rules for pictures below.
     FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "object", "embed", "image", "feimage", "map", "area"],
     // width and height stay for now: they say how big a picture is meant to be (see below).
@@ -114,6 +114,9 @@ function withoutStylePixels(html: string): string {
     return /^<img/i.test(tag) ? "" : tag.replace(/^<video/i, '<video width="1"');
   });
 }
+
+/** [html] with what is in its forms, but not the forms: DOMPurify takes that out as well, but with a few thousand of them that takes minutes. */
+const withoutForms = (html: string) => replaceTags(html, ["form"], () => "");
 
 /** [html] with every opening tag of [names] replaced by what [change] makes of it. */
 function replaceTags(html: string, names: string[], change: (tag: string) => string): string {

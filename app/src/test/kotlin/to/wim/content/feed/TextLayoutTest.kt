@@ -1,6 +1,8 @@
 package to.wim.content.feed
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TextLayoutTest {
@@ -68,5 +70,25 @@ class TextLayoutTest {
     @Test
     fun `empty markup gives nothing`() {
         assertEquals(emptyList<ArticleBlock>(), TextLayout.blocks("<p> </p><div><br></div>"))
+    }
+
+    @Test
+    fun `lines of code in blocks of their own stay lines`() {
+        assertEquals(listOf(ArticleBlock.Code("a = 1\nb = 2")), TextLayout.blocks("<pre><div>a = 1</div><div>b = 2</div></pre>"))
+        for (html in listOf(
+            "<div><span>a = 1\n</span></div><div><span>b = 2\n</span></div>",
+            "<table><tbody>\n<tr><td>a = 1</td></tr>\n<tr><td>b = 2</td></tr></tbody></table>",
+            "<ol><li>a = 1</li>\n<li>b = 2</li>\n</ol>",
+        )) {
+            assertEquals(html, "a = 1\nb = 2", (TextLayout.blocks("<pre>$html</pre>").single() as ArticleBlock.Code).text.trim())
+        }
+    }
+
+    @Test
+    fun `an empty cell of a table with headings keeps its place`() {
+        val table = "<table><tr><th>Phone</th><th>Price</th><th>Size</th></tr><tr><td>One</td><td></td><td>6 inch</td></tr></table>"
+        val shown = TextLayout.blocks(table).toString()
+        assertTrue(shown, Regex("One[^–]*–[^–]*6 inch").containsMatchIn(shown))
+        assertFalse(TextLayout.blocks(table.replace("th>", "td>")).toString().contains("–"))
     }
 }

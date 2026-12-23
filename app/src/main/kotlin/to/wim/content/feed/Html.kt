@@ -3,13 +3,13 @@ package to.wim.content.feed
 /** Small, dependency-free helpers for the HTML found in feeds. */
 object Html {
     private val removedBlocks =
-        HtmlScan.openingOf("head", "title", "script", "style", "iframe", "object", "embed", "noscript", "form", "svg", "video", "audio", "picture", "button", "select", "textarea")
+        HtmlScan.openingOf("head", "title", "script", "style", "iframe", "object", "embed", "noscript", "svg", "annotation-xml", "annotation", "video", "audio", "picture", "button", "select", "textarea")
     /** Elements without text for the reader, for [snippet]. */
     private val hiddenBlocks = HtmlScan.openingOf("head", "title", "script", "style")
     private val unendedBlock = Regex("""<(?:script|style)\b|<!--""", RegexOption.IGNORE_CASE)
     private val removedTags =
         Regex(
-            """</?(img|source|input|font|link|meta|base|track|wbr|iframe|script|style|embed|object)\b[^>]*>""",
+            """</?(img|source|input|font|link|meta|base|track|wbr|form|iframe|script|style|embed|object)\b[^>]*>""",
             RegexOption.IGNORE_CASE,
         )
     private val presentationAttributes =

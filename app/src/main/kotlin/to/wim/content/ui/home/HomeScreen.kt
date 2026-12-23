@@ -137,6 +137,7 @@ import to.wim.content.data.ShownList
 import to.wim.content.data.feedTagsInOrder
 import kotlinx.coroutines.flow.distinctUntilChanged
 import to.wim.content.feed.Html
+import to.wim.content.ui.theme.InTextDirection
 import to.wim.content.ui.theme.AppShapes
 import to.wim.content.ui.theme.EmptyState
 import to.wim.content.ui.theme.LocalEmptyStateBadge
@@ -1116,14 +1117,17 @@ private fun ArticleTitle(
     style: TextStyle,
     maxLines: Int,
 ) {
-    Text(
-        text = article.title,
-        style = style,
-        fontWeight = if (article.read) FontWeight.Normal else FontWeight.SemiBold,
-        color = if (article.read) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-        maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis,
-    )
+    InTextDirection(article.title) { place ->
+        Text(
+            text = article.title,
+            style = style,
+            fontWeight = if (article.read) FontWeight.Normal else FontWeight.SemiBold,
+            color = if (article.read) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = place,
+        )
+    }
 }
 
 @Composable
@@ -1132,13 +1136,16 @@ private fun Snippet(
     maxLines: Int,
 ) {
     if (snippet.isEmpty()) return
-    Text(
-        text = snippet,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis,
-    )
+    InTextDirection(snippet) { place ->
+        Text(
+            text = snippet,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = place,
+        )
+    }
 }
 
 /** The Large view's picture across the card. Disappears when it can't be loaded. */

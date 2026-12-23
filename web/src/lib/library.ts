@@ -332,7 +332,8 @@ export function mergeFeed(lib: Library, feedUrl: string, parsed: ParsedFeed, now
     if (item.publishedAt === null && leftOut(place)) continue;
     seen.add(item.id);
     const old = existing.get(item.id);
-    const published = item.publishedAt ?? old?.publishedAt ?? null;
+    const written = item.publishedAt ?? old?.publishedAt ?? null;
+    const published = written === null ? null : noLaterThan(written, old?.publishedAt ?? null, now);
     incoming.push({
       feedUrl,
       id: item.id,
@@ -340,7 +341,7 @@ export function mergeFeed(lib: Library, feedUrl: string, parsed: ParsedFeed, now
       link: item.link,
       author: item.author,
       html: item.html.slice(0, MAX_HTML_LENGTH),
-      publishedAt: published === null ? null : noLaterThan(published, old?.publishedAt ?? null, now),
+      publishedAt: published,
       fetchedAt: old?.fetchedAt ?? now,
       // Too old to have a read mark (#317): read, or it would come back unread on every new device;
       // one that already came back is read at the next refresh.

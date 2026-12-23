@@ -87,8 +87,16 @@ object FeedParser {
         val source = InputSource(ByteArrayInputStream(trimmed))
         (servedCharset(bytes, served) ?: declaredWestern(bytes))?.let { source.encoding = it }
         // Hand-made feeds sometimes only parse as text, without the encoding they declare.
-        return parseXml(source) ?: parseXml(InputSource(StringReader(withoutDeclaration(trimmed, source.encoding))))
+        parseXml(source)?.let { return it }
+        val text = withoutDeclaration(trimmed, source.encoding)
+        val root = parseText(text)
+        // A web page, which is no feed however it is repaired.
+        if (root != null || XmlRepair.onlyFeed(text) == null) return root
+        val repaired = XmlRepair.repaired(text)
+        return parseText(repaired) ?: XmlRepair.onlyFeed(repaired)?.let(::parseText)
     }
+
+    private fun parseText(text: String): Element? = parseXml(InputSource(StringReader(text)))
 
     /** The charset the server names, when Java has it; the mark a UTF-8 or UTF-16 text begins with says more. */
     private fun servedCharset(
@@ -215,7 +223,7 @@ object FeedParser {
         val items =
             itemElements.map { item ->
                 val guidElement = item.child("guid", rssNamespaces)
-                val guid = guidElement?.textContent?.trim()?.takeIf { it.isNotEmpty() }
+                val guid = guidElement?.textContent?.let(XmlRepair::xmlText)?.trim()?.takeIf { it.isNotEmpty() }
                 val guidIsLink = guidElement?.getAttribute("isPermaLink")?.equals("false", ignoreCase = true) != true
                 val link =
                     item.childText("link", rssNamespaces)?.let { webLink(linkBase, it) }
@@ -326,7 +334,9 @@ object FeedParser {
     }
 
     /** The text of an Atom text construct (type text, html or xhtml), as HTML. */
-    private fun atomText(element: Element): String =
+    private fun atomText(element: Element): String = XmlRepair.xmlText(rawAtomText(element))
+
+    private fun rawAtomText(element: Element): String =
         when (element.getAttribute("type").lowercase()) {
             "xhtml" -> {
                 val div = element.child("div", setOf(XHTML_NS, null, ""))
@@ -441,7 +451,9 @@ object FeedParser {
         namespaces: Set<String?>,
     ): String? =
         child(localName, namespaces)
+            // Android's parser lets control characters through, which the web app's doesn't.
             ?.textContent
+            ?.let(XmlRepair::xmlText)
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
 }

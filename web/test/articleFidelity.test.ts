@@ -4,7 +4,8 @@ import { removeHidden } from "../src/lib/emailCleanup";
 import { parseFeed } from "../src/lib/feedParser";
 import { toPlainText } from "../src/lib/html";
 import { sanitizeArticle } from "../src/lib/sanitize";
-import { tagsIn } from "../src/lib/shallow";
+import { shallow, tagsIn } from "../src/lib/shallow";
+import { onlyFeed, repairedXml } from "../src/lib/xmlRepair";
 
 /** What a site wrote stays as it wrote it (audit 7). Android's ArticleFidelityTest has the same cases. */
 const BASE = "https://site.example/a";
@@ -147,5 +148,80 @@ describe("the text of a page", () => {
 
   it("keeps a player that loads later", () => {
     expect(extractArticle(article('<iframe src="about:blank" data-src="https://www.youtube.com/embed/abc123XYZ_-"></iframe>'), BASE)).toContain("youtube.com/embed/abc123XYZ_-");
+  });
+
+  const text = (middle: string) => toPlainText(extractArticle(article(middle), BASE)!);
+
+  it("keeps every short list of a recipe or a review", () => {
+    expect(text("<h2>Ingredients</h2><p>For the dough:</p><ul><li>Flour</li><li>Water</li></ul><p>For the sauce:</p><ul><li>Tomato</li><li>Basil</li></ul>")).toMatch(/Flour Water[^]*Tomato Basil/);
+    expect(text("<p><strong>Pros</strong></p><ul><li>Fast</li><li>Cheap</li></ul><p><strong>Cons</strong></p><ul><li>Loud</li><li>Heavy</li></ul>")).toMatch(/Fast Cheap[^]*Loud Heavy/);
+  });
+
+  it("leaves out a list of links to elsewhere", () => {
+    expect(text('<div class="related"><h3>Related</h3><ul><li><a href="/1">One story</a></li><li><a href="/2">Two story</a></li></ul></div>')).not.toContain("Two story");
+  });
+
+  it("shows a formula as it was written", () => {
+    const math = '<math><semantics><mrow><msup><mi>x</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">x^2</annotation></semantics></math>';
+    expect(shown(extractArticle(article(`<p>${sentence}Since <span class="katex"><span class="katex-mathml">${math}</span><span class="katex-html" aria-hidden="true">x2</span></span> holds.</p>`), BASE)!)).toContain("<code>x^2</code>");
+    expect(toPlainText(`a ${math} b`)).not.toContain("x^2");
+  });
+
+  it("isn't kept busy by lists or formulas made for it", () => {
+    quick(() => extractArticle(article(`<p>${sentence}</p><ul><li>${"1min".repeat(25_000)} x</li></ul>`), BASE));
+    quick(() => toPlainText(`<math>${"<annotation>x</annotation>".repeat(10_000)}</math>`));
+  });
+
+  it("doesn't double the lines of code that has them already", () => {
+    for (const code of ["<li>a = 1</li>\n<li>b = 2</li>\n", "<li>a = 1\n</li><li>b = 2\n</li>"]) {
+      const html = extractArticle(article(`<p>${sentence}</p><pre><ol>${code}</ol></pre>`), BASE)!;
+      expect(html).not.toMatch(/a = 1\s*\n\s*\n/);
+      expect(html).toContain("b = 2");
+    }
+  });
+
+  it("keeps the lines of code written as a list", () => {
+    expect(extractArticle(article(`<p>${sentence}</p><pre><ol><li>a = 1</li><li>b = 2</li></ol></pre>`), BASE)).toMatch(/a = 1\s*\n[^]*b = 2/);
+  });
+});
+
+describe("damaged feeds", () => {
+  const titled = (title: string, text = "x") => `<?xml version="1.0"?><rss version="2.0"><channel><title>F</title><item><title>${title}</title><guid>1</guid><description>${text}</description></item></channel></rss>`;
+  const first = (xml: string) => parseFeed(xml, BASE).items[0];
+
+  it("with characters XML has no place for are read without them", () => {
+    expect(first(titled("Bad\u0008 ctl")).title).toBe("Bad ctl");
+    expect(first(titled("Bad&#8; ctl", "x&#x1F;y")).title).toBe("Bad ctl");
+    expect(first(titled("A &#55357;&#56832;")).title).toBe("A \u{1F600}");
+    expect(first(titled("Q&A & more")).title).toBe("Q&A & more");
+    expect(first(titled("<![CDATA[a & b]]>\u0001")).title).toBe("a & b");
+  });
+
+  it("with something around them, or prefixes they don't explain, are read", () => {
+    expect(first("<br />\n<b>Warning</b>: something in line 3<br />\n" + titled("T") + "\n<!-- cached --><script>x</script>").title).toBe("T");
+    expect(first(titled("T").replace("<guid>", "<dc:creator>Ann</dc:creator><guid>")).author).toBe("Ann");
+  });
+
+  it("of a megabyte are given up at once", () => {
+    for (const piece of ["&", "&#8;", "<!--", "<![CDATA[", "&#55357;", "a:b ", "\u0001"])
+      quick(() => {
+        const text = "<rss><channel><title>" + piece.repeat(1_000_000 / piece.length);
+        repairedXml(text);
+        onlyFeed(text);
+      });
+  });
+});
+
+describe("forms and players", () => {
+  it("what a form says stays, the form goes", () => {
+    const body = page('<form action="/x"><p>Read this</p><button>Send</button></form>');
+    expect(body.querySelector("p")!.textContent).toBe("Read this");
+    expect(body.querySelector("form, button")).toBeNull();
+  });
+
+  it("no more players than a page can carry, all the text", () => {
+    const html = shallow('<video src="https://a.example/1.mp4"></video><p>x</p>'.repeat(3000));
+    expect(html.match(/<video/g)!.length).toBe(100);
+    expect(html.match(/<p>x/g)!.length).toBe(3000);
   });
 });

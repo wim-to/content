@@ -84,6 +84,8 @@ rss-reader/
 │   │   │   ├── ArticleExtractor.kt    Reader view for full articles (plain parts)
 │   │   │   ├── WebArticleExtractor.kt Runs the web app's extractor in a hidden WebView
 │   │   │   ├── Html.kt                Clean-up, plain text, snippets, entities
+        │   │   │   ├── XmlRepair.kt           Damaged feeds and OPML files made readable
+        │   │   │   ├── Directions.kt          Whether a text starts at the right (Arabic, Hebrew)
         │   │   │   └── Opml.kt                OPML import and export
         │   │   └── ui/
         │   │       ├── MainActivity.kt, Navigation.kt   Entry, back stack, wiring

@@ -22,6 +22,10 @@ const MOST_CLOSED_AROUND = 1_000;
 /** Reading aids in a `<ruby>`, which closes them: usually without an end tag, and an article can have thousands. */
 const RUBY = new Set(["rt", "rp", "rb", "rtc"]);
 
+/** Players in one text: a browser makes a whole player of each, also of one that never shows. */
+const PLAYERS = new Set(["video", "audio"]);
+const MOST_PLAYERS = 100;
+
 /** With fewer tags than this nothing can take long, and the HTML stays exactly as it is. */
 const FEW_TAGS = 500;
 
@@ -77,6 +81,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
   const stack: Opened[] = [];
   let closedAround = 0;
   let depth = 0;
+  let players = 0;
   /** Open drawings and formulas. */
   let drawings = 0;
   let styles = 0;
@@ -194,7 +199,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (!known) open.set(name, (known = []));
     while (known.at(-1)?.closed) known.pop();
     const apart = NESTS_IN_DRAWING.has(name);
-    const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES);
+    const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES) && (!PLAYERS.has(name) || players++ < MOST_PLAYERS);
     const opened: Opened = { name, kept, closed: false };
     known.push(opened);
     if (!kept) continue;

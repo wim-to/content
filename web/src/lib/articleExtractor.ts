@@ -39,7 +39,7 @@ const MOST_PICTURES = 1000;
  * What the reader can't show (scripts, drawings, form fields, players without a link), wherever
  * Defuddle leaves them. Everything else Defuddle keeps is shown (#251: no other choices).
  */
-const DROPPED_TAGS = new Set(["script", "style", "noscript", "template", "svg", "math", "canvas", "textarea", "select", "input", "button", "object", "audio"]);
+const DROPPED_TAGS = new Set(["script", "style", "noscript", "template", "svg", "canvas", "textarea", "select", "input", "button", "object", "audio"]);
 
 /** Services whose every iframe is worth a card in the reader, next to the players it knows (embeds.ts); other iframes are usually ads or widgets. */
 const KNOWN_EMBEDS =
@@ -71,27 +71,63 @@ function prepared(page: Document): Document {
     const address = frameAddress(frame);
     if (address) frame.setAttribute("src", address);
   }
-  for (const list of Array.from(page.querySelectorAll("p + ul, p + ol"))) if (isShortList(list)) list.lastElementChild!.append(KEEP);
+  // A list to tick off: Defuddle takes a label for a form's, with the ingredient in it.
+  for (const box of Array.from(page.querySelectorAll('input[type="checkbox" i]'))) {
+    const label = box.closest("label");
+    box.remove();
+    label?.replaceWith(...Array.from(label.childNodes));
+  }
+  // A wiki hides its formula behind a picture of it.
+  for (const math of Array.from(page.querySelectorAll(".mwe-math-element math"))) math.closest(".mwe-math-element")!.replaceWith(math);
+  // Code as a numbered list: its lines, or they would run together.
+  for (const line of Array.from(page.querySelectorAll("pre li"))) {
+    const next = line.nextSibling;
+    if (!line.textContent!.endsWith("\n") && !(next?.nodeType === Node.TEXT_NODE && /^\s*\n/.test(next.textContent!))) line.append("\n");
+  }
+  // A picture whose addresses are only with its versions.
+  for (const img of Array.from(page.querySelectorAll("picture > img:not([src], [srcset], [data-src], [data-srcset], [data-lazy-src])"))) {
+    const versions = img.parentElement!.querySelector("source[srcset], source[data-srcset]");
+    if (versions) img.setAttribute("srcset", versions.getAttribute("srcset") || versions.getAttribute("data-srcset")!);
+  }
+  // What comes before the first of the text (author, date, share buttons) is the page's own.
+  // In the order of the page: asking of every list whether it comes after a paragraph takes seconds with thousands of them.
+  let inText = false;
+  for (const part of Array.from(page.querySelectorAll("p, ul, ol, dl"))) {
+    if (part.localName !== "p") {
+      if (inText && isShortList(part)) itemsOf(part).at(-1)!.append(KEEP);
+    } else if (!inText) inText = (part.textContent ?? "").trim().length > SHORT_LINE && !part.closest(PAGE_PARTS);
+  }
   return page;
 }
 
 /** Defuddle removes a short list as the page's own (date, author, share buttons) unless an item ends a sentence. Taken out again after it. */
 const KEEP = "\uE000.";
 
-/** Whether Defuddle may take a list of the article for one of the page: a few words an item, right after a paragraph, and nothing a page's own list has. */
+const PAGE_PARTS = "header, footer, nav, aside";
+
+const itemsOf = (list: Element) => Array.from(list.children).filter((item) => (list.localName === "dl" ? item.localName === "dd" : item.localName === "li"));
+
+/** Whether Defuddle may take a list of the article for one of the page: a few words an item, and nothing a page's own list has. */
 function isShortList(list: Element): boolean {
-  const items = Array.from(list.children);
+  // First, so that nothing below reads a long text.
+  if (list.children.length > MOST_SHORT_ITEMS || (list.textContent ?? "").length >= LONGEST_SHORT_LIST) return false;
+  const items = itemsOf(list);
   return (
-    items.length > 1 &&
-    items.length <= 8 &&
-    items.every((item) => item.localName === "li" && (item.textContent ?? "").trim() !== "") &&
-    (list.previousElementSibling?.textContent ?? "").trim().length > SHORT_LINE &&
-    (list.textContent ?? "").length < LONGEST_SHORT_LIST &&
-    !list.closest("li, td, th, header, footer, nav, aside") &&
-    !list.querySelector("a, time, button, svg, input") &&
+    items.length > 0 &&
+    items.every((item) => (item.textContent ?? "").trim() !== "" && !ABOUT_ARTICLE.test(item.textContent!)) &&
+    !items.every(isLink) &&
+    !list.closest(`li, td, th, ${PAGE_PARTS}`) &&
+    !list.querySelector("time, button") &&
     !/meta|share|social|tag|byline|author|date|crumb|related|menu/i.test(`${list.getAttribute("class") ?? ""} ${list.id} ${list.parentElement?.getAttribute("class") ?? ""}`)
   );
 }
+
+/** Defuddle leaves longer lists alone: 8 items, and as many names in a list with them. */
+const MOST_SHORT_ITEMS = 32;
+/** What a page says of the article itself: a date, a time, how long reading takes, who wrote it. */
+const ABOUT_ARTICLE = /\b(?:19|20)\d{2}\b|\b\d{1,2}:\d{2}\b|\d\s*[Mm]in[a-z]{0,8}\.? (?:read|lees|lecture|Lesezeit|de lectura|di lettura)|^\s*(?:[Bb]y|[Dd]oor|[Vv]on|[Pp]ar|[Pp]or|[Dd]i)\s+\p{Lu}/u;
+/** An item that is (almost) only a link: a share button, a tag, another article. */
+const isLink = (item: Element) => Array.from(item.querySelectorAll("a")).reduce((sum, a) => sum + (a.textContent ?? "").trim().length, 0) * 2 > (item.textContent ?? "").trim().length;
 
 /** A paragraph shorter than this may be a line about the article (its author, its date). */
 const SHORT_LINE = 40;
@@ -112,6 +148,7 @@ function serialize(el: Element, pageUrl: string): string {
 function serializeElement(el: Element, pageUrl: string): string {
   const tag = el.localName;
   if (DROPPED_TAGS.has(tag)) return "";
+  if (tag === "math") return formula(el);
   if (!KEPT_TAGS.has(tag)) return serialize(el, pageUrl);
   if (TABLE_TAGS.has(tag) && !hasData(tag === "table" ? el : el.closest("table"))) {
     const inner = serialize(el, pageUrl);
@@ -158,6 +195,16 @@ function serializeElement(el: Element, pageUrl: string): string {
   }
   const numbers = (NUMBERS[tag] ?? []).map((name) => (/^\d{1,4}$/.test(el.getAttribute(name) ?? "") ? attr(name, el.getAttribute(name)!) : "")).join("");
   return `<${tag}${numbers}>${serialize(el, pageUrl)}</${tag}>`;
+}
+
+/** A formula as its source (TeX), which reads better than its signs one after the other: neither app can draw one in a full article. */
+function formula(math: Element): string {
+  const source = math.getAttribute("data-latex") || math.getAttribute("alttext") || math.querySelector('annotation[encoding*="tex" i]')?.textContent;
+  for (const note of Array.from(math.querySelectorAll("annotation, annotation-xml"))) note.remove();
+  const text = (source?.trim() || math.textContent || "").replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  const written = `<code>${escapeHtml(text)}</code>`;
+  return math.getAttribute("display") === "block" && !math.closest("p, li, td, th, dd, dt, figcaption, h1, h2, h3, h4, h5, h6") ? `<p>${written}</p>` : written;
 }
 
 const dataTables = new WeakMap<Element, boolean>();

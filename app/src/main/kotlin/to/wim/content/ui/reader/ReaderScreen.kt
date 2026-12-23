@@ -49,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,6 +84,7 @@ import to.wim.content.data.ArticleText
 import to.wim.content.data.Anchors
 import to.wim.content.data.Anchor
 import to.wim.content.ui.theme.EmptyState
+import to.wim.content.ui.theme.InTextDirection
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.style.TextOverflow
 import to.wim.content.data.Place
@@ -457,7 +459,8 @@ private fun ArticleBody(
     val placed = remember(articleText, highlights?.highlights) { highlights?.let { articleText.place(it.highlights) } }
     var openHighlight by rememberSaveable(article.key) { mutableStateOf<String?>(null) }
     // A new highlight waiting for its note (Note in the selection menu).
-    var draft by remember(article.key) { mutableStateOf<Highlight?>(null) }
+    // Kept when the phone is turned: a note may be half written.
+    var draft by rememberSaveable(article.key, stateSaver = DraftSaver) { mutableStateOf<Highlight?>(null) }
     val highlighting =
         if (highlights != null && placed != null) {
             Highlighting(
@@ -524,26 +527,28 @@ private fun ArticleBody(
             }
             // Tapping the title opens the article on its website, like ⋮ › Open in browser.
             val openLabel = stringResource(R.string.action_open_in_browser)
-            Text(
-                text = article.title,
-                style =
-                    MaterialTheme.typography.headlineSmall.copy(
-                        fontFamily = style.font.fontFamily(),
-                        fontWeight = FontWeight.Bold,
-                    ),
-                modifier =
-                    Modifier
-                        .semantics { heading() }
-                        .then(
-                            if (article.link != null) {
-                                Modifier
-                                    .clip(MaterialTheme.shapes.small)
-                                    .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpenInBrowser)
-                            } else {
-                                Modifier
-                            },
+            InTextDirection(article.title) { place ->
+                Text(
+                    text = article.title,
+                    style =
+                        MaterialTheme.typography.headlineSmall.copy(
+                            fontFamily = style.font.fontFamily(),
+                            fontWeight = FontWeight.Bold,
                         ),
-            )
+                    modifier =
+                        place
+                            .semantics { heading() }
+                            .then(
+                                if (article.link != null) {
+                                    Modifier
+                                        .clip(MaterialTheme.shapes.small)
+                                        .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpenInBrowser)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                )
+            }
             if (meta.isNotEmpty()) {
                 Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -583,11 +588,23 @@ private fun ArticleBody(
             CompositionLocalProvider(LocalTextApps provides textApps) {
                 for (block in blocks) {
                     when (block) {
-                        is ArticleBlock.Text -> TextBlock(block.html, bodyStyle, links, paragraph = paragraph()) { openLink(it) }
-                        is ArticleBlock.Heading -> HeadingBlock(block, bodyStyle, links, paragraph()) { openLink(it) }
-                        is ArticleBlock.Quote -> QuoteBlock(block, bodyStyle, links, paragraph(block.paragraphs.size)) { openLink(it) }
+                        is ArticleBlock.Text -> {
+                            val place = paragraph()
+                            InTextDirection(block.html) { TextBlock(block.html, bodyStyle, links, it, place) { link -> openLink(link) } }
+                        }
+                        is ArticleBlock.Heading -> {
+                            val place = paragraph()
+                            InTextDirection(block.html) { HeadingBlock(block, bodyStyle, links, place, it) { link -> openLink(link) } }
+                        }
+                        is ArticleBlock.Quote -> {
+                            val place = paragraph(block.paragraphs.size)
+                            InTextDirection(block.paragraphs.first()) { QuoteBlock(block, bodyStyle, links, place) { link -> openLink(link) } }
+                        }
                         is ArticleBlock.Code -> CodeBlock(block, bodyStyle, paragraph())
-                        is ArticleBlock.ListBlock -> ListBlockView(block, bodyStyle, links, paragraph(block.items.size)) { openLink(it) }
+                        is ArticleBlock.ListBlock -> {
+                            val place = paragraph(block.items.size)
+                            InTextDirection(block.items.first().html) { ListBlockView(block, bodyStyle, links, place) { link -> openLink(link) } }
+                        }
                         is ArticleBlock.Image -> InlineImage(block.url, block.caption, if (block.caption == null) null else paragraph())
                         is ArticleBlock.Embed -> EmbedBlock(block, showThumbnail = showImages, onOpen = openLink)
                     }
@@ -608,6 +625,15 @@ private fun ArticleBody(
         )
     }
 }
+
+private val DraftSaver =
+    listSaver<Highlight?, Any>(
+        // Not a quote so long that the state the system keeps would be too large.
+        save = { if (it == null || it.quote.length + it.note.length > 100_000) emptyList() else listOf(it.id, it.quote, it.prefix, it.suffix, it.occurrence, it.note, it.createdAt) },
+        restore = { v ->
+            if (v.isEmpty()) null else Highlight(v[0] as String, v[1] as String, v[2] as String, v[3] as String, v[4] as Int, v[5] as String, v[6] as Long)
+        },
+    )
 
 /** What an article's page is made from. */
 private data class ArticleSource(

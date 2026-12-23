@@ -10,6 +10,12 @@ export function viewKey(selection: unknown, inboxOpen: boolean, searching: boole
   return JSON.stringify([selection, inboxOpen, searching, openArticle]);
 }
 
+/**
+ * Whether a click anywhere closes the message. Not the second one of a double click: the first one showed
+ * the message (Mark all as read), and its Undo would be gone before anyone saw it.
+ */
+export const clickCloses = (clicks: number, onMessage: boolean): boolean => clicks <= 1 && !onMessage;
+
 /** The view shown and the message showing on it (null: none). */
 export type Shown = { view: string; message: unknown };
 
