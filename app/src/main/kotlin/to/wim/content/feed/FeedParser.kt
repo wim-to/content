@@ -87,8 +87,16 @@ object FeedParser {
         val source = InputSource(ByteArrayInputStream(trimmed))
         (servedCharset(bytes, served) ?: declaredWestern(bytes))?.let { source.encoding = it }
         // Hand-made feeds sometimes only parse as text, without the encoding they declare.
-        return parseXml(source) ?: parseXml(InputSource(StringReader(withoutDeclaration(trimmed, source.encoding))))
+        parseXml(source)?.let { return it }
+        val text = withoutDeclaration(trimmed, source.encoding)
+        val root = parseText(text)
+        // A web page, which is no feed however it is repaired.
+        if (root != null || XmlRepair.onlyFeed(text) == null) return root
+        val repaired = XmlRepair.repaired(text)
+        return parseText(repaired) ?: XmlRepair.onlyFeed(repaired)?.let(::parseText)
     }
+
+    private fun parseText(text: String): Element? = parseXml(InputSource(StringReader(text)))
 
     /** The charset the server names, when Java has it; the mark a UTF-8 or UTF-16 text begins with says more. */
     private fun servedCharset(
@@ -441,7 +449,9 @@ object FeedParser {
         namespaces: Set<String?>,
     ): String? =
         child(localName, namespaces)
+            // Android's parser lets control characters through, which the web app's doesn't.
             ?.textContent
+            ?.let(XmlRepair::xmlText)
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
 }

@@ -23,7 +23,7 @@ import { useListedLibrary } from "./components/useListed";
 import { websiteFor } from "./lib/articleOpening";
 import { decodeText } from "./lib/proxy";
 import { itemArticle, savedItems } from "./lib/saved";
-import { closesOnMove, viewKey, type Shown } from "./lib/messages";
+import { clickCloses, closesOnMove, viewKey, type Shown } from "./lib/messages";
 
 /** A message at the bottom, with at most one action (Undo, Open). */
 type Message = { text: string; action?: { label: string; run: () => void } };
@@ -125,7 +125,7 @@ export default function App() {
   useEffect(() => {
     if (!showing) return;
     const onClick = (e: MouseEvent) => {
-      if (!toast.current?.contains(e.target as Node)) dismiss();
+      if (clickCloses(e.detail, !!toast.current?.contains(e.target as Node))) dismiss();
     };
     // Capture: before the click does its own thing, which may show a new message.
     document.addEventListener("click", onClick, true);

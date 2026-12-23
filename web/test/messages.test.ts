@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closesOnMove, viewKey } from "../src/lib/messages";
+import { clickCloses, closesOnMove, viewKey } from "../src/lib/messages";
 
 describe("Messages close when you move away", () => {
   const feeds = viewKey({ kind: "all" }, false, false, null);
@@ -26,5 +26,14 @@ describe("Messages close when you move away", () => {
     expect(viewKey({ kind: "all" }, false, true, null)).not.toBe(feeds);
     expect(reader).not.toBe(feeds);
     expect(viewKey({ kind: "all" }, false, false, null)).toBe(feeds);
+  });
+});
+
+describe("Messages close at a click", () => {
+  it("but not at the second click of a double one, or on the message itself", () => {
+    expect(clickCloses(1, false)).toBe(true);
+    expect(clickCloses(0, false)).toBe(true);
+    expect(clickCloses(2, false)).toBe(false);
+    expect(clickCloses(1, true)).toBe(false);
   });
 });

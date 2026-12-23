@@ -107,9 +107,11 @@ object SiteSignIns {
     fun cookieFor(
         url: String,
         signIns: Collection<SiteSignIn>,
+        /** Whether a sign-in is being renewed now, or the site itself sent on to there: only then its sign-in service gets its cookies. */
+        renewing: Boolean = false,
         live: (String) -> String? = { null },
     ): String? {
-        val signIn = withServiceFor(url, signIns) ?: return null
+        val signIn = (if (renewing) withServiceFor(url, signIns) else forUrl(url, signIns)) ?: return null
         val own = live(url)?.takeIf { it.isNotBlank() }
         // The sign-in service only gets its own cookies, never the site's copy.
         return if (forUrl(url, signIns) == null) own else own ?: signIn.cookie.takeIf { it.isNotBlank() }

@@ -1,3 +1,37 @@
+# Full audit 8, 2026-12-23 (third of the new rounds)
+
+One round over all five areas by six new reviewers. **Nothing Critical or High**: the first clean round of the two in a row that the
+owner asked for. 10 Medium and about 30 Low.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Full articles still lost short lists: ingredients per part of a recipe, pros and cons, specifications (both) | Medium | FIXED |
+| Bugs | Formulas in full articles were gone or stood there twice; code written as a list was one line (both) | Medium | FIXED |
+| Performance | Web: an article with thousands of players or empty forms kept the page busy for seconds to minutes | Medium | FIXED |
+| Bugs | A feed with one forbidden character, a warning before it or an unexplained prefix was refused whole (both) | Medium | FIXED |
+| Screens | Web: a double click on Mark all as read closed its Undo at once | Medium | FIXED |
+| Screens | Android: Arabic and Hebrew text started at the left when the phone is in another language | Medium | FIXED |
+| Bugs | Android: empty cells of a table moved the ones after it to the wrong column; code in separate blocks was one line | Medium | FIXED |
+| Bugs | Android: what stood inside a form was gone | Medium | FIXED |
+| Security | Android: a link in a feed to the sign-in service of a news site took that service's cookies along | Medium | FIXED |
+| Bugs | YouTube and podcast feeds have nothing to play in the article (both) | Medium | PROPOSAL |
+| Screens | Android: a swipe that began on a chip could count as holding it | Low | FIXED |
+| Bugs | Dates with an unknown zone, without a time or with the month first were read as "no date" (both) | Low | FIXED |
+| Bugs | Android: a note being written at a new highlight was lost when the phone was turned | Low | FIXED |
+| Screens | Android: the settings button was larger than its neighbours without a profile photo | Low | FIXED |
+| Bugs | Web: an address with a space in it was tried as a feed | Low | FIXED |
+| Security | Web: no Strict-Transport-Security header | Low | FIXED |
+
+**Dependencies:** `domutils` has a known weakness, but only comes along with the article finder's version for servers; it isn't in the
+web app that visitors load. The server has none.
+
+**Left as they are, small:** on the phone at most six addresses of a site are tried for its feed; undoing a removal on the web puts
+back the article as it was, over a change made on another device in those seconds; removing a tag there while a note is added here keeps
+the removal; tag names that differ only in the Turkish İ and ı count as different on the phone; copying a link on Android 12 shows no
+confirmation; "Newsletter-Feeds" breaks in German on a very narrow phone; a newsletter of a megabyte made of nested hidden parts takes
+some seconds; the feed loader also answers a web app on `localhost:5173`, for development (without the account's key that gives
+nothing beyond public feeds).
+
 # Full audit 7, 2026-12-23 (second of the new rounds)
 
 One round over all five areas by six new reviewers. Nothing Critical; one High, in a fix of audit 6 that wasn't live yet and was

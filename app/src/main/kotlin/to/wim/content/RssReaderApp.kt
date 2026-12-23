@@ -68,7 +68,7 @@ class RssReaderApp :
             userAgent = "RSSReader/$version (Android)",
             // The sign-in browser's own cookies, live: one store, renewed as in a browser (2026-11-03).
             // Waits for the sites signed in to, so the first download after a share has them too.
-            cookieFor = { url -> SiteSignIns.cookieFor(url, siteSignIns.loaded(), SiteCookieJar::cookie) },
+            cookieFor = { url, renewing -> SiteSignIns.cookieFor(url, siteSignIns.loaded(), renewing, SiteCookieJar::cookie) },
             onCookies = SiteCookieJar::keep,
         )
     }

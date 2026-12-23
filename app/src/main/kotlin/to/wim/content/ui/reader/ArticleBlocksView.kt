@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
+import to.wim.content.ui.theme.InTextDirection
 import to.wim.content.R
 import to.wim.content.data.Mark
 import to.wim.content.feed.ArticleBlock
@@ -298,6 +299,7 @@ fun HeadingBlock(
     style: TextStyle,
     links: TextLinkStyles,
     paragraph: Paragraph? = null,
+    modifier: Modifier = Modifier,
     onOpenLink: (String) -> Unit,
 ) {
     val scale =
@@ -310,7 +312,7 @@ fun HeadingBlock(
         block.html,
         style.copy(fontSize = style.fontSize * scale, fontWeight = FontWeight.Bold, lineHeight = 1.3.em),
         links,
-        Modifier.padding(top = 8.dp).semantics { heading() },
+        modifier.padding(top = 8.dp).semantics { heading() },
         paragraph,
         onOpenLink,
     )
@@ -444,7 +446,9 @@ fun InlineImage(
 private fun Caption(
     caption: String,
     paragraph: Paragraph?,
-) = MarkedText(remember(caption) { AnnotatedString(caption) }, MaterialTheme.typography.bodySmall, paragraph = paragraph, color = MaterialTheme.colorScheme.onSurfaceVariant)
+) = InTextDirection(caption) {
+    MarkedText(remember(caption) { AnnotatedString(caption) }, MaterialTheme.typography.bodySmall, it, paragraph, MaterialTheme.colorScheme.onSurfaceVariant)
+}
 
 /**
  * Embedded content (a video, a post): an embed with a player shows that player straight away

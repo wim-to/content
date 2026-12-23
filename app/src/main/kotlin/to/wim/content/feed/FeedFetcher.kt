@@ -22,13 +22,14 @@ class FeedFetcher(
     /**
      * The sign-in cookies for an address, or null (feed/SiteSignIns.kt). It may wait until the
      * sites signed in to are read, so a download right after the app starts (from the share menu)
-     * still goes with the sign-in.
+     * still goes with the sign-in. The second value: whether a sign-in is being renewed, or a site
+     * signed in to sent on to the address.
      */
-    private val cookieFor: suspend (String) -> String? = { null },
+    private val cookieFor: suspend (String, Boolean) -> String? = { _, _ -> null },
     /** A signed-in site's Set-Cookie headers, for an address its sign-in was sent to. */
     private val onCookies: (String, List<String>) -> Unit = { _, _ -> },
 ) {
-    suspend fun fetch(url: String): Fetched = fetch(url, MAX_REDIRECTS)
+    suspend fun fetch(url: String): Fetched = fetch(url, MAX_REDIRECTS, renewing = false)
 
     /**
      * Renews a site's sign-in (2026-12-05): opens where its sign-in starts ([SiteSignIn.renewUrl]) and
@@ -38,7 +39,7 @@ class FeedFetcher(
      */
     suspend fun renew(url: String): String? =
         try {
-            fetch(url, MAX_RENEW_REDIRECTS).url
+            fetch(url, MAX_RENEW_REDIRECTS, renewing = true).url
         } catch (_: FetchException) {
             null
         }
@@ -46,9 +47,11 @@ class FeedFetcher(
     private suspend fun fetch(
         url: String,
         maxRedirects: Int,
+        renewing: Boolean,
     ): Fetched =
         withContext(Dispatchers.IO) {
             var current = FeedDiscovery.normalizeUrl(url) ?: throw FetchException(FetchError.NotFound)
+            var fromSite = renewing
             repeat(maxRedirects + 1) {
                 val connection =
                     try {
@@ -63,9 +66,10 @@ class FeedFetcher(
                     connection.useCaches = false
                     connection.setRequestProperty("User-Agent", userAgent)
                     connection.setRequestProperty("Accept", ACCEPT)
-                    val signedIn = cookieFor(current)?.also { connection.setRequestProperty("Cookie", it) } != null
+                    val signedIn = cookieFor(current, fromSite)?.also { connection.setRequestProperty("Cookie", it) } != null
                     val code = connection.responseCode
                     if (signedIn) {
+                        fromSite = true
                         val setCookies = connection.headerFields.filterKeys { it.equals("Set-Cookie", ignoreCase = true) }.values.flatten()
                         if (setCookies.isNotEmpty()) onCookies(current, setCookies)
                     }

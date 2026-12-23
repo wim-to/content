@@ -320,4 +320,32 @@ class FeedParserTest {
         assertEquals("Land 12", Html.toPlainText("<table><tr><th>Land</th><td>12</td></tr></table>"))
         assertEquals("it\u2019s \u2013 \u20AC5 \u0160 \u2265 \u221E \u2665", Html.toPlainText("it&#146;s &#x96; &#128;5 &Scaron; &ge; &infin; &hearts;"))
     }
+
+    private fun titled(
+        title: String,
+        text: String = "x",
+    ) = """<?xml version="1.0"?><rss version="2.0"><channel><title>F</title><item><title>$title</title><guid>1</guid><description>$text</description></item></channel></rss>"""
+
+    @Test
+    fun `a feed with characters XML has no place for is read without them`() {
+        assertEquals("Bad ctl", parse(titled("Bad\u0008 ctl")).items[0].title)
+        assertEquals("Bad ctl", parse(titled("Bad&#8; ctl", "x&#x1F;y")).items[0].title)
+        assertEquals("A \uD83D\uDE00", parse(titled("A &#55357;&#56832;")).items[0].title)
+        assertEquals("Q&A & more", parse(titled("Q&A & more")).items[0].title)
+        assertEquals("a & b", parse(titled("<![CDATA[a & b]]>\u0001")).items[0].title)
+    }
+
+    @Test
+    fun `a feed with something around it, or prefixes it doesn't explain, is read`() {
+        assertEquals("T", parse("<br />\n<b>Warning</b>: something in line 3<br />\n" + titled("T") + "\n<!-- cached --><script>x</script>").items[0].title)
+        val undeclared = titled("T").replace("<guid>", "<dc:creator>Ann</dc:creator><guid>")
+        assertEquals("Ann", parse(undeclared).items[0].author)
+    }
+
+    @Test(timeout = 20_000)
+    fun `a damaged file of a megabyte keeps nothing busy`() {
+        for (piece in listOf("&", "&#8;", "<!--", "<![CDATA[", "&#55357;", "a:b ", "<a", "\u0001")) {
+            assertNull(runCatching { parse("<rss><channel><title>" + piece.repeat(1_000_000 / piece.length)) }.getOrNull()?.items?.firstOrNull())
+        }
+    }
 }

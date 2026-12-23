@@ -57,6 +57,7 @@ import to.wim.content.data.Saved
 import to.wim.content.data.SavedFilter
 import to.wim.content.data.SavedTab
 import to.wim.content.ui.theme.EmptyState
+import to.wim.content.ui.theme.InTextDirection
 import coil3.compose.AsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -265,12 +266,15 @@ internal fun NoteCard(
                                 .clearAndSetSemantics { contentDescription = unreadLabel },
                         )
                     }
-                    Text(
-                        note.title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = titleFont, fontWeight = if (note.unread) FontWeight.Bold else FontWeight.Medium),
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    InTextDirection(note.title) { place ->
+                        Text(
+                            note.title,
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = titleFont, fontWeight = if (note.unread) FontWeight.Bold else FontWeight.Medium),
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = place,
+                        )
+                    }
                 }
                 // The text, kept short: the first highlight, quoted, or the site's description.
                 when (val body = note.body) {
@@ -286,13 +290,16 @@ internal fun NoteCard(
                         }
                     null -> Unit
                     else ->
-                        Text(
-                            body.text,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        InTextDirection(body.text) { place ->
+                            Text(
+                                body.text,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = place,
+                            )
+                        }
                 }
                 // Your note, small: a glimpse, the whole of it is in the article.
                 if (note.note.isNotEmpty()) {

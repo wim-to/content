@@ -488,7 +488,7 @@ At the top of Settings, two large buttons side by side, **RSS feeds** and **News
 many of each; see Managing feeds), and under them **Manage tags** across the width (see Tags); they
 open as sheets, so the sheets that edit tags can open Manage tags too. Under them a short list
 of pages, one per part of the app, each with its icon and, where it has one, its state, such as the address you are signed in with (on the phone as rounded tiles: Account on its own, then Feed, Saved, Article view and Appearance together); tap one to open it, and the back arrow returns to
-the list. The app's version is at the bottom. The web app's Settings is the same, in one dialog.
+the list. On the phone the app's version is at the bottom. The web app's Settings is the same, in one dialog.
 
 - **Account:** your Content account: sign in with an emailed link to sync; signed in, your
   address, **Sync now**, **Sign out**, **Sign out other devices**, **Delete synced data**, **Add an email address** and

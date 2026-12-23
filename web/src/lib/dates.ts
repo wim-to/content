@@ -3,7 +3,10 @@
  * ("Tue, 3 Jun 2008 11:05:30 GMT") and ISO 8601 in Atom ("2008-06-03T11:05:30Z").
  * Returns epoch milliseconds, or null.
  */
-const RFC822 = /^(?:[A-Za-z]+,?\s*)?(\d{1,2})[\s-]+([A-Za-z]{3})[A-Za-z]*\.?[\s-]+(\d{2,4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(.*)$/;
+const RFC822 = /^(?:[A-Za-z]+,?\s*)?(\d{1,2})[\s-]+([A-Za-z]{3})[A-Za-z]*\.?[\s-]+(\d{2,4})(?:,?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(.*))?$/;
+/** "June 3, 2008 11:05", rewritten to the order of RFC 822. */
+const MONTH_FIRST = /^(?:[A-Za-z]+,\s*)?([A-Za-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})\b/;
+const OLDEST_YEAR = 1900;
 const ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?)?\s*(Z|z|UTC|GMT|[+-]\d{2}(?::?\d{2})?)?$/;
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const ZONES: Record<string, number> = {
@@ -15,7 +18,7 @@ const ZONES: Record<string, number> = {
 export function parseFeedDate(raw: string | null | undefined): number | null {
   const text = raw?.trim().replace(/\s+/g, " ");
   if (!text) return null;
-  return parseIso(text) ?? parseRfc822(text);
+  return parseIso(text) ?? parseRfc822(text.replace(MONTH_FIRST, "$2 $1 $3"));
 }
 
 function zoneOffset(zone: string): number | null {
@@ -30,6 +33,8 @@ function zoneOffset(zone: string): number | null {
 }
 
 function toMillis(y: number, mo: number, d: number, h: number, mi: number, s: number, ms: number, offset: number): number | null {
+  // "0001-01-01": what some software writes for no date.
+  if (y < OLDEST_YEAR) return null;
   if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || s > 60) return null;
   const date = new Date(Date.UTC(y, mo - 1, d, h, mi, Math.min(s, 59), ms));
   if (date.getUTCDate() !== d) return null;
@@ -43,9 +48,12 @@ function parseRfc822(text: string): number | null {
   if (month === 0) return null;
   let year = Number(m[3]);
   if (m[3].length <= 2) year += year < 50 ? 2000 : 1900;
-  const offset = zoneOffset(m[7].trim());
-  if (offset === null) return null;
-  return toMillis(year, month, Number(m[1]), Number(m[4]), Number(m[5]), Number(m[6] ?? 0), 0, offset);
+  const [, half, zone] = /^([AaPp][Mm]\b)?(.*)$/.exec(m[7] ?? "")!;
+  let hours = Number(m[4] ?? 0);
+  if (half && hours <= 12) hours = (hours % 12) + (/^p/i.test(half) ? 12 : 0);
+  // A zone nobody knows: the day is still right.
+  const offset = zoneOffset(zone.trim()) ?? 0;
+  return toMillis(year, month, Number(m[1]), hours, Number(m[5] ?? 0), Number(m[6] ?? 0), 0, offset);
 }
 
 function parseIso(text: string): number | null {

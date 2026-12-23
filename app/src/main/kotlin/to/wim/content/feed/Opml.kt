@@ -39,13 +39,9 @@ object Opml {
     private fun root(bytes: ByteArray): Element? = parseXml(InputSource(ByteArrayInputStream(FeedParser.withNumericEntities(bytes))))
 
     private fun repaired(bytes: ByteArray): ByteArray =
-        String(bytes, Charsets.ISO_8859_1)
-            .filterNot { it.code in 0..31 && it.code !in XML_CONTROLS }
-            .trimStart()
-            .replace(LONE_AMPERSAND, "&amp;")
+        XmlRepair
+            .repaired(String(bytes, Charsets.ISO_8859_1).trimStart { it.code <= 32 })
             .toByteArray(Charsets.ISO_8859_1)
-
-    private val LONE_AMPERSAND = Regex("&(?!(?:[a-zA-Z][a-zA-Z0-9]{1,31}|#\\d{1,7}|#x[0-9a-fA-F]{1,6});)")
 
     /** Names may be in other capitals (OUTLINE, xmlurl), as in the web app. */
     private fun Element.isOutline(): Boolean = (localName ?: nodeName).equals("outline", ignoreCase = true)
@@ -53,17 +49,11 @@ object Opml {
     private fun Element.named(name: String): String =
         getAttribute(name).ifEmpty { (0 until attributes.length).map { attributes.item(it) }.firstOrNull { it.nodeName.equals(name, ignoreCase = true) }?.nodeValue.orEmpty() }
 
-    /** The control characters XML does have: tab, new line and return. */
-    private val XML_CONTROLS = setOf(9, 10, 13)
-
-    /** Everything XML has no place for, which a feed's name can hold. */
-    private val NOT_XML = Regex("[^\\t\\n\\r\\x{20}-\\x{D7FF}\\x{E000}-\\x{FFFD}\\x{10000}-\\x{10FFFF}]")
-
     fun write(
         title: String,
         entries: List<Entry>,
     ): String =
-        buildString {
+        XmlRepair.xmlText(buildString {
             append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
             append("<opml version=\"2.0\">\n")
             append("  <head>\n    <title>").append(Html.escape(title)).append("</title>\n  </head>\n")
@@ -76,7 +66,7 @@ object Opml {
                 append("    </outline>\n")
             }
             append("  </body>\n</opml>\n")
-        }.replace(NOT_XML, "")
+        })
 
     private fun StringBuilder.appendFeed(
         entry: Entry,

@@ -172,6 +172,17 @@ describe("dates", () => {
     expect(parseFeedDate("someday")).toBeNull();
     expect(parseFeedDate("")).toBeNull();
     expect(parseFeedDate("2008-02-30T00:00:00Z")).toBeNull();
+    expect(parseFeedDate("0001-01-01T00:00:00Z")).toBeNull();
+  });
+
+  it("reads a date with an unknown zone, without a time or with the month first", () => {
+    const june3 = Date.UTC(2008, 5, 3, 11, 5, 30);
+    expect(parseFeedDate("Tue, 03 Jun 2008 11:05:30 XYZ")).toBe(june3);
+    expect(parseFeedDate("Tue, 3 Jun 2008")).toBe(Date.UTC(2008, 5, 3));
+    expect(parseFeedDate("June 3, 2008 11:05:30")).toBe(june3);
+    expect(parseFeedDate("Tuesday, June 3rd, 2008, 11:05:30 PM GMT")).toBe(june3 + 12 * 3_600_000);
+    expect(parseFeedDate("Jun 3, 2008 12:00 AM")).toBe(Date.UTC(2008, 5, 3));
+    expect(parseFeedDate("June 2008")).toBeNull();
   });
 });
 

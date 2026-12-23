@@ -6,12 +6,14 @@ import { shallow } from "./shallow";
 
 export function normalizeUrl(input: string): string | null {
   let text = input.trim();
-  if (!text) return null;
+  if (!text || /\s/.test(text)) return null;
   text = text.replace(/^feed:(\/\/)?/i, "");
   if (!/^[a-z]+:\/\//i.test(text)) text = "https://" + text;
   try {
     const url = new URL(text);
     if (url.protocol === "http:") url.protocol = "https:";
+    // The port for http://, which every address loses here (as on Android).
+    if (url.port === "80") url.port = "";
     if (url.protocol !== "https:" || !url.hostname.includes(".")) return null;
     return url.toString();
   } catch {

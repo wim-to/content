@@ -2,6 +2,20 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-23: What the eighth full audit changed
+
+Details in `docs/audit/report.md`. The choices:
+- **Feeds and OPML files that aren't quite XML are repaired before they are refused** (`xmlRepair.ts`, `XmlRepair.kt`): forbidden
+  characters go, a lone "&" is text, what stands before and after the feed is left out. Only after reading the file as it is failed.
+- **Every short list in a full article stays,** unless all of it is links (related stories). The article finder drops short lists by
+  itself, which cost recipes their ingredients. Now and then a list too many is better than one missing.
+- **A formula shows as it was written (TeX), as code,** in full articles. Neither app draws formulas without a new library.
+- **Android starts Arabic and Hebrew paragraphs, titles and previews at the right,** by their first letter, as the web does.
+- **A date without a known time zone counts as UTC,** and one without a time as the start of its day: a few hours wrong is better
+  than an article dated on the day it came in.
+- **At most 100 players in one article on the web.** The rest is left out; a browser builds each one.
+- **The web app may only be opened over https for a year after a visit** (Strict-Transport-Security, this address only).
+
 ## 2026-12-23: What the seventh full audit changed
 
 Details in `docs/audit/report.md`. The choices:

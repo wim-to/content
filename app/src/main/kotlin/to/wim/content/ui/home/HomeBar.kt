@@ -6,16 +6,17 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -97,7 +98,10 @@ fun HomeSearchBar(
             }
             IconButton(onClick = onSettings) {
                 val cog: @Composable () -> Unit = {
-                    Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.menu_settings))
+                    // The photo's place would stretch it.
+                    Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.menu_settings), modifier = Modifier.size(24.dp))
+                    }
                 }
                 if (accountEmail != null && showImages) {
                     SubcomposeAsyncImage(
@@ -249,8 +253,15 @@ private fun Modifier.longPress(onLongPress: () -> Unit): Modifier =
     pointerInput(onLongPress) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation(PointerEventPass.Initial) }
-            if (up == null) {
+            // Only when the time ran out: null is also a press that became a swipe of the row.
+            val held =
+                try {
+                    withTimeout(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation(PointerEventPass.Initial) }
+                    false
+                } catch (_: PointerEventTimeoutCancellationException) {
+                    true
+                }
+            if (held) {
                 onLongPress()
                 // Use up the rest of the press, so the chip's own tap doesn't follow.
                 do {

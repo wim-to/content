@@ -1,6 +1,8 @@
 package to.wim.content.feed
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TextLayoutTest {
@@ -68,5 +70,18 @@ class TextLayoutTest {
     @Test
     fun `empty markup gives nothing`() {
         assertEquals(emptyList<ArticleBlock>(), TextLayout.blocks("<p> </p><div><br></div>"))
+    }
+
+    @Test
+    fun `lines of code in blocks of their own stay lines`() {
+        assertEquals(listOf(ArticleBlock.Code("a = 1\nb = 2")), TextLayout.blocks("<pre><div>a = 1</div><div>b = 2</div></pre>"))
+    }
+
+    @Test
+    fun `an empty cell of a table with headings keeps its place`() {
+        val table = "<table><tr><th>Phone</th><th>Price</th><th>Size</th></tr><tr><td>One</td><td></td><td>6 inch</td></tr></table>"
+        val shown = TextLayout.blocks(table).toString()
+        assertTrue(shown, Regex("One[^–]*–[^–]*6 inch").containsMatchIn(shown))
+        assertFalse(TextLayout.blocks(table.replace("th>", "td>")).toString().contains("–"))
     }
 }
