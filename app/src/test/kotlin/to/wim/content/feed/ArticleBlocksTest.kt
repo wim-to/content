@@ -430,6 +430,18 @@ class ArticleBlocksTest {
     }
 
     @Test
+    fun `a picture about emoji, in a caption or only for browsers without scripts stays a picture`() {
+        for (html in listOf(
+            """<p><img src="/emoji/a.jpg" alt="The first emoji set, shown in Tokyo"></p>""",
+            """<p><img src="/emoji/a.jpg"></p>""",
+            """<figure><figcaption><img src="/emoji/a.jpg">Text</figcaption></figure>""",
+            """<figure><img src="data:image/gif;base64,AA"><noscript><img src="/emoji/a.jpg"></noscript><div>Photo: X</div></figure>""",
+        )) {
+            assertEquals(html, listOf("https://site.example/emoji/a.jpg"), ArticleBlocks.split(html, "https://site.example/").filterIsInstance<ArticleBlock.Image>().map { it.url })
+        }
+    }
+
+    @Test
     fun `an emoji written as a picture is its character, and never the article's picture`() {
         val html = """<p>Well done <img src="https://s.w.org/images/core/emoji/15.0.3/72x72/1f389.png" alt="🎉" class="wp-smiley"> all</p><p><img src="/a.jpg"></p>"""
         assertEquals("https://example.com/a.jpg", ArticleBlocks.firstImage(html, base))

@@ -39,6 +39,8 @@ export function pageText(root: HTMLElement): PageText {
     const value = (node as Text).data;
     const block = blockOf(node, root);
     if (!value.trim() && block === root) continue;
+    // A player's own words change when it starts, and aren't the article's.
+    if (node.parentElement?.closest("a.embed, .embed-player, .embed-open")) continue;
     if (text) text += lastBlock && block !== lastBlock ? PARAGRAPH_SEPARATOR : between;
     between = "";
     lastBlock = block;

@@ -19,9 +19,19 @@ One round over all five areas by six new reviewers. Nothing Critical, one High.
 | Bugs | Android: curly quotes in old Western pages; "no longer available" while the library was still being read; opening an app that no longer allows it | Low | FIXED |
 | Bugs | Feeds that a server calls `application/octet-stream` were refused on the web | Low | FIXED |
 
+**Checks at the end:** all tests, lint and builds pass; 800 simulated runs with random devices, of which three with an app of 6.18 or
+older among new ones fail exactly as they did before this round (seeds 97086, 98007 and 98373: archived there shows as to read, or a
+highlight there twice).
+
+**The fixes were reviewed by two others**, who found nothing Critical or High, 3 Medium and about 12 Low points in them. Fixed: an
+article moved to another tag while that tag was renamed or removed elsewhere kept the old one; one broken letter made a whole page
+be read in the wrong character set; a slow preview for long articles; a real picture taken for an emoji; two sign-in questions in two
+tabs; a waiting sign-in that was signed out meanwhile.
+
 **Open, small:** a feed removed on one device while its tag is renamed on another, before either synced, stays; every own change is
 followed by a second, empty sync; an email's unsubscribe link can be the wrong one of several; German labels in narrow tiles break
-in the middle of a word; a signed-out browser isn't told so when that happened elsewhere.
+in the middle of a word; a signed-out browser isn't told so when that happened elsewhere; a page made for it (thousands of tags that
+are never closed) takes a few seconds to read on the web; pictures in a gallery that share a file name show once.
 
 # Full audit 5, 2026-12-23 (one round by Opus)
 

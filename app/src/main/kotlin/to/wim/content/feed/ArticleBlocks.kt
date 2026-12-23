@@ -151,9 +151,18 @@ object ArticleBlocks {
     private fun isPixel(attrs: Map<String, String>): Boolean =
         listOf("width", "height").any { (attrs[it]?.trim()?.removeSuffix("px")?.toFloatOrNull() ?: 3f) <= 2f } || EmailCleanup.isPixelStyle(attrs["style"])
 
-    /** Whether a picture is an emoji in the text (WordPress writes them all as pictures): shown as its character. As the web app's isEmoji. */
-    private fun isEmoji(attrs: Map<String, String>): Boolean =
-        attrs["src"].orEmpty().contains("/emoji/", ignoreCase = true) || attrs["class"].orEmpty().lowercase().split(' ').any { it == "emoji" || it == "wp-smiley" }
+    /** ":slightly_smiling_face:" fits; a sentence about a picture doesn't. */
+    private const val LONGEST_EMOJI = 24
+
+    /**
+     * Whether a picture is an emoji in the text (WordPress writes them all as pictures), with its character or
+     * short name as alt text: shown as that. As the web app's isEmoji.
+     */
+    private fun isEmoji(attrs: Map<String, String>): Boolean {
+        val alt = Html.decodeEntities(attrs["alt"].orEmpty()).trim()
+        if (alt.isEmpty() || alt.length > LONGEST_EMOJI) return false
+        return attrs["src"].orEmpty().contains("/emoji/", ignoreCase = true) || attrs["class"].orEmpty().lowercase().split(' ').any { it == "emoji" || it == "wp-smiley" }
+    }
 
     /** A picture or player with its caption; anything else a site puts in a figure (a table, code, a quote, several pictures) as in the article itself. */
     private fun figureBlocks(
@@ -164,7 +173,10 @@ object ArticleBlocks {
         val captionText = caption?.let(Html::toPlainText)?.ifEmpty { null }
         val inside = if (caption == null) figureHtml else HtmlScan.replaceElements(figureHtml, figcaption, "")
         // For browsers without scripts: the picture the figure already has, once more.
-        val parts = split(HtmlScan.replaceElements(inside, noscript, ""), baseUrl).ifEmpty { split(inside, baseUrl) }
+        val withoutThem = split(HtmlScan.replaceElements(inside, noscript, ""), baseUrl)
+        val own = if (withoutThem.any { it !is ArticleBlock.Text }) withoutThem else split(inside, baseUrl)
+        // Some sites write the picture inside its caption.
+        val parts = own + split(caption.orEmpty(), baseUrl).filterIsInstance<ArticleBlock.Image>()
         // The picture on a player is what it looks like before it plays.
         val shown = if (parts.any { it is ArticleBlock.Embed }) parts.filterNot { it is ArticleBlock.Image } else withoutRepeats(parts)
         val image = shown.filterIsInstance<ArticleBlock.Image>().singleOrNull()

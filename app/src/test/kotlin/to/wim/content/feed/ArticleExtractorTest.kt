@@ -72,6 +72,10 @@ class ArticleExtractorTest {
             assertEquals(old, ArticleExtractor.decode(old.toByteArray(charset("windows-1252")), name))
         }
         val declares = "<meta charset=windows-1252>$old"
+        // One broken byte, or an old page saved again, doesn't make a UTF-8 page something else.
+        val broken = "<meta charset=iso-8859-1>Caf\u00E9 \u2013 \u00E9\u00E9n".toByteArray() + 0xC3.toByte()
+        assertTrue(ArticleExtractor.decode(broken, "utf-8").contains("Caf\u00E9 \u2013 \u00E9\u00E9n"))
+        assertTrue(ArticleExtractor.decode("<meta charset=utf-16>Caf\u00E9".toByteArray()).endsWith("Caf\u00E9"))
         assertEquals(declares, ArticleExtractor.decode(declares.toByteArray(charset("windows-1252")), "utf-8"))
         assertEquals("<p>Café</p>", ArticleExtractor.decode("\uFEFF<p>Café</p>".toByteArray(), "iso-8859-1"))
         // One nobody knows: as if none was named.

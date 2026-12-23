@@ -251,7 +251,8 @@ and saves again (at most four tries per sync). So two devices never overwrite ea
   here by itself doesn't undo a name, folder or tag given on another device. The same field changed on
   both sides: this device wins, but a feed's name given by the user goes before the feed's own, and
   tags added and taken off on both sides all count. An edit beats a removal,
-  but a tag renamed or removed everywhere is no edit of the articles that had it (`editedByUser`).
+  but a tag renamed or removed everywhere is no edit of the articles that had it (`editedByUser`);
+  another tag that the user gave the article meanwhile is one (`becameOf`).
 - The order comes from the side that reordered.
 - An article here that got a tag while another device removed or renamed that tag follows it
   (`followTopics`), else the article would make the tag again.

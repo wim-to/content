@@ -184,15 +184,20 @@ class ContentAccount(
         val question = AccountSwitch.question(last, AccountRef(AccountSwitch.idOf(now.key), now.email), before != null, dataStore.data.first()[LINK_ASKED], hasLibrary())
         if (question != null) {
             dataStore.edit {
-                it.forgetPending()
+                it.forgetPending(now.key)
                 it[PENDING_KEY] = now.key
                 now.email?.let { email -> it[PENDING_EMAIL] = email }
             }
             if (!ask(question)) {
-                dataStore.edit { it.forgetPending() }
+                dataStore.edit { it.forgetPending(now.key) }
                 // The key this link gave is of no use to anyone now.
                 runCatching { AccountClient(http, now.key).signOut() }
                 return null
+            }
+            // The question can have waited for days: a key that was signed out meanwhile must not replace anything here.
+            if (refused(now.key)) {
+                dataStore.edit { it.forgetPending(now.key) }
+                return AccountNotice.Failed
             }
         }
         dataStore.edit {
@@ -201,12 +206,22 @@ class ContentAccount(
             it[KEY] = now.key
             now.email?.let { email -> it[EMAIL] = email }
             it.remove(LINK_ASKED)
-            it.forgetPending()
+            it.forgetPending(now.key)
         }
         return AccountNotice.SignedIn
     }
 
-    private fun MutablePreferences.forgetPending() {
+    private suspend fun refused(key: String): Boolean =
+        try {
+            AccountClient(http, key).readItems(NO_ROWS_SINCE)
+            false
+        } catch (e: SyncException) {
+            e.problem == SyncProblem.SignedOut
+        }
+
+    /** The question is over; another sign-in than [now] that still waited is given up, which the server is told later. */
+    private fun MutablePreferences.forgetPending(now: String) {
+        this[PENDING_KEY]?.takeIf { it != now }?.let { this[LEFT_KEYS] = this[LEFT_KEYS].orEmpty() + it }
         remove(PENDING_KEY)
         remove(PENDING_EMAIL)
     }
@@ -255,6 +270,8 @@ class ContentAccount(
         val PENDING_KEY = stringPreferencesKey("pending_key")
         val PENDING_EMAIL = stringPreferencesKey("pending_email")
         val LEFT_KEYS = stringSetPreferencesKey("left_keys")
+        /** Newer than any account's rows, and still a number the server takes: only the key matters. */
+        const val NO_ROWS_SINCE = 999_999_999_999_999L
         const val READ_RETRIES = 3L
 
         /** A file that can't be read is tried again this often. */

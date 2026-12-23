@@ -87,7 +87,7 @@ function serializeElement(el: Element, pageUrl: string): string {
   if (TABLE_TAGS.has(tag) && !hasData(tag === "table" ? el : el.closest("table"))) {
     const inner = serialize(el, pageUrl);
     // A cell's loose text is a paragraph of its own, or it would run into the next cell's.
-    return (tag === "td" || tag === "th") && !/^\s*</.test(inner) && inner.trim() ? `<p>${inner}</p>` : inner;
+    return (tag === "td" || tag === "th") && !/^\s*<(?:p|h[1-6]|ul|ol|blockquote|pre|figure|table|div|hr)\b/i.test(inner) && inner.trim() ? `<p>${inner}</p>` : inner;
   }
   if (tag === "br" || tag === "hr") return `<${tag}>`;
   if (tag === "img") {

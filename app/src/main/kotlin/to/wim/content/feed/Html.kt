@@ -98,7 +98,9 @@ object Html {
         // Long articles: only the start is needed, cut before a tag that would be left half open. What has no
         // text goes first: an email starts with pages of styles, and cut in the middle those would be the preview.
         var start = html
-        if (html.length > maxLength * SNIPPET_SOURCE_FACTOR) {
+        if (html.length > maxLength * SNIPPET_SOURCE_FACTOR) start = html.take(maxLength * SNIPPET_SOURCE_FACTOR)
+        // Only then: rows in a list ask for this while scrolling.
+        if (start.length < html.length && textless.containsMatchIn(start)) {
             val shown = HtmlScan.replaceElements(HtmlScan.withoutComments(html.take(SNIPPET_LOOK)), hiddenBlocks, " ")
             start = shown.substring(0, unendedBlock.find(shown)?.range?.first ?: shown.length).take(maxLength * SNIPPET_SOURCE_FACTOR)
         }
@@ -108,6 +110,8 @@ object Html {
         val cut = text.lastIndexOf(' ', maxLength).takeIf { it > maxLength / 2 } ?: maxLength
         return text.take(cut).trimEnd() + "…"
     }
+
+    private val textless = Regex("<(?:head|title|style|script|!--)", RegexOption.IGNORE_CASE)
 
     private const val SNIPPET_SOURCE_FACTOR = 20
 

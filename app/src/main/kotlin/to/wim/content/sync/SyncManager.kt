@@ -621,7 +621,7 @@ class SyncManager(
     ) {
         val before = library.itemSyncState()
         val store = watched(library.itemsStore(before, ChangedBy.Account, tagsToo = false))
-        var items = ItemSync.run(target, before, clock(), store)
+        var items = ItemSync.run(target, before, clock(), store, SyncRows.becameOf(topicChanges))
         syncedItemsVersion = items.version
         if (instapaper.toForget()) {
             items = forgetNotes(target, items)

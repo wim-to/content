@@ -114,10 +114,12 @@ object ItemSync {
         state: ItemSyncState,
         now: Long,
         store: ItemsStore,
+        /** What became of tags renamed or removed since the last sync ([SyncRows.becameOf]). */
+        became: Map<String, Set<String>> = emptyMap(),
     ): ItemSyncState {
         val keepSince = now - SyncRows.KEEP_READ_MS
         // The other devices' changes first.
-        val read = readChanges(target, state, now, store)
+        val read = readChanges(target, state, now, store, became)
         val base = HashMap(read.rows)
 
         // Then this device's changes. Rows too large for the account (a very long link, very many
@@ -145,7 +147,7 @@ object ItemSync {
                 // One this version can't read can't be merged: left alone too, else it would hold up every sync.
                 written.conflicts.filterNot(::readable).mapTo(refused) { it.key }
                 store.edit { library ->
-                    takeIn(library, base, written.conflicts, keepSince, keepDeleted = true) to ItemSyncState(read.version, HashMap(base))
+                    takeIn(library, base, written.conflicts, keepSince, keepDeleted = true, became) to ItemSyncState(read.version, HashMap(base))
                 }
             }
         }
@@ -162,6 +164,8 @@ object ItemSync {
         state: ItemSyncState,
         now: Long,
         store: ItemsStore,
+        /** What became of tags renamed or removed since the last sync ([SyncRows.becameOf]). */
+        became: Map<String, Set<String>> = emptyMap(),
     ): ItemSyncState {
         val base = HashMap(state.rows)
         var version = state.version
@@ -178,7 +182,7 @@ object ItemSync {
             val unsettled = !page.more && base.keys.any { it.startsWith(SENDING) }
             if (page.rows.isNotEmpty() || unsettled) {
                 store.edit { library ->
-                    val next = takeIn(library, base, page.rows, now - SyncRows.KEEP_READ_MS)
+                    val next = takeIn(library, base, page.rows, now - SyncRows.KEEP_READ_MS, became = became)
                     if (!page.more) clearSending(base)
                     next to ItemSyncState(version, HashMap(base))
                 }
@@ -298,10 +302,11 @@ object ItemSync {
         rows: List<ItemRow>,
         keepSince: Long,
         keepDeleted: Boolean = false,
+        became: Map<String, Set<String>> = emptyMap(),
     ): Library {
         var result = library
         val articles = library.articles.associateBy { it.key }
-        val tags = library.folders.mapTo(HashSet()) { it.title.trim().lowercase() }
+        val tags = SyncRows.TagsNow(library.folders.mapTo(HashSet()) { it.title.trim().lowercase() }, became)
         // Read marks are applied together at the end: one at a time would be slow with thousands.
         val reads = HashMap<String, Long?>()
         for (row in rows) {

@@ -128,6 +128,10 @@ describe("what stays of a page", () => {
     expect(article(`<table><tr><td>Menu</td><td>${`<p>${paragraph}</p>`.repeat(6)}</td></tr></table>`)).not.toContain("<td");
   });
 
+  it("a real picture that is only about emoji", () => {
+    expect(article('<p>Look:</p><p><img src="https://a.example/emoji/hero.jpg" alt="The first emoji set, shown in Tokyo" width="1200"></p>')).toContain("hero.jpg");
+  });
+
   it("the character of an emoji", () => {
     expect(article('<p>Well done <img src="https://s.w.org/images/core/emoji/15/72x72/1f389.png" alt="🎉" class="wp-smiley"> all</p>')).toContain("Well done 🎉 all");
   });

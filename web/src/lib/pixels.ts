@@ -32,5 +32,11 @@ export function pixels(value: string | null): number | null {
 /** Whether a picture or video says it is at most 2 pixels wide or high: a tracking pixel. */
 export const isPixel = (element: Element) => ["width", "height"].some((name) => (pixels(element.getAttribute(name)) ?? 3) <= 2);
 
-/** Whether a picture is an emoji in the text (WordPress writes them all as pictures), as Android's ArticleBlocks.isEmoji. */
-export const isEmoji = (img: Element) => /\/emoji\//i.test(img.getAttribute("src") ?? "") || /(?:^|\s)(?:emoji|wp-smiley)(?:\s|$)/i.test(img.getAttribute("class") ?? "");
+/** Whether a picture is an emoji in the text (WordPress writes them all as pictures), with its character or short name as alt text. As Android's ArticleBlocks.isEmoji. */
+export const isEmoji = (img: Element) => {
+  const alt = (img.getAttribute("alt") ?? "").trim();
+  return alt !== "" && alt.length <= LONGEST_EMOJI && (/\/emoji\//i.test(img.getAttribute("src") ?? "") || /(?:^|\s)(?:emoji|wp-smiley)(?:\s|$)/i.test(img.getAttribute("class") ?? ""));
+};
+
+/** ":slightly_smiling_face:" fits; a sentence about a picture doesn't. */
+const LONGEST_EMOJI = 24;

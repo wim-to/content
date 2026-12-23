@@ -8,6 +8,7 @@ suspend fun ItemSync.run(
     state: ItemSyncState,
     now: Long,
     keep: suspend (ItemSyncState) -> Unit = {},
+    became: Map<String, Set<String>> = emptyMap(),
     update: suspend ((Library) -> Library) -> Library,
 ): ItemSyncState =
     run(
@@ -22,4 +23,5 @@ suspend fun ItemSync.run(
                 return library
             }
         },
+        became,
     )

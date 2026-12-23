@@ -336,8 +336,8 @@ describe("accounts in one browser", () => {
     server.account("a").itemsVersion = 9;
     server.account("b");
     server.links.set("link", { key: "b.secret", email: "you@example.com" });
-    let answer = () => {};
-    server.before = (method, path) => (method === "GET" && path === "/account/items" ? new Promise<void>((resolve) => (answer = resolve)) : undefined);
+    const waiting: (() => void)[] = [];
+    server.before = (method, path) => (method === "GET" && path === "/account/items" ? new Promise<void>((resolve) => waiting.push(resolve)) : undefined);
     const opening = openTab("/signin#token=link");
     await settle();
     const { app: two } = await import("../src/lib/app");
@@ -346,7 +346,7 @@ describe("accounts in one browser", () => {
     two.confirmSignIn(true);
     setTimeout(() => {
       server.before = () => undefined;
-      answer();
+      waiting.forEach((answer) => answer());
     }, 5);
     await opening;
     await two.sync();
@@ -409,6 +409,75 @@ describe("accounts in one browser", () => {
     tab.importOpml(opml(A));
     await settle();
     expect(server.feeds("b")).toEqual([]);
+  });
+
+  it("asks again whether to sign in when the page was closed before the answer", async () => {
+    server.account("b");
+    server.links.set("link", { key: "b.secret", email: "stranger@example.com" });
+    void openTab("/signin#token=link");
+    await settle();
+    server.links.clear();
+    for (const closed of [true, false]) {
+      const opening = openTab();
+      await settle();
+      const { app: tab } = await import("../src/lib/app");
+      expect(tab.get().signInQuestion).toEqual({ email: "stranger@example.com", replaces: null, empty: true });
+      if (closed) continue;
+      tab.confirmSignIn(true);
+      await opening;
+      expect(tab.get().account?.key).toBe("b.secret");
+    }
+    const later = await openTab();
+    expect(later.get().signInQuestion).toBeNull();
+    expect(later.get().account?.key).toBe("b.secret");
+  });
+
+  it("a key signed out while its question waited replaces nothing", async () => {
+    signedIn();
+    const one = await openTab();
+    one.importOpml(opml(A));
+    await settle();
+    server.account("b");
+    server.links.set("link", { key: "b.secret", email: "stranger@example.com" });
+    const opening = openTab("/signin#token=link");
+    await settle();
+    const { app: two } = await import("../src/lib/app");
+    server.refused.add("b.secret");
+    two.confirmSignIn(true);
+    await opening;
+    expect(two.get()).toMatchObject({ accountNotice: "failed", signInQuestion: null, account: { key: KEY } });
+    expect(feeds(two)).toEqual([A]);
+  });
+
+  it("two links in two tabs each keep their own question", async () => {
+    server.account("b");
+    server.account("c");
+    server.links.set("link", { key: "b.secret", email: "b@example.com" });
+    server.links.set("other", { key: "c.secret", email: "c@example.com" });
+    const first = openTab("/signin#token=link");
+    await settle();
+    const { app: one } = await import("../src/lib/app");
+    const second = openTab("/signin#token=other");
+    await settle();
+    const { app: two } = await import("../src/lib/app");
+    two.confirmSignIn(false);
+    await second;
+    one.confirmSignIn(true);
+    await first;
+    expect(one.get().account?.key).toBe("b.secret");
+  });
+
+  it("doesn't ask again after a no", async () => {
+    server.account("b");
+    server.links.set("link", { key: "b.secret", email: "stranger@example.com" });
+    const opening = openTab("/signin#token=link");
+    await settle();
+    const { app: tab } = await import("../src/lib/app");
+    tab.confirmSignIn(false);
+    await opening;
+    const later = await openTab();
+    expect(later.get().signInQuestion).toBeNull();
+    expect(later.get().account).toBeNull();
   });
 
   it("an account deleted on another device and made again gets this browser's library", async () => {
@@ -1614,6 +1683,23 @@ describe("an article removed after its tag was renamed or removed, while another
       await two.sync();
       await one.sync();
       expect([saved(one), saved(two)]).toEqual([[U + "2"], [U + "2"]]);
+    });
+  }
+
+  for (const how of ["renamed", "removed"]) {
+    it(`comes back when the other device moved it to another tag (${how})`, async () => {
+      const { one, two, key, retag } = await twoDevices();
+      two.addFolder("Home", "folder");
+      two.restoreItem({ ...two.get().library.items.find((i) => i.key === key)!, tags: ["Home"] });
+      await settle();
+      await retag(one, how);
+      one.removeItem(key);
+      await settle();
+      await one.sync();
+      await two.sync();
+      await one.sync();
+      expect(saved(one).sort()).toEqual([U, U + "2"]);
+      expect(one.get().library.items.find((i) => i.key === key)!.tags).toEqual(["Home"]);
     });
   }
 

@@ -84,19 +84,26 @@ function isUtf8(bytes: Uint8Array): boolean {
   }
 }
 
+/** Whether the letters beyond ASCII are UTF-8 but for a broken one here and there. */
+function mostlyUtf8(bytes: Uint8Array): boolean {
+  const text = new TextDecoder("utf-8").decode(bytes);
+  const broken = text.match(/\ufffd/g)?.length ?? 0;
+  return broken === 0 || broken < (text.match(/[^\0-\x7f]/g)?.length ?? 0) - broken;
+}
+
 /** Decodes with the charset from the header, the XML declaration or the HTML meta tag, else UTF-8. */
 export function decodeText(bytes: Uint8Array, contentType: string): string {
   const head = new TextDecoder("latin1").decode(bytes.slice(0, 1024));
   const declared =
     // Readable here and still saying UTF-16: it was saved as something else than it says.
-    /<\?xml[^>]*encoding=["']((?!utf-16)[\w-]+)["']/i.exec(head)?.[1] ?? /<meta[^>]+charset=["']?([\w-]+)/i.exec(head)?.[1];
+    /<\?xml[^>]*encoding=["']((?!utf-16)[\w-]+)["']/i.exec(head)?.[1] ?? /<meta[^>]+charset=["']?((?!utf-16)[\w-]+)/i.exec(head)?.[1];
   let charset =
     utf16(bytes) ??
     /charset=["']?([\w-]+)/i.exec(contentType)?.[1] ??
     declared ??
     "utf-8";
   // Called UTF-8 while it isn't: a file that names another charset knows better.
-  if (/^utf-?8$/i.test(charset) && declared && !isUtf8(bytes)) charset = declared;
+  if (/^utf-?8$/i.test(charset) && declared && !mostlyUtf8(bytes)) charset = declared;
   // Many servers say latin1 of everything. A file that is UTF-8, and doesn't say anything else itself, is UTF-8.
   if (WESTERN.has(charset.toLowerCase()) && /^utf-?8$/i.test(declared ?? "utf-8") && isUtf8(bytes)) charset = "utf-8";
   try {

@@ -8,7 +8,7 @@
 
 import { SyncError } from "./account";
 import { bothNotes, cleanTags, isWebLink, itemOf as itemByKey, joinItems, putItem, type Highlight, type Item, type SharedBy } from "./items";
-import { articleKey, setRead, sortTime, type Article, type Library } from "./library";
+import { articleKey, setRead, sortTime, type Article, type Folder, type Library } from "./library";
 import { KEEP_READ_MS } from "./sync";
 
 export const ITEM = "item:";
@@ -201,12 +201,30 @@ export function sameRow(key: string, a: RowData | null, b: RowData | null): bool
 }
 
 /**
+ * The tags in the list now, and what this sync's document says became of the ones no longer in it: their new
+ * names, or none when they were removed. All in lower case.
+ */
+export interface TagsNow {
+  listed: Set<string>;
+  became: Map<string, Set<string>>;
+}
+
+/** What became of the tags in each list `before`, by the list `after` it (each pair of one sync). */
+export function becameOf(changes: [Folder[], Folder[]][]): Map<string, Set<string>> {
+  const name = (f: Folder) => f.title.trim().toLowerCase();
+  const names = new Map<string, Set<string>>();
+  for (const f of changes.flat(2)) names.set(f.id, (names.get(f.id) ?? new Set()).add(name(f)));
+  const out = new Map<string, Set<string>>();
+  for (const [before] of changes) for (const f of before) out.set(name(f), new Set([...(out.get(name(f)) ?? []), ...names.get(f.id)!]));
+  return out;
+}
+
+/**
  * Three-way merge of one row: whatever differs from base on one side is a change on that side and
  * wins; both changed, this browser wins, except that an edit by the user beats a removal. Items merge per
  * field, tags as a set and highlights per highlight. Items without a base are combined (combineItems).
- * `tags`: the names in the list of tags now, in lower case.
  */
-export function mergeRow(key: string, base: RowData | null, local: RowData | null, remote: RowData | null, tags?: Set<string>): RowData | null {
+export function mergeRow(key: string, base: RowData | null, local: RowData | null, remote: RowData | null, tags: TagsNow = { listed: new Set(), became: new Map() }): RowData | null {
   if (sameRow(key, local, base)) return remote;
   if (sameRow(key, remote, base) || sameRow(key, local, remote)) return local;
   if (local === null || remote === null) {
@@ -226,15 +244,18 @@ export function mergeRow(key: string, base: RowData | null, local: RowData | nul
 /**
  * Whether an item differs from its base by something the user did to that article, which keeps it when it is
  * removed elsewhere. Not: a title or picture the app found, or a tag of the
- * article that is no longer in the list of tags (`tags`): it was removed there, or renamed.
+ * article that is no longer in the list of tags: it was removed there, or renamed. Another tag than its new
+ * name is the user's; when this sync doesn't know the new name (the one before stopped halfway), one is let through.
  */
-function editedByUser(k: string, base: RowData, left: RowData, tags: Set<string> = new Set()): boolean {
+function editedByUser(k: string, base: RowData, left: RowData, tags: TagsNow): boolean {
   const b = itemOfRow(k, base, undefined);
   const l = itemOfRow(k, left, undefined);
   if (!b || !l) return true;
   const less = (from: string[], other: string[]) => from.map((t) => t.toLowerCase()).filter((t) => !other.some((o) => o.toLowerCase() === t));
   const gone = less(b.tags, l.tags);
-  if (gone.some((t) => tags.has(t)) || less(l.tags, b.tags).length > gone.length) return true;
+  if (gone.some((t) => tags.listed.has(t))) return true;
+  const added = less(l.tags, b.tags).filter((t) => !gone.some((g) => tags.became.get(g)?.has(t)));
+  if (added.length > gone.filter((t) => !tags.became.has(t)).length) return true;
   return !eq(itemData({ ...l, tags: b.tags, title: b.title, imageUrl: b.imageUrl }), itemData(b));
 }
 
@@ -444,11 +465,11 @@ export const readable = (row: ItemRow): boolean => row.data === null || !row.key
  * is kept in base only with keepDeleted (a conflict): saving that key again must name the deletion's
  * version.
  */
-export function takeIn(lib: Library, base: Record<string, ItemRow>, rows: ItemRow[], keepSince: number, keepDeleted = false): Library {
+export function takeIn(lib: Library, base: Record<string, ItemRow>, rows: ItemRow[], keepSince: number, keepDeleted = false, became: TagsNow["became"] = new Map()): Library {
   let result = lib;
   // Taking a row in only changes that row's article, so the articles as they were still answer for the others.
   const articles = new Map(lib.articles.map((a) => [articleKey(a), a]));
-  const tags = new Set(lib.folders.map((f) => f.title.trim().toLowerCase()));
+  const tags: TagsNow = { listed: new Set(lib.folders.map((f) => f.title.trim().toLowerCase())), became };
   // Read marks are applied together at the end: one at a time would be slow with thousands.
   const reads = new Map<string, number | null>();
   for (const row of rows) {
@@ -549,6 +570,7 @@ export async function readChanges(
   now: number,
   update: (change: (lib: Library) => Library) => Library,
   keep: (state: ItemSyncState) => Promise<void>,
+  became?: TagsNow["became"],
 ): Promise<number> {
   for (let { version } = state; ; ) {
     const page = await target.readItems(version);
@@ -558,7 +580,7 @@ export async function readChanges(
       version = 0;
       continue;
     }
-    if (page.rows.length > 0) update((lib) => takeIn(lib, state.rows, page.rows, now - KEEP_READ_MS));
+    if (page.rows.length > 0) update((lib) => takeIn(lib, state.rows, page.rows, now - KEEP_READ_MS, false, became));
     version = page.version;
     // Everything is read: what isn't there by now never arrived.
     const settled = !page.more && clearSending(state.rows);
@@ -581,10 +603,11 @@ export async function syncItems(
   now: number,
   update: (change: (lib: Library) => Library) => Library,
   keep: (state: ItemSyncState) => Promise<void> = async () => undefined,
+  became?: TagsNow["became"],
 ): Promise<ItemSyncState> {
   const base: Record<string, ItemRow> = { ...state.rows };
   const keepSince = now - KEEP_READ_MS;
-  const version = await readChanges(target, { version: state.version, rows: base }, now, update, keep);
+  const version = await readChanges(target, { version: state.version, rows: base }, now, update, keep, became);
   // Rows too large for the account (a very long link, very many highlights) are left out, so the
   // others still sync; they are looked at again next time.
   const refused = new Set<string>();
@@ -610,7 +633,7 @@ export async function syncItems(
       }
       // One this version can't read can't be merged: left alone too, else it would hold up every sync.
       for (const row of written.conflicts) if (!readable(row)) refused.add(row.key);
-      if (written.conflicts.length > 0) update((lib) => takeIn(lib, base, written.conflicts, keepSince, true));
+      if (written.conflicts.length > 0) update((lib) => takeIn(lib, base, written.conflicts, keepSince, true, became));
       await keep({ version, rows: { ...base } });
     }
   }

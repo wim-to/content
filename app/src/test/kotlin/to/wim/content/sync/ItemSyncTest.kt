@@ -80,10 +80,11 @@ class ItemSyncTest {
         var library: Library,
     ) {
         var state = ItemSyncState()
+        var topicChanges = emptyList<Pair<Map<String, String>, Map<String, String>>>()
 
         fun sync(account: FakeItems) =
             runBlocking {
-                state = ItemSync.run(account, state, now) { change -> change(library).also { library = it } }
+                state = ItemSync.run(account, state, now, became = SyncRows.becameOf(topicChanges)) { change -> change(library).also { library = it } }
             }
     }
 
@@ -743,6 +744,7 @@ class ItemSyncTest {
         // As SyncManager does on the phone: the document first, then the items.
         val merged = SyncMerge.merge(SyncDocument(folders = listOf(tag)), SyncMerge.localDocument(phone.library), SyncDocument(folders = listOf(tag.copy(title = "Job"))))
         phone.library = SyncMerge.apply(phone.library.followTopics(mapOf("f1" to "Work"), mapOf("f1" to "Job")), merged)
+        phone.topicChanges = listOf(mapOf("f1" to "Work") to mapOf("f1" to "Job"))
         phone.sync(account)
         laptop.sync(account)
         return laptop to phone
@@ -753,6 +755,13 @@ class ItemSyncTest {
         runBlocking<Unit> {
             val (laptop, phone) = renamedAndRemoved { it }
             assertEquals(emptyList<Item>(), laptop.library.items + phone.library.items)
+        }
+
+    @Test
+    fun `an article moved to another tag meanwhile stays`() =
+        runBlocking {
+            val (laptop, phone) = renamedAndRemoved { it.copy(tags = listOf("Home")) }
+            assertEquals(listOf(listOf("Home"), listOf("Home")), (laptop.library.items + phone.library.items).map { it.tags })
         }
 
     @Test
