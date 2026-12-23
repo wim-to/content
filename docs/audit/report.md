@@ -72,7 +72,7 @@ One round over all five areas, by seven reviewers who read the code before the e
 | Bugs | An article someone shared, which you removed, came back when the app couldn't tell the account it had taken it in (both) | Medium | FIXED |
 | Bugs | Android: one error nobody foresaw during a sync stopped all syncing until the app restarted; one known way was Instapaper answering with the same article twice | Medium | FIXED |
 | Bugs | Android: reading thousands of articles in one visit could close the app when it went to the background (too much saved screen state) | Medium | FIXED |
-| Security | A sign-in link nobody asked for signs an empty device in without a question; what you add later is then in the sender's account (both) | Medium | PROPOSAL |
+| Security | A sign-in link nobody asked for signs an empty device in without a question; what you add later is then in the sender's account (both) | Medium | FIXED after the owner's yes (2026-12-23): it always asks |
 | Bugs | An article deleted at Instapaper lost its like and tags on the web and kept its folder on Android; now the same in both | Low | FIXED |
 | Bugs | Instapaper answering with the same full page again would never end the reading (both). Not seen happening | Low (suspected) | FIXED |
 | Bugs | Web: a name with "$" in it (feed, tag, sender) was shown wrongly in messages; the article's picture showed twice when its address has "&" | Low | FIXED |
@@ -84,7 +84,6 @@ One round over all five areas, by seven reviewers who read the code before the e
 extension fetching pages with your cookies were known (C-1, C-2, C-3, C-5 in `findings.md`) and are unchanged.
 
 **Proposals, not changed:**
-- Ask before any sign-in link that wasn't asked for on this device, also on an empty one (it changes what people see; decided otherwise on 2026-12-21).
 - Read marks older than two years now stay in the account; the server could clear them by its own clock. They are small (the limit is 500 MB).
 - The release workflow: actions named by version, not by exact commit, while the signing key is on the build machine.
 - The extension follows redirects with your cookies to any site; `?save=<address>` on the web app saves without proof it came from the extension.

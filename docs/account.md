@@ -30,10 +30,11 @@ no account.
    device key, else `403`, and the link stays unused (2026-12-21). Otherwise anyone signed in could
    have the link sent to someone else, who by opening it would from then on sign in to the sender's
    account.
-6. **A link nobody asked for here** (it was asked for on another device, or by someone else) asks
-   first when this device has something that would go along (feeds, saved articles, a connected Instapaper,
-   hidden words, people shared with): "Sign in as …?". Signing in to another
-   account than the one here always asks, as it replaces the library on this device
+6. **A link nobody asked for here** (it was asked for on another device, or by someone else) always asks
+   first, "Sign in as …?", also on an empty device: what is added there later would go to that account too
+   (2026-12-23). The question says what would go along (feeds, saved articles, a connected Instapaper,
+   hidden words, people shared with), or that only what you add from now on does. Signing in to another
+   account than the one here also always asks when it replaces a library on this device
    (`AccountSwitch.question`, web `SignInQuestion.tsx`). Cancel signs in nowhere.
 
 The account key lives in its own file (`sync/ContentAccount.kt`, DataStore `account`; web:

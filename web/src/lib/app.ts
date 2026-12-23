@@ -129,6 +129,8 @@ export interface State {
 export interface SignInQuestion {
   email: string;
   replaces: string | null;
+  /** Nothing is here to add or lose: only what the user adds from now on goes to that account. */
+  empty: boolean;
 }
 
 export type Sheet = { kind: "new" } | { kind: "justSaved" | "topics" | "note"; key: string };
@@ -1076,14 +1078,16 @@ class AppStore {
     const replaces = belongsToAnother(before, last, session);
     const asked = await load<string>(LINK_ASKED_KEY).catch(() => undefined);
     const { feeds, items } = this.state.library;
-    // A link someone else sent would otherwise take this library into their account.
+    // A link someone else sent would otherwise take this library, or all that is added later, into their account.
     const unexpected = asked !== result.email.trim().toLowerCase() && !(before && !replaces);
     // Also without articles: a connected Instapaper or hidden words would go along as well.
     const personal = SS.hasPersonal(SS.syncedSettings(this.state.settings, {}, this.state.instapaper?.token ?? ""));
-    if ((feeds.length > 0 || items.length > 0 || personal) && (replaces || unexpected)) {
+    const empty = feeds.length === 0 && items.length === 0 && !personal;
+    if (unexpected || (replaces && !empty)) {
       const yes = await new Promise<boolean>((resolve) => {
         this.answerSignIn = resolve;
-        this.set({ signInQuestion: { email: result.email, replaces: replaces ? (this.state.account?.email ?? last?.email ?? "") : null } });
+        const loses = replaces && !empty ? (this.state.account?.email ?? last?.email ?? "") : null;
+        this.set({ signInQuestion: { email: result.email, replaces: loses, empty } });
       });
       this.set({ signInQuestion: null });
       if (!yes) {
