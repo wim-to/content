@@ -150,18 +150,20 @@ async function finish(request: Request, env: Env, claims: LinkClaims, cors: Reco
   const ns = env.ACCOUNTS!;
   const emailId = await emailIdOf(masterKey, claims.email);
   const directory = ns.get(ns.idFromName(`email:${emailId}`));
+  const own = await accountIdOf(masterKey, "email", emailId);
   let born: string | undefined;
   if (claims.account) {
     // The account that asked to add the address was deleted since: the link no longer adds it anywhere.
     const now = await accountNow(ns, claims.account);
     if (now === "gone") return plain(410, "This link is used or too old", cors);
     if (!now) return plain(503, "Try again", cors);
-    born = now.born;
+    // The address's own account keeps its id when it is made again, and is still the address's own.
+    if (claims.account !== own) born = now.born;
     // Only where that account is signed in: anyone can ask for a link to someone else's address, and
     // whoever opens it would from then on sign in to the asker's account. The link stays unused.
     if ((await signedInAccount(request, env)) !== claims.account) return plain(403, "Open this link where you're signed in", cors);
   }
-  const body = { id: claims.id, expires: claims.expires, account: claims.account ?? (await accountIdOf(masterKey, "email", emailId)), add: Boolean(claims.account), born };
+  const body = { id: claims.id, expires: claims.expires, account: claims.account ?? own, add: Boolean(claims.account), born };
   const ask = (replace?: string) => directory.fetch("https://account/emailClaim", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ ...body, replace }) });
   let claim = await ask();
   if (claim.status === 409) {
@@ -243,6 +245,7 @@ export async function emailClaim(storage: { get<T>(key: string): Promise<T | und
   const result = current ?? account;
   if (!current) await storage.put("account", result);
   if (add && born) await storage.put("born", born);
+  else if (result === account) await storage.delete("born");
   return json({ account: result, born: await storage.get("born") });
 }
 

@@ -39,6 +39,18 @@ describe("shallow", () => {
     expect(shallow(html)).toBe(html);
   });
 
+  it("doesn't count what the end of the tag around it closes", () => {
+    const html = `${MANY}<p>${"<ruby>漢<rt>かん</ruby>".repeat(4000)}</p>${"<div><span>x</div>".repeat(900)}<h2>Next</h2><blockquote>q</blockquote>`;
+    const read = (text: string) => new DOMParser().parseFromString(text, "text/html").body.innerHTML;
+    expect(read(shallow(html))).toBe(read(html));
+  });
+
+  it("stays within bounds when an end tag doesn't close what seems to be in it", () => {
+    for (const part of ["<section><td><div></section><span></div>", "<span><div></span>", "<div><button><span></div>"]) {
+      expect(depth(shallow(part.repeat(20_000))), part).toBeLessThan(2_600);
+    }
+  }, 60_000);
+
   it("closes the right tag again after one that was left out", () => {
     const html = `${MANY}${"<i><u>".repeat(10)}<b>left out</b>${"</u></i>".repeat(10)}<b>bold</b> not`;
     expect(shallow(html).endsWith("left out" + "</u></i>".repeat(10) + "<b>bold</b> not")).toBe(true);
@@ -82,6 +94,14 @@ describe("shallow", () => {
     }
   });
 });
+
+it("many drawings, or drawings nested too deep, take no longer", () => {
+  const start = performance.now();
+  shallow("<div>".repeat(250) + "<svg>".repeat(400_000));
+  shallow("<svg></svg>".repeat(200_000));
+  shallow("<b>".repeat(100_000) + "<div></div>".repeat(200_000));
+  expect(performance.now() - start).toBeLessThan(5_000);
+}, 60_000);
 
 it("a page with tags that are never closed is searched for its article in time", () => {
   const start = performance.now();

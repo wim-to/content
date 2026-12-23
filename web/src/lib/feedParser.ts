@@ -86,14 +86,15 @@ export function replaceHtmlEntities(text: string): string {
   };
   let out = "";
   let from = 0;
+  const copied = /<!--|<!\[CDATA\[/g;
   while (from < text.length) {
     // Up to the next comment or CDATA, which are copied as they are.
-    const comment = text.indexOf("<!--", from);
-    const cdata = text.indexOf("<![CDATA[", from);
-    const start = comment < 0 ? cdata : cdata < 0 ? comment : Math.min(comment, cdata);
+    copied.lastIndex = from;
+    const next = copied.exec(text);
+    const start = next?.index ?? -1;
     out += text.slice(from, start < 0 ? undefined : start).replace(/&([a-zA-Z][a-zA-Z0-9]{1,31});/g, (whole, name: string) => (own.has(name) ? whole : numbered(name)));
     if (start < 0) return out;
-    const closing = text.indexOf(start === comment ? "-->" : "]]>", start + 4);
+    const closing = text.indexOf(next![0] === "<!--" ? "-->" : "]]>", start + 4);
     const end = closing < 0 ? text.length : closing + 3;
     out += text.slice(start, end);
     from = end;

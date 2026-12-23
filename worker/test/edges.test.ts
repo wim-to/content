@@ -36,6 +36,16 @@ it("an address added to a deleted account doesn't open the account its owner mad
   expect(await (await w.call("GET", "/account/sync", added.key)).text()).toContain("ann's new library");
 });
 
+it("someone who added their own address keeps it after deleting the account and signing in again", async () => {
+  const w = world();
+  const ann = await w.open("/account/email/start", "ann@x.example");
+  await w.open("/account/email/add", "ann@x.example", ann.key);
+  await w.call("DELETE", "/account", ann.key);
+  await w.open("/account/email/start", "ann@x.example");
+  const bob = await w.open("/account/email/start", "bob@x.example");
+  await expect(w.open("/account/email/add", "ann@x.example", bob.key)).rejects.toThrow("This addre");
+});
+
 it("an address added before accounts were told apart still opens its account", async () => {
   const w = world();
   const ann = await w.open("/account/email/start", "ann@x.example");
@@ -86,7 +96,7 @@ it("an object that fails still gives an answer the web app may read", async () =
     }),
   } as unknown as DurableObjectNamespace;
   const answer = await w.call("GET", "/account/sync", ann.key);
-  expect([answer.status, answer.headers.get("Access-Control-Allow-Origin")]).toEqual([503, APP]);
+  expect([answer.status, answer.headers.get("Access-Control-Allow-Origin")]).toEqual([500, APP]);
   expect((await w.call("GET", "/account/sync", ann.key, undefined, { Origin: "https://other.example" })).headers.get("Access-Control-Allow-Origin")).toBeNull();
 });
 

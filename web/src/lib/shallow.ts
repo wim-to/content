@@ -13,6 +13,15 @@ const DEEPEST = 250;
 /** Open text styles at once: a browser opens every one again in each next paragraph. */
 const MOST_STYLES = 20;
 
+/**
+ * How many tags may count as closed by the end of the one around them (`<div><span>x</div>`), as a
+ * browser does. Where it wouldn't have, that adds this much extra depth, twice, at most.
+ */
+const MOST_CLOSED_AROUND = 1_000;
+
+/** Reading aids in a `<ruby>`, which closes them: usually without an end tag, and an article can have thousands. */
+const RUBY = new Set(["rt", "rp", "rb", "rtc"]);
+
 /** With fewer tags than this nothing can take long, and the HTML stays exactly as it is. */
 const FEW_TAGS = 500;
 
@@ -38,12 +47,24 @@ const RAW = new Map([
 export function shallow(html: string, deepest = DEEPEST): string {
   if (!moreThan(FEW_TAGS, html)) return html;
   const out: string[] = [];
-  /** Per name whether each one still open was kept, the last opened last. */
-  const open = new Map<string, boolean[]>();
+  /** Per name the ones still open, the last opened last. */
+  const open = new Map<string, Opened[]>();
+  /** All of them but the text styles, which stay open after what is around them ends. */
+  const stack: Opened[] = [];
+  let closedAround = 0;
   let depth = 0;
+  /** Open drawings and formulas. */
+  let drawings = 0;
   let styles = 0;
   /** Whether there was a drawing so far: from then on it isn't certain what the browser is in. */
   let drawing = false;
+  const close = (tag: Opened) => {
+    tag.closed = true;
+    if (!tag.kept) return;
+    if (STYLES.has(tag.name)) styles--;
+    if (tag.name === "svg" || tag.name === "math") drawings--;
+    if (!NESTS_IN_DRAWING.has(tag.name)) depth--;
+  };
   let at = 0;
   while (at < html.length) {
     const start = html.indexOf("<", at);
@@ -68,13 +89,27 @@ export function shallow(html: string, deepest = DEEPEST): string {
     at = end;
     const whole = html.slice(start, end);
     if (closing) {
-      const kept = open.get(name)?.pop();
-      if (kept) {
-        if (STYLES.has(name)) styles--;
-        if (!NESTS_IN_DRAWING.has(name)) depth--;
+      const known = open.get(name);
+      while (known?.at(-1)?.closed) known.pop();
+      const ended = known?.pop();
+      if (ended) close(ended);
+      while (name === "ruby" && ended?.kept && RUBY.has(stack.at(-1)?.name ?? "")) {
+        const aid = stack.pop()!;
+        // Written out, so that it is certain.
+        if (aid.kept && !aid.closed) out.push(`</${aid.name}>`);
+        if (!aid.closed) close(aid);
+      }
+      if (ended?.kept) {
+        while (!STYLES.has(name) && stack.length > 0 && closedAround < MOST_CLOSED_AROUND) {
+          const inside = stack.pop()!;
+          if (inside === ended) break;
+          if (inside.closed) continue;
+          close(inside);
+          if (inside.kept) closedAround++;
+        }
       }
       // The end of a tag that was left out would close another one.
-      if (kept !== false) out.push(whole);
+      if (ended?.kept !== false) out.push(whole);
       continue;
     }
     if (EMPTY.has(name)) {
@@ -82,8 +117,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
       out.push(selfClosing ? whole : `${whole.slice(0, -1)} />`);
       continue;
     }
-    const inDrawing = (open.get("svg")?.includes(true) || open.get("math")?.includes(true)) ?? false;
-    if (selfClosing && inDrawing) {
+    if (selfClosing && drawings > 0) {
       // Written out, or it stays open where the browser had left the drawing already.
       out.push(`${whole.slice(0, -2)}></${name}>`);
       continue;
@@ -107,14 +141,24 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (!known) open.set(name, (known = []));
     const apart = NESTS_IN_DRAWING.has(name);
     const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES);
-    known.push(kept);
+    const opened: Opened = { name, kept, closed: false };
+    known.push(opened);
+    if (!STYLES.has(name)) stack.push(opened);
     if (!kept) continue;
+    if (name === "svg" || name === "math") drawings++;
     if (!apart) depth++;
     if (STYLES.has(name)) styles++;
     out.push(whole);
   }
   if (at < html.length) out.push(html.slice(at));
   return out.join("");
+}
+
+interface Opened {
+  name: string;
+  /** False: left out. */
+  kept: boolean;
+  closed: boolean;
 }
 
 function moreThan(count: number, html: string): boolean {

@@ -82,10 +82,10 @@ export async function handle(request: Request, env: Env, fetcher: Fetcher, later
   try {
     return await answerTo(request, env, fetcher, later);
   } catch {
-    // An overloaded or restarting object throws. The web app may read this answer, so it says the
-    // server is busy instead of that there is no internet.
+    // An overloaded or restarting object throws. The web app may read this answer, so it doesn't say
+    // that there is no internet. Not 503: to both apps that means accounts aren't set up here.
     const origin = request.headers.get("Origin");
-    return plain(503, "Try again", origin && allowedOrigins(env).includes(origin) ? corsHeaders(origin) : {});
+    return plain(500, "Try again", origin && allowedOrigins(env).includes(origin) ? corsHeaders(origin) : {});
   }
 }
 

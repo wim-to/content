@@ -241,6 +241,8 @@ body {
   border: 0;
   border-radius: 0.75rem;
   background: #000;
+  /* In the dark theme a page without a dark one of its own would get a white background. */
+  color-scheme: light;
   aspect-ratio: 16 / 9;
 }
 .article .embed-open {

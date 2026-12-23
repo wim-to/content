@@ -1459,6 +1459,24 @@ describe("saved newsletters", () => {
     expect(app.get().syncStatus.kind).toBe("idle");
     expect(app.get().library.feeds).toHaveLength(0);
     expect(await app.articleText(link)).toBe(text);
+    // Articles that can be loaded again make room for others; this text can't be.
+    const { keep } = await import("../src/lib/fullArticleStore");
+    for (let i = 0; i < 120; i++) await keep(`https://e.com/${i}`, "x");
+    expect(await app.articleText(link)).toBe(text);
+  });
+
+  it("keep their email while neither the account nor this browser can store the text", async () => {
+    signedIn();
+    const app = await withNewsletter();
+    await app.sync();
+    removedElsewhere();
+    const real = server.fetch;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => (new URL(input).pathname === "/account/texts" ? new Response("", { status: 507 }) : real(input, init)));
+    storage.full = true;
+    await app.sync();
+    storage.full = false;
+    expect(app.get().library.articles).toHaveLength(1);
+    expect(app.get().syncStatus.kind).toBe("failed");
   });
 
   it("have their text in the account before an address without a tag goes", async () => {

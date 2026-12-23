@@ -40,7 +40,7 @@ import { describedBy, needsDescription, parsePageInfo } from "./pageInfo";
 import { decodeText, fetchViaProxy, FetchError, type FetchProblem } from "./proxy";
 import { extensionPresent, fetchViaExtension } from "./extension";
 import { resolveText, upgradeText } from "./sharedText";
-import { cached, forgetAll as forgetFullArticles, keep as keepText } from "./fullArticleStore";
+import { cached, forgetAll as forgetFullArticles, keepOnlyCopy } from "./fullArticleStore";
 import { extractArticle } from "./fullArticle";
 import { defaultReaderStyle, readerStyleOf, type ReaderStyle } from "./readerStyle";
 import { load, remove, save } from "./storage";
@@ -810,7 +810,7 @@ class AppStore {
       const before = this.state.library;
       // The tags as they are now (one may have come meanwhile): their hashes too.
       const now = await tagHashes(this.state.library.folders);
-      await this.keepBeforeGone(savedInGone(this.state.library, reconcile(this.state.library, now, list, "").feeds));
+      if (!(await this.keepBeforeGone(savedInGone(this.state.library, reconcile(this.state.library, now, list, "").feeds)))) throw new Error("A saved newsletter's text couldn't be kept");
       this.updateLibrary((lib) => reconcile(lib, now, list, t("newsletters")));
       if (afterSync && all) this.newsletterTags = tags;
       this.newsletterFailed = all ? null : { tags, at: Date.now() };
@@ -888,15 +888,19 @@ class AppStore {
   /**
    * Keeps the text of saved newsletters whose email goes from this browser (their tag was removed on
    * another device): in the account, or else here, where the reader finds it and stores it later. False
-   * when there was nothing left to do.
+   * when neither worked: then the emails must stay.
    */
   private async keepBeforeGone(newsletters: KeptNewsletter[]): Promise<boolean> {
     const account = this.accountKey();
     const todo = newsletters.filter((n) => ![this.keptTexts, this.keptHere].some((kept) => kept.has(`${account} ${n.key}`)));
-    if (!account || todo.length === 0) return false;
+    if (!account) return false;
     for (const one of todo) {
       if (await this.keepNewsletterTexts([one])) continue;
-      await keepText(one.url, one.html!);
+      try {
+        await keepOnlyCopy(one.url, one.html!);
+      } catch {
+        return false;
+      }
       this.keptHere.add(`${account} ${one.key}`);
     }
     return true;

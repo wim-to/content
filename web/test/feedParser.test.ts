@@ -141,6 +141,12 @@ describe("HTML's named entities, as on Android", () => {
     expect(replaceHtmlEntities("&eacute;<![CDATA[&eacute;")).toBe("&#233;<![CDATA[&eacute;");
   });
 
+  it("a feed with very many CDATA sections or comments is read in time", () => {
+    const start = performance.now();
+    for (const part of ["<![CDATA[]]>", "<!---->"]) expect(replaceHtmlEntities(`&nbsp;${part.repeat(300_000)}`).startsWith("&#160;<!")).toBe(true);
+    expect(performance.now() - start).toBeLessThan(5_000);
+  });
+
   it("an article without an id keeps its own when an entity turns up elsewhere in the feed", () => {
     const feed = (title: string) => `<rss version="2.0"><channel><title>F</title><item><title>${title}</title><description><![CDATA[<p>a&nbsp;b</p>]]></description></item></channel></rss>`;
     expect(parseFeed(feed("Caf&eacute;"), "https://x.test/f").items[0].id).toBe(parseFeed(feed("Café"), "https://x.test/f").items[0].id);
