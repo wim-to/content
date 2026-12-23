@@ -4,7 +4,7 @@ import { codeOfFeed, emailIn, isNewsletterEmail, missingTags, orphans, reconcile
 import { instapaperBookmarkId } from "./instapaperLinks";
 import { forgetRecipient, rememberRecipient } from "./recipients";
 import { notificationsOn, renew as renewNotifications, turnOff as turnOffNotifications, turnOn as turnOnNotifications, type TurnOnResult } from "./notifications";
-import { AccountClient, emailLinkToken, finishEmailLink, belongsToAnother, keyRefused, lastAccountOf, LiveUpdates, sendEmailLink, SIGNIN_PATH, SyncError, type AccountSession, type LastAccount, type EmailLinkProblem, type SyncProblem } from "./account";
+import { AccountClient, emailLinkToken, finishEmailLink, belongsToAnother, keyRefused, lastAccountOf, LiveUpdates, sendEmailLink, SIGNIN_PATH, switchesAccount, SyncError, type AccountSession, type LastAccount, type EmailLinkProblem, type SyncProblem } from "./account";
 import { feedKey, findFeed } from "./discovery";
 import { parseFeed } from "./feedParser";
 import {
@@ -1079,7 +1079,20 @@ class AppStore {
 
   /** The page was closed or loaded again while it asked whether to sign in: it asks again. */
   private async askSignInAgain() {
-    for (const session of await this.waitingSignIns()) await this.signInWith(session, this.accountKey());
+    const current = this.accountKey();
+    if (current) await this.dropWaiting(current);
+    for (const session of await this.waitingSignIns()) {
+      // The answer to one can end another.
+      if ((await this.waitingSignIns()).some((s) => s.key === session.key)) await this.signInWith(session, this.accountKey(), true);
+    }
+  }
+
+  /** Signed in to the account of `key` now: a question that still waited for that account is over, and its key signed out. */
+  private async dropWaiting(key: string) {
+    for (const session of await this.waitingSignIns()) {
+      if (switchesAccount(session.key, key)) continue;
+      if ((await this.keepWaiting(session, false)) && session.key !== key) void new AccountClient(session.key).signOut().catch(() => undefined);
+    }
   }
 
   private waitingSignIns = () => load<SignIn[]>(SIGN_IN_WAITING_KEY).then((list) => list ?? [], () => [] as SignIn[]);
@@ -1094,8 +1107,8 @@ class AppStore {
     }).catch(() => false);
   }
 
-  /** Signs in with the key a link gave, after the question when it needs one. */
-  private async signInWith(session: SignIn, before: string | null) {
+  /** Signs in with the key a link gave, after the question when it needs one (always when it `waited` for an answer before). */
+  private async signInWith(session: SignIn, before: string | null, waited = false) {
     // Another account than the one this browser holds things of (signed in here now, or before a
     // sign-out): those stay with that account, so this browser starts empty and the new account's
     // library comes down.
@@ -1108,7 +1121,7 @@ class AppStore {
     // Also without articles: a connected Instapaper or hidden words would go along as well.
     const personal = SS.hasPersonal(SS.syncedSettings(this.state.settings, {}, this.state.instapaper?.token ?? ""));
     const empty = feeds.length === 0 && items.length === 0 && !personal;
-    if (unexpected || (replaces && !empty)) {
+    if (waited || unexpected || (replaces && !empty)) {
       const kept = await this.keepWaiting(session, true);
       const yes = await new Promise<boolean>((resolve) => {
         this.answerSignIn = resolve;
@@ -1152,6 +1165,7 @@ class AppStore {
       return;
     }
     if (replaces && before) void new AccountClient(before).signOut().catch(() => undefined);
+    await this.dropWaiting(session.key);
     this.tell("changed");
     this.set({ accountNotice: "signedIn" });
     this.updateLive();

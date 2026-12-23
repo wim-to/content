@@ -449,6 +449,30 @@ describe("accounts in one browser", () => {
     expect(feeds(two)).toEqual([A]);
   });
 
+  it("signing in with another link ends the question of an earlier one for that account", async () => {
+    server.account("b");
+    server.links.set("one", { key: "b.one", email: "you@example.com" });
+    server.links.set("two", { key: "b.two", email: "you@example.com" });
+    void openTab("/signin#token=one");
+    await settle();
+    const opening = openTab("/signin#token=two");
+    await settle();
+    const { app: tab } = await import("../src/lib/app");
+    tab.confirmSignIn(true);
+    await opening;
+    expect(storage.stores.kv.get("signInWaiting")).toBeUndefined();
+    const later = await openTab();
+    expect(later.get()).toMatchObject({ account: { key: "b.two" }, accountNotice: null, signInQuestion: null });
+  });
+
+  it("a question left from an earlier version never signs in to the account that is open", async () => {
+    signedIn();
+    storage.stores.kv.set("signInWaiting", [{ key: "a.old", email: "you@example.com" }]);
+    const tab = await openTab();
+    expect(tab.get()).toMatchObject({ account: { key: KEY }, accountNotice: null, signInQuestion: null });
+    expect(storage.stores.kv.get("signInWaiting")).toBeUndefined();
+  });
+
   it("two links in two tabs each keep their own question", async () => {
     server.account("b");
     server.account("c");
