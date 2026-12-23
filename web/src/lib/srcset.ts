@@ -46,3 +46,17 @@ export function parseSrcset(srcset: string | null | undefined): SrcsetCandidate[
 export function candidateSize(c: SrcsetCandidate): number {
   return Number.parseFloat(c.descriptor) || 1;
 }
+
+/** The address of the widest picture in a srcset ("a.jpg 400w, b.jpg 800w"), or null. */
+function largestFromSrcset(srcset: string | null): string | null {
+  let best: SrcsetCandidate | null = null;
+  for (const c of parseSrcset(srcset)) if (!best || candidateSize(c) > candidateSize(best)) best = c;
+  return best?.url ?? null;
+}
+
+/** The address of an `<img>`'s picture as written: the largest version, also where a page only loads it once you scroll to it. */
+export const chosenSource = (img: Element): string | null =>
+  largestFromSrcset(img.getAttribute("srcset") ?? img.getAttribute("data-srcset")) ??
+  img.getAttribute("data-src") ??
+  img.getAttribute("data-lazy-src") ??
+  img.getAttribute("src");

@@ -792,7 +792,11 @@ export function isFuller(html: string, stored: string | null): boolean {
 }
 
 /** How many characters of text an article's HTML has. */
-const plainLength = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&[#a-z0-9]+;/gi, " ").replace(/\s+/g, " ").trim().length;
+const plainLength = (html: string) => {
+  // No tag starts after the last ">": without this a text of only "<" is read to its end for every one.
+  const end = html.lastIndexOf(">") + 1;
+  return (html.slice(0, end).replace(/<[^>]*>/g, " ") + html.slice(end)).replace(/&[#a-z0-9]+;/gi, " ").replace(/\s+/g, " ").trim().length;
+};
 
 /** A replacing text has at least this many times the text of the stored one, and FULLER_MIN characters more. */
 const FULLER = 1.2;

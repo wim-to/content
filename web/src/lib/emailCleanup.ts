@@ -72,6 +72,9 @@ const LEAD_IN = new RegExp(
   "i",
 );
 
+/** The longest such words, with room to spare. */
+const LEAD_IN_MAX = 200;
+
 const TRIMMED = "<>›»«→←-–—|.:!()[]•·";
 
 function normalize(style: string): string {
@@ -214,8 +217,11 @@ export function removeViewInBrowser(html: string): string {
     let start = m.index!;
     const before = html.substring(copied, start);
     const textStart = before.lastIndexOf(">") + 1;
-    const lead = LEAD_IN.exec(before.substring(textStart));
-    if (lead) start = copied + textStart + lead.index;
+    // Only the end of the text: looking at all of a long one, every run of spaces in it again, froze the page.
+    const text = before.substring(textStart).trimEnd();
+    const from = Math.max(0, text.length - LEAD_IN_MAX);
+    const lead = LEAD_IN.exec(text.substring(from));
+    if (lead) start = copied + textStart + from + lead.index;
     out += html.substring(copied, start);
     copied = m.index! + m[0].length;
   }

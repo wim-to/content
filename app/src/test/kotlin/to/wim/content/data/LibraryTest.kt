@@ -523,4 +523,14 @@ class LibraryTest {
         library = library.merge("u", ParsedFeed("Feed", null, items.map { it.copy(id = "x${it.id}") }), now = 40)
         assertTrue(library.articles.count { it.fetchedAt == 40L } > 100)
     }
+
+    @Test
+    fun `a feed is followed once, however its address is written`() {
+        val library = Library().addFeed(Feed(url = "https://Example.com", title = "Old"))
+        assertTrue(library.follows("https://example.com/"))
+        assertFalse(library.follows("https://example.com/feed"))
+        val (same, added) = library.import(listOf(Opml.Entry("https://example.com/", "Again", null))) { "id" }
+        assertEquals(0, added)
+        assertEquals(listOf("https://Example.com"), same.feeds.map { it.url })
+    }
 }

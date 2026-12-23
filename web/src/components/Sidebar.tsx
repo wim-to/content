@@ -203,7 +203,7 @@ function Row({
       onClick={onClick}
       aria-current={selected ? "page" : undefined}
       className={cn(
-        "flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm transition-colors",
+        "flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm transition-colors focus-visible:-outline-offset-2",
         strong ? "h-9 font-medium" : "h-8",
         selected ? "bg-accent font-medium text-accent-foreground" : "hover:bg-accent hover:text-accent-foreground",
       )}

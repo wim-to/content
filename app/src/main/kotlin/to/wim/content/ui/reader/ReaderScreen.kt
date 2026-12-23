@@ -39,6 +39,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -427,31 +429,12 @@ private fun ArticleBody(
     val html = (fullText as? FullTextState.Shown)?.html ?: article.html
     val baseUrl = article.link ?: article.feedUrl
     val hero = article.imageUrl?.takeIf { showImages }
-    val blocks =
-        remember(html, baseUrl, hero, showImages, newsletter) {
-            ArticleBlocks
-                .split(if (newsletter) EmailCleanup.clean(html) else html, baseUrl)
-                // The hero already shows this picture; without pictures, keep only text and embeds.
-                .filterNot { it is ArticleBlock.Image && (!showImages || ArticleBlocks.isSameImage(it.url, hero)) }
-        }
+    // Nothing until it is ready: the place in the article would be lost in a shorter page.
+    val prepared = preparedArticle(article.key, ArticleSource(html, baseUrl, hero, showImages, newsletter)) ?: return
+    val blocks = prepared.blocks
     val links = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
     val bodyStyle = readerBodyStyle(style)
-    // The text's paragraphs, in order, as one text that highlights are anchored in (#102).
-    val articleText =
-        remember(blocks) {
-            ArticleText(
-                blocks
-                    .flatMap { b ->
-                        when (b) {
-                            is ArticleBlock.Text -> listOf(b.html)
-                            is ArticleBlock.Heading -> listOf(b.html)
-                            is ArticleBlock.Quote -> b.paragraphs
-                            is ArticleBlock.ListBlock -> b.items.map { it.html }
-                            else -> emptyList()
-                        }
-                    }.map(::paragraphText),
-            )
-        }
+    val articleText = prepared.text
     val placed = remember(articleText, highlights?.highlights) { highlights?.let { articleText.place(it.highlights) } }
     var openHighlight by rememberSaveable(article.key) { mutableStateOf<String?>(null) }
     // A new highlight waiting for its note (Note in the selection menu).
@@ -602,6 +585,61 @@ private fun ArticleBody(
         )
     }
 }
+
+/** What an article's page is made from. */
+private data class ArticleSource(
+    val html: String,
+    val baseUrl: String,
+    val hero: String?,
+    val showImages: Boolean,
+    val newsletter: Boolean,
+)
+
+/** An article ready to show. */
+private class PreparedArticle(
+    val source: ArticleSource,
+) {
+    val blocks: List<ArticleBlock> =
+        ArticleBlocks
+            .split(if (source.newsletter) EmailCleanup.clean(source.html) else source.html, source.baseUrl)
+            // The hero already shows this picture; without pictures, keep only text and embeds.
+            .filterNot { it is ArticleBlock.Image && (!source.showImages || ArticleBlocks.isSameImage(it.url, source.hero)) }
+
+    /** The text's paragraphs, in order, as one text that highlights are anchored in (#102). */
+    val text =
+        ArticleText(
+            blocks
+                .flatMap { b ->
+                    when (b) {
+                        is ArticleBlock.Text -> listOf(b.html)
+                        is ArticleBlock.Heading -> listOf(b.html)
+                        is ArticleBlock.Quote -> b.paragraphs
+                        is ArticleBlock.ListBlock -> b.items.map { it.html }
+                        else -> emptyList()
+                    }
+                }.map(::paragraphText),
+        )
+}
+
+/**
+ * [source] ready to show. A usual article at once, so it opens without an empty moment; a long one in the
+ * background (null until then), so it can't hold up the app. After a change (the full article came) the
+ * one before stays until the new one is ready.
+ */
+@Composable
+private fun preparedArticle(
+    articleKey: String,
+    source: ArticleSource,
+): PreparedArticle? {
+    var ready by remember(articleKey) { mutableStateOf(if (source.html.length <= PREPARED_AT_ONCE) PreparedArticle(source) else null) }
+    LaunchedEffect(articleKey, source) {
+        if (ready?.source != source) ready = withContext(Dispatchers.Default) { PreparedArticle(source) }
+    }
+    return ready
+}
+
+/** Up to this many characters of HTML an article is made ready at once. */
+private const val PREPARED_AT_ONCE = 50_000
 
 /** The highlight sheets of the reader: one highlight, a new one's note, and the list. */
 @Composable

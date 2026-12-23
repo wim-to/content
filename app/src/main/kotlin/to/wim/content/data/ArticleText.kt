@@ -46,7 +46,8 @@ class ArticleText(
 
     /** Each paragraph's marks for [highlights], and where each highlight was found. */
     fun place(highlights: List<Highlight>): Placed {
-        val anchors = highlights.associate { it.id to Anchors.resolve(it, text) }
+        val resolve = Anchors.resolver(text)
+        val anchors = highlights.associate { it.id to resolve(it) }
         val marks = HashMap<Int, MutableList<Mark>>()
         for ((id, anchor) in anchors) {
             val (start, end, approximate) =

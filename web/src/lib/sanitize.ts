@@ -2,7 +2,7 @@ import DOMPurify from "dompurify";
 import { EMBED_SERVICES, embedFor, postQuotesToFrames, statedHeight, videoEmbed, type Embed } from "./embeds";
 import { cleanEmail, isPixelStyle } from "./emailCleanup";
 import { t, type Key } from "./i18n";
-import { candidateSize, parseSrcset, type SrcsetCandidate } from "./srcset";
+import { chosenSource, parseSrcset } from "./srcset";
 
 /**
  * Article HTML made safe to show: no scripts, styles, forms or frames; video players and other
@@ -15,7 +15,7 @@ import { candidateSize, parseSrcset, type SrcsetCandidate } from "./srcset";
 // Both patterns stop at the next "<" or the next "<iframe", so a feed that repeats an unclosed
 // tag thousands of times can't make them start over from every one (which froze the page).
 const IFRAME_WITH_FALLBACK = /(<iframe\b[^<>]*>)(?:(?!<iframe\b)[\s\S])*?<\/iframe\s*>/gi;
-const IMG_TAG = /<img\b[^<>]*>/gi;
+const PIXEL_TAG = /<(?:img|video)\b[^<>]*>/gi;
 
 export function sanitizeArticle(html: string, baseUrl: string, showImages = true, newsletter = false): string {
   // Styles are removed below, so a picture that is 0 or 1 pixel by its style (a tracking pixel) goes first.
@@ -39,8 +39,10 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
     replaceWithCard(frame, embedFor(frame.getAttribute("src"), baseUrl, height));
   }
   for (const video of Array.from(clean.querySelectorAll("video"))) {
-    const src = video.getAttribute("src") ?? video.querySelector("source[src]")?.getAttribute("src");
-    replaceWithCard(video, videoEmbed(src, video.getAttribute("poster"), baseUrl));
+    // Under the pictures' rules: a video can count who opened the page as well as a picture can.
+    const sources = [video, ...Array.from(video.querySelectorAll("source"))].map((el) => loadable(el.getAttribute("src"), baseUrl));
+    const src = isPixel(video) ? null : sources.find((url) => url !== null);
+    replaceWithCard(video, videoEmbed(src, loadable(video.getAttribute("poster"), baseUrl), baseUrl));
   }
   withoutHiddenAddresses(clean);
   for (const a of Array.from(clean.querySelectorAll("a[href]"))) {
@@ -82,7 +84,7 @@ function withoutHiddenAddresses(root: DocumentFragment) {
     if (element.namespaceURI === "http://www.w3.org/1999/xhtml") continue;
     for (const { name, value } of Array.from(element.attributes)) {
       const link = name === "xlink:href" || (name === "href" && element.localName !== "a");
-      const loads = /\\|\b(url|src|image|image-set)\s*\(/i.test(value) && !/^\s*url\(\s*["']?#[^()\\]*\)\s*\w*\s*$/i.test(value);
+      const loads = /\\|\b(url|src|image|image-set)\s*\(/i.test(value) && !/^\s*url\(\s*["']?#[^()\\]*\)\s*(?:\w+\s*)?$/i.test(value);
       if (loads || (link && (element.localName === "a" || !value.trim().startsWith("#")))) element.removeAttribute(name);
     }
   }
@@ -113,13 +115,20 @@ const TRACKERS = [
   "/o.gif",
 ];
 
-/** Pictures whose inline style makes them 0 or 1 pixel wide or high are tracking pixels (as on Android). */
+/**
+ * Pictures and videos whose inline style makes them 0 or 1 pixel wide or high are tracking pixels (as on
+ * Android). A video has more than its tag, so that one keeps its size for `isPixel`.
+ */
 function withoutStylePixels(html: string): string {
-  return html.replace(IMG_TAG, (tag) => {
+  return html.replace(PIXEL_TAG, (tag) => {
     const style = /\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
-    return style && isPixelStyle(style[1] ?? style[2] ?? "") ? "" : tag;
+    if (!style || !isPixelStyle(style[1] ?? style[2] ?? "")) return tag;
+    return /^<img/i.test(tag) ? "" : tag.replace(/^<video/i, '<video width="1"');
   });
 }
+
+/** Whether a picture or video says it is at most 2 pixels wide or high: a tracking pixel. */
+const isPixel = (element: Element) => ["width", "height"].some((name) => (pixels(element.getAttribute(name)) ?? 3) <= 2);
 
 /**
  * A picture fit to show, or removed: the largest version a lazy-loading page offers (like the
@@ -129,14 +138,8 @@ function withoutStylePixels(html: string): string {
 function fixImage(img: Element, baseUrl: string) {
   const width = pixels(img.getAttribute("width"));
   const height = pixels(img.getAttribute("height"));
-  const candidate =
-    largestFromSrcset(img.getAttribute("srcset") ?? img.getAttribute("data-srcset")) ??
-    img.getAttribute("data-src") ??
-    img.getAttribute("data-lazy-src") ??
-    img.getAttribute("src") ??
-    "";
-  const url = absolute(candidate, baseUrl);
-  if (!url || !url.startsWith("https:") || (width !== null && width <= 2) || (height !== null && height <= 2) || TRACKERS.some((t) => url.toLowerCase().includes(t))) {
+  const url = loadable(chosenSource(img), baseUrl);
+  if (!url || isPixel(img)) {
     img.remove();
     return;
   }
@@ -152,7 +155,7 @@ function fixImage(img: Element, baseUrl: string) {
   img.setAttribute("referrerpolicy", "no-referrer");
 }
 
-/** An address a picture or a sound may load from: https, and not one that only counts who opened it. Else null. */
+/** An address a picture, a video or a sound may load from: https, and not one that only counts who opened it. Else null. */
 function loadable(address: string | null, baseUrl: string): string | null {
   const url = address ? absolute(address, baseUrl) : null;
   return url && url.startsWith("https:") && !TRACKERS.some((t) => url.toLowerCase().includes(t)) ? url : null;
@@ -201,13 +204,6 @@ function fixAudio(audio: Element, baseUrl: string) {
 function pixels(value: string | null): number | null {
   const match = value?.trim().match(/^(\d+(?:\.\d+)?)(px)?$/i);
   return match ? Math.round(Number(match[1])) : null;
-}
-
-/** The address of the widest picture in a srcset ("a.jpg 400w, b.jpg 800w"), or null. */
-function largestFromSrcset(srcset: string | null): string | null {
-  let best: SrcsetCandidate | null = null;
-  for (const c of parseSrcset(srcset)) if (!best || candidateSize(c) > candidateSize(best)) best = c;
-  return best?.url ?? null;
 }
 
 /**

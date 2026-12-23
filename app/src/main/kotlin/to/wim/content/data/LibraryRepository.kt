@@ -427,7 +427,7 @@ class LibraryRepository(
                 val feed = Feed(url = result.url, title = result.feed.title.ifBlank { result.url }, siteUrl = result.feed.siteUrl)
                 var added = false
                 edit { library ->
-                    if (library.feed(feed.url) != null) {
+                    if (library.follows(feed.url)) {
                         library
                     } else {
                         added = true

@@ -260,6 +260,24 @@ describe("signing in with an email link (#166)", () => {
     expect(key.split(".")[0]).toBe(instapaperKey.split(".")[0]);
   });
 
+  it("opens the address's own account again after the account it was added to was deleted", async () => {
+    const { env, post, lastToken } = setup();
+    const signIn = async () => {
+      await post("/account/email/start", { email: "me@example.com" });
+      const response = await post("/account/email/finish", { token: lastToken() });
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { key: string }).key;
+    };
+    const instapaperKey = (await addDeviceKey(env, await accountIdOf(MASTER, "instapaper", 42)))!;
+    await post("/account/email/add", { email: "me@example.com" }, instapaperKey);
+    expect((await post("/account/email/finish", { token: lastToken() }, instapaperKey)).status).toBe(200);
+    await handle(new Request("https://worker.example/account", { method: "DELETE", headers: { Origin: APP, Authorization: `Bearer ${instapaperKey}` } }), env, async () => new Response());
+    const first = await signIn();
+    expect(first.split(".")[0]).not.toBe(instapaperKey.split(".")[0]);
+    // And the same one the next time.
+    expect((await signIn()).split(".")[0]).toBe(first.split(".")[0]);
+  });
+
   it("doesn't add an address to an account that was deleted after the link was sent", async () => {
     const { env, post, lastToken } = setup();
     const instapaperKey = (await addDeviceKey(env, await accountIdOf(MASTER, "instapaper", 42)))!;

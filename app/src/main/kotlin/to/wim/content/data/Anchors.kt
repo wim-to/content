@@ -67,14 +67,20 @@ object Anchors {
     fun resolve(
         highlight: Highlight,
         text: String,
-    ): Anchor {
+    ): Anchor = resolver(text)(highlight)
+
+    /** Finds highlights in [text], which is folded once for all of them. */
+    fun resolver(text: String): (Highlight) -> Anchor {
         val folded = Folded(text)
-        val quote = fold(highlight.quote)
-        if (quote.isEmpty()) return Anchor.NotFound
-        exact(folded, folded.text, quote, highlight)?.let { return it }
-        // Letter case as a last resort for the quote itself (a heading in capitals, for example).
-        exact(folded, lowerCase(folded.text), lowerCase(quote), highlight)?.let { return it }
-        return approximate(folded, quote, highlight)
+        val lower by lazy(LazyThreadSafetyMode.NONE) { lowerCase(folded.text) }
+        return find@{ highlight ->
+            val quote = fold(highlight.quote)
+            if (quote.isEmpty()) return@find Anchor.NotFound
+            exact(folded, folded.text, quote, highlight) { lower }
+                // Letter case as a last resort for the quote itself (a heading in capitals, for example).
+                ?: exact(folded, lower, lowerCase(quote), highlight) { lower }
+                ?: approximate(folded, lower, quote, highlight)
+        }
     }
 
     private fun exact(
@@ -82,6 +88,7 @@ object Anchors {
         haystack: String,
         quote: String,
         highlight: Highlight,
+        lowerText: () -> String,
     ): Anchor.Exact? {
         val starts = generateSequence(haystack.indexOf(quote).takeIf { it >= 0 }) { haystack.indexOf(quote, it + 1).takeIf { i -> i >= 0 } }.toList()
         if (starts.isEmpty()) return null
@@ -92,11 +99,10 @@ object Anchors {
                 // Several: the one whose surroundings fit best; on a tie, the one counted when it was made.
                 val prefix = lowerCase(foldKeepingSpaces(highlight.prefix))
                 val suffix = lowerCase(foldKeepingSpaces(highlight.suffix))
-                val lower = lowerCase(haystack)
-                val scores = starts.map { s -> commonSuffix(lower.substring(0, s), prefix) + commonPrefix(lower.substring(s + quote.length), suffix) }
+                val lower = lowerText()
+                val scores = starts.map { s -> commonSuffix(lower.substring((s - prefix.length).coerceAtLeast(0), s), prefix) + commonPrefix(lower.substring(s + quote.length, (s + quote.length + suffix.length).coerceAtMost(lower.length)), suffix) }
                 val best = scores.max()
-                val bestOnes = starts.indices.filter { scores[it] == best }
-                starts[if (highlight.occurrence in bestOnes) highlight.occurrence else bestOnes.first()]
+                starts[if (scores.getOrNull(highlight.occurrence) == best) highlight.occurrence else scores.indexOf(best)]
             }
         return Anchor.Exact(folded.originalIndex(start), folded.originalEnd(start + quote.length))
     }
@@ -107,10 +113,10 @@ object Anchors {
      */
     private fun approximate(
         folded: Folded,
+        text: String,
         quote: String,
         highlight: Highlight,
     ): Anchor {
-        val text = lowerCase(folded.text)
         val q = lowerCase(quote)
         val prefix = lowerCase(fold(highlight.prefix)).takeLast(CONTEXT).trim()
         val suffix = lowerCase(fold(highlight.suffix)).take(CONTEXT).trim()

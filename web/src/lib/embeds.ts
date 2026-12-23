@@ -146,8 +146,13 @@ export function postQuotesToFrames(html: string): string {
  */
 export function embedFor(src: string | null | undefined, baseUrl: string, statedHeight: number | null = null): Embed | null {
   const url = httpsUrl(src, baseUrl);
-  return url ? embedOf(url, statedHeight) : null;
+  if (!url) return null;
+  // No player has an address this long, and the patterns take much longer the longer it is.
+  return url.length > MAX_PLAYER_ADDRESS ? { kind: "other", url, thumbnailUrl: null, player: null } : embedOf(url, statedHeight);
 }
+
+/** Longer addresses of an iframe are only a link. */
+const MAX_PLAYER_ADDRESS = 4096;
 
 /**
  * The height in pixels a site gives an iframe, from its height attribute ("120" or "120px") or its

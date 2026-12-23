@@ -158,7 +158,15 @@ async function finish(request: Request, env: Env, claims: LinkClaims, cors: Reco
   if (claim.status === 410) return plain(410, "This link is used or too old", cors);
   if (claim.status === 409) return plain(409, "This address belongs to another account", cors);
   if (!claim.ok) return plain(503, "Try again", cors);
-  const { account } = (await claim.json()) as { account: string };
+  let { account } = (await claim.json()) as { account: string };
+  if (!claims.account && account !== body.account) {
+    // The address was added to another account. When that one was deleted, the address has an account of its own again.
+    const held = await ns.get(ns.idFromName(account)).fetch("https://account/holds", { method: "POST", headers: { "X-Account": account } });
+    if (held.status === 404) {
+      const moved = await directory.fetch("https://account/emailClaim", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ ...body, leave: account }) });
+      if (moved.ok) account = ((await moved.json()) as { account: string }).account;
+    }
+  }
   if (claims.account) return json({ email: claims.email }, cors);
   // An overloaded or restarting object throws instead of answering.
   const key = await addDeviceKey(env, account).catch(() => null);
@@ -174,15 +182,30 @@ async function finish(request: Request, env: Env, claims: LinkClaims, cors: Reco
  * The directory side, in the address's own Durable Object: which account the address opens (set the
  * first time) and which links were used. An added address may only join when it has no account yet,
  * or already that one, or when the feed loader found its account deleted (replace names that account).
- * With `release` a link that was just used can be used again: signing in with it failed.
+ * With `release` a link that was just used can be used again: signing in with it failed. With `leave`
+ * (the deleted account a sign-in opened) the address gets the account of its own instead.
  */
 export async function emailClaim(storage: { get<T>(key: string): Promise<T | undefined>; put<T>(key: string, value: T): Promise<void> }, body: string, now: number): Promise<Response> {
-  const { id, expires, account, add, replace, release } = JSON.parse(body) as { id: string; expires: number; account: string; add: boolean; replace?: string; release?: boolean };
+  const { id, expires, account, add, replace, release, leave } = JSON.parse(body) as {
+    id: string;
+    expires: number;
+    account: string;
+    add: boolean;
+    replace?: string;
+    release?: boolean;
+    leave?: string;
+  };
   const used = (await storage.get<Record<string, number>>("used")) ?? {};
   if (release) {
     delete used[id];
     await storage.put("used", used);
     return new Response(null, { status: 204 });
+  }
+  if (leave !== undefined) {
+    const current = await storage.get<string>("account");
+    if (current && current !== leave) return json({ account: current });
+    await storage.put("account", account);
+    return json({ account });
   }
   if (used[id] || expires < now) return plain(410, "Used");
   let current = await storage.get<string>("account");

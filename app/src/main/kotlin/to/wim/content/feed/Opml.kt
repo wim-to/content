@@ -24,7 +24,7 @@ object Opml {
             .map { elements.item(it) as Element }
             .filter { it.isOutline() }
             .mapNotNull { outline ->
-                val url = FeedDiscovery.normalizeUrl(outline.named("xmlUrl")) ?: return@mapNotNull null
+                val url = FeedDiscovery.normalizeUrl(outline.named("xmlUrl"))?.let(FeedDiscovery::feedAddress) ?: return@mapNotNull null
                 val title = outline.title()
                 // The nearest enclosing outline without a feed address is the feed's folder.
                 var parent = outline.parentNode as? Element

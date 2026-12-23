@@ -19,6 +19,18 @@ export function normalizeUrl(input: string): string | null {
 }
 
 /**
+ * Whether two addresses are of the same feed (`feedKey` equal), however they are written: apps before
+ * 6.20 and other readers' files keep "https://Example.com" where a browser makes "https://example.com/".
+ * The same as Android's FeedDiscovery.feedKey (testdata/feed-addresses.txt).
+ */
+export function feedKey(address: string): string {
+  const url = normalizeUrl(address) ?? address;
+  return url
+    .replace(/%[0-9a-f]{2}/gi, (code) => code.toUpperCase())
+    .replace(/["'<>[\\\]^`{|}]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+}
+
+/**
  * The publication behind any Substack link, where its feed is found, as on Android: a note, post or
  * profile on substack.com (substack.com/@name/...), an open.substack.com/pub/name/... link, or a post on
  * name.substack.com all give https://name.substack.com/. Null for any other address.

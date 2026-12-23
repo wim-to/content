@@ -40,6 +40,16 @@ export const rowsShown = (grown: number, openIndex: number, total: number): numb
 export const moreRows = (count: number): number => count + Math.min(count, 200);
 
 /**
+ * The first `count` cards of Saved in parts of FIRST_ROWS (the last part whole, so its cards don't move
+ * when the list grows): each part has columns of its own.
+ */
+export function cardParts<T>(cards: T[], count: number): T[][] {
+  const parts: T[][] = [];
+  for (let at = 0; at < Math.min(count, cards.length); at += FIRST_ROWS) parts.push(cards.slice(at, at + FIRST_ROWS));
+  return parts;
+}
+
+/**
  * Whether articles arrived above the ones on screen (#394), like the Android app's
  * ScrollRead.arrivedAbove: a refresh on coming back, or another device. The list keeps its place,
  * so they would be out of sight above it and Mark all as read would mark them unseen; the list

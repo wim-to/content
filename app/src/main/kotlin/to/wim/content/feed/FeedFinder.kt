@@ -73,7 +73,7 @@ class FeedFinder(
 
     private fun parseOrNull(fetched: Fetched): FindResult.Found? =
         try {
-            FindResult.Found(fetched.url, FeedParser.parse(fetched.bytes, fetched.url, fetched.charset))
+            FindResult.Found(FeedDiscovery.feedAddress(fetched.url), FeedParser.parse(fetched.bytes, fetched.url, fetched.charset))
         } catch (_: NotAFeedException) {
             null
         }

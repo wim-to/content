@@ -261,7 +261,7 @@ private fun ManageButton(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     // Room for two lines of title in both, so the two buttons are always the same height,
                     // whatever the language.
-                    Text(stringResource(title), style = MaterialTheme.typography.titleMedium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(title), style = MaterialTheme.typography.titleMedium, minLines = 2)
                     Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -325,7 +325,8 @@ fun SettingsPageScreen(
                     SettingsSection(title = stringResource(R.string.feeds_opml_title)) {
                         SettingsBlock {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                // At a large text size, under each other instead of words cut in two.
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(onClick = actions.onImportOpml, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.feeds_import)) }
                                     OutlinedButton(onClick = actions.onExportOpml, enabled = state.hasFeeds, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.feeds_export)) }
                                 }

@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import to.wim.content.rssReaderApp
@@ -81,6 +82,8 @@ fun RecipientAvatar(
             Text(
                 (name ?: email).trim().take(1).uppercase(),
                 style = MaterialTheme.typography.labelMedium,
+                // The circle keeps its size at a larger text size, and so does the letter in it.
+                fontSize = with(LocalDensity.current) { (size * 0.5f).toSp() },
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }

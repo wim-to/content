@@ -127,8 +127,18 @@ object ArticleBlocks {
     ): String? {
         val value = raw?.trim()?.takeIf { it.isNotEmpty() && !it.startsWith("data:", ignoreCase = true) } ?: return null
         // Android blocks unencrypted connections; most image hosts also serve https.
-        return WebAddress.resolve(baseUrl, value)?.replaceFirst("http://", "https://")
+        return WebAddress.resolve(baseUrl, value)?.let { if (it.startsWith("http://")) "https://" + it.substring(7) else it }
     }
+
+    /** [imageUrl], for a picture or a video: not one that only counts who opened it. */
+    private fun loadable(
+        raw: String?,
+        baseUrl: String,
+    ): String? = imageUrl(raw, baseUrl)?.takeIf { url -> url.lowercase().let { lower -> TRACKERS.none { it in lower } } }
+
+    /** Whether a picture or video is 0 to 2 pixels wide or high, also by its style: a tracking pixel (mail platforms' open tracking). */
+    private fun isPixel(attrs: Map<String, String>): Boolean =
+        listOf("width", "height").any { (attrs[it]?.trim()?.removeSuffix("px")?.toFloatOrNull() ?: 3f) <= 2f } || EmailCleanup.isPixelStyle(attrs["style"])
 
     private fun figureBlocks(
         figureHtml: String,
@@ -156,9 +166,13 @@ object ArticleBlocks {
         baseUrl: String,
     ): ArticleBlock? {
         val attrs = attributes(element.tag)
-        val src = attrs["src"] ?: source.hits(HtmlScan.upToLastTag(element.inner.orEmpty())).firstNotNullOfOrNull { attributes(it.value)["src"] }
-        val url = src?.let { WebAddress.resolve(baseUrl, it) } ?: return null
-        return Embeds.video(url, attrs["poster"]?.let { imageUrl(it, baseUrl) })
+        // Under the pictures' rules: a video can count who opened the page as well as a picture can.
+        if (isPixel(attrs)) return null
+        val url =
+            loadable(attrs["src"], baseUrl)
+                ?: source.hits(HtmlScan.upToLastTag(element.inner.orEmpty())).firstNotNullOfOrNull { loadable(attributes(it.value)["src"], baseUrl) }
+                ?: return null
+        return Embeds.video(url, loadable(attrs["poster"], baseUrl))
     }
 
     /** The embed for an iframe tag, with the height its site gives it, or null when there's nothing to open. */
@@ -190,20 +204,13 @@ object ArticleBlocks {
         baseUrl: String,
     ): String? {
         val attrs = attributes(tag)
-        val width = attrs["width"]?.toIntOrNull()
-        val height = attrs["height"]?.toIntOrNull()
-        if ((width != null && width <= 2) || (height != null && height <= 2)) return null
-        // A picture of 0 or 1 pixel by its style is a pixel too (mail platforms' open tracking).
-        if (EmailCleanup.isPixelStyle(attrs["style"])) return null
+        if (isPixel(attrs)) return null
         val candidate =
             largestFromSrcset(attrs["srcset"] ?: attrs["data-srcset"])
                 ?: attrs["data-src"]
                 ?: attrs["data-lazy-src"]
                 ?: attrs["src"]
-        val url = imageUrl(candidate, baseUrl) ?: return null
-        val lower = url.lowercase()
-        if (TRACKERS.any { it in lower }) return null
-        return url
+        return loadable(candidate, baseUrl)
     }
 
     private fun largestFromSrcset(srcset: String?): String? =

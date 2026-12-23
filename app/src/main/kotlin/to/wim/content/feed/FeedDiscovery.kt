@@ -35,6 +35,26 @@ object FeedDiscovery {
         return uri.takeIf { runCatching { URI(it) }.isSuccess }
     }
 
+    /**
+     * The address of a feed as browsers write it ("https://example.com/", never "https://Example.com"), so
+     * the phone and the web keep the same one. [url] unchanged when it isn't a web address.
+     */
+    fun feedAddress(url: String): String = WebAddress.resolve(url, url) ?: url
+
+    /**
+     * What is the same for two addresses of the same feed, however they are written: apps before 6.20
+     * kept some as they were typed. The same as the web app's `feedKey` (testdata/feed-addresses.txt).
+     */
+    fun feedKey(url: String): String =
+        feedAddress(normalizeUrl(url) ?: url)
+            .replace(encoded) { it.value.uppercase() }
+            .replace(sometimesEncoded) { "%%%02X".format(java.util.Locale.ROOT, it.value[0].code) }
+
+    private val encoded = Regex("%[0-9a-fA-F]{2}")
+
+    /** What one app or browser writes as it is and another encodes. */
+    private val sometimesEncoded = Regex("[\"'<>\\[\\\\\\]^`{|}]")
+
     private val address = Regex("""https://([^/?#@\\\s]*@)?([^/?#@:\\\s]+)(:\d{1,5})?([/?#].*)?""")
 
     /**
@@ -96,11 +116,14 @@ object FeedDiscovery {
         return name?.takeIf { SUBSTACK_NAME.matches(it) }?.let { "https://$it.substack.com/" }
     }
 
+    /** Another scheme than http; not an address inside the address ("example.com/?u=https://…"). */
+    private val otherScheme = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://")
+
     private fun withScheme(text: String): String =
         when {
             text.startsWith("https://", ignoreCase = true) -> "https://" + text.substring(8)
             text.startsWith("http://", ignoreCase = true) -> "https://" + text.substring(7)
-            text.contains("://") -> text
+            otherScheme.containsMatchIn(text) -> text
             else -> "https://$text"
         }
 

@@ -17,7 +17,7 @@ import { inboxItems } from "@/lib/inbox";
 import { savedArticleKeys, type Item, type SharedBy } from "@/lib/items";
 import { Avatar } from "./ShareWithUser";
 import { useShare } from "./useShare";
-import { arrivedAbove, FIRST_ROWS, firstWhere, MARK_AFTER_MS, moreRows, rowsShown, CAUGHT_UP_FADE_DISTANCE, CAUGHT_UP_POP_MS, caughtUpAlpha, caughtUpHeight, caughtUpProgress, reachedCaughtUp, scrolledPast, showsCaughtUpEnd } from "@/lib/scrollRead";
+import { arrivedAbove, cardParts, FIRST_ROWS, firstWhere, MARK_AFTER_MS, moreRows, rowsShown, CAUGHT_UP_FADE_DISTANCE, CAUGHT_UP_POP_MS, caughtUpAlpha, caughtUpHeight, caughtUpProgress, reachedCaughtUp, scrolledPast, showsCaughtUpEnd } from "@/lib/scrollRead";
 import { FeedIcon } from "./FeedIcon";
 import { EmailLinkForm } from "./Dialogs";
 import { feedChipRow, sendersOf, showsFeedChip, topicIcons } from "@/lib/topics";
@@ -630,19 +630,22 @@ function SavedArticles({
           <>
             <p className="px-3 pt-3 pb-2 text-xs text-muted-foreground">{plural("savedCount", items.length)}</p>
             {showsNotes(filter.tab) ? (
-              <ul className="columns-[11rem] gap-2 px-1">
-                {items.map((item) => {
-                  const article = itemArticle(item, library);
-                  return (
-                    <li key={item.key} className="mb-2 break-inside-avoid">
-                      {/* Right-click or press and hold (#221, #263): Organise, Share and Remove. */}
-                      <WithRowMenu items={menuOf(item)}>
-                        <NoteCard note={noteOf(item)} feed={sourceOf(item, library)} open={openKey === articleKey(article)} onOpen={() => onOpen(article)} link={item.url} />
-                      </WithRowMenu>
-                    </li>
-                  );
-                })}
-              </ul>
+              // Columns per part of the list: in one set of columns every card would move as more are added.
+              cardParts(items, count).map((part, i) => (
+                <ul key={i} className="columns-[11rem] gap-2 px-1">
+                  {part.map((item) => {
+                    const article = itemArticle(item, library);
+                    return (
+                      <li key={item.key} className="mb-2 break-inside-avoid">
+                        {/* Right-click or press and hold (#221, #263): Organise, Share and Remove. */}
+                        <WithRowMenu items={menuOf(item)}>
+                          <NoteCard note={noteOf(item)} feed={sourceOf(item, library)} open={openKey === articleKey(article)} onOpen={() => onOpen(article)} link={item.url} />
+                        </WithRowMenu>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ))
             ) : (
               <ul className="space-y-1">
                 {items.slice(0, count).map((item) => {
@@ -664,7 +667,7 @@ function SavedArticles({
                 })}
               </ul>
             )}
-            {more && !showsNotes(filter.tab) ? <div ref={endOfRows} aria-hidden="true" /> : null}
+            {more ? <div ref={endOfRows} aria-hidden="true" /> : null}
           </>
         )}
         {/* Mark all as read under the last item while an unread newsletter is in the list, as in Feeds and the Inbox. */}
@@ -1067,16 +1070,16 @@ function NoteCardButton({ note, feed, open, onOpen, label }: { note: NoteContent
         {body?.kind === "quote" ? (
           <p className="flex gap-2 text-sm">
             <Quote className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="line-clamp-3 font-serif">{body.text}</span>
+            <span className="line-clamp-3 min-w-0 font-serif break-words">{body.text}</span>
           </p>
         ) : body ? (
-          <p className="line-clamp-3 text-sm text-muted-foreground">{body.text}</p>
+          <p className="line-clamp-3 text-sm break-words text-muted-foreground">{body.text}</p>
         ) : null}
         {/* Your note, small: a glimpse, the whole of it is in the article. */}
         {note.note ? (
           <p className="flex gap-1.5 text-xs text-muted-foreground italic" aria-label={`${t("note")}: ${note.note}`}>
             <StickyNote className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            <span className="line-clamp-2">{note.note}</span>
+            <span className="line-clamp-2 min-w-0 break-words">{note.note}</span>
           </p>
         ) : null}
         {/* The tags as small chips (#208), not as #words. */}

@@ -15,6 +15,10 @@ export function playEmbed(card: HTMLAnchorElement): boolean {
   let media: HTMLElement;
   if (card.dataset.kind === "video") {
     const video = doc.createElement("video");
+    // Nothing of the video loads before Play, as with sound; its preview shows until then.
+    video.preload = "none";
+    const preview = card.querySelector("img")?.getAttribute("src");
+    if (preview) video.poster = preview;
     video.src = player;
     video.controls = true;
     video.playsInline = true;

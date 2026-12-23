@@ -35,6 +35,12 @@ class HostileHtmlTest {
     }
 
     @Test
+    fun `long text before a view in browser link is read once`() {
+        val html = "<p>" + "Can't see this email ".repeat(5_000) + " ".repeat(200_000) + "x <a href=\"https://a.example/v\">View in browser</a></p>"
+        quick("lead-in") { EmailCleanup.clean(html) }
+    }
+
+    @Test
     fun `code in the text keeps its words`() {
         val html = "<p style=\"color:red\" class='x'>Set width=100 and class=\"big\" or size=3 there.</p>"
         assertEquals("<p>Set width=100 and class=\"big\" or size=3 there.</p>", Html.clean(html))

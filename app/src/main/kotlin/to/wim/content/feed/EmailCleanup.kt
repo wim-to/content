@@ -68,6 +68,9 @@ object EmailCleanup {
         )
     private val viewOnline = Regex("^(?:" + viewOnlineParts.joinToString("|") + ")$")
 
+    /** The longest such words, with room to spare. */
+    private const val LEAD_IN_MAX = 200
+
     /** Words that lead into a "view in browser" link, taken away with it when they stand right before it. */
     private val leadIn =
         Regex(
@@ -163,8 +166,11 @@ object EmailCleanup {
             var start = m.first
             val before = html.substring(copied, start)
             val textStart = before.lastIndexOf('>') + 1
-            val leadMatch = leadIn.find(before.substring(textStart))
-            if (leadMatch != null) start = copied + textStart + leadMatch.range.first
+            // Only the end of the text: looking at all of a long one, every run of spaces in it again, froze the app.
+            val text = before.substring(textStart).trimEnd()
+            val from = maxOf(0, text.length - LEAD_IN_MAX)
+            val leadMatch = leadIn.find(text.substring(from))
+            if (leadMatch != null) start = copied + textStart + from + leadMatch.range.first
             out.append(html, copied, start)
             copied = m.last + 1
         }
