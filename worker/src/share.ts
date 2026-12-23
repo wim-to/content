@@ -27,8 +27,8 @@
  * encrypted in the recipient's account, like its items, and deleted once a device takes them in.
  */
 
-import { allowedOrigins, corsHeaders, derive, hex, plain, sha256 } from "./account";
-import { emailIdOf, normalEmail } from "./email";
+import { allowedOrigins, corsHeaders, derive, hex, limitedText, plain, sha256 } from "./account";
+import { accountNow, emailIdOf, normalEmail } from "./email";
 import { checkTarget, type Env } from "./index";
 import { anyPushReady, cut, poke, pushAddressOf, pushReady, pushTargetOf, type PushTarget, type SharePreview } from "./push";
 
@@ -84,7 +84,8 @@ export async function handleShare(request: Request, env: Env, url: URL, fetcher:
   if (route === "pushSet" || route === "pushForget") {
     let target: PushTarget | null = null;
     if (route === "pushSet") {
-      target = pushTargetOf(await request.json().catch(() => null));
+      const sent = (await limitedText(request, MAX_BODY)) ?? "";
+      target = pushTargetOf(await new Response(sent).json().catch(() => null));
       // A browser's push address is on a public push service, never a local or numbered host.
       if (target?.kind === "web" && !checkTarget(target.endpoint)) target = null;
       if (!target) return plain(400, "Not a push address", cors);
@@ -95,15 +96,15 @@ export async function handleShare(request: Request, env: Env, url: URL, fetcher:
   }
 
   if (route === "inbox" || route === "inboxDone") {
-    const body = route === "inboxDone" ? await request.text() : undefined;
-    if (body && body.length > MAX_BODY) return plain(413, "Too large", cors);
+    const body = route === "inboxDone" ? await limitedText(request, MAX_BODY) : undefined;
+    if (body === null) return plain(413, "Too large", cors);
     const answer = await own.fetch(`https://account/${route}`, { method: request.method, headers: auth, body });
     return withCors(answer, cors);
   }
 
   if (!(await own.fetch("https://account/knows", { method: "POST", headers: auth })).ok) return plain(401, "Sign in again", cors);
-  const text = await request.text();
-  if (text.length > MAX_BODY) return plain(413, "Too large", cors);
+  const text = await limitedText(request, MAX_BODY);
+  if (text === null) return plain(413, "Too large", cors);
   let body: Record<string, unknown> | null;
   try {
     body = JSON.parse(text) as Record<string, unknown> | null;
@@ -116,11 +117,10 @@ export async function handleShare(request: Request, env: Env, url: URL, fetcher:
     const emailId = await emailIdOf(masterKey, email);
     const answer = await ns.get(ns.idFromName(`email:${emailId}`)).fetch("https://account/emailAccount", { headers: { "X-Account": emailId } });
     if (!answer.ok) return null;
-    const account = ((await answer.json()) as { account?: string }).account ?? null;
+    const { account = null, born } = (await answer.json()) as { account?: string; born?: string };
     if (!account || account === accountId) return account;
     // A deleted account holds nothing: its address has no account, so nothing is left there for whoever uses the address next.
-    const held = await ns.get(ns.idFromName(account)).fetch("https://account/holds", { method: "POST", headers: { "X-Account": account } });
-    return held.status === 404 ? null : account;
+    return (await accountNow(ns, account, born)) === "gone" ? null : account;
   };
 
   if (route === "profile") {

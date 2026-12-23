@@ -43,9 +43,9 @@ sealed interface ArticleBlock {
         val player: String? = null,
         val size: EmbedSize = EmbedSize.VIDEO,
         /**
-         * The player loads only once the card is tapped. For a service anyone can run on a host of
-         * their own (Mastodon): shown straight away, any site could have its page loaded just by an
-         * article being opened, which pictures can't do either.
+         * The player loads only once the card is tapped. For one that runs what anyone wrote just by an
+         * article being opened: a service anyone can have on a host of their own (Mastodon), or one that
+         * starts its author's scripts at once (CodePen).
          */
         val waits: Boolean = false,
     ) : ArticleBlock

@@ -64,8 +64,12 @@ class AddFeedFromShareActivity : ComponentActivity() {
                         error = null
                         // In the app's scope, so the feed is added even if this screen goes first.
                         adding = app.appScope.launch(Dispatchers.Main) {
-                            val result = app.library.addFeed(address, null)
-                            adding = null
+                            val result =
+                                try {
+                                    app.library.addFeed(address, null)
+                                } finally {
+                                    adding = null
+                                }
                             error = result.errorRes()?.let(resources::getString)
                             if (error == null && result is AddFeedResult.Added) {
                                 added = resources.getString(R.string.add_feed_added, result.feed.title)

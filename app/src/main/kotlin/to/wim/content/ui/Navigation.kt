@@ -600,7 +600,8 @@ fun RssReaderNavigation(
     LaunchedEffect(lifecycle, libraryOrNull != null) {
         if (libraryOrNull != null) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { app.services.sync() }
+                // In the app's scope: a sync that runs when the app is left finishes.
+                app.appScope.launch { app.services.sync() }
                 app.sync.whileVisible()
             }
         }
@@ -688,7 +689,7 @@ fun RssReaderNavigation(
         saved: Place?,
         open: Item? = null,
     ) {
-        uiScope.launch {
+        app.appScope.launch {
             val results = to.map { email -> email to app.sync.share(email, listOf(Sharing.articleFor(library, url, title))) }
             val sent =
                 when (val outcome = SendTo.outcome(results)) {
@@ -1164,10 +1165,11 @@ fun RssReaderNavigation(
                                             stored = { item?.let { app.sync.storedText(it.key) } },
                                             extract = { app.articleText(link) },
                                             store = { own -> item?.let { app.sync.storeText(it.key, own) } },
+                                            kept = { item?.let { repository.text(it.key, ReadingLists.EXTRACTED) } },
                                         )
                                     if (html != null) {
                                         // Kept with the item, so its reading time is known.
-                                        item?.let { repository.putText(it.key, ReadingLists.EXTRACTED, html) }
+                                        item?.let { app.appScope.launch { repository.putText(it.key, ReadingLists.EXTRACTED, html) } }
                                         // Loaded with the sign-in: the whole article replaces a preview stored before,
                                         // in the account and in Instapaper (#467, #468).
                                         if (item?.readingList != null && signedIn != null) app.appScope.launch { app.upgradeText(item.key, html) }
@@ -1468,7 +1470,7 @@ fun RssReaderNavigation(
             onSend = { emails ->
                 close()
                 // One message for everyone picked, as the share menu's Send with Content says it.
-                uiScope.launch {
+                app.appScope.launch {
                     val results = emails.map { email -> email to app.sync.share(email, listOf(Sharing.articleFor(library, sharing, title))) }
                     when (val outcome = SendTo.outcome(results)) {
                         is SendTo.Outcome.Sent ->
@@ -1515,8 +1517,12 @@ fun RssReaderNavigation(
                     addBusy = true
                     addError = null
                     app.appScope.launch {
-                        val result = repository.addFeed(address, topicId)
-                        addBusy = false
+                        val result =
+                            try {
+                                repository.addFeed(address, topicId)
+                            } finally {
+                                addBusy = false
+                            }
                         val error = result.errorRes()
                         if (error != null) {
                             // Closed while it looked: the problem comes as a message instead.

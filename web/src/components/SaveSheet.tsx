@@ -10,6 +10,7 @@ import { savedFolders } from "@/lib/saved";
 import { canConfirm } from "@/lib/sendTo";
 import { Button } from "./ui/button";
 import { cn } from "./ui/cn";
+import { radioKeys } from "./ui/focus";
 import { Dialog } from "./ui/dialog";
 import { ConfirmRemove, RemoveButton } from "./ConfirmRemove";
 import { TopicChips, chip, chipOn } from "./TopicChips";
@@ -108,7 +109,7 @@ function Sheet({
         {kind !== "topics" && kind !== "note" && choice.keep ? (
           <>
         {/* To read or Archive, above the topics: a tabs list, the web's look. */}
-        <div role="radiogroup" aria-label={t("saveArticle")} className="grid h-9 grid-cols-2 rounded-lg pointer-coarse:h-auto bg-muted p-[3px] text-muted-foreground">
+        <div role="radiogroup" onKeyDown={radioKeys} aria-label={t("saveArticle")} className="grid h-9 grid-cols-2 rounded-lg pointer-coarse:h-auto bg-muted p-[3px] text-muted-foreground">
           {[false, true].map((archive) => {
             const on = isArchived(choice) === archive;
             return (
@@ -117,6 +118,7 @@ function Sheet({
                 type="button"
                 role="radio"
                 aria-checked={on}
+                tabIndex={on ? 0 : -1}
                 onClick={() => setChoice((c) => withArchived(c, archive))}
                 className={cn("inline-flex h-full cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors", on ? "bg-card text-foreground shadow-sm" : "hover:text-foreground")}
               >

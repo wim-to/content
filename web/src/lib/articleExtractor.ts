@@ -11,9 +11,13 @@
 import { parseSrcset } from "./srcset";
 import Defuddle from "defuddle";
 import { escapeHtml, toPlainText } from "./html";
+import { shallow } from "./shallow";
 
 /** Below this many characters of text the page is not treated as an article. */
 export const MIN_TEXT_LENGTH = 250;
+
+/** Levels of a page that are read: far more than any real page has, and finding the article takes time for each. */
+const DEEPEST = 120;
 
 /** Tags kept in the result; other elements are replaced by their content. */
 const KEPT_TAGS = new Set([
@@ -38,13 +42,13 @@ export function extractArticle(html: string, pageUrl: string): string | null {
   let content: string | undefined;
   try {
     // Only the page itself: no site-specific lookups on other servers.
-    content = new Defuddle(new DOMParser().parseFromString(html, "text/html"), { url: pageUrl, useAsync: false }).parse().content;
+    content = new Defuddle(new DOMParser().parseFromString(shallow(html, DEEPEST), "text/html"), { url: pageUrl, useAsync: false }).parse().content;
   } catch {
     // A page Defuddle can't handle has no article for the reader.
     return null;
   }
   if (!content) return null;
-  const result = introsAsParagraphs(serialize(new DOMParser().parseFromString(`<body>${content}</body>`, "text/html").body, pageUrl).trim());
+  const result = introsAsParagraphs(serialize(new DOMParser().parseFromString(`<body>${shallow(content, DEEPEST)}</body>`, "text/html").body, pageUrl).trim());
   return toPlainText(result).length < MIN_TEXT_LENGTH ? null : result;
 }
 

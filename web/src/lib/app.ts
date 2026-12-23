@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { t } from "./i18n";
-import { codeOfFeed, emailIn, isNewsletterEmail, missingTags, orphans, reconcile, savedNewsletters, tagHashes, type KeptNewsletter, type NewsletterAddress } from "./newsletterAddresses";
+import { codeOfFeed, emailIn, isNewsletterEmail, missingTags, orphans, reconcile, savedInGone, savedNewsletters, savedOf, tagHashes, type KeptNewsletter, type NewsletterAddress } from "./newsletterAddresses";
 import { instapaperBookmarkId } from "./instapaperLinks";
 import { forgetRecipient, rememberRecipient } from "./recipients";
 import { notificationsOn, renew as renewNotifications, turnOff as turnOffNotifications, turnOn as turnOnNotifications, type TurnOnResult } from "./notifications";
@@ -40,7 +40,7 @@ import { describedBy, needsDescription, parsePageInfo } from "./pageInfo";
 import { decodeText, fetchViaProxy, FetchError, type FetchProblem } from "./proxy";
 import { extensionPresent, fetchViaExtension } from "./extension";
 import { resolveText, upgradeText } from "./sharedText";
-import { cached, forgetAll as forgetFullArticles } from "./fullArticleStore";
+import { cached, forgetAll as forgetFullArticles, keep as keepText } from "./fullArticleStore";
 import { extractArticle } from "./fullArticle";
 import { defaultReaderStyle, readerStyleOf, type ReaderStyle } from "./readerStyle";
 import { load, remove, save } from "./storage";
@@ -50,6 +50,7 @@ import { hiddenWords, withoutHidden } from "./articleFilter";
 import { decodeSenders, encodeSenders, type NewsletterSender, type SenderRule } from "./newsletterSenders";
 import { emailIdOf, newestEmailOf, unsubscribe } from "./unsubscribe";
 import * as SS from "./syncSettings";
+import { shallow } from "./shallow";
 
 /** Everything the web app shows, kept in one place; components subscribe with useApp(). */
 
@@ -714,7 +715,7 @@ class AppStore {
     for (const feed of this.state.library.feeds.filter((f) => !f.iconUrl && f.siteUrl && !this.iconsTried.has(f.url))) {
       try {
         const page = await this.fetch(feed.siteUrl!);
-        const doc = new DOMParser().parseFromString(page.text, "text/html");
+        const doc = new DOMParser().parseFromString(shallow(page.text), "text/html");
         const links = Array.from(doc.querySelectorAll<HTMLLinkElement>("link[rel~='icon'][href], link[rel='apple-touch-icon'][href]"));
         const best = links
           .filter((l) => !(l.getAttribute("href") ?? "").startsWith("data:") && !/\.svg(\?|$)/i.test(l.getAttribute("href") ?? ""))
@@ -790,10 +791,15 @@ class AppStore {
       let list = await client.newsletters();
       // Only right after a sync: before it this browser may not have the other devices' tags yet, and
       // an address that goes takes its newsletters along.
-      const gone = afterSync ? orphans(this.state.library, hashes, list, Date.now()) : [];
+      let all = true;
+      const gone: NewsletterAddress[] = [];
+      for (const a of afterSync ? orphans(this.state.library, hashes, list, Date.now()) : []) {
+        // Saved on a device that didn't know the tag was gone: the email is all there is of it.
+        if (await this.keepNewsletterTexts(savedOf(this.state.library, [a.feedUrl]))) gone.push(a);
+        else all = false;
+      }
       for (const a of gone) await client.deleteNewsletter(a.code);
       const missing = missingTags(folders, hashes, list);
-      let all = true;
       try {
         for (const id of missing) await client.createNewsletter(id);
       } catch {
@@ -804,6 +810,7 @@ class AppStore {
       const before = this.state.library;
       // The tags as they are now (one may have come meanwhile): their hashes too.
       const now = await tagHashes(this.state.library.folders);
+      await this.keepBeforeGone(savedInGone(this.state.library, reconcile(this.state.library, now, list, "").feeds));
       this.updateLibrary((lib) => reconcile(lib, now, list, t("newsletters")));
       if (afterSync && all) this.newsletterTags = tags;
       this.newsletterFailed = all ? null : { tags, at: Date.now() };
@@ -850,22 +857,50 @@ class AppStore {
     if (!account) return true;
     const client = new AccountClient(account);
     const keep = async ({ key, url, html }: KeptNewsletter): Promise<boolean> => {
-      const own = html ?? emailIn((await whenFree(() => fetchViaProxy(url, true), 3)).text);
+      // A long email is here only in part (library.ts); its page has all of it.
+      const whole = html !== null && html.length < L.MAX_HTML_LENGTH ? html : await loadEmail(url);
+      const own = whole ?? html;
       if (!own) return true;
       return (await client.storeEmail(key, own)) !== null;
     };
+    /** Null when it is gone at the feed loader already: what is here is all there is. */
+    const loadEmail = (url: string) =>
+      whenFree(() => fetchViaProxy(url, true), 3).then(
+        (page) => emailIn(page.text),
+        (e) => {
+          if (e instanceof FetchError && e.kind === "notFound") return null;
+          throw e;
+        },
+      );
     const kept = await Promise.all(
       newsletters
         .filter((n) => !this.keptTexts.has(`${account} ${n.key}`))
         .map(async (n) => {
-          // Gone at the feed loader already: there is nothing left to keep.
-          const done = await keep(n).catch((e) => e instanceof FetchError && e.kind === "notFound");
+          const done = await keep(n).catch(() => false);
           if (done) this.keptTexts.add(`${account} ${n.key}`);
           return done;
         }),
     );
     return kept.every(Boolean);
   };
+  /** The saved newsletters the account didn't take before their feed went, so this browser keeps their text itself. */
+  private keptHere = new Set<string>();
+  /**
+   * Keeps the text of saved newsletters whose email goes from this browser (their tag was removed on
+   * another device): in the account, or else here, where the reader finds it and stores it later. False
+   * when there was nothing left to do.
+   */
+  private async keepBeforeGone(newsletters: KeptNewsletter[]): Promise<boolean> {
+    const account = this.accountKey();
+    const todo = newsletters.filter((n) => ![this.keptTexts, this.keptHere].some((kept) => kept.has(`${account} ${n.key}`)));
+    if (!account || todo.length === 0) return false;
+    for (const one of todo) {
+      if (await this.keepNewsletterTexts([one])) continue;
+      await keepText(one.url, one.html!);
+      this.keptHere.add(`${account} ${one.key}`);
+    }
+    return true;
+  }
   /** The topics in a new order, by id (#314: dragging their chips). */
   reorderTopics = (ids: string[]) => this.updateLibrary((lib) => reorderTopics(lib, ids));
   /** Merges one topic into another: its feeds and saved articles go to `intoId`. */
@@ -959,7 +994,7 @@ class AppStore {
     return added;
   }
 
-  exportOpml = () => writeOpml("Reader", this.state.library);
+  exportOpml = () => writeOpml("Content", this.state.library);
 
   // Instapaper (docs/instapaper.md). Sign-in happens on Instapaper's own page; the token stays in this
   // browser. The sign-in is also the Reader account that syncs the library (docs/account.md).
@@ -1919,7 +1954,7 @@ class AppStore {
     return { ...state, rows };
   }
 
-  private async syncAccountOnce() {
+  private async syncAccountOnce(): Promise<void> {
     const key = this.accountKey();
     if (!key) return;
     try {
@@ -1951,6 +1986,8 @@ class AppStore {
           const token = localShared(session, base?.settings?.[SS.INSTAPAPER_TOKEN]);
           const local = { ...S.localDocument(current), settings: SS.syncedSettings(this.state.settings, base?.settings, token) };
           const merged = remote ? S.merge(base, local, remote) : local;
+          const leaving = savedInGone(current, merged.feeds);
+          if (leaving.some((n) => !this.keptTexts.has(`${key} ${n.key}`) && !this.keptHere.has(`${key} ${n.key}`))) throw new KeepFirst(leaving);
           newFeeds ||= S.hasNewFeeds(current, merged);
           if (base) topicChanges.push([base.folders, merged.folders]);
           this.updateLibrary((lib) => S.apply(base ? followTopics(lib, base.folders, merged.folders) : lib, merged), "account", false);
@@ -1997,12 +2034,23 @@ class AppStore {
       this.set({ syncStatus: { kind: "idle" } });
       if (newFeeds) void this.refresh(false);
     } catch (e) {
+      // Nothing was merged yet: once their text is kept, the sync starts again.
+      if (e instanceof KeepFirst && (await this.keepBeforeGone(e.newsletters))) return this.syncAccountOnce();
       // Signed out meanwhile: the problem was the old account's.
       if (this.accountKey() !== key) return this.set({ syncStatus: { kind: "idle" } });
       const problem = e instanceof SyncError ? e.problem : "storage";
       if (problem === "signedOut") this.refusedKey = key;
       this.set({ syncStatus: { kind: "failed", problem: this.refusedKey === key && problem !== "storage" ? "signedOut" : problem } });
     }
+  }
+}
+
+/** Thrown before a merge that takes away the emails of saved newsletters: their text is kept first. */
+class KeepFirst extends Error {
+  readonly newsletters: KeptNewsletter[];
+  constructor(newsletters: KeptNewsletter[]) {
+    super("keep first");
+    this.newsletters = newsletters;
   }
 }
 

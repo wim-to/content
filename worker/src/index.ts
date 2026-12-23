@@ -9,7 +9,7 @@
  * an emailed link in email.ts (/account/email/...).
  */
 
-import { handleAccount } from "./account";
+import { allowedOrigins, handleAccount, TIMEOUT_MS } from "./account";
 import { handleEmail } from "./email";
 import { handleShare } from "./share";
 import { handleInstapaper } from "./instapaper";
@@ -79,6 +79,17 @@ export default {
 
 /** With `later` for work the answer doesn't wait for. */
 export async function handle(request: Request, env: Env, fetcher: Fetcher, later?: (work: Promise<unknown>) => void): Promise<Response> {
+  try {
+    return await answerTo(request, env, fetcher, later);
+  } catch {
+    // An overloaded or restarting object throws. The web app may read this answer, so it says the
+    // server is busy instead of that there is no internet.
+    const origin = request.headers.get("Origin");
+    return plain(503, "Try again", origin && allowedOrigins(env).includes(origin) ? corsHeaders(origin) : {});
+  }
+}
+
+async function answerTo(request: Request, env: Env, fetcher: Fetcher, later?: (work: Promise<unknown>) => void): Promise<Response> {
   const requestUrl = new URL(request.url);
   if (requestUrl.pathname.startsWith("/instapaper/")) return handleInstapaper(request, env, fetcher, requestUrl);
   if (requestUrl.pathname.startsWith("/account/email/")) return handleEmail(request, env, requestUrl, fetcher);
@@ -128,6 +139,7 @@ export async function handle(request: Request, env: Env, fetcher: Fetcher, later
     try {
       upstream = await fetcher(current, {
         redirect: "manual",
+        signal: AbortSignal.timeout(TIMEOUT_MS),
         headers,
         // Cloudflare's cache: many readers of one feed cost one download per few minutes.
         cf: { cacheTtl: CACHE_SECONDS, cacheEverything: true },

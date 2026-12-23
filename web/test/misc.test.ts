@@ -457,8 +457,11 @@ describe("sanitize", () => {
     expect(embedOf("https://maps.google.be/maps/embed?pb=!1m18").kind).toBe("googleMaps");
     // Only Google's own domains: "google." followed by someone else's site is not Google.
     expect(embedOf("https://www.google.evil.example/maps/embed?pb=!1m18").kind).not.toBe("googleMaps");
+    expect(embedOf("https://www.google.co.nl/maps/embed?pb=!1m18").kind).not.toBe("googleMaps");
     const pen = embedOf("https://codepen.io/someone/embed/preview/abcDEF?default-tab=result");
     expect([pen.kind, pen.url, pen.size?.height]).toEqual(["codepen", "https://codepen.io/someone/pen/abcDEF", 400]);
+    // It starts its author's scripts as soon as it is there: only after a click.
+    expect(pen.waits).toBe(true);
     const gif = embedOf("https://giphy.com/embed/xT9IgG50Fb7Mi0prBC");
     expect([gif.kind, gif.url]).toEqual(["giphy", "https://giphy.com/gifs/xT9IgG50Fb7Mi0prBC"]);
     expect(embedOf("https://example.com/@me/123/other").kind).toBe("other");

@@ -81,7 +81,7 @@ export function ShareWithUserDialog({
       }
     >
       {sent ? (
-        <p className="text-sm">{sent}</p>
+        <p role="status" className="text-sm">{sent}</p>
       ) : (
         <div className="space-y-2">
           <SendToSection
@@ -117,7 +117,7 @@ export function Avatar({ email, label, images, className = "size-6" }: { email: 
     <img src={src} alt="" className={cn("shrink-0 rounded-full", className)} onError={() => setMissing(true)} />
   ) : (
     <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground", className)} aria-hidden="true">
-      {label.slice(0, 1).toUpperCase()}
+      {(Array.from(label)[0] ?? "").toUpperCase()}
     </span>
   );
 }

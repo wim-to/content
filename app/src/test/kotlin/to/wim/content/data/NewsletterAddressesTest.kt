@@ -1,11 +1,14 @@
 package to.wim.content.data
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import to.wim.content.feed.FetchError
+import to.wim.content.feed.FetchException
 
 class NewsletterAddressesTest {
     private fun feedOf(code: String) = "https://w.example/newsletters/$code/0123456789abcdef0123456789abcdef"
@@ -178,6 +181,27 @@ class NewsletterAddressesTest {
         assertEquals(setOf("https://example.com/saved" to "<p>saved</p>", email to null), saved.map { it.url to it.html }.toSet())
         assertEquals(saved.map { it.key }.toSet(), library.items.filter { i -> saved.any { it.url == i.url } }.map { it.key }.toSet())
     }
+
+    @Test
+    fun `a tag removed on another device takes the emails here of what was saved along`() {
+        val feed = "https://in.example/newsletters/aaaaaaaaaaaa/${"0".repeat(32)}"
+        var library = Library(folders = listOf(tech), feeds = listOf(Feed(url = feed, title = "Newsletters", folderId = "1")))
+        library = library.copy(articles = listOf(Article(author = null, feedUrl = feed, id = "1", title = "x", link = "https://example.com/saved", html = "<p>saved</p>", publishedAt = 1, fetchedAt = 1)))
+        library = Saved.save(library, "https://example.com/saved", "x", 1).first
+        assertEquals(listOf("<p>saved</p>"), NewsletterAddresses.savedInGone(library, emptySet()).map { it.html })
+        assertEquals(emptyList<String?>(), NewsletterAddresses.savedInGone(library, setOf(feed)).map { it.html })
+    }
+
+    @Test
+    fun `a long email that is here in part is loaded whole, while it is still there`() =
+        runBlocking {
+            fun kept(html: String?) = NewsletterAddresses.Kept("k", "https://example.com/", html)
+            val part = "x".repeat(Library.MAX_HTML_LENGTH)
+            assertEquals("short", NewsletterAddresses.wholeText(kept("short")) { error("not loaded") })
+            assertEquals("whole", NewsletterAddresses.wholeText(kept(part)) { "<body>whole</body>" })
+            assertEquals(part, NewsletterAddresses.wholeText(kept(part)) { throw FetchException(FetchError.NotFound) })
+            assertNull(NewsletterAddresses.wholeText(kept(null)) { throw FetchException(FetchError.NotFound) })
+        }
 
     @Test
     fun `a newsletter's page gives the whole email`() {

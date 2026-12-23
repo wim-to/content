@@ -237,7 +237,7 @@ class ServiceManager(
             throw e
         } catch (e: Exception) {
             // Anything unforeseen ends this sync only: thrown on, it would end the watching for changes with it.
-            stopped(e)
+            stopped(e, ServiceStatus.Failed(ServiceProblem.Refused))
         }
     }
 
@@ -248,9 +248,12 @@ class ServiceManager(
         scope.launch { sync() }
     }
 
-    private fun stopped(e: Exception) {
+    private fun stopped(
+        e: Exception,
+        status: ServiceStatus = ServiceStatus.Idle,
+    ) {
         Log.w("RssReader", "Service sync stopped", e)
-        _statuses.update { all -> all.mapValues { (_, status) -> if (status == ServiceStatus.Syncing) ServiceStatus.Idle else status } }
+        _statuses.update { all -> all.mapValues { (_, was) -> if (was == ServiceStatus.Syncing) status else was } }
     }
 
     /**

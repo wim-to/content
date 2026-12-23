@@ -193,12 +193,21 @@ export function rebase(base: Library, local: Library, disk: Library): Library {
     for (const [key, time] of Object.entries(local.readElsewhere)) if (base.readElsewhere[key] !== time) readElsewhere[key] = time;
     for (const key of Object.keys(base.readElsewhere)) if (!(key in local.readElsewhere)) delete readElsewhere[key];
   }
+  const was = new Map(mine.articles.length > 0 ? base.articles.map((a) => [articleKey(a), a]) : []);
+  const theirs = new Map(mine.articles.length > 0 ? disk.articles.map((a) => [articleKey(a), a]) : []);
   return {
     ...lists,
-    articles: patch(lists.articles, mine.articles.filter((a) => urls.has(a.feedUrl)), mine.deletedArticles, articleKey),
+    articles: patch(lists.articles, mine.articles.filter((a) => urls.has(a.feedUrl)).map((a) => readInEither(a, was, theirs)), mine.deletedArticles, articleKey),
     items: patch(lists.items, mine.items.map((i) => bothTabs(base, i, disk)), mine.deletedItems, (i) => i.key),
     readElsewhere,
   };
+}
+
+/** An article changed in this tab (its feed brought a new text), with the read mark another tab gave or took meanwhile. */
+function readInEither(mine: Article, was: Map<string, Article>, theirs: Map<string, Article>): Article {
+  const before = was.get(articleKey(mine));
+  const other = theirs.get(articleKey(mine));
+  return before && other && mine.read === before.read && other.read !== before.read ? { ...mine, read: other.read } : mine;
 }
 
 /** An item changed in this tab, with what another tab (or a sync) changed on it since, also when both just made it. */

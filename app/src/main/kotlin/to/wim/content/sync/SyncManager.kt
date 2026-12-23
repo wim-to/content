@@ -23,6 +23,7 @@ import to.wim.content.instapaper.InstapaperState
 import to.wim.content.data.ChangedBy
 import to.wim.content.data.Library
 import to.wim.content.data.LibraryRepository
+import to.wim.content.data.ReadingLists
 import to.wim.content.data.Received
 import to.wim.content.data.SharedArticle
 import to.wim.content.feed.FetchError
@@ -343,13 +344,23 @@ class SyncManager(
         } catch (e: SyncException) {
             false
         } catch (e: FetchException) {
-            // Gone at the feed loader already: there is nothing left to keep.
-            e.error == FetchError.NotFound
+            false
         }
 
     private suspend fun keepText(newsletter: NewsletterAddresses.Kept): Boolean {
-        val html = (newsletter.html ?: NewsletterAddresses.emailIn(fetch(newsletter.url).text())).orEmpty()
-        return html.isEmpty() || keyInStep()?.let { AccountClient(http, it).storeEmail(newsletter.key, html) } != null
+        val html = NewsletterAddresses.wholeText(newsletter) { fetch(newsletter.url).text() }
+        return html.isNullOrEmpty() || keyInStep()?.let { AccountClient(http, it).storeEmail(newsletter.key, html) } != null
+    }
+
+    /**
+     * Keeps the text of saved [newsletters] whose email goes from this phone (their tag was removed on
+     * another device): in the account, or else here with the item, where the reader finds it.
+     */
+    private suspend fun keepBeforeGone(newsletters: List<NewsletterAddresses.Kept>) {
+        if (accountKey() == null) return
+        for (one in newsletters) {
+            if (!keepNewsletterTexts(listOf(one))) library.putText(one.key, ReadingLists.EXTRACTED, one.html.orEmpty())
+        }
     }
 
     /**
@@ -575,6 +586,10 @@ class SyncManager(
                     // Its file can't be written now; the rest still syncs, and without the base this is looked at again.
                     if (state != InstapaperState.Unreadable) throw e
                 }
+                if (remote != null) {
+                    val now = library.current()
+                    keepBeforeGone(NewsletterAddresses.savedInGone(now, SyncMerge.merge(base, SyncMerge.localDocument(now), remote).feeds.mapTo(HashSet()) { it.url }))
+                }
                 // Merged with the library as it is right now, so changes made while the document loaded count.
                 val merged =
                     library.updateWithBase(reached?.let(::storedBase)) { current ->
@@ -669,13 +684,16 @@ class SyncManager(
             var list = target.newsletters()
             // Only right after a sync: before it this device may not have the other devices' tags yet,
             // and an address that goes takes its newsletters along.
-            val orphans = if (afterSync) NewsletterAddresses.orphans(current, list, clock()) else emptyList()
+            // The text of what was saved of them on a device that didn't know the tag was gone goes to the account first.
+            val (orphans, stuck) =
+                (if (afterSync) NewsletterAddresses.orphans(current, list, clock()) else emptyList())
+                    .partition { keepNewsletterTexts(NewsletterAddresses.savedOf(current, listOf(it.feedUrl))) }
             orphans.forEach { target.deleteNewsletter(it.code) }
             val missing = NewsletterAddresses.missing(folders, list)
             val all =
                 try {
                     missing.forEach { target.createNewsletter(it) }
-                    true
+                    stuck.isEmpty()
                 } catch (e: SyncException) {
                     // More tags than an account can have addresses, or too many at once: the others still work.
                     false
@@ -683,6 +701,8 @@ class SyncManager(
             if (orphans.isNotEmpty() || missing.isNotEmpty()) list = target.newsletters()
             val title = context.getString(R.string.newsletters_title)
             var added = false
+            val now = library.current()
+            keepBeforeGone(NewsletterAddresses.savedInGone(now, NewsletterAddresses.reconcile(now, list, title).feeds.mapTo(HashSet()) { it.url }))
             library.edit { lib -> NewsletterAddresses.reconcile(lib, list, title).also { next -> added = next.feeds.any { lib.feed(it.url) == null } } }
             if (afterSync && all) newsletterTags = tags
             newsletterFailed = if (all) null else tags to clock()

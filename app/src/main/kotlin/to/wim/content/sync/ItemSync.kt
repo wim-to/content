@@ -337,7 +337,7 @@ object ItemSync {
         for ((key, known) in base) {
             if (key in local || !(key.startsWith(SyncRows.ITEM) || key.startsWith(SyncRows.READ))) continue
             if (known.data == null) continue
-            if (key.startsWith(SyncRows.READ) && !markedUnread(library, key, known.data, keepSince, articles)) continue
+            if (key.startsWith(SyncRows.READ) && !markedUnread(key, articles)) continue
             out.add(ItemChange(key, known.version, null))
         }
         return out
@@ -349,16 +349,12 @@ object ItemSync {
      * still be recent on another device, which would show the article as unread again.
      */
     private fun markedUnread(
-        library: Library,
         key: String,
-        known: Map<String, Any?>,
-        keepSince: Long,
         articles: Map<String, Article>,
     ): Boolean {
-        val articleKey = key.removePrefix(SyncRows.READ)
-        val article = articles[articleKey]
-        if (article != null) return !article.read
-        return articleKey !in library.readElsewhere && (SyncRows.readTimeOf(known) ?: 0L) >= keepSince
+        // Without the article nobody can have marked it unread here.
+        val article = articles[key.removePrefix(SyncRows.READ)] ?: return false
+        return !article.read
     }
 
     /**
@@ -378,7 +374,7 @@ object ItemSync {
                 key.startsWith(SyncRows.READ) &&
                     data != null &&
                     SyncRows.localRow(library, key, keepSince, data, articles) == null &&
-                    !markedUnread(library, key, data, keepSince, articles)
+                    !markedUnread(key, articles)
             }
         for (key in old.keys) base.remove(key)
     }

@@ -35,6 +35,19 @@ class HostileHtmlTest {
     }
 
     @Test
+    fun `a home page made to keep the phone busy is searched for its feed and icon in time`() {
+        for (piece in listOf("<link", "<link ", "<link a", "<link a=\"", "a", "a ", "<")) {
+            quick("page $piece") { FeedDiscovery.findFeedLinks("<link rel=icon " + piece.repeat(400_000 / piece.length) + ">", "https://example.com/") }
+        }
+    }
+
+    @Test
+    fun `long names of tags don't freeze an email`() {
+        quick("tag names") { EmailCleanup.clean(("<a" + "b".repeat(20_000)).repeat(20)) }
+        quick("one tag name") { EmailCleanup.clean("<" + "b".repeat(200_000)) }
+    }
+
+    @Test
     fun `long text before a view in browser link is read once`() {
         val html = "<p>" + "Can't see this email ".repeat(5_000) + " ".repeat(200_000) + "x <a href=\"https://a.example/v\">View in browser</a></p>"
         quick("lead-in") { EmailCleanup.clean(html) }

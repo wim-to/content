@@ -1,10 +1,12 @@
+import { shallow } from "./shallow";
+
 /** Plain text of an HTML fragment, with whitespace collapsed (like Html.toPlainText on Android). */
 export function toPlainText(html: string): string {
   if (!/[<&]/.test(html)) return html.replace(/\s+/g, " ").trim();
   // Only up to the last ">": past it there is no whole tag, and every "<p" would be searched to the end for one.
   const end = html.lastIndexOf(">") + 1;
   const spaced = html.slice(0, end).replace(/<(br|\/?p|\/?div|\/?li|\/?h[1-6]|\/?blockquote|\/?tr|\/t[dh])\b[^>]*>/gi, " ") + html.slice(end);
-  const doc = new DOMParser().parseFromString(`<body>${spaced}</body>`, "text/html");
+  const doc = new DOMParser().parseFromString(`<body>${shallow(spaced)}</body>`, "text/html");
   // Taken out here, not with a pattern: thousands of unclosed ones would each be searched to the end (a frozen page).
   for (const hidden of Array.from(doc.body.querySelectorAll("script, style"))) hidden.replaceWith(" ");
   return (doc.body.textContent ?? "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
@@ -16,7 +18,8 @@ export function snippet(html: string, length: number): string {
   if (text.length <= length) return text;
   const cut = text.slice(0, length);
   const space = cut.lastIndexOf(" ");
-  return (space > length / 2 ? cut.slice(0, space) : cut) + "…";
+  // Not halfway an emoji.
+  return (space > length / 2 ? cut.slice(0, space) : cut.replace(/[\ud800-\udbff]$/, "")) + "…";
 }
 
 export function escapeHtml(text: string): string {

@@ -84,6 +84,31 @@ export const TURN_MS = 90 * 1000;
 const KEY_PATTERN = /^([0-9a-f]{32})\.([A-Za-z0-9_-]{43})$/;
 const FORMAT = "rss-reader-sync";
 
+/** How long another service gets to answer, its whole answer included. */
+export const TIMEOUT_MS = 30 * 1000;
+
+/** The request's text, or null when it is longer than [limit]; what is past that isn't read, so nobody can fill the memory with it. */
+export async function limitedText(request: Request, limit: number): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let bytes = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes += value.byteLength;
+    text += decoder.decode(value, { stream: true });
+    // A character is at most three bytes for each of its places in the text.
+    if (bytes > limit * 3 || text.length > limit) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+  }
+  text += decoder.decode();
+  return text.length > limit ? null : text;
+}
+
 // The Worker side: checks the request and passes it to the account's Durable Object.
 
 export async function handleAccount(request: Request, env: Env, url: URL): Promise<Response> {
@@ -118,9 +143,10 @@ export async function handleAccount(request: Request, env: Env, url: URL): Promi
   // Newsletter addresses (newsletters.ts) are made with this Worker's address in their feed's.
   if (route.startsWith("nl")) headers.set("X-Origin", url.origin);
   if (route === "write" || route === "writeItems" || route === "writeText" || route === "turn" || route === "nlCreate" || route === "nlRenew") {
-    body = await request.text();
     const limit = route === "write" ? MAX_DOCUMENT_BYTES + 1024 : route === "writeText" ? MAX_TEXT_BODY : MAX_ITEMS_BODY;
-    if (body.length > limit) return plain(413, "Too large", cors);
+    const text = await limitedText(request, limit);
+    if (text === null) return plain(413, "Too large", cors);
+    body = text;
   }
   const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName(accountId));
   const search = route === "items" || route === "readText" || route === "nlDelete" ? url.search : "";
@@ -979,11 +1005,22 @@ export class Account {
     if (route === "emailClaim") return emailClaim(this.state.storage, await request.text(), Date.now());
     // And when emails last went to it, so nobody can have a stream of them sent (email.ts).
     if (route === "emailMail") return emailMail(this.state.storage, await request.text(), Date.now());
-    // Whether this account holds anything: a deleted account holds nothing, so its address can move (email.ts).
-    if (route === "holds") return (await holdsAnything(this.state.storage)) ? new Response(null, { status: 204 }) : plain(404, "Nothing");
+    // Whether this account holds anything: a deleted account holds nothing, so its address can move
+    // (email.ts). An address that was added remembers [born], because an account that is deleted and
+    // made again has the same id: with another one, it isn't the account the address was added to.
+    if (route === "holds") {
+      if (!(await holdsAnything(this.state.storage))) return plain(404, "Nothing");
+      let born = await this.state.storage.get<string>("born");
+      if (!born) {
+        born = crypto.randomUUID();
+        await this.state.storage.put("born", born);
+      }
+      return new Response(JSON.stringify({ born }), { headers: { "Content-Type": "application/json" } });
+    }
     if (route === "emailAccount") {
       const account = await this.state.storage.get<string>("account");
-      return account ? new Response(JSON.stringify({ account }), { headers: { "Content-Type": "application/json" } }) : plain(404, "No account");
+      const born = await this.state.storage.get<string>("born");
+      return account ? new Response(JSON.stringify({ account, born }), { headers: { "Content-Type": "application/json" } }) : plain(404, "No account");
     }
     // This account's newsletter addresses (newsletters.ts).
     if (route === "nlList" || route === "nlCreate" || route === "nlRenew" || route === "nlDelete") {

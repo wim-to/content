@@ -81,7 +81,8 @@ object Embeds {
     private val reddit = Regex("""^https://(?:embed\.reddit\.com|(?:www\.)?redditmedia\.com)/(r/[A-Za-z0-9_]+/comments/[A-Za-z0-9]+(?:/[^?#]*)?)""")
     private val twitchVideo = Regex("""^https://player\.twitch\.tv/\?""")
     private val twitchClip = Regex("""^https://clips\.twitch\.tv/embed\?""")
-    private val googleMaps = Regex("""^https://(?:www\.|maps\.)?google\.(?:com|[a-z]{2}|com?\.[a-z]{2})/maps/embed""")
+    // Google's own country addresses: anyone can have a "google.co.nl".
+    private val googleMaps = Regex("""^https://(?:www\.|maps\.)?google\.(?:com|[a-z]{2}|co\.(?:ao|bw|ck|cr|id|il|in|jp|ke|kr|ls|ma|mz|nz|th|tz|ug|uk|uz|ve|vi|za|zm|zw)|com\.(?:af|ag|ai|ar|au|bd|bh|bn|bo|br|bz|co|cu|cy|do|ec|eg|et|fj|gh|gi|gt|hk|jm|kh|kw|lb|ly|mm|mt|mx|my|na|ng|ni|np|om|pa|pe|pg|ph|pk|pr|py|qa|sa|sb|sg|sl|sv|tj|tr|tw|ua|uy|vc|vn))/maps/embed""")
     private val codePen = Regex("""^https://codepen\.io/([A-Za-z0-9_-]+)/embed/(?:preview/)?([A-Za-z0-9]+)""")
     private val giphy = Regex("""^https://giphy\.com/embed/([A-Za-z0-9]+)""")
 
@@ -238,7 +239,7 @@ object Embeds {
         if (googleMaps.containsMatchIn(url)) return ArticleBlock.Embed(EmbedKind.GoogleMaps, url, null, player = url, size = EmbedSize(aspect = 4f / 3f))
         codePen.find(url)?.let {
             val (user, pen) = it.destructured
-            return ArticleBlock.Embed(EmbedKind.CodePen, "https://codepen.io/$user/pen/$pen", null, player = url, size = EmbedSize.fixed(400))
+            return ArticleBlock.Embed(EmbedKind.CodePen, "https://codepen.io/$user/pen/$pen", null, player = url, size = EmbedSize.fixed(400), waits = true)
         }
         giphy.find(url)?.let {
             val id = it.groupValues[1]

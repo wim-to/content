@@ -1,5 +1,6 @@
 import { parseFeedDate } from "./dates";
 import { escapeHtml, javaHashCode, snippet, toPlainText } from "./html";
+import { shallow } from "./shallow";
 import { isPixelStyle } from "./emailCleanup";
 import { isPixel, isTracker } from "./pixels";
 import { chosenSource } from "./srcset";
@@ -63,15 +64,41 @@ function parseXml(text: string): Element | null {
   return parse(trimmed) ?? parse(replaceHtmlEntities(trimmed));
 }
 
-/** HTML's named entities as numbers, which XML knows too. */
+/**
+ * HTML's named entities as numbers, which XML knows too. Text in CDATA and comments stays, and so do
+ * entities the document declares itself. As Android's replaceHtmlEntities: the text decides the id of
+ * an article that has none.
+ */
 export function replaceHtmlEntities(text: string): string {
+  const own = new Set(["amp", "lt", "gt", "quot", "apos"]);
+  for (const declared of text.includes("<!ENTITY") ? text.matchAll(/<!ENTITY\s+([^\s%"'>]+)\s/g) : []) own.add(declared[1]);
   const decoder = document.createElement("textarea");
-  return text.replace(/&([a-zA-Z][a-zA-Z0-9]{1,31});/g, (whole, name: string) => {
-    if (["amp", "lt", "gt", "quot", "apos"].includes(name)) return whole;
-    decoder.innerHTML = whole;
-    const decoded = decoder.value;
-    return decoded === whole ? `&amp;${name};` : Array.from(decoded).map((c) => `&#${c.codePointAt(0)};`).join("");
-  });
+  const known = new Map<string, string>();
+  const numbered = (name: string) => {
+    let out = known.get(name);
+    if (out === undefined) {
+      decoder.innerHTML = `&${name};`;
+      const decoded = decoder.value;
+      out = decoded === `&${name};` ? `&amp;${name};` : Array.from(decoded, (c) => `&#${c.codePointAt(0)};`).join("");
+      known.set(name, out);
+    }
+    return out;
+  };
+  let out = "";
+  let from = 0;
+  while (from < text.length) {
+    // Up to the next comment or CDATA, which are copied as they are.
+    const comment = text.indexOf("<!--", from);
+    const cdata = text.indexOf("<![CDATA[", from);
+    const start = comment < 0 ? cdata : cdata < 0 ? comment : Math.min(comment, cdata);
+    out += text.slice(from, start < 0 ? undefined : start).replace(/&([a-zA-Z][a-zA-Z0-9]{1,31});/g, (whole, name: string) => (own.has(name) ? whole : numbered(name)));
+    if (start < 0) return out;
+    const closing = text.indexOf(start === comment ? "-->" : "]]>", start + 4);
+    const end = closing < 0 ? text.length : closing + 3;
+    out += text.slice(start, end);
+    from = end;
+  }
+  return out;
 }
 
 function parseRss(channel: Element, root: Element, baseUrl: string): ParsedFeed {
@@ -191,7 +218,7 @@ export function imageUrl(raw: string, base: string): string | null {
 
 function firstImage(html: string, base: string): string | null {
   if (!/<img/i.test(html)) return null;
-  const doc = new DOMParser().parseFromString(html, "text/html");
+  const doc = new DOMParser().parseFromString(shallow(html), "text/html");
   for (const img of Array.from(doc.querySelectorAll("img"))) {
     const width = Number(img.getAttribute("width"));
     // A tracking pixel would tell the site that the list was opened (as on Android).

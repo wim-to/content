@@ -5,8 +5,10 @@ import java.net.URI
 
 /** Turns what the user typed into a feed address, and finds feeds linked from web pages. */
 object FeedDiscovery {
-    private val linkTag = Regex("""<link\b[^>]*>""", RegexOption.IGNORE_CASE)
-    private val attribute = Regex("""([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))""")
+    // Both read every character about once: a home page with an unclosed "<link", or a long word in one,
+    // thousands of times would keep the phone busy for minutes, and every feed waiting for it.
+    private val linkTag = Regex("""<link\b[^<>]*>""", RegexOption.IGNORE_CASE)
+    private val attribute = Regex("""(?<![-a-zA-Z0-9_:.])([a-zA-Z_:][-a-zA-Z0-9_:.]*+)\s*+=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))""")
     private val feedTypes = setOf("application/rss+xml", "application/atom+xml", "application/rdf+xml", "application/xml", "text/xml")
 
     /** Paths that often hold a site's feed, tried when a page links to none. */
@@ -146,8 +148,8 @@ object FeedDiscovery {
         linkTag
             .hits(html)
             .map { tag ->
-                attribute.findAll(tag.value).associate { m ->
-                    val value = m.groups[3]?.value ?: m.groups[4]?.value ?: m.groups[5]?.value.orEmpty()
+                attribute.hits(tag.value).associate { m ->
+                    val value = m.groupValues.subList(3, 6).firstOrNull { it.isNotEmpty() }.orEmpty()
                     m.groupValues[1].lowercase() to Html.decodeEntities(value.trim())
                 }
             }.toList()

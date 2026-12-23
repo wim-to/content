@@ -1,5 +1,6 @@
 import { parseFeed, NotAFeedError, type ParsedFeed } from "./feedParser";
 import { FetchError, type Fetched } from "./proxy";
+import { shallow } from "./shallow";
 
 /** Turns what the user typed into a feed, like the Android app's FeedFinder: the feed itself, a feed linked from the page, or a common feed path. */
 
@@ -56,7 +57,7 @@ export function substackPublication(address: string): string | null {
 }
 
 export function feedLinks(html: string, baseUrl: string): string[] {
-  const doc = new DOMParser().parseFromString(html, "text/html");
+  const doc = new DOMParser().parseFromString(shallow(html), "text/html");
   return Array.from(doc.querySelectorAll("link[rel~='alternate'][href]"))
     .filter((l) => /rss|atom|feed\+json|xml/i.test(l.getAttribute("type") ?? ""))
     .filter((l) => !/json/i.test(l.getAttribute("type") ?? ""))
@@ -104,7 +105,8 @@ function tryParse(fetched: Fetched): ParsedFeed | null {
   try {
     return parseFeed(fetched.text, fetched.url);
   } catch (e) {
-    if (e instanceof NotAFeedError) return null;
+    // A RangeError: nested too deep to read.
+    if (e instanceof NotAFeedError || e instanceof RangeError) return null;
     throw e;
   }
 }

@@ -103,6 +103,12 @@ abstract class LibraryDao {
     @Query("SELECT itemKey, MAX(LENGTH(html)) AS length FROM item_texts GROUP BY itemKey")
     abstract suspend fun textLengths(): List<TextLength>
 
+    @Query("SELECT html FROM item_texts WHERE itemKey = :itemKey AND source = :source")
+    abstract suspend fun text(
+        itemKey: String,
+        source: String,
+    ): String?
+
     @Upsert
     abstract suspend fun putText(row: ItemTextRow)
 

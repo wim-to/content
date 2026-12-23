@@ -9,8 +9,14 @@ import { sanitizeArticle } from "../src/lib/sanitize";
 const BASE = "https://site.example/a";
 
 /** A feed, email or page made to freeze the app: the same unfinished bit, thousands of times. */
-const SNIPPETS = ["<script>", "<style>", "<script", "<p ", "<br", "</div ", "<a href='", "<!--", "<![CDATA[", "&", "&amp", "&#", "<img src=", "\u200c\u00a0", "style=\"", "url(", " ", "\n", "<x"];
+const SNIPPETS = ["<script>", "<style>", "<script", "<p ", "<br", "</div ", "<a href='", "<!--", "<![CDATA[", "&", "&amp", "&#", "<img src=", "\u200c\u00a0", "style=\"", "url(", " ", "\n", "<x", "<a".padEnd(20_000, "b")];
 const SIZE = 200_000;
+
+it("a tel: or sms: link keeps its words, without a link to the app itself", () => {
+  const html = sanitizeArticle('<p><a href="tel:+3212345">Call</a> <a href="https://x.test/b">b</a></p>', "https://x.test/a");
+  expect(html).toContain("<a>Call</a>");
+  expect(html).toContain('href="https://x.test/b"');
+});
 
 describe("texts made to freeze the app", () => {
   const feed = (html: string) => `<rss><channel><title>F</title><item><guid>1</guid><title>${escapeHtml(html)}</title><description>${escapeHtml(html)}</description></item></channel></rss>`;

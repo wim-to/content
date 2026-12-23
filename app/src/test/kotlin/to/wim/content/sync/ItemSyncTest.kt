@@ -400,6 +400,21 @@ class ItemSyncTest {
     }
 
     @Test
+    fun `a read mark whose article left this device stays in the account`() {
+        val account = FakeItems()
+        val later = now + 100 * day
+        val phone = Device(libraryWith(article("1", date = now).copy(publishedAt = null)))
+        val pc = Device(libraryWith(article("1", read = true, date = later).copy(publishedAt = null)))
+        pc.syncAt(account, later)
+        phone.syncAt(account, later)
+        phone.library = phone.library.copy(articles = emptyList())
+        phone.syncAt(account, later)
+        phone.syncAt(account, now + SyncRows.KEEP_READ_MS + day)
+        pc.syncAt(account, now + SyncRows.KEEP_READ_MS + day)
+        assertTrue(pc.library.article("$feed 1")!!.read)
+    }
+
+    @Test
     fun `unread again on an old article still follows to the other device`() {
         val account = FakeItems()
         val date = now - 400 * day

@@ -10,7 +10,7 @@ package to.wim.content.feed
 object EmailCleanup {
     // These stop at the next "<": an email that repeats an unclosed tag thousands of times can't make
     // them start over from every one (which froze the app).
-    private val tag = Regex("""<(/?)([a-zA-Z][a-zA-Z0-9]*)([^<>]*)>""")
+    private val tag = Regex("""<(/?)([a-zA-Z][a-zA-Z0-9]*+)([^<>]*)>""")
     private val anchorTag = Regex("""<a\b[^<>]*>|</a\s*>""", RegexOption.IGNORE_CASE)
     private val image = Regex("""<img\b[^<>]*>""", RegexOption.IGNORE_CASE)
     private val styleAttr = Regex("""\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')""", RegexOption.IGNORE_CASE)

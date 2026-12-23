@@ -1,0 +1,104 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { extractArticle } from "../src/lib/articleExtractor";
+import { parseFeed } from "../src/lib/feedParser";
+import { toPlainText } from "../src/lib/html";
+import { sanitizeArticle } from "../src/lib/sanitize";
+import { shallow } from "../src/lib/shallow";
+
+function depth(html: string): number {
+  let deepest = 0;
+  const open: [Node, number][] = [[new DOMParser().parseFromString(html, "text/html"), 0]];
+  while (open.length) {
+    const [node, level] = open.pop()!;
+    deepest = Math.max(deepest, level);
+    for (const child of Array.from(node.childNodes)) open.push([child, level + 1]);
+  }
+  return deepest;
+}
+
+/** More tags than are left alone, none of which nests. */
+const MANY = "<hr>".repeat(600);
+
+describe("shallow", () => {
+  it("leaves an ordinary article exactly as it is", () => {
+    const html = "<p>One <b>two</b> <img src=a.png><br>three < four";
+    expect(shallow(html)).toBe(html);
+  });
+
+  it("keeps the text of tags nested too deep", () => {
+    for (const tag of ["div", "b", "span", "blockquote", "table"]) {
+      const html = `${`<${tag}>x`.repeat(3000)}end`;
+      expect(depth(shallow(html)), tag).toBeLessThan(600);
+      expect(shallow(html).replace(/<[^>]*>/g, ""), tag).toBe(`${"x".repeat(3000)}end`);
+    }
+  });
+
+  it("doesn't count what closes itself", () => {
+    const html = "<p>x".repeat(1000) + `<ul>${"<li>x".repeat(1000)}</ul><table>${"<tr><td>x".repeat(1000)}</table>`;
+    expect(shallow(html)).toBe(html);
+  });
+
+  it("closes the right tag again after one that was left out", () => {
+    const html = `${MANY}${"<i><u>".repeat(10)}<b>left out</b>${"</u></i>".repeat(10)}<b>bold</b> not`;
+    expect(shallow(html).endsWith("left out" + "</u></i>".repeat(10) + "<b>bold</b> not")).toBe(true);
+  });
+
+  // Each of these is read differently by something that isn't as exact as a browser.
+  const hidden: [string, string][] = [
+    ["a comment that is over at once", "<!-->"],
+    ["another one", "<!--->"],
+    ["a comment closed with --!>", "<!-- --!>"],
+    ["an attribute that starts with =", '<i ="">'],
+    ["a quote inside an unquoted value", '<i a=b">'],
+    ["a quote in a name", '<i a">'],
+    ["a title in a drawing", "<svg><title>"],
+    ["a style in a drawing", "<svg><style>"],
+    ["a drawing that a paragraph ended", "<svg><p><div/>"],
+    ["CDATA", "<![CDATA[>"],
+    ["a closing tag that isn't one", "</ >"],
+  ];
+  for (const [name, start] of hidden) {
+    it(`counts the tags after ${name}`, () => {
+      for (const tag of ["<g>", "<div/>", "<td>", "<input>"]) expect(depth(shallow(start + tag.repeat(4000))), tag).toBeLessThan(1500);
+    });
+  }
+
+  it("keeps what a script and a style say", () => {
+    const html = `${MANY}<script type="application/ld+json">{"a":"<b>x</b>"}</script><p>after`;
+    const script = new DOMParser().parseFromString(shallow(html), "text/html").querySelector("script")!;
+    expect(JSON.parse(script.textContent!)).toEqual({ a: "<b>x</b>" });
+    expect(shallow(html).endsWith("</script><p>after")).toBe(true);
+  });
+
+  it("changes nothing in the sample pages, also when they are long", () => {
+    const folder = "../testdata/articles";
+    for (const file of readdirSync(folder).filter((f) => f.endsWith(".json"))) {
+      const page = JSON.parse(readFileSync(`${folder}/${file}`, "utf8")) as { html: string; url?: string };
+      if (typeof page.html !== "string") continue;
+      const long = page.html.replace(/<\/body>|$/i, (end) => `${MANY}${end}`);
+      const text = (html: string) => new DOMParser().parseFromString(html, "text/html").body.innerHTML.replace(/<!--[\s\S]*?-->/g, "");
+      expect(text(shallow(long)), file).toBe(text(long));
+    }
+  });
+});
+
+it("a page with tags that are never closed is searched for its article in time", () => {
+  const start = performance.now();
+  for (const tag of ["<div>", "<math>"]) extractArticle(tag.repeat(200_000 / tag.length), "https://e.com/");
+  expect(performance.now() - start).toBeLessThan(15_000);
+}, 60_000);
+
+describe("a feed item or page with tags that are never closed", () => {
+  for (const tag of ["<b> ", "<div>", "<b><p>", "<math>", "<nobr><div>"]) {
+    it(`${tag.trim()} is read in time`, () => {
+      const html = `<img src="https://e.com/a.png">${tag.repeat(200_000 / tag.length)}end`;
+      const start = performance.now();
+      const feed = parseFeed(`<rss version="2.0"><channel><title>t</title><item><guid>1</guid><title>x</title><description><![CDATA[${html}]]></description></item></channel></rss>`, "https://e.com/f");
+      expect(feed!.items[0]!.imageUrl).toBe("https://e.com/a.png");
+      expect(toPlainText(html).endsWith("end")).toBe(true);
+      expect(sanitizeArticle(html, "https://e.com/")).toContain("end");
+      expect(performance.now() - start).toBeLessThan(15_000);
+    }, 60_000);
+  }
+});
