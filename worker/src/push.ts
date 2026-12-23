@@ -63,6 +63,9 @@ export interface SharePreview {
   count: number;
 }
 
+/** At most `max` characters, never half an emoji: that isn't text a push service takes. */
+export const cut = (text: string, max: number): string => (text.length <= max ? text : text.slice(0, max).replace(/[\uD800-\uDBFF]$/, ""));
+
 /** Firebase allows 4 KB of data per message; these keep a preview well within it. */
 const PREVIEW_TITLE = 150;
 const PREVIEW_INTRO = 300;
@@ -73,9 +76,9 @@ const PREVIEW_INTRO = 300;
  */
 export function previewData(preview: SharePreview): Record<string, string> {
   return {
-    title: preview.title.slice(0, PREVIEW_TITLE),
-    intro: preview.intro.slice(0, PREVIEW_INTRO),
-    sender: preview.from.slice(0, 100),
+    title: cut(preview.title, PREVIEW_TITLE),
+    intro: cut(preview.intro, PREVIEW_INTRO),
+    sender: cut(preview.from, 100),
     count: String(preview.count),
   };
 }
@@ -166,6 +169,7 @@ async function fcmAccessToken(account: ServiceAccount, fetcher: Fetcher, now: nu
   const signature = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned)));
   const answer = await fetcher("https://oauth2.googleapis.com/token", {
     method: "POST",
+    signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${unsigned}.${toBase64Url(signature)}` }).toString(),
   });
@@ -185,6 +189,7 @@ async function sendFcm(token: string, env: Env, fetcher: Fetcher, now: number, p
     if (!bearer) return "failed";
     const answer = await fetcher(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(account.project_id)}/messages:send`, {
       method: "POST",
+      signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
       headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
       body: JSON.stringify({ message: { token, data: { kind: "shared", ...(preview ? previewData(preview) : {}) }, android: { priority: "high", ttl: "86400s" } } }),
     });

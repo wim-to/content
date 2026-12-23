@@ -194,6 +194,8 @@ describe("signing in with an email link (#166)", () => {
     // The account itself can't be reached for a moment; the address's directory can.
     env.ACCOUNTS!.get = ((id: unknown) => (String(id).startsWith("email:") ? get(id as DurableObjectId) : { fetch: async () => new Response("", { status: 500 }) })) as typeof get;
     expect((await post("/account/email/finish", { token: lastToken() })).status).toBe(503);
+    env.ACCOUNTS!.get = ((id: unknown) => (String(id).startsWith("email:") ? get(id as DurableObjectId) : { fetch: () => Promise.reject(new Error("overloaded")) })) as typeof get;
+    expect((await post("/account/email/finish", { token: lastToken() })).status).toBe(503);
     env.ACCOUNTS!.get = get;
     expect((await post("/account/email/finish", { token: lastToken() })).status).toBe(200);
     expect((await post("/account/email/finish", { token: lastToken() })).status).toBe(410);

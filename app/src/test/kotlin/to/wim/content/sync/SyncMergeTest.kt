@@ -44,11 +44,19 @@ class SyncMergeTest {
 
     @Test
     fun `when both changed the same thing this device wins, but an edit beats a removal`() {
-        val local = base.copy(feeds = base.feeds.map { if (it.url == "a") it.copy(title = "Local") else it }.filterNot { it.url == "c" })
-        val remote = base.copy(feeds = base.feeds.map { if (it.url == "a" || it.url == "c") it.copy(title = "Remote") else it })
+        val local = base.copy(feeds = base.feeds.map { if (it.url == "a") it.copy(title = "Local", renamed = true) else it }.filterNot { it.url == "c" })
+        val remote = base.copy(feeds = base.feeds.map { if (it.url == "a" || it.url == "c") it.copy(title = "Remote", renamed = true) else it })
         val merged = SyncMerge.merge(base, local, remote)
         assertEquals("Local", merged.feeds.first { it.url == "a" }.title)
         assertEquals("Remote", merged.feeds.first { it.url == "c" }.title)
+    }
+
+    @Test
+    fun `a feed removed elsewhere stays removed when only its own title, website or icon changed here`() {
+        val local = base.copy(feeds = base.feeds.map { it.copy(title = "New", siteUrl = "https://new.example", iconUrl = "https://new.example/i.png") })
+        val remote = base.copy(feeds = base.feeds.filterNot { it.url == "a" })
+        assertFalse(SyncMerge.merge(base, local, remote).feeds.any { it.url == "a" })
+        assertFalse(SyncMerge.merge(base, remote, local).feeds.any { it.url == "a" })
     }
 
     @Test

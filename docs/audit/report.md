@@ -60,6 +60,22 @@ GitHub (branch protection).
 **Tests:** web 410 at the first audit, now 592; server 138, now 169; Android 750. All pass, lint is clean. 210 runs of made-up devices without a failure,
 after a fault in the simulator itself was fixed (it let storage steps of two tabs run through each other, which browsers don't).
 
+# Focused round after the full audit, 2026-12-23
+
+Sync, accounts and lost data only, by three new reviewers (web, server, Android). **Nothing Critical or High.**
+
+| What | Severity | Status |
+| --- | --- | --- |
+| Android: articles read on the web, with an accent in their link and no id of their own, would have become unread everywhere after the update (from the full audit's fix, never released) | Medium | FIXED |
+| A feed removed on one device came back when another had just found its new title or icon and closed before syncing (both) | Medium | FIXED |
+| A sign-in link was still used up when the account's server didn't answer at all | Medium | FIXED |
+| Sharing waited for the receiver's push service; when that was slow the sender's app said offline, and trying again shared it twice | Medium | FIXED |
+| Android: an article saved under the old spelling of its link could be doubled by Instapaper or by sharing it again | Low | FIXED |
+| Web: what was scrolled past in the last moment before closing the tab could stay unread | Low | FIXED |
+| An emoji cut in half could stop a notification | Low | FIXED |
+| Delete synced data says it failed when only the answer got lost | Low | Left: saying it was deleted without knowing would be worse |
+| A full account (500 MB) sends new things before removals, so a very large clean-up can stop halfway | Low | Left: removals first could lose an article that moves |
+
 # Audit of 2026-12-21 and 22
 
 Areas: security, bugs, missing functions (server, sync, apps), sync and account safety, and the look and use of the web

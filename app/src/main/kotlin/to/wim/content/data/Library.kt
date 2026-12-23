@@ -332,6 +332,10 @@ data class Library(
         val respelled by lazy {
             buildMap { existing.values.forEach { a -> if (a.id == a.link) WebAddress.resolve(a.id, a.id)?.takeIf { it != a.id }?.let { putIfAbsent(it, a) } } }
         }
+        // Read on another device under the old spelling.
+        val readRespelled by lazy {
+            readElsewhere.keys.filter { it.startsWith("$feedUrl ") }.mapNotNullTo(HashSet()) { key -> key.removePrefix("$feedUrl ").let { WebAddress.resolve(it, it) } }
+        }
         val replaced = HashSet<String>()
         val seen = HashSet<String>()
         val incoming =
@@ -342,6 +346,10 @@ data class Library(
                 // A date in the future (a wrong clock or time zone) would stick to the top.
                 // Such an article keeps the moment it was first seen, or it would be the newest again at every refresh.
                 val published = (item.publishedAt ?: old?.publishedAt)?.let { if (it <= now) it else minOf(old?.publishedAt ?: now, now) }
+                // Its mark can be under the new spelling already (read on the web) while it is unread here under the old one.
+                val readBefore =
+                    existing[item.id]?.read
+                        ?: (old?.read == true || Article.keyOf(feedUrl, item.id) in readElsewhere || (item.id == item.link && item.id in readRespelled))
                 Article(
                     feedUrl = feedUrl,
                     id = item.id,
@@ -351,7 +359,7 @@ data class Library(
                     html = item.html.take(MAX_HTML_LENGTH),
                     publishedAt = published,
                     fetchedAt = old?.fetchedAt ?: now,
-                    read = (old?.read ?: (Article.keyOf(feedUrl, item.id) in readElsewhere)) || tooOld(published, now),
+                    read = readBefore || tooOld(published, now),
                     imageUrl = item.imageUrl ?: old?.imageUrl,
                     authorUrl = item.authorUrl,
                 )

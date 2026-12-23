@@ -314,9 +314,13 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
   };
   useEffect(() => {
     // Leaving the page, or this list for another place, marks what was passed too.
+    // Hidden comes before gone: a browser closing the page may not finish what starts at pagehide.
+    const hidden = () => document.visibilityState === "hidden" && markPassed();
     window.addEventListener("pagehide", markPassed);
+    document.addEventListener("visibilitychange", hidden);
     return () => {
       window.removeEventListener("pagehide", markPassed);
+      document.removeEventListener("visibilitychange", hidden);
       cancelAnimationFrame(frame.current);
       frame.current = 0;
       markPassed();

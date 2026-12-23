@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { Account, AccountData, MAX_INBOX_BYTES, MAX_INBOX_PER_SENDER, type Storage } from "../src/account";
 import { handle, type Env } from "../src/index";
-import { fromBase64Url, toBase64Url, vapidJwt } from "../src/push";
+import { cut, fromBase64Url, toBase64Url, vapidJwt } from "../src/push";
 import { previewOf, senderName, shareOf } from "../src/share";
 
 const APP = "https://app.example";
@@ -40,6 +40,8 @@ function setup(vapid?: { publicKey: string; privateKey: string }) {
   } as unknown as DurableObjectNamespace;
   const env: Env = { ALLOWED_ORIGINS: APP, ACCOUNTS: namespace, ACCOUNT_KEY: MASTER, RESEND_API_KEY: "re", WEB_APP_ORIGIN: APP, VAPID_PUBLIC_KEY: vapid?.publicKey, VAPID_PRIVATE_KEY: vapid?.privateKey };
   let lastText = "";
+  // As ctx.waitUntil, when a test sets it.
+  let later: ((work: Promise<unknown>) => void) | undefined;
   // Gravatar's profiles (#234), by the SHA-256 of the address; Resend's emails otherwise.
   const profiles = new Map<string, string>();
   const gravatarAsked: string[] = [];
@@ -47,6 +49,7 @@ function setup(vapid?: { publicKey: string; privateKey: string }) {
   const poked: { url: string; headers: Record<string, string> }[] = [];
   const gone = new Set<string>();
   const fetcher = async (input: string, init?: RequestInit) => {
+    if (input === "https://push.example/slow") return new Promise<Response>(() => undefined);
     if (input.startsWith("https://push.example/")) {
       poked.push({ url: input, headers: Object.fromEntries(new Headers(init?.headers).entries()) });
       return new Response(null, { status: gone.has(input) ? 410 : 201 });
@@ -71,6 +74,7 @@ function setup(vapid?: { publicKey: string; privateKey: string }) {
       }),
       env,
       fetcher,
+      later,
     );
   };
   const signIn = async (email: string) => {
@@ -79,7 +83,7 @@ function setup(vapid?: { publicKey: string; privateKey: string }) {
     return ((await (await call("POST", "/account/email/finish", null, { token })).json()) as { key: string }).key;
   };
   const addProfile = async (email: string, name: string) => profiles.set(await sha256(email), name);
-  return { call, signIn, addProfile, gravatarAsked, poked, gone };
+  return { call, signIn, addProfile, gravatarAsked, poked, gone, dontWait: () => void (later = () => undefined) };
 }
 
 async function sha256(text: string): Promise<string> {
@@ -92,7 +96,21 @@ const article = { url: "https://example.com/a", title: "An article" };
 vi.useFakeTimers({ toFake: ["Date"] });
 afterAll(() => void vi.useRealTimers());
 
+it("never cuts an emoji in half", () => {
+  expect(cut("ab😀", 3)).toBe("ab");
+  expect(cut("ab😀", 4)).toBe("ab😀");
+});
+
 describe("sharing with other Content users (#167)", () => {
+  it("answers the sender while a push service is slow", async () => {
+    const { call, signIn, dontWait } = setup(await vapidKeys());
+    const ann = await signIn("ann@example.com");
+    const bob = await signIn("bob@example.com");
+    await call("PUT", "/account/push", bob, { kind: "web", endpoint: "https://push.example/slow" });
+    dontWait();
+    expect((await call("POST", "/account/share", ann, { to: "bob@example.com", from: { email: "ann@example.com", name: "Ann" }, items: [article] })).status).toBe(204);
+  });
+
   it("says whether an address has an account", async () => {
     const { call, signIn } = setup();
     const ann = await signIn("ann@example.com");

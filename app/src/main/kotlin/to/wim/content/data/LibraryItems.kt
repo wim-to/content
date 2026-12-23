@@ -10,7 +10,10 @@ import to.wim.content.feed.WebAddress
 fun Library.item(key: String): Item? = items.firstOrNull { it.key == key }
 
 /** The item of a link, whatever way the link is written. */
-fun Library.itemForLink(url: String?): Item? = ItemKeys.of(url)?.let { item(it) ?: itemsRespelled[it] }
+fun Library.itemForLink(url: String?): Item? =
+    ItemKeys.of(url)?.let { key ->
+        item(key) ?: itemsRespelled[key] ?: ItemKeys.of(WebAddress.resolve(url!!, url))?.takeIf { it != key }?.let(::item)
+    }
 
 /** The item a feed article has once it is saved, tagged or annotated; null while it is only in its feed. */
 fun Library.itemFor(article: Article): Item? = itemForLink(article.link)
