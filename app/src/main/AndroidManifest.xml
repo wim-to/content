@@ -67,7 +67,7 @@
             android:name=".ui.SaveFromTabActivity"
             android:exported="false"
             android:excludeFromRecents="true"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
             android:theme="@style/Theme.RssReader.Translucent" />
 
         <!-- Links shared from other apps (#97, #103): only a sheet over the app that shared it, not

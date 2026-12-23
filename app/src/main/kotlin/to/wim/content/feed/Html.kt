@@ -3,7 +3,10 @@ package to.wim.content.feed
 /** Small, dependency-free helpers for the HTML found in feeds. */
 object Html {
     private val removedBlocks =
-        HtmlScan.openingOf("script", "style", "iframe", "object", "embed", "noscript", "form", "svg", "video", "audio", "picture", "button", "select", "textarea")
+        HtmlScan.openingOf("head", "title", "script", "style", "iframe", "object", "embed", "noscript", "form", "svg", "video", "audio", "picture", "button", "select", "textarea")
+    /** Elements without text for the reader, for [snippet]. */
+    private val hiddenBlocks = HtmlScan.openingOf("head", "title", "script", "style")
+    private val unendedBlock = Regex("""<(?:script|style)\b|<!--""", RegexOption.IGNORE_CASE)
     private val removedTags =
         Regex(
             """</?(img|source|input|font|link|meta|base|track|wbr|iframe|script|style|embed|object)\b[^>]*>""",
@@ -92,8 +95,13 @@ object Html {
         html: String,
         maxLength: Int = 240,
     ): String {
-        // Long articles: only the start is needed, cut before a tag that would be left half open.
-        var start = if (html.length > maxLength * SNIPPET_SOURCE_FACTOR) html.take(maxLength * SNIPPET_SOURCE_FACTOR) else html
+        // Long articles: only the start is needed, cut before a tag that would be left half open. What has no
+        // text goes first: an email starts with pages of styles, and cut in the middle those would be the preview.
+        var start = html
+        if (html.length > maxLength * SNIPPET_SOURCE_FACTOR) {
+            val shown = HtmlScan.replaceElements(HtmlScan.withoutComments(html.take(SNIPPET_LOOK)), hiddenBlocks, " ")
+            start = shown.substring(0, unendedBlock.find(shown)?.range?.first ?: shown.length).take(maxLength * SNIPPET_SOURCE_FACTOR)
+        }
         if (start.lastIndexOf('<') > start.lastIndexOf('>')) start = start.substringBeforeLast('<')
         val text = toPlainText(start)
         if (text.length <= maxLength) return text
@@ -102,6 +110,9 @@ object Html {
     }
 
     private const val SNIPPET_SOURCE_FACTOR = 20
+
+    /** How far into an article its preview is looked for. */
+    private const val SNIPPET_LOOK = 200_000
 
     fun decodeEntities(text: String): String {
         if ('&' !in text) return text

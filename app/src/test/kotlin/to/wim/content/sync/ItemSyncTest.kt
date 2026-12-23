@@ -2,14 +2,17 @@ package to.wim.content.sync
 
 import to.wim.content.data.Article
 import to.wim.content.data.Feed
+import to.wim.content.data.Folder
 import to.wim.content.data.Highlight
 import to.wim.content.data.Item
 import to.wim.content.data.Library
 import to.wim.content.data.ReadingState
 import to.wim.content.data.addToReadingList
 import to.wim.content.data.changeItem
+import to.wim.content.data.followTopics
 import to.wim.content.data.item
 import to.wim.content.data.joinDuplicateItems
+import to.wim.content.data.renameTopic
 import to.wim.content.data.Saved
 import to.wim.content.data.setLiked
 import to.wim.content.data.setReadingState
@@ -721,4 +724,42 @@ class ItemSyncTest {
         assertEquals(1, a.library.items.size)
         assertEquals(true, again.rows.getValue(SyncRows.ITEM + "a.example/1").data?.get("liked"))
     }
+
+    /** A laptop and a phone with one article tagged Work; the phone sleeps while the laptop renames the tag and removes the article. */
+    private fun renamedAndRemoved(meanwhile: (Item) -> Item): Pair<Device, Device> {
+        val account = FakeItems()
+        val tag = SyncFolder("f1", "Work", "folder")
+        val saved = Library(folders = listOf(Folder("f1", "Work", "folder"))).addToReadingList("https://a.example/1", "One", now).first
+        val laptop = Device(saved.copy(items = saved.items.map { it.copy(tags = listOf("Work")) }))
+        val phone = Device(laptop.library.copy(items = emptyList()))
+        laptop.sync(account)
+        phone.sync(account)
+        assertEquals(1, phone.library.items.size)
+        phone.library = phone.library.copy(items = phone.library.items.map(meanwhile))
+        laptop.library = laptop.library.renameTopic("f1", "Job", null)
+        laptop.sync(account)
+        laptop.library = laptop.library.copy(items = emptyList())
+        laptop.sync(account)
+        // As SyncManager does on the phone: the document first, then the items.
+        val merged = SyncMerge.merge(SyncDocument(folders = listOf(tag)), SyncMerge.localDocument(phone.library), SyncDocument(folders = listOf(tag.copy(title = "Job"))))
+        phone.library = SyncMerge.apply(phone.library.followTopics(mapOf("f1" to "Work"), mapOf("f1" to "Job")), merged)
+        phone.sync(account)
+        laptop.sync(account)
+        return laptop to phone
+    }
+
+    @Test
+    fun `an article removed after its tag was renamed elsewhere stays removed`() =
+        runBlocking<Unit> {
+            val (laptop, phone) = renamedAndRemoved { it }
+            assertEquals(emptyList<Item>(), laptop.library.items + phone.library.items)
+        }
+
+    @Test
+    fun `a note written meanwhile keeps an article whose tag was renamed`() =
+        runBlocking {
+            val (laptop, phone) = renamedAndRemoved { it.copy(note = "Keep") }
+            assertEquals(listOf("Keep", "Keep"), (laptop.library.items + phone.library.items).map { it.note })
+            assertEquals(listOf("Job"), laptop.library.items.single().tags)
+        }
 }

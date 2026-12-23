@@ -108,9 +108,9 @@ const PLAYER_HOST = "content.wim.to";
 
 // Posts written as a quote that the service's script turns into the post (scripts never run in
 // the reader): the class and the attribute that name the post.
-// Stops at the next "<" inside the tag and at the next "<blockquote" inside the quote, so a feed
-// that repeats an unclosed quote can't make it start over from every one.
-const POST_QUOTE = /<blockquote\b[^<>]*\bclass\s*=\s*["'][^"'<>]*\b(bluesky-embed|mastodon-embed|text-post-media|reddit-embed-bq)\b[^<>]*>(?:(?!<blockquote\b)[\s\S])*?<\/blockquote\s*>/gi;
+const QUOTE_TAG = /<(\/?)blockquote\b[^<>]*>/gi;
+const POST_CLASS = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+const POST_KIND = /\b(bluesky-embed|mastodon-embed|text-post-media|reddit-embed-bq)\b/i;
 const BLUESKY_URI = /data-bluesky-uri\s*=\s*["']at:\/\/(did:[^/"']+)\/app\.bsky\.feed\.post\/([A-Za-z0-9]+)["']/;
 const MASTODON_EMBED = /data-embed-url\s*=\s*["'](https:\/\/[^"']+\/embed)["']/;
 const THREADS_PERMALINK = /data-text-post-permalink\s*=\s*["'](https:\/\/(?:www\.)?threads\.(?:net|com)\/@[A-Za-z0-9._]+\/post\/[A-Za-z0-9_-]+)/;
@@ -122,27 +122,38 @@ const REDDIT_LINK = /href\s*=\s*["']https:\/\/(?:www\.|old\.)?reddit\.com\/(r\/[
  * quote it can't read stays a quote. The same as Android's `Embeds.postQuotesToFrames`.
  */
 export function postQuotesToFrames(html: string): string {
-  return html.replace(POST_QUOTE, (quote, kind: string) => {
-    let src: string | null = null;
-    let m: RegExpExecArray | null;
-    switch (kind.toLowerCase()) {
-      case "bluesky-embed":
-        m = BLUESKY_URI.exec(quote);
-        if (m) src = `https://embed.bsky.app/embed/${m[1]}/app.bsky.feed.post/${m[2]}`;
-        break;
-      case "mastodon-embed":
-        src = MASTODON_EMBED.exec(quote)?.[1] ?? null;
-        break;
-      case "text-post-media":
-        m = THREADS_PERMALINK.exec(quote);
-        if (m) src = `${m[1]}/embed`;
-        break;
-      default:
-        m = REDDIT_LINK.exec(quote);
-        if (m) src = `https://embed.reddit.com/${m[1]}`;
-    }
-    return src ? `<iframe src="${src.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></iframe>` : quote;
+  const tags = Array.from(html.matchAll(QUOTE_TAG));
+  let out = "";
+  let copied = 0;
+  tags.forEach((open, i) => {
+    // The quote ends at the tag right after it: one with another quote inside isn't a post's.
+    const close = tags[i + 1];
+    if (open[1] || !close?.[1]) return;
+    const names = POST_CLASS.exec(open[0]);
+    const kind = names && POST_KIND.exec(names[1] ?? names[2] ?? "")?.[1];
+    const src = kind ? postAddress(kind.toLowerCase(), html.slice(open.index, close.index)) : null;
+    if (!src) return;
+    out += `${html.slice(copied, open.index)}<iframe src="${src.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></iframe>`;
+    copied = close.index + close[0].length;
   });
+  return copied === 0 ? html : out + html.slice(copied);
+}
+
+function postAddress(kind: string, quote: string): string | null {
+  let m: RegExpExecArray | null;
+  switch (kind) {
+    case "bluesky-embed":
+      m = BLUESKY_URI.exec(quote);
+      return m && `https://embed.bsky.app/embed/${m[1]}/app.bsky.feed.post/${m[2]}`;
+    case "mastodon-embed":
+      return MASTODON_EMBED.exec(quote)?.[1] ?? null;
+    case "text-post-media":
+      m = THREADS_PERMALINK.exec(quote);
+      return m && `${m[1]}/embed`;
+    default:
+      m = REDDIT_LINK.exec(quote);
+      return m && `https://embed.reddit.com/${m[1]}`;
+  }
 }
 
 /**

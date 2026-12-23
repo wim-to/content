@@ -301,6 +301,7 @@ object ItemSync {
     ): Library {
         var result = library
         val articles = library.articles.associateBy { it.key }
+        val tags = library.folders.mapTo(HashSet()) { it.title.trim().lowercase() }
         // Read marks are applied together at the end: one at a time would be slow with thousands.
         val reads = HashMap<String, Long?>()
         for (row in rows) {
@@ -311,7 +312,7 @@ object ItemSync {
             // Taking a row in only changes that row's article, so the articles as they were still answer for the others.
             val was = reached(row.key, known?.data, base.remove(SENDING + row.key), row.data)
             val local = SyncRows.localRow(result, row.key, keepSince, was, articles)
-            val merged = SyncRows.merge(row.key, was, local, row.data)
+            val merged = SyncRows.merge(row.key, was, local, row.data, tags)
             if (!SyncRows.same(row.key, merged, local)) {
                 if (row.key.startsWith(SyncRows.READ)) reads[row.key.removePrefix(SyncRows.READ)] = SyncRows.readTimeOf(merged) else result = SyncRows.apply(result, row.key, merged, keepSince)
             }

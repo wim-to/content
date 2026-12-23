@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.SQLException
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
@@ -135,6 +136,20 @@ class ContentAccount(
     /** Finishes an emailed link opened on this device. */
     suspend fun finish(link: String) = finishing.withLock { finishLink(link) }
 
+    /** A question the app closed on is asked again: its link only worked once. */
+    suspend fun askAgain() =
+        finishing.withLock {
+            val prefs = dataStore.data.first()
+            val key = prefs[PENDING_KEY] ?: return@withLock
+            try {
+                noticeFlow.value = signIn(AccountSession(key, prefs[PENDING_EMAIL]), session()) ?: return@withLock
+            } catch (e: IOException) {
+                noticeFlow.value = AccountNotice.Failed
+            } catch (e: SQLException) {
+                noticeFlow.value = AccountNotice.Failed
+            }
+        }
+
     private suspend fun finishLink(link: String) {
         val token = EmailLinks.tokenOf(link)
         if (token == null) {
@@ -146,22 +161,7 @@ class ContentAccount(
                 val before = session()
                 val result = links.finish(token, before?.key)
                 if (result.key != null) {
-                    val now = AccountRef(AccountSwitch.idOf(result.key), result.email)
-                    val last = lastAccount() ?: before?.let { AccountRef(AccountSwitch.idOf(it.key), it.email) }
-                    val question = AccountSwitch.question(last, now, before != null, dataStore.data.first()[LINK_ASKED], hasLibrary())
-                    if (question != null && !ask(question)) {
-                        // The key this link gave is of no use to anyone now.
-                        runCatching { AccountClient(http, result.key).signOut() }
-                        return
-                    }
-                    dataStore.edit {
-                        // The old account forgets this device, also when the app closes before the switch is done.
-                        it[KEY]?.takeIf { old -> AccountSwitch.switches(old, result.key) }?.let { old -> it[LEFT_KEYS] = it[LEFT_KEYS].orEmpty() + old }
-                        it[KEY] = result.key
-                        it[EMAIL] = result.email
-                        it.remove(LINK_ASKED)
-                    }
-                    AccountNotice.SignedIn
+                    signIn(AccountSession(result.key, result.email), before) ?: return
                 } else {
                     dataStore.edit { if (it[KEY] == before?.key) it[EMAIL] = result.email }
                     AccountNotice.EmailAdded
@@ -175,6 +175,41 @@ class ContentAccount(
             }
     }
 
+    /** Signs in to [now] with the key a link gave, after the question when it needs one; null when the answer was no. */
+    private suspend fun signIn(
+        now: AccountSession,
+        before: AccountSession?,
+    ): AccountNotice? {
+        val last = lastAccount() ?: before?.let { AccountRef(AccountSwitch.idOf(it.key), it.email) }
+        val question = AccountSwitch.question(last, AccountRef(AccountSwitch.idOf(now.key), now.email), before != null, dataStore.data.first()[LINK_ASKED], hasLibrary())
+        if (question != null) {
+            dataStore.edit {
+                it.forgetPending()
+                it[PENDING_KEY] = now.key
+                now.email?.let { email -> it[PENDING_EMAIL] = email }
+            }
+            if (!ask(question)) {
+                dataStore.edit { it.forgetPending() }
+                // The key this link gave is of no use to anyone now.
+                runCatching { AccountClient(http, now.key).signOut() }
+                return null
+            }
+        }
+        dataStore.edit {
+            // The old account forgets this device, also when the app closes before the switch is done.
+            it[KEY]?.takeIf { old -> AccountSwitch.switches(old, now.key) }?.let { old -> it[LEFT_KEYS] = it[LEFT_KEYS].orEmpty() + old }
+            it[KEY] = now.key
+            now.email?.let { email -> it[EMAIL] = email }
+            it.remove(LINK_ASKED)
+            it.forgetPending()
+        }
+        return AccountNotice.SignedIn
+    }
+
+    private fun MutablePreferences.forgetPending() {
+        remove(PENDING_KEY)
+        remove(PENDING_EMAIL)
+    }
 
     /** The account this device last synced with, kept through signing out ([AccountSwitch]); null when it never had one. */
     suspend fun lastAccount(): AccountRef? =
@@ -215,6 +250,10 @@ class ContentAccount(
         val LAST_ID = stringPreferencesKey("last_id")
         val LAST_EMAIL = stringPreferencesKey("last_email")
         val LINK_ASKED = stringPreferencesKey("link_asked")
+
+        /** What a sign-in link gave while its question waits for an answer. */
+        val PENDING_KEY = stringPreferencesKey("pending_key")
+        val PENDING_EMAIL = stringPreferencesKey("pending_email")
         val LEFT_KEYS = stringSetPreferencesKey("left_keys")
         const val READ_RETRIES = 3L
 

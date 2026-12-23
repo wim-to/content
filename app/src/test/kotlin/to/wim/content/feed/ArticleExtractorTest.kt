@@ -66,6 +66,13 @@ class ArticleExtractorTest {
         assertEquals(null, ArticleExtractor.charsetOf("text/html"))
         val latin = "<p>Café</p>".toByteArray(Charsets.ISO_8859_1)
         assertEquals("<p>Café</p>", ArticleExtractor.decode(latin, "iso-8859-1"))
+        // Curly quotes and a dash in an old Western page.
+        val old = "<p>\u201CCafé\u201D \u2013</p>"
+        for (name in listOf("iso-8859-1", "windows-1252")) {
+            assertEquals(old, ArticleExtractor.decode(old.toByteArray(charset("windows-1252")), name))
+        }
+        val declares = "<meta charset=windows-1252>$old"
+        assertEquals(declares, ArticleExtractor.decode(declares.toByteArray(charset("windows-1252")), "utf-8"))
         assertEquals("<p>Café</p>", ArticleExtractor.decode("\uFEFF<p>Café</p>".toByteArray(), "iso-8859-1"))
         // One nobody knows: as if none was named.
         assertEquals("<p>Café</p>", ArticleExtractor.decode("<p>Café</p>".toByteArray(), "x-nonsense"))

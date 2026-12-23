@@ -1,3 +1,28 @@
+# Full audit 6, 2026-12-23 (first of the new rounds)
+
+One round over all five areas by six new reviewers. Nothing Critical, one High.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | A removed article came back on every device when its tag had been renamed or removed on another one (both) | High | FIXED |
+| Bugs | Full articles lost their tables, numbered lists started at 1 again, and emoji pictures were shown as large pictures (both) | Medium | FIXED |
+| Bugs | Android: text and lists inside a figure were lost; a caption could end up under the wrong picture | Medium | FIXED |
+| Bugs | Android: the preview of an email could be its style sheet | Medium | FIXED |
+| Performance | Web: an article with very many quotes or pictures took seconds to open | Medium | FIXED |
+| Performance | Android: search kept a second copy of every article's text and could run out of memory in a very large library | Medium | FIXED |
+| Screens | Android, phone on its side: the last choices of four sheets couldn't be reached, and the top bar ran under the camera or the navigation bar | Medium | FIXED |
+| Screens | Web: Arabic and Hebrew articles read from the left | Medium | FIXED |
+| Screens | Web: marking read while scrolling could miss articles | Low | FIXED |
+| Bugs | The question about an unasked sign-in link was lost when the app or page closed; its link works only once (both) | Low | FIXED |
+| Bugs | Web: a video started again when a passage was marked | Low | FIXED |
+| Bugs | A saved newsletter whose feed was gone showed under another newsletter, or as Content's own address (both) | Low | FIXED |
+| Bugs | Android: curly quotes in old Western pages; "no longer available" while the library was still being read; opening an app that no longer allows it | Low | FIXED |
+| Bugs | Feeds that a server calls `application/octet-stream` were refused on the web | Low | FIXED |
+
+**Open, small:** a feed removed on one device while its tag is renamed on another, before either synced, stays; every own change is
+followed by a second, empty sync; an email's unsubscribe link can be the wrong one of several; German labels in narrow tiles break
+in the middle of a word; a signed-out browser isn't told so when that happened elsewhere.
+
 # Full audit 5, 2026-12-23 (one round by Opus)
 
 One round over all five areas by seven new reviewers, with extra attention to the fixes of full audit 4. Nothing Critical. Two High.
@@ -459,7 +484,6 @@ free account's five highlights a month used up, a changed note reaches Instapape
 | C-7: the Android app can load a feed on your home network | Low | Your call: blocking it also stops such feeds |
 | C-6: dompurify has two advisories that don't apply to how it is used | Low | Comes with a dependency update |
 | Devices that were signed out by Sign out other devices still receive newsletters by their address | Low | The address belongs to the account's tags, not to a device |
-| A page closed while it asks whether to change accounts asks again | Low | Nothing is lost or mixed |
 | A page closed at the moment a highlight reaches Instapaper, while another device removes that highlight: it comes back once | Low | Removing it again is enough; found by the made-up devices only |
 | Two devices mark the same passage at the same moment and one mark is removed at Instapaper: the wrong one can stay | Low | Very rare; found by the made-up devices only |
 | Devices with version 6.18 or older next to newer ones keep their old small problems with Instapaper | Low | Update them |

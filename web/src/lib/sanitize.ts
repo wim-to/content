@@ -77,6 +77,7 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
     }
   }
   separateParagraphs(clean);
+  setDirections(clean);
   const holder = document.createElement("div");
   holder.appendChild(clean);
   return holder.innerHTML;
@@ -201,6 +202,29 @@ function separateParagraphs(root: DocumentFragment) {
     gap.className = "gap";
     br.replaceWith(gap);
     for (const extra of run.slice(1)) extra.remove();
+  }
+}
+
+const RIGHT_TO_LEFT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+const LETTER = /\p{L}/u;
+const DIRECTED = "p, h1, h2, h3, h4, h5, h6, ul, ol, li, dl, dt, dd, blockquote, div, section, article, figcaption, table, td, th";
+
+/**
+ * Text in Arabic, Hebrew and the like starts at the right: every block with letters goes the way of its
+ * first one, with its list marks and quote bar. Not dir="auto": that skips what has a direction itself,
+ * so a list would go the other way than its items. A site's own direction stays.
+ */
+function setDirections(root: DocumentFragment) {
+  if (!RIGHT_TO_LEFT.test(root.textContent ?? "")) return;
+  for (const block of Array.from(root.querySelectorAll(DIRECTED))) {
+    if (block.hasAttribute("dir")) continue;
+    const walker = block.ownerDocument.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const letter = LETTER.exec(node.nodeValue ?? "")?.[0];
+      if (!letter) continue;
+      block.setAttribute("dir", RIGHT_TO_LEFT.test(letter) ? "rtl" : "ltr");
+      break;
+    }
   }
 }
 

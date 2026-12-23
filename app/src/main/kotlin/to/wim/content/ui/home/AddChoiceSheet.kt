@@ -81,7 +81,7 @@ fun AddChoiceSheet(
     var newsletterOpen by rememberSaveable { mutableStateOf(false) }
     ContentSheet(onDismiss = onDismiss) {
         Column(
-            Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SheetHeader(stringResource(R.string.add_title), onCancel = onDismiss)

@@ -99,6 +99,8 @@ fun FeedIcon(
                 text = feed?.title?.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "",
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 fontSize = with(LocalDensity.current) { (size * 0.55f).toSp() },
+                // Else the text style's, which grows with the text size and would push the letter out of its circle.
+                lineHeight = with(LocalDensity.current) { (size * 0.55f).toSp() },
                 style = MaterialTheme.typography.labelLarge,
             )
         }

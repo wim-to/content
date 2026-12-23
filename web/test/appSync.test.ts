@@ -1556,3 +1556,78 @@ it("Escape in a dialog ends the typing first, then closes it", async () => {
   expect(closed).toBe(1);
   await act(async () => root.unmount());
 });
+
+describe("an article removed after its tag was renamed or removed, while another device was off", () => {
+  const U = "https://site.example/story";
+  const saved = (app: App) => app.get().library.items.filter((i) => i.readingList).map((i) => i.url);
+  /** Two devices with two articles tagged Work, both in sync. */
+  async function twoDevices() {
+    signedIn();
+    const one = await openTab();
+    one.addFolder("Work", "folder");
+    for (const u of [U, U + "2"]) one.saveArticle(u, "Story", false);
+    await settle();
+    for (const i of one.get().library.items) one.restoreItem({ ...i, tags: ["Work"] });
+    await settle();
+    await one.sync();
+    await settle();
+    storage = new FakeStorage();
+    signedIn("a.two");
+    Channel.open = [];
+    const two = await openTab();
+    await two.sync();
+    await settle();
+    expect(saved(two)).toHaveLength(2);
+    const retag = async (app: App, how: string) => {
+      const id = app.get().library.folders[0].id;
+      if (how === "renamed") app.updateFolder(id, "Job", null);
+      else await app.removeFolder(id);
+      await settle();
+    };
+    return { one, two, key: one.get().library.items.find((i) => i.url === U)!.key, retag };
+  }
+
+  for (const how of ["renamed", "removed"]) {
+    for (const first of ["tag", "article"]) {
+      it(`stays removed (tag ${how}, ${first} first)`, async () => {
+        const { one, two, key, retag } = await twoDevices();
+        if (first === "tag") await retag(one, how);
+        else one.removeItem(key);
+        await settle();
+        await one.sync();
+        if (first === "tag") one.removeItem(key);
+        else await retag(one, how);
+        await settle();
+        await one.sync();
+        await two.sync();
+        await settle();
+        await one.sync();
+        expect([saved(one), saved(two)]).toEqual([[U + "2"], [U + "2"]]);
+      });
+    }
+    it(`stays removed when the other device ${how} the tag`, async () => {
+      const { one, two, key, retag } = await twoDevices();
+      two.removeItem(key);
+      await settle();
+      await retag(one, how);
+      await one.sync();
+      await two.sync();
+      await one.sync();
+      expect([saved(one), saved(two)]).toEqual([[U + "2"], [U + "2"]]);
+    });
+  }
+
+  it("comes back with a note written on the other device", async () => {
+    const { one, two, key, retag } = await twoDevices();
+    two.restoreItem({ ...two.get().library.items.find((i) => i.key === key)!, note: "Keep this" });
+    await settle();
+    await retag(one, "renamed");
+    one.removeItem(key);
+    await settle();
+    await one.sync();
+    await two.sync();
+    await one.sync();
+    expect(saved(one).sort()).toEqual([U, U + "2"]);
+    expect(one.get().library.items.find((i) => i.key === key)).toMatchObject({ note: "Keep this", tags: ["Job"] });
+  });
+});

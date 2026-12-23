@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
             finishInstapaperSignIn(intent)
             openRequest = intent?.getStringExtra(EXTRA_OPEN_ARTICLE)
         }
+        rssReaderApp.run { appScope.launch { account.askAgain() } }
         setContent {
             RssReaderAppTheme {
                 // Send with Content offers the people shared with before (#235), with their Gravatar names.

@@ -1,5 +1,7 @@
 package to.wim.content.ui.reader
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.geometry.Offset
 import android.content.ClipData
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -294,7 +296,10 @@ fun QuoteBlock(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .drawBehind { drawRect(barColor, size = Size(3.dp.toPx(), size.height)) }
+                .drawBehind {
+                    val width = 3.dp.toPx()
+                    drawRect(barColor, topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f, 0f), size = Size(width, size.height))
+                }
                 .padding(start = 16.dp),
     ) {
         block.paragraphs.forEachIndexed { i, paragraph ->

@@ -31,3 +31,6 @@ export function pixels(value: string | null): number | null {
 
 /** Whether a picture or video says it is at most 2 pixels wide or high: a tracking pixel. */
 export const isPixel = (element: Element) => ["width", "height"].some((name) => (pixels(element.getAttribute(name)) ?? 3) <= 2);
+
+/** Whether a picture is an emoji in the text (WordPress writes them all as pictures), as Android's ArticleBlocks.isEmoji. */
+export const isEmoji = (img: Element) => /\/emoji\//i.test(img.getAttribute("src") ?? "") || /(?:^|\s)(?:emoji|wp-smiley)(?:\s|$)/i.test(img.getAttribute("class") ?? "");

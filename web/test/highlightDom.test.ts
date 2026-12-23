@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createHighlight, resolve } from "../src/lib/anchors";
-import { mark, offsetOf, pageText } from "../src/lib/highlightDom";
+import { mark, offsetOf, pageText, unmark } from "../src/lib/highlightDom";
 
 function page(html: string): HTMLElement {
   const root = document.createElement("div");
@@ -31,4 +31,21 @@ describe("highlights in the page", () => {
     // The text itself is unchanged.
     expect(pageText(root).text).toBe(text.text);
   });
+
+  it("takes marks off without touching the page around them", () => {
+    const html = '<p>One <em>two</em> three.</p><iframe></iframe><p>Four<mark>five</mark></p>';
+    const root = page(html);
+    const video = root.querySelector("iframe");
+    mark(root, 4, 9, "h1", false);
+    mark(root, 6, 12, "h2", true);
+    unmark(root);
+    expect(root.innerHTML).toBe(html);
+    expect(root.querySelector("iframe")).toBe(video);
+    expect(root.querySelector("p")!.childNodes).toHaveLength(3);
+  });
+});
+
+it("line breaks and paragraph gaps keep words apart, as in the Android reader", () => {
+  const root = page('<p>One<br>two</p>three<br>four<span class="gap"></span>five<p><br></p><p>six</p>');
+  expect(pageText(root).text).toBe("One\ntwo\n\nthree\nfour\n\nfive\n\nsix");
 });

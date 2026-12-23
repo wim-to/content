@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -31,11 +31,13 @@ import kotlin.math.roundToInt
 fun CollapsingHeader(
     scrollBehavior: TopAppBarScrollBehavior,
     modifier: Modifier = Modifier,
+    /** Next to the navigation rail, which keeps clear of the camera and the navigation bar at its own side. */
+    besideRail: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val state = scrollBehavior.state
     // The page's own colour, also while articles slide under it: no grey band behind the tabs and chips.
-    Column(modifier.background(MaterialTheme.colorScheme.surface).windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))) {
+    Column(modifier.background(MaterialTheme.colorScheme.surface).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + if (besideRail) WindowInsetsSides.End else WindowInsetsSides.Horizontal))) {
         Layout(
             content = {
                 Column(

@@ -78,11 +78,15 @@ describe("handle", () => {
 
   it("refuses pictures, other files and bodies that are too large", async () => {
     const { fetcher } = site({
+      "https://a.example/program": () => new Response("MZ<rss>", { headers: { "Content-Type": "application/octet-stream" } }),
+      "https://a.example/feed.bin": () => new Response("\ufeff\n<rss/>", { headers: { "Content-Type": "application/octet-stream" } }),
       "https://a.example/pic": () => new Response("x", { headers: { "Content-Type": "image/png" } }),
       "https://a.example/big": () => new Response("x", { headers: { "Content-Type": "text/html", "Content-Length": String(MAX_BYTES + 1) } }),
       "https://a.example/huge": () => new Response(new Uint8Array(MAX_BYTES + 1), { headers: { "Content-Type": "text/html" } }),
     });
     expect((await handle(ask("https://a.example/pic"), env, fetcher)).status).toBe(415);
+    expect((await handle(ask("https://a.example/program"), env, fetcher)).status).toBe(415);
+    expect((await handle(ask("https://a.example/feed.bin"), env, fetcher)).status).toBe(200);
     expect((await handle(ask("https://a.example/big"), env, fetcher)).status).toBe(413);
     expect((await handle(ask("https://a.example/huge"), env, fetcher)).status).toBe(413);
   });

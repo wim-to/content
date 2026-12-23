@@ -77,9 +77,11 @@ object ReadingLists {
         item: Item,
         library: Library?,
     ): Feed? {
+        if (library != null) feedArticle(item, library)?.let { article -> library.feed(article.feedUrl)?.let { return it } }
+        // A newsletter's own page is at Content's address, which every newsletter shares: it says nothing.
+        if (NewsletterAddresses.isNewsletterEmail(item.url)) return null
         val host = item.host.ifEmpty { return null }
         if (library != null) {
-            feedArticle(item, library)?.let { article -> library.feed(article.feedUrl)?.let { return it } }
             library.feeds.firstOrNull { ItemKeys.hostOf(it.siteUrl) == host || ItemKeys.hostOf(it.url) == host }?.let { return it }
         }
         val withWww = runCatching { URI(item.url).host }.getOrNull()?.takeIf { it.isNotEmpty() } ?: host

@@ -325,7 +325,7 @@ fun HomeScreen(
                 // straight away, not above the vanishing FAB first (2026-12-05).
                 snackbarHost = { MessageHost(snackbarHostState, Modifier.offset { IntOffset(0, fabRoom.messageDrop(this)) }) },
                 topBar = {
-                    CollapsingHeader(scrollBehavior) {
+                    CollapsingHeader(scrollBehavior, besideRail = wide) {
                         HomeSearchBar(
                             onSearch = actions.onOpenSearch,
                             onAdd = actions.onAdd,

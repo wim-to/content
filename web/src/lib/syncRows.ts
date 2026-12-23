@@ -202,13 +202,17 @@ export function sameRow(key: string, a: RowData | null, b: RowData | null): bool
 
 /**
  * Three-way merge of one row: whatever differs from base on one side is a change on that side and
- * wins; both changed, this browser wins, except that an edit beats a removal. Items merge per field,
- * tags as a set and highlights per highlight. Items without a base are combined (combineItems).
+ * wins; both changed, this browser wins, except that an edit by the user beats a removal. Items merge per
+ * field, tags as a set and highlights per highlight. Items without a base are combined (combineItems).
+ * `tags`: the names in the list of tags now, in lower case.
  */
-export function mergeRow(key: string, base: RowData | null, local: RowData | null, remote: RowData | null): RowData | null {
+export function mergeRow(key: string, base: RowData | null, local: RowData | null, remote: RowData | null, tags?: Set<string>): RowData | null {
   if (sameRow(key, local, base)) return remote;
   if (sameRow(key, remote, base) || sameRow(key, local, remote)) return local;
-  if (local === null || remote === null) return local ?? remote;
+  if (local === null || remote === null) {
+    const left = local ?? remote;
+    return base && left && key.startsWith(ITEM) && !editedByUser(key.slice(ITEM.length), base, left, tags) ? null : left;
+  }
   if (!key.startsWith(ITEM)) return local;
   const k = key.slice(ITEM.length);
   const b = base ? itemOfRow(k, base, undefined) : null;
@@ -217,6 +221,21 @@ export function mergeRow(key: string, base: RowData | null, local: RowData | nul
   if (!l) return remote;
   if (!r) return local;
   return itemData(mergeItems(b, l, r));
+}
+
+/**
+ * Whether an item differs from its base by something the user did to that article, which keeps it when it is
+ * removed elsewhere. Not: a title or picture the app found, or a tag of the
+ * article that is no longer in the list of tags (`tags`): it was removed there, or renamed.
+ */
+function editedByUser(k: string, base: RowData, left: RowData, tags: Set<string> = new Set()): boolean {
+  const b = itemOfRow(k, base, undefined);
+  const l = itemOfRow(k, left, undefined);
+  if (!b || !l) return true;
+  const less = (from: string[], other: string[]) => from.map((t) => t.toLowerCase()).filter((t) => !other.some((o) => o.toLowerCase() === t));
+  const gone = less(b.tags, l.tags);
+  if (gone.some((t) => tags.has(t)) || less(l.tags, b.tags).length > gone.length) return true;
+  return !eq(itemData({ ...l, tags: b.tags, title: b.title, imageUrl: b.imageUrl }), itemData(b));
 }
 
 const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -429,6 +448,7 @@ export function takeIn(lib: Library, base: Record<string, ItemRow>, rows: ItemRo
   let result = lib;
   // Taking a row in only changes that row's article, so the articles as they were still answer for the others.
   const articles = new Map(lib.articles.map((a) => [articleKey(a), a]));
+  const tags = new Set(lib.folders.map((f) => f.title.trim().toLowerCase()));
   // Read marks are applied together at the end: one at a time would be slow with thousands.
   const reads = new Map<string, number | null>();
   for (const row of rows) {
@@ -439,7 +459,7 @@ export function takeIn(lib: Library, base: Record<string, ItemRow>, rows: ItemRo
     const was = reached(row.key, known?.data ?? null, base[SENDING + row.key], row.data);
     clearSending(base, [row.key]);
     const local = localRow(result, row.key, keepSince, was, articles);
-    const merged = mergeRow(row.key, was, local, row.data);
+    const merged = mergeRow(row.key, was, local, row.data, tags);
     if (!sameRow(row.key, merged, local)) {
       if (row.key.startsWith(READ)) reads.set(row.key.slice(READ.length), readTimeOf(merged));
       else result = applyRow(result, row.key, merged, keepSince);

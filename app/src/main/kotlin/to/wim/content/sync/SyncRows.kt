@@ -167,7 +167,7 @@ object SyncRows {
 
     /**
      * Three-way merge of one row: whatever differs from [base] on one side is a change on that side
-     * and wins; both changed, this device wins, except that an edit beats a removal. Items merge per
+     * and wins; both changed, this device wins, except that an edit by the user beats a removal. Items merge per
      * field, tags as a set and highlights per highlight, so changes to different parts both stay.
      */
     fun merge(
@@ -175,16 +175,41 @@ object SyncRows {
         base: Map<String, Any?>?,
         local: Map<String, Any?>?,
         remote: Map<String, Any?>?,
+        tags: Set<String> = emptySet(),
     ): Map<String, Any?>? {
         if (same(key, local, base)) return remote
         if (same(key, remote, base) || same(key, local, remote)) return local
-        if (local == null || remote == null) return local ?: remote
+        if (local == null || remote == null) {
+            val left = local ?: remote
+            val removed = base != null && left != null && key.startsWith(ITEM) && !editedByUser(key.removePrefix(ITEM), base, left, tags)
+            return if (removed) null else left
+        }
         if (!key.startsWith(ITEM)) return local
         val k = key.removePrefix(ITEM)
         val b = base?.let { itemOf(k, it, null) }
         val l = itemOf(k, local, null) ?: return remote
         val r = itemOf(k, remote, null) ?: return local
         return itemData(mergeItems(b, l, r))
+    }
+
+    /**
+     * Whether an item differs from its base by something the user did to that article, which keeps it when it
+     * is removed elsewhere. Not: a title or picture the app found, or a tag of the article that is no longer
+     * in the list of tags ([tags]): it was removed there, or renamed.
+     */
+    private fun editedByUser(
+        k: String,
+        base: Map<String, Any?>,
+        left: Map<String, Any?>,
+        tags: Set<String>,
+    ): Boolean {
+        val b = itemOf(k, base, null) ?: return true
+        val l = itemOf(k, left, null) ?: return true
+        val before = b.tags.map { it.lowercase() }
+        val after = l.tags.map { it.lowercase() }
+        val gone = before - after.toSet()
+        if (gone.any { it in tags } || (after - before.toSet()).size > gone.size) return true
+        return itemData(l.copy(tags = b.tags, title = b.title, imageUrl = b.imageUrl)) != itemData(b)
     }
 
     /**

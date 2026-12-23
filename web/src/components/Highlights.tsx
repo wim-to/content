@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createHighlight, resolver, type Anchor } from "@/lib/anchors";
 import { barPlace } from "@/lib/barPlace";
 import { playAll, playEmbed } from "@/lib/embedPlayer";
-import { mark, offsetOf, pageText } from "@/lib/highlightDom";
+import { mark, offsetOf, pageText, unmark } from "@/lib/highlightDom";
 import { t } from "@/lib/i18n";
 import type { Highlight } from "@/lib/items";
 import { Button } from "./ui/button";
@@ -37,7 +37,8 @@ export function HighlightedText({
   const opensPictures = onImage != null;
   const [bar, setBar] = useState<{ x: number; y: number; shown: boolean; start: number; end: number } | null>(null);
 
-  // The page, then the marks over it, again whenever either changes.
+  // The page, then the marks over it. The page itself only again when the article changes: a video in it goes on
+  // playing while a passage is marked.
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -52,6 +53,12 @@ export function HighlightedText({
         if (!img.alt) img.setAttribute("aria-label", t("viewImage"));
       }
     }
+  }, [html, opensPictures]);
+
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    unmark(el);
     if (!highlights) return;
     const resolve = resolver(pageText(el).text);
     for (const h of highlights) {
@@ -65,7 +72,7 @@ export function HighlightedText({
   useLayoutEffect(() => {
     const el = root.current;
     if (el) playAll(el);
-  }, [html, highlights]);
+  }, [html, opensPictures]);
 
   // The bar over a selection in the text.
   useEffect(() => {
@@ -110,6 +117,7 @@ export function HighlightedText({
     <>
       <div
         ref={root}
+        dir="auto"
         className={className}
         style={style}
         onKeyDown={(e) => {
@@ -169,7 +177,7 @@ function Status({ anchor }: { anchor: Anchor | undefined }) {
 
 function Quote({ text, lines }: { text: string; lines: number }) {
   return (
-    <blockquote className="border-l-[3px] border-primary pl-3 text-sm italic" style={{ display: "-webkit-box", WebkitLineClamp: lines, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+    <blockquote dir="auto" className="border-s-[3px] border-primary ps-3 text-start text-sm italic" style={{ display: "-webkit-box", WebkitLineClamp: lines, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
       {text}
     </blockquote>
   );

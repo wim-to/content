@@ -110,3 +110,36 @@ describe("introsAsParagraphs (#364)", () => {
     expect(introsAsParagraphs(html)).toBe(html);
   });
 });
+
+describe("what stays of a page", () => {
+  const paragraph = "This is a sentence of the real article, with enough words, commas and length to count as a paragraph of text.";
+  const article = (middle: string) =>
+    extractArticle(`<!DOCTYPE html><html><head><title>Page</title></head><body><article><h1>Page</h1>${`<p>${paragraph}</p>`.repeat(4)}${middle}<p>${paragraph}</p></article></body></html>`, "https://example.com/a")!;
+
+  it("tables with data, and where a numbered list starts", () => {
+    const html = article('<table><thead><tr><th colspan="2">City</th><th>People</th></tr></thead><tbody><tr><td>Ghent</td><td>East</td><td>270,000</td></tr></tbody></table><ol start="4"><li>Four</li></ol>');
+    expect(html).toContain('<th colspan="2">City</th>');
+    expect(html).toMatch(/<td>Ghent<\/td>\s*<td>East<\/td>\s*<td>270,000<\/td>/);
+    expect(html).toContain('<ol start="4">');
+  });
+
+  it("not a table that only lays out the page", () => {
+    expect(article("<table><tr><td>One cell only</td></tr></table>")).not.toContain("<td");
+    expect(article(`<table><tr><td>Menu</td><td>${`<p>${paragraph}</p>`.repeat(6)}</td></tr></table>`)).not.toContain("<td");
+  });
+
+  it("the character of an emoji", () => {
+    expect(article('<p>Well done <img src="https://s.w.org/images/core/emoji/15/72x72/1f389.png" alt="🎉" class="wp-smiley"> all</p>')).toContain("Well done 🎉 all");
+  });
+
+  it("players the reader knows, by their own address", () => {
+    const frames = article(["https://mastodon.social/@a/1/embed", "https://embed.reddit.com/r/a/comments/b/", "https://www.youtube.com/embed/abcdefghijk", "https://ads.netflix.com/x", "https://ads.example/?u=youtube.com"].map((src) => `<p>${paragraph}</p><iframe src="${src}"></iframe>`).join(""));
+    expect(Array.from(frames.matchAll(/<iframe src="([^"]*)"/g), (m) => new URL(m[1]).hostname)).toEqual(["mastodon.social", "embed.reddit.com", "www.youtube.com"]);
+  });
+
+  it("in a moment, however many pictures there are", () => {
+    const start = performance.now();
+    article(`<div>${'<img src="/a.jpg" width="800" height="600">'.repeat(20_000)}</div><audio src="/a.mp3"></audio>`);
+    expect(performance.now() - start).toBeLessThan(8000);
+  });
+});

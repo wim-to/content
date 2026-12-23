@@ -1,6 +1,8 @@
 package to.wim.content.feed
 
 import to.wim.content.sync.Json
+import java.nio.ByteBuffer
+import java.nio.charset.Charset
 
 /**
  * Finds the article in a web page and returns it as simple HTML, the way "reader view" in browsers
@@ -40,7 +42,18 @@ object ArticleExtractor {
         }
         val head = String(bytes, 0, minOf(bytes.size, 4096), Charsets.ISO_8859_1)
         val declared = Regex("""<meta[^>]+charset\s*=\s*["']?([A-Za-z0-9._-]+)""", RegexOption.IGNORE_CASE).find(head)?.groupValues?.get(1)
-        val charset = listOfNotNull(served, declared).firstNotNullOfOrNull { runCatching { charset(it) }.getOrNull() } ?: Charsets.UTF_8
-        return String(bytes, charset)
+        val named = listOfNotNull(served, declared).mapNotNull { runCatching { asBrowsersRead(charset(it)) }.getOrNull() }
+        // Called UTF-8 while it isn't: a page that names another charset knows better.
+        val charset = named.firstOrNull() ?: Charsets.UTF_8
+        val other = named.firstOrNull { it != Charsets.UTF_8 }
+        return String(bytes, if (charset == Charsets.UTF_8 && other != null && !isUtf8(bytes)) other else charset)
     }
+
+    private val windows1252 = charset("windows-1252")
+
+    /** Browsers read latin1 and ASCII as Windows' own version of them, which has the curly quotes and dashes. */
+    private fun asBrowsersRead(charset: Charset): Charset =
+        if (charset == Charsets.ISO_8859_1 || charset == Charsets.US_ASCII) windows1252 else charset
+
+    private fun isUtf8(bytes: ByteArray): Boolean = runCatching { Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)) }.isSuccess
 }

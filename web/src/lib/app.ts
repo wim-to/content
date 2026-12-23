@@ -142,6 +142,8 @@ const INSTAPAPER_SYNC_KEY = "instapaperSync";
 const LAST_ACCOUNT_KEY = "lastAccount";
 /** The address the last sign-in link was asked for in this browser. */
 const LINK_ASKED_KEY = "signInLinkAsked";
+/** The key a sign-in link gave while its question waits for an answer: the link only works once. */
+const SIGN_IN_WAITING_KEY = "signInWaiting";
 /** What became of the highlights copied to Instapaper (highlightCopy.ts), by item key and highlight id, in IndexedDB. */
 const INSTAPAPER_HIGHLIGHTS_KEY = "instapaperHighlights";
 
@@ -275,6 +277,7 @@ class AppStore {
     this.resolveLibrary();
     if (location.pathname === CALLBACK_PATH) await this.finishInstapaperSignIn(location.search);
     if (location.pathname === SIGNIN_PATH) await this.finishEmailLink(location.hash);
+    else await this.askSignInAgain();
     // A notification's click (#235, public/sw.js): ?open=shared, or a message to an open page.
     if (new URLSearchParams(location.search).get("open") === "shared") {
       history.replaceState(null, "", "/");
@@ -1070,7 +1073,17 @@ class AppStore {
       this.set({ accountNotice: "emailAdded" });
       return;
     }
-    const session = { key: result.key, email: result.email };
+    await this.signInWith({ key: result.key, email: result.email }, before);
+  }
+
+  /** The page was closed or loaded again while it asked whether to sign in: it asks again. */
+  private async askSignInAgain() {
+    const waiting = await load<{ key: string; email: string }>(SIGN_IN_WAITING_KEY).catch(() => undefined);
+    if (waiting) await this.signInWith(waiting, this.accountKey());
+  }
+
+  /** Signs in with the key a link gave, after the question when it needs one. */
+  private async signInWith(session: { key: string; email: string }, before: string | null) {
     // Another account than the one this browser holds things of (signed in here now, or before a
     // sign-out): those stay with that account, so this browser starts empty and the new account's
     // library comes down.
@@ -1079,23 +1092,31 @@ class AppStore {
     const asked = await load<string>(LINK_ASKED_KEY).catch(() => undefined);
     const { feeds, items } = this.state.library;
     // A link someone else sent would otherwise take this library, or all that is added later, into their account.
-    const unexpected = asked !== result.email.trim().toLowerCase() && !(before && !replaces);
+    const unexpected = asked !== session.email.trim().toLowerCase() && !(before && !replaces);
     // Also without articles: a connected Instapaper or hidden words would go along as well.
     const personal = SS.hasPersonal(SS.syncedSettings(this.state.settings, {}, this.state.instapaper?.token ?? ""));
     const empty = feeds.length === 0 && items.length === 0 && !personal;
     if (unexpected || (replaces && !empty)) {
+      const kept = await save(SIGN_IN_WAITING_KEY, session).then(
+        () => true,
+        () => false,
+      );
       const yes = await new Promise<boolean>((resolve) => {
         this.answerSignIn = resolve;
         const loses = replaces && !empty ? (this.state.account?.email ?? last?.email ?? "") : null;
-        this.set({ signInQuestion: { email: result.email, replaces: loses, empty } });
+        this.set({ signInQuestion: { email: session.email, replaces: loses, empty } });
       });
       this.set({ signInQuestion: null });
+      // Answered in another tab meanwhile: that answer counts, also when it was yes and this one is no.
+      const waiting = kept ? await load<{ key: string }>(SIGN_IN_WAITING_KEY).catch(() => session) : session;
+      if (!waiting) return;
       if (!yes) {
+        if (waiting.key === session.key) await remove(SIGN_IN_WAITING_KEY).catch(() => undefined);
         void new AccountClient(session.key).signOut().catch(() => undefined);
         return;
       }
     }
-    await remove(LINK_ASKED_KEY).catch(() => undefined);
+    await Promise.all([remove(LINK_ASKED_KEY), remove(SIGN_IN_WAITING_KEY)]).catch(() => undefined);
     // Deleted on another device and made again: what was synced with the old one says nothing about this one.
     // Not known (also: signed out here before, and forgetting may have failed): then so too, as both sides stay when they are combined.
     const again = !replaces && before !== session.key && (before === null || (await keyRefused(before)) !== false);

@@ -69,8 +69,11 @@ object Saved {
     @Suppress("UNUSED_PARAMETER")
     fun showsNotes(tab: SavedTab): Boolean = true
 
+    /** The website under a card; none for a newsletter, whose page is at Content's own address. */
+    private fun siteOf(url: String?): String = if (NewsletterAddresses.isNewsletterEmail(url)) "" else ItemKeys.hostOf(url)
+
     /** A saved item as a note card. */
-    fun note(item: Item): NoteContent = NoteContent(item.title, item.imageUrl, cardBody(item), item.host, item.tags, item.highlights.size, item.liked, item.note.trim(), item.unread)
+    fun note(item: Item): NoteContent = NoteContent(item.title, item.imageUrl, cardBody(item), siteOf(item.url), item.tags, item.highlights.size, item.liked, item.note.trim(), item.unread)
 
     /** A feed article as a note card (Search's notes view): the start of its text under the title. */
     fun note(article: Article): NoteContent =
@@ -78,7 +81,7 @@ object Saved {
             title = article.title,
             imageUrl = article.imageUrl,
             body = Html.snippet(article.html).takeIf { it.isNotBlank() }?.let(CardBody::Description),
-            host = ItemKeys.hostOf(article.link),
+            host = siteOf(article.link),
         )
 
     /** The folder an item is in, or null (To read, archived, or not saved). */

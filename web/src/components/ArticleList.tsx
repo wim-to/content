@@ -108,8 +108,9 @@ function useGrowingRows(keptRows: typeof feedRows, listId: string, openIndex: nu
     const end = endOfRows.current;
     if (!end || !more) return;
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
+      (entries) => {
+        // Several when it moved in and out between two looks: only the last says where it is now.
+        if (!entries.at(-1)?.isIntersecting) return;
         setGrown({ list: listId, count: moreRows(count) });
       },
       { root: listRef.current, rootMargin: "1500px" },
@@ -1071,16 +1072,16 @@ function NoteCardButton({ note, feed, open, onOpen, label }: { note: NoteContent
         {body?.kind === "quote" ? (
           <p className="flex gap-2 text-sm">
             <Quote className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="line-clamp-3 min-w-0 font-serif break-words">{body.text}</span>
+            <span dir="auto" className="line-clamp-3 min-w-0 flex-1 font-serif break-words">{body.text}</span>
           </p>
         ) : body ? (
-          <p className="line-clamp-3 text-sm break-words text-muted-foreground">{body.text}</p>
+          <p dir="auto" className="line-clamp-3 text-start text-sm break-words text-muted-foreground">{body.text}</p>
         ) : null}
         {/* Your note, small: a glimpse, the whole of it is in the article. */}
         {note.note ? (
           <p className="flex gap-1.5 text-xs text-muted-foreground italic" aria-label={`${t("note")}: ${note.note}`}>
             <StickyNote className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            <span className="line-clamp-2 min-w-0 break-words">{note.note}</span>
+            <span dir="auto" className="line-clamp-2 min-w-0 break-words">{note.note}</span>
           </p>
         ) : null}
         {/* The tags as small chips (#208), not as #words. */}
@@ -1096,7 +1097,7 @@ function NoteCardButton({ note, feed, open, onOpen, label }: { note: NoteContent
         <div className="flex items-center gap-1.5 text-xs">
           <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
             {feed ? <FeedIcon feed={feed} className="size-4" /> : null}
-            <span className="truncate">{note.host}</span>
+            <span className="truncate">{note.host || feed?.title}</span>
           </span>
           {/* How many highlights (your markings and their notes). */}
           {highlights > 0 ? (
