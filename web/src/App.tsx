@@ -12,6 +12,7 @@ import { SaveSheet } from "./components/SaveSheet";
 import { SearchPanel } from "./components/SearchPanel";
 import { Sidebar } from "./components/Sidebar";
 import { Button } from "./components/ui/button";
+import { focusAfterClosing } from "./components/ui/focus";
 import { sharedByLabel } from "@/lib/sharing";
 import { app, useApp } from "./lib/app";
 import { pickFor } from "./lib/newsletterAddresses";
@@ -202,12 +203,22 @@ export default function App() {
       } else if (e.key === "Escape" && openArticle) {
         // Closes the article, as Back does on a phone.
         setOpenArticle(null);
+        focusAfterClosing();
       } else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [dialog, manageFeeds, manageTopics, state.sheet, openArticle, visible, library.articles, open, setOpenArticle]);
+
+  const closeArticle = () => {
+    setOpenArticle(null);
+    focusAfterClosing();
+  };
+  const closeSearch = () => {
+    setSearching(false);
+    focusAfterClosing("[data-opens-search]");
+  };
 
   const importFile = async (file: File) => {
     const added = app.importOpml(decodeText(new Uint8Array(await file.arrayBuffer()), ""));
@@ -268,7 +279,7 @@ export default function App() {
       <main className={`min-w-0 flex-1 flex-col border-r lg:max-w-md ${openArticle ? "hidden lg:flex" : "flex"}`}>
         <div className="min-h-0 flex-1">
           {searching ? (
-            <SearchPanel openKey={openArticle ? articleKey(openArticle) : null} onOpen={openClicked} onClose={() => setSearching(false)} onListed={setFoundArticles} />
+            <SearchPanel openKey={openArticle ? articleKey(openArticle) : null} onOpen={openClicked} onClose={closeSearch} onListed={setFoundArticles} />
           ) : (
             <ArticleList
               openKey={openArticle ? articleKey(openArticle) : null}
@@ -293,7 +304,7 @@ export default function App() {
       {/* The page you read on: the one white surface beside the two toned columns. */}
       <div className={`min-w-0 flex-1 bg-card ${openArticle ? "block" : "hidden lg:block"}`}>
         {openArticle ? (
-          <ArticleView key={articleKey(openArticle)} article={openArticle} onBack={() => setOpenArticle(null)} onMessage={(text, action) => setMessage({ text, action })} />
+          <ArticleView key={articleKey(openArticle)} article={openArticle} onBack={closeArticle} onMessage={(text, action) => setMessage({ text, action })} />
         ) : (
           <div className="flex h-full items-center justify-center">
             <Empty icon={BookOpenText} title={t("noArticleOpen")} text={t("pickArticle")} />

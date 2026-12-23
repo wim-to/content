@@ -23,7 +23,7 @@
  * through Resend (RESEND_API_KEY); Resend sees the address and the email. Nothing is logged.
  */
 
-import { accountIdOf, addDeviceKey, allowedOrigins, base64url, corsHeaders, derive, hex, plain } from "./account";
+import { accountIdOf, addDeviceKey, allowedOrigins, base64url, corsHeaders, derive, hex, limitedText, plain, TIMEOUT_MS } from "./account";
 import type { Env } from "./index";
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
@@ -73,8 +73,8 @@ export async function handleEmail(request: Request, env: Env, url: URL, fetcher:
     const { success } = await env.LIMITER.limit({ key: `email:${ip}` });
     if (!success) return plain(429, "Too many requests", cors);
   }
-  const text = await request.text();
-  if (text.length > 4096) return plain(413, "Too large", cors);
+  const text = await limitedText(request, 4096);
+  if (text === null) return plain(413, "Too large", cors);
   let body: Record<string, unknown>;
   try {
     body = JSON.parse(text) as Record<string, unknown>;
@@ -131,42 +131,59 @@ async function signedInAccount(request: Request, env: Env): Promise<string | und
   return known.ok ? key[1] : undefined;
 }
 
+/**
+ * What the account [account] is now: "gone" when it holds nothing or isn't the one that had [born]
+ * (it was deleted, and made again since), else its own "born"; null when that can't be asked now.
+ */
+export async function accountNow(ns: DurableObjectNamespace, account: string, born?: string): Promise<{ born: string } | "gone" | null> {
+  const held = await ns.get(ns.idFromName(account)).fetch("https://account/holds", { method: "POST", headers: { "X-Account": account } });
+  if (held.status === 404) return "gone";
+  if (!held.ok) return null;
+  const now = (await held.json()) as { born: string };
+  // Addresses added before 2026-12-23 remember none.
+  return born && born !== now.born ? "gone" : now;
+}
+
 /** Uses the link once: a sign-in gets a device key of the address's account, an added address joins its account. */
 async function finish(request: Request, env: Env, claims: LinkClaims, cors: Record<string, string>): Promise<Response> {
   const masterKey = env.ACCOUNT_KEY!;
   const ns = env.ACCOUNTS!;
   const emailId = await emailIdOf(masterKey, claims.email);
   const directory = ns.get(ns.idFromName(`email:${emailId}`));
+  const own = await accountIdOf(masterKey, "email", emailId);
+  let born: string | undefined;
   if (claims.account) {
     // The account that asked to add the address was deleted since: the link no longer adds it anywhere.
-    const held = await ns.get(ns.idFromName(claims.account)).fetch("https://account/holds", { method: "POST", headers: { "X-Account": claims.account } });
-    if (held.status === 404) return plain(410, "This link is used or too old", cors);
+    const now = await accountNow(ns, claims.account);
+    if (now === "gone") return plain(410, "This link is used or too old", cors);
+    if (!now) return plain(503, "Try again", cors);
+    // The address's own account keeps its id when it is made again, and is still the address's own.
+    if (claims.account !== own) born = now.born;
     // Only where that account is signed in: anyone can ask for a link to someone else's address, and
     // whoever opens it would from then on sign in to the asker's account. The link stays unused.
     if ((await signedInAccount(request, env)) !== claims.account) return plain(403, "Open this link where you're signed in", cors);
   }
-  const body = { id: claims.id, expires: claims.expires, account: claims.account ?? (await accountIdOf(masterKey, "email", emailId)), add: Boolean(claims.account) };
+  const body = { id: claims.id, expires: claims.expires, account: claims.account ?? own, add: Boolean(claims.account), born };
   const ask = (replace?: string) => directory.fetch("https://account/emailClaim", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ ...body, replace }) });
   let claim = await ask();
   if (claim.status === 409) {
     // The address opens another account. When that account was deleted, it holds nothing, and the address moves.
-    const { current } = (await claim.json()) as { current: string };
-    const held = await ns.get(ns.idFromName(current)).fetch("https://account/holds", { method: "POST", headers: { "X-Account": current } });
-    if (held.status !== 404) return plain(409, "This address belongs to another account", cors);
+    const { current, born: was } = (await claim.json()) as { current: string; born?: string };
+    if ((await accountNow(ns, current, was)) !== "gone") return plain(409, "This address belongs to another account", cors);
     claim = await ask(current);
   }
   if (claim.status === 410) return plain(410, "This link is used or too old", cors);
   if (claim.status === 409) return plain(409, "This address belongs to another account", cors);
   if (!claim.ok) return plain(503, "Try again", cors);
-  let { account } = (await claim.json()) as { account: string };
+  const opens = (await claim.json()) as { account: string; born?: string };
+  let account = opens.account;
   // Nobody was signed in, so the link isn't used up: opening it again works.
   const release = async () => {
     await directory.fetch("https://account/emailClaim", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ ...body, release: true }) }).catch(() => undefined);
     return plain(503, "Try again", cors);
   };
   const ownAccountIfDeleted = async (current: string): Promise<string | null> => {
-    const held = await ns.get(ns.idFromName(current)).fetch("https://account/holds", { method: "POST", headers: { "X-Account": current } });
-    if (held.status !== 404) return current;
+    if ((await accountNow(ns, current, opens.born)) !== "gone") return current;
     const moved = await directory.fetch("https://account/emailClaim", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ ...body, leave: current }) });
     return moved.ok ? ((await moved.json()) as { account: string }).account : null;
   };
@@ -188,10 +205,11 @@ async function finish(request: Request, env: Env, claims: LinkClaims, cors: Reco
  * first time) and which links were used. An added address may only join when it has no account yet,
  * or already that one, or when the feed loader found its account deleted (replace names that account).
  * With `release` a link that was just used can be used again: signing in with it failed. With `leave`
- * (the deleted account a sign-in opened) the address gets the account of its own instead.
+ * (the deleted account a sign-in opened) the address gets the account of its own instead. [born] tells
+ * the account an address is added to from one made again later under the same id.
  */
-export async function emailClaim(storage: { get<T>(key: string): Promise<T | undefined>; put<T>(key: string, value: T): Promise<void> }, body: string, now: number): Promise<Response> {
-  const { id, expires, account, add, replace, release, leave } = JSON.parse(body) as {
+export async function emailClaim(storage: { get<T>(key: string): Promise<T | undefined>; put<T>(key: string, value: T): Promise<void>; delete(key: string): Promise<unknown> }, body: string, now: number): Promise<Response> {
+  const { id, expires, account, add, replace, release, leave, born } = JSON.parse(body) as {
     id: string;
     expires: number;
     account: string;
@@ -199,6 +217,7 @@ export async function emailClaim(storage: { get<T>(key: string): Promise<T | und
     replace?: string;
     release?: boolean;
     leave?: string;
+    born?: string;
   };
   const used = (await storage.get<Record<string, number>>("used")) ?? {};
   if (release) {
@@ -210,12 +229,14 @@ export async function emailClaim(storage: { get<T>(key: string): Promise<T | und
     const current = await storage.get<string>("account");
     if (current && current !== leave) return json({ account: current });
     await storage.put("account", account);
+    // It is only for an account the address was added to; the address's own needs none.
+    await storage.delete("born");
     return json({ account });
   }
   if (used[id] || expires < now) return plain(410, "Used");
   let current = await storage.get<string>("account");
   if (add && current && current !== account) {
-    if (replace !== current) return new Response(JSON.stringify({ current }), { status: 409, headers: { "Content-Type": "application/json" } });
+    if (replace !== current) return new Response(JSON.stringify({ current, born: await storage.get("born") }), { status: 409, headers: { "Content-Type": "application/json" } });
     current = undefined;
   }
   for (const [k, until] of Object.entries(used)) if (until < now) delete used[k];
@@ -223,7 +244,9 @@ export async function emailClaim(storage: { get<T>(key: string): Promise<T | und
   await storage.put("used", used);
   const result = current ?? account;
   if (!current) await storage.put("account", result);
-  return json({ account: result });
+  if (add && born) await storage.put("born", born);
+  else if (result === account) await storage.delete("born");
+  return json({ account: result, born: await storage.get("born") });
 }
 
 /**
@@ -313,6 +336,7 @@ async function sendEmail(env: Env, fetcher: Fetcher, to: string, link: string, k
       method: "POST",
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from: env.EMAIL_FROM ?? "Content <hey@wim.to>", to: [to], subject, text, html }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     return answer.ok;
   } catch {

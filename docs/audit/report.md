@@ -1,3 +1,64 @@
+# Full audit 5, 2026-12-23 (one round by Opus)
+
+One round over all five areas by seven new reviewers, with extra attention to the fixes of full audit 4. Nothing Critical. Two High.
+
+**Counts:** Critical 0, High 2, Medium 13, Low about 45. Both High and ten Medium points are fixed; three Medium points are proposals.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Performance | Web: a feed item, page or newsletter with tags that are never closed (200 KB of `<b>`) froze the app for up to half a minute, at every start. Nesting is now limited before a browser reads it | High | FIXED |
+| Bugs | A saved newsletter lost its text, or all but the first part, on every device when its tag was removed on another one (both). The text is now kept first, in the account or on the device | High | FIXED |
+| Security | An address added to an account that was deleted opened the account its owner made later (server) | Medium | FIXED |
+| Security | A link in an email could make the unsubscribe reading take minutes (server) | Medium | FIXED |
+| Security | A CodePen in an article ran its maker's scripts as soon as the article opened (both). It loads after a tap now | Medium | FIXED |
+| Performance | Android: a page or email made for it could keep the search for feeds and the email clean-up busy for minutes (two patterns) | Medium | FIXED |
+| Bugs | Android: a saved article's text that was kept on the phone wasn't used when the account couldn't be reached | Medium | FIXED |
+| Privacy | `PRIVACY.md` said read marks are kept for 120 days; they stay until you undo them | Medium | FIXED |
+| Screens | Web: a click on the picture closed the picture viewer | Medium | FIXED |
+| Screens | Web: long addresses and names ran out of questions and dialogs | Medium | FIXED |
+| Screens | Web: closing an article or Search lost the keyboard's place; Unread/All and the save choices ignored the arrow keys | Medium | FIXED |
+| Security | An added email address can't be seen or removed, and stays after "Sign out other devices" | Medium | PROPOSAL |
+| Security | One internet address can ask for about 120 sign-in emails in 24 minutes, to many people | Medium | PROPOSAL |
+| Screens | The phone's Back button leaves the installed web app instead of closing the article | Medium | PROPOSAL |
+| Bugs | Server: limits on newsletter addresses could be passed by asking many at once; a new address was given while the old one kept taking mail for good; an object that failed gave the web app "no internet"; calls to other services had no time limit; an email that arrived while its address was deleted stayed | Low | FIXED |
+| Bugs | Both: a read mark was cleared from the account when the article had left this device | Low | FIXED |
+| Bugs | Web: feeds with HTML entities got other article ids than on Android; half an emoji at the end of a cut text; items with nothing but a removed tag stayed as empty rows; a library that couldn't be read once looked empty; dragging a tag chip to another group could get stuck | Low | FIXED |
+| Bugs | Android: an unforeseen error in a service sync stopped it until a restart; closing Add feed or a share halfway | Low | FIXED |
+| Screens | Web: titles in Arabic and Hebrew, dark scroll bars, messages read aloud, letters with emoji in icons | Low | FIXED |
+
+**Full audit 4's fixes** hold: the Mastodon tap, read marks, the shared inbox and sync errors were each tried again.
+
+**Proposals, not changed** (besides the three above; those of full audit 4 still stand):
+- A limit per account for Instaparser texts.
+- Actions in the workflows named by exact commit; zizmor and Semgrep say the same.
+
+**Open, small:** the `m` key does nothing in the Inbox; the list's header shifts a little while loading under 1024 px wide; the
+reader's buttons overlap with very large text; pictures that fail leave a gap; Escape while dragging a tag chip still saves the order; the page
+cache is shared between languages and also keeps errors for a while; a few small records stay after an account is deleted. Android: opening
+the app again from Recents can repeat a link; a few errors while connecting Instapaper or importing OPML show no message. The release
+workflow has the signing key on disk while npm installs run.
+
+**Scanners:** gitleaks: one hit, a made-up test key. OSV-Scanner (offline): known problems in `css-what` and `domutils`, both only used
+by Defuddle outside a browser and not in the built web app; `css-what` and one `domutils` are updated, the other has no fix within
+range. Semgrep (rules from its repository): nothing reachable. zizmor: only the action pinning above.
+
+**Reviews of the fixes:** two by reviewers who hadn't written them. The first found seven faults in the fixes, the second seven more; all are
+fixed. The most serious: the freeze guard could be passed with rarer tags. It was then tried with 37,000 random combinations of tags:
+the depth stays under 2,600, where a browser needs at most a few seconds for 1 MB.
+
+**Verified sound:** the clean-up of articles (196,564 random documents, no script or request), content rules and framing, addresses of players,
+XML bombs, requests to inside addresses, one account reading another's rows, sign-in links, sync pages and removals, database
+upgrades, what Android backs up, contrast, keyboard focus in dialogs, speed (largest part shown within 1.24 s, 60 frames a second,
+no growing memory).
+
+**Not checked:** a real phone, a real Instapaper account, the live server. Remaining edges: a page made to be slow can still take some
+seconds when opened; when neither the account nor the browser can store a newsletter's text, sync waits and says so; with app 6.18 or
+older among newer ones a removed highlight can stay on the old one (simulator seed 83018, the same before these changes); an article without an id
+in a feed with HTML entities can show once more as new on the web.
+
+**Checks at the end:** web 702, server 187, scripts 39 and Android 792 tests pass (before: 659, 176, 39 and 785); lint, types and build
+clean; 400 runs of the random-device simulator pass but for the seed above.
+
 # Full audit 4, 2026-12-23 (one round by Fable)
 
 One round over all five areas, by seven reviewers who read the code before the earlier findings. Nothing Critical. One High.

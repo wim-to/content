@@ -4,7 +4,7 @@
  * (`folderId`), a saved article has any number of them, as its tags (by name, case ignored). The
  * sync file keeps folders and tags as they were; these rules keep the two in step.
  */
-import { changeItem, cleanTags, feedArticleFor, renameTag, type Item } from "./items";
+import { changeItem, cleanTags, feedArticleFor, isKept, renameTag, type Item } from "./items";
 import { isNewsletterFeed } from "./newsletterAddresses";
 import type { NewsletterSender } from "./newsletterSenders";
 import { chipTag, choosesFolder, feedFoldersToTags, feedTags, inFeedTab, removeFeed, removeFolder, type Feed, type FeedTab, type Folder, type Library, type Selection } from "./library";
@@ -68,7 +68,8 @@ export function followTopics(lib: Library, before: Folder[], after: Folder[]): L
     const name = to.get(key(t));
     return name === undefined ? [t] : name === null ? [] : [name];
   };
-  return { ...lib, items: lib.items.map((i) => (i.tags.some((t) => to.has(key(t))) ? { ...i, tags: cleanTags(i.tags.flatMap(follow)) } : i)) };
+  // An item with nothing else of the user's on it goes with its tag (putItem).
+  return { ...lib, items: lib.items.map((i) => (i.tags.some((t) => to.has(key(t))) ? { ...i, tags: cleanTags(i.tags.flatMap(follow)) } : i)).filter(isKept) };
 }
 
 /** The topics in a new order, by id (#314: dragging their chips); topics not named keep their place at the end. As Android's reorderTopics. */
@@ -137,7 +138,7 @@ export function removeTopic(lib: Library, id: string): Library {
   const withoutNewsletters = lib.feeds.filter((f) => f.folderId === id && isNewsletterFeed(f.url)).reduce((l, f) => removeFeed(l, f.url), lib);
   const out = removeFolder(withoutNewsletters, id);
   const has = (i: Item) => i.tags.some((t) => key(t) === key(topic.title));
-  return feedFoldersToTags({ ...out, items: out.items.map((i) => (has(i) ? { ...i, tags: i.tags.filter((t) => key(t) !== key(topic.title)) } : i)) });
+  return feedFoldersToTags({ ...out, items: out.items.map((i) => (has(i) ? { ...i, tags: i.tags.filter((t) => key(t) !== key(topic.title)) } : i)).filter(isKept) });
 }
 
 /** How many feeds and how many saved articles (To read and Archive) each topic has, by id. */

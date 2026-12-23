@@ -3,6 +3,7 @@ import { EMBED_SERVICES, embedFor, postQuotesToFrames, statedHeight, videoEmbed,
 import { cleanEmail, isPixelStyle } from "./emailCleanup";
 import { t, type Key } from "./i18n";
 import { isPixel, isTracker, pixels } from "./pixels";
+import { shallow } from "./shallow";
 import { chosenSource, parseSrcset } from "./srcset";
 
 /**
@@ -25,7 +26,7 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
   // iframe (and so its card).
   // Posts written for a service's script (Bluesky, Mastodon, Threads, Reddit) become their iframes.
   // The height a site gives an iframe in its style is kept as data-stated-height (styles are removed).
-  const clean = DOMPurify.sanitize(postQuotesToFrames(html).replace(IFRAME_WITH_FALLBACK, (_, tag: string) => `${withStatedHeight(tag)}</iframe>`), {
+  const clean = DOMPurify.sanitize(shallow(postQuotesToFrames(html).replace(IFRAME_WITH_FALLBACK, (_, tag: string) => `${withStatedHeight(tag)}</iframe>`)), {
     // An SVG's pictures (image, feImage) would load past the rules for pictures below.
     FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "object", "embed", "image", "feimage", "map", "area"],
     // width and height stay for now: they say how big a picture is meant to be (see below).
@@ -47,7 +48,13 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
   }
   withoutHiddenAddresses(clean);
   for (const a of Array.from(clean.querySelectorAll("a[href]"))) {
-    a.setAttribute("href", absolute(a.getAttribute("href")!, baseUrl) ?? "#");
+    const address = absolute(a.getAttribute("href")!, baseUrl);
+    // tel:, sms: and the like: its words stay, without a link (which would open the app itself).
+    if (!address) {
+      a.removeAttribute("href");
+      continue;
+    }
+    a.setAttribute("href", address);
     a.setAttribute("target", "_blank");
     a.setAttribute("rel", "noopener noreferrer");
   }

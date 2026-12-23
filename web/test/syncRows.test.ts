@@ -101,6 +101,22 @@ const libraryWith = (...articles: Article[]): Library => ({
 const KEY = "news.example/2";
 const saved = (lib: Library) => addToReadingList(lib, "https://news.example/2", null, NOW)[0];
 
+it("a read mark whose article left this device stays in the account", async () => {
+  const account = new FakeItems();
+  const later = NOW + 100 * DAY;
+  // Without a date of its own the article's is the day it was downloaded: here long ago, there today.
+  const phone = new Device(libraryWith({ ...article("1", false, NOW), publishedAt: null }));
+  const pc = new Device(libraryWith({ ...article("1", true, later), publishedAt: null }));
+  await pc.sync(account, later);
+  await phone.sync(account, later);
+  phone.library = { ...phone.library, articles: [] };
+  await phone.sync(account, later);
+  await phone.sync(account, NOW + KEEP_READ_MS + DAY);
+  await pc.sync(account, NOW + KEEP_READ_MS + DAY);
+  expect(account.rows.get(`read:${FEED} 1`)?.data).not.toBeNull();
+  expect(pc.library.articles[0].read).toBe(true);
+});
+
 describe("per-item sync (#106)", () => {
   it("leaves a row that is too large on this device and syncs the rest", async () => {
     const account = new FakeItems();

@@ -19,7 +19,7 @@ export function FeedIcon({ feed, className = "size-5", envelopeBadge = false }: 
       </span>
     );
   }
-  const letter = (feed?.title.trim()[0] ?? "?").toUpperCase();
+  const letter = (Array.from(feed?.title.trim() ?? "")[0] ?? "?").toUpperCase();
   // A newsletter address (newsletterAddresses.ts): an envelope, so it reads as an email address everywhere.
   if (codeOfFeed(feed?.url)) {
     return (

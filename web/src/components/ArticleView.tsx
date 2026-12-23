@@ -316,7 +316,7 @@ export function ArticleView({
             <span aria-hidden="true">·</span>
             <time className="shrink-0" dateTime={new Date(sortTime(article)).toISOString()}>{formatDateTime(sortTime(article))}</time>
           </div>
-          <h1 className={cn("text-3xl leading-tight font-bold wrap-anywhere", style.font === "serif" ? "font-serif" : "font-sans")}>
+          <h1 dir="auto" className={cn("text-3xl leading-tight font-bold wrap-anywhere", style.font === "serif" ? "font-serif" : "font-sans")}>
             {/* The title opens the article on its website, as on Android. */}
             {article.link ? (
               <a href={article.link} target="_blank" rel="noopener noreferrer" title={t("readOnWebsite")} className="hover:underline">
@@ -498,7 +498,7 @@ function ReportDialog({ link, html, onClose }: { link: string; html: string; onC
       }
     >
       <div className="space-y-3">
-        <div role="radiogroup" className="space-y-1">
+        <div role="radiogroup" aria-label={t("reportTitle")} className="space-y-1">
           {(Object.keys(REPORT_PROBLEMS) as ReportProblem[]).map((p) => (
             <label key={p} className="flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5 text-sm hover:bg-muted">
               <input type="radio" name="report-problem" checked={problem === p} onChange={() => setProblem(p)} className="accent-primary" />

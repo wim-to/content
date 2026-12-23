@@ -11,16 +11,18 @@ object SharedText {
      * The text to show for an article: for a saved one ([saved]), the account's ([stored]) when it
      * has one, else this device's extraction ([extract]), stored for the others ([store] gives back
      * the one that won); otherwise just this device's. Null when there is none at all. A failed
-     * account call (offline, signed out) counts as no stored text: the device's own is shown.
+     * account call (offline, signed out) counts as no stored text: the device's own is shown. When the
+     * page can't be loaded either, a saved article shows the text [kept] on this device from an earlier time.
      */
     suspend fun resolve(
         saved: Boolean,
         stored: suspend () -> String?,
         extract: suspend () -> String?,
         store: suspend (String) -> String?,
+        kept: suspend () -> String? = { null },
     ): String? {
         if (saved) runCatching { stored() }.getOrNull()?.let { return it }
-        val own = extract() ?: return null
+        val own = extract() ?: (if (saved) kept() else null) ?: return null
         if (!saved) return own
         return runCatching { store(own) }.getOrNull() ?: own
     }

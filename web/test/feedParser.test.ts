@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseFeedDate } from "../src/lib/dates";
-import { fallbackId, NotAFeedError, parseFeed } from "../src/lib/feedParser";
+import { fallbackId, NotAFeedError, parseFeed, replaceHtmlEntities } from "../src/lib/feedParser";
 import { javaHashCode, snippet, toPlainText } from "../src/lib/html";
 
 describe("parseFeed", () => {
@@ -134,6 +134,25 @@ describe("parseFeed", () => {
   });
 });
 
+describe("HTML's named entities, as on Android", () => {
+  it("leaves CDATA, comments and what the document declares itself", () => {
+    expect(replaceHtmlEntities("Caf&eacute; &amp; &foo; <![CDATA[a&nbsp;b]]> <!-- &eacute; --> &nbsp;")).toBe("Caf&#233; &amp; &amp;foo; <![CDATA[a&nbsp;b]]> <!-- &eacute; --> &#160;");
+    expect(replaceHtmlEntities('<!DOCTYPE rss [<!ENTITY brand "ACME">]>&brand; &eacute;')).toBe('<!DOCTYPE rss [<!ENTITY brand "ACME">]>&brand; &#233;');
+    expect(replaceHtmlEntities("&eacute;<![CDATA[&eacute;")).toBe("&#233;<![CDATA[&eacute;");
+  });
+
+  it("a feed with very many CDATA sections or comments is read in time", () => {
+    const start = performance.now();
+    for (const part of ["<![CDATA[]]>", "<!---->"]) expect(replaceHtmlEntities(`&nbsp;${part.repeat(300_000)}`).startsWith("&#160;<!")).toBe(true);
+    expect(performance.now() - start).toBeLessThan(5_000);
+  });
+
+  it("an article without an id keeps its own when an entity turns up elsewhere in the feed", () => {
+    const feed = (title: string) => `<rss version="2.0"><channel><title>F</title><item><title>${title}</title><description><![CDATA[<p>a&nbsp;b</p>]]></description></item></channel></rss>`;
+    expect(parseFeed(feed("Caf&eacute;"), "https://x.test/f").items[0].id).toBe(parseFeed(feed("Café"), "https://x.test/f").items[0].id);
+  });
+});
+
 describe("javaHashCode", () => {
   it("matches Java's String.hashCode", () => {
     expect(javaHashCode("")).toBe(0);
@@ -157,6 +176,10 @@ describe("dates", () => {
 });
 
 describe("html", () => {
+  it("a snippet doesn't end in half an emoji", () => {
+    expect(snippet("a" + "\u{1F600}".repeat(100), 80)).toBe("a" + "\u{1F600}".repeat(39) + "…");
+  });
+
   it("makes plain text and snippets", () => {
     expect(toPlainText("<p>One</p><p>Two&nbsp;three</p><script>x()</script>")).toBe("One Two three");
     expect(snippet("<p>" + "word ".repeat(50) + "</p>", 20)).toBe("word word word word…");

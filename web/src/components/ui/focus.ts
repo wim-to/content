@@ -27,6 +27,28 @@ export function giveFocusBack(closing: Element | null) {
   }
 }
 
+/** After closing what held the focus (an article, Search): back to `to` or what opened it, once that shows again. */
+export function focusAfterClosing(to?: string) {
+  requestAnimationFrame(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const target = to ? Array.from(document.querySelectorAll<HTMLElement>(to)).find((el) => el.getClientRects().length > 0) : null;
+    if (target) target.focus({ preventScroll: true });
+    else giveFocusBack(null);
+  });
+}
+
+/** The arrow keys in a group of choices (`role="radiogroup"`) choose the next or the one before. */
+export function radioKeys(e: React.KeyboardEvent<HTMLElement>) {
+  const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  const choices = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]'));
+  const at = choices.indexOf(document.activeElement as HTMLElement);
+  if (!by || at < 0) return;
+  e.preventDefault();
+  const next = choices.at((at + by) % choices.length)!;
+  next.focus();
+  next.click();
+}
+
 /** The entries of a menu that show: one can be there for narrow windows only. */
 export const menuEntries = (menu: HTMLElement): HTMLElement[] =>
   Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).filter((entry) => getComputedStyle(entry).display !== "none");

@@ -1356,14 +1356,14 @@ describe("saved newsletters", () => {
   const link = `https://w.example/newsletters/${code}/e/${"1".repeat(16)}/${"2".repeat(32)}`;
   const text = `<p>${"word ".repeat(500)}THE END</p>`;
 
-  async function withNewsletter() {
+  async function withNewsletter(html = text) {
     const { addFeed, addFolder, mergeFeed, newFeed } = await import("../src/lib/library");
     const { saveLink } = await import("../src/lib/saved");
     const app = await openTab();
     const change = (app as unknown as { updateLibrary: (run: (lib: Library) => Library) => void }).updateLibrary.bind(app);
     change((lib) => {
       const tagged = addFeed(addFolder(lib, { id: "t1", title: "News", icon: "folder" }), { ...newFeed(feed, "Newsletters"), folderId: "t1" });
-      const filled = mergeFeed(tagged, feed, { title: "Newsletters", siteUrl: null, items: [{ id: "1", title: "Letter", link, author: null, html: text, publishedAt: 5, imageUrl: null }] }, 10);
+      const filled = mergeFeed(tagged, feed, { title: "Newsletters", siteUrl: null, items: [{ id: "1", title: "Letter", link, author: null, html, publishedAt: 5, imageUrl: null }] }, 10);
       return saveLink(filled, link, "Letter", 20)[0];
     });
     return app;
@@ -1403,6 +1403,104 @@ describe("saved newsletters", () => {
     expect(await app.articleText(link)).toBe(text);
     expect(await app.removeFolder("t1")).toBe(true);
     expect(await app.storedText(key)).toBe(text);
+  });
+
+  /** Another device removes the tag, and with it the address and its emails. */
+  function removedElsewhere() {
+    const account = server.account("a");
+    const doc = account.document.data as { folders: unknown[]; feeds: unknown[] };
+    account.document = { version: account.document.version + 1, data: { ...doc, folders: [], feeds: [] } };
+  }
+
+  /** The email's page answers with `page`. */
+  function pageOf(page: () => Response) {
+    const real = server.fetch;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => (new URL(input).searchParams.get("url") === link ? page() : real(input, init)));
+  }
+
+  it("longer than what is kept here go to the account whole, or as they are here once the email is gone", async () => {
+    signedIn();
+    const long = `<p>${"word ".repeat(60_000)}THE END</p>`;
+    const app = await withNewsletter(long);
+    const key = app.get().library.items[0].key;
+    pageOf(() => new Response(`<html><body>${long}</body></html>`, { headers: { "Content-Type": "text/html" } }));
+    expect(await app.removeFolder("t1")).toBe(true);
+    expect((await app.storedText(key))!.length).toBe(long.length);
+
+    storage.stores.kv.delete("library");
+    server.texts.clear();
+    vi.stubGlobal("fetch", server.fetch);
+    const later = await withNewsletter(long);
+    pageOf(() => new Response("", { status: 404 }));
+    expect(await later.removeFolder("t1")).toBe(true);
+    expect((await later.storedText(later.get().library.items[0].key))!.length).toBe(200_000);
+  });
+
+  it("keep their text when another device removed their tag", async () => {
+    signedIn();
+    const app = await withNewsletter();
+    await app.sync();
+    removedElsewhere();
+    await app.sync();
+    expect(app.get().syncStatus.kind).toBe("idle");
+    expect(app.get().library.feeds).toHaveLength(0);
+    expect(app.get().library.articles).toHaveLength(0);
+    expect(await app.storedText(app.get().library.items[0].key)).toBe(text);
+  });
+
+  it("keep their text in this browser when the account doesn't take it", async () => {
+    signedIn();
+    const app = await withNewsletter();
+    await app.sync();
+    removedElsewhere();
+    const real = server.fetch;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => (new URL(input).pathname === "/account/texts" ? new Response("", { status: 507 }) : real(input, init)));
+    await app.sync();
+    expect(app.get().syncStatus.kind).toBe("idle");
+    expect(app.get().library.feeds).toHaveLength(0);
+    expect(await app.articleText(link)).toBe(text);
+    // Articles that can be loaded again make room for others; this text can't be.
+    const { keep } = await import("../src/lib/fullArticleStore");
+    for (let i = 0; i < 120; i++) await keep(`https://e.com/${i}`, "x");
+    expect(await app.articleText(link)).toBe(text);
+  });
+
+  it("keep their email while neither the account nor this browser can store the text", async () => {
+    signedIn();
+    const app = await withNewsletter();
+    await app.sync();
+    removedElsewhere();
+    const real = server.fetch;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => (new URL(input).pathname === "/account/texts" ? new Response("", { status: 507 }) : real(input, init)));
+    storage.full = true;
+    await app.sync();
+    storage.full = false;
+    expect(app.get().library.articles).toHaveLength(1);
+    expect(app.get().syncStatus.kind).toBe("failed");
+  });
+
+  it("have their text in the account before an address without a tag goes", async () => {
+    signedIn();
+    const app = await withNewsletter();
+    (app as unknown as { updateLibrary: (run: (lib: Library) => Library) => void }).updateLibrary((lib) => ({ ...lib, feeds: [], folders: [], articles: [] }));
+    const real = server.fetch;
+    const old = { code, tagHash: "0".repeat(64), address: `content+${code}@in.example`, feedUrl: feed, createdAt: 1, oldUntil: null };
+    let page: () => Response = () => new Response("", { status: 500 });
+    const deleted: string[] = [];
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+      const url = new URL(input);
+      if (url.searchParams.get("url") === link) return page();
+      if (url.pathname !== "/account/newsletters") return real(input, init);
+      if (init.method === "DELETE") deleted.push(url.search);
+      return Response.json({ addresses: deleted.length ? [] : [old] });
+    });
+    await app.sync();
+    expect(deleted).toHaveLength(0);
+    page = () => new Response(`<html><body>${text}</body></html>`, { headers: { "Content-Type": "text/html" } });
+    (app as unknown as { newsletterFailed: null }).newsletterFailed = null;
+    await app.sync();
+    expect(deleted).toHaveLength(1);
+    expect(await app.storedText(app.get().library.items[0].key)).toBe(text);
   });
 
   it("keep their tag when their text can't be stored", async () => {

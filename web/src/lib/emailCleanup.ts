@@ -7,7 +7,7 @@
 
 // These stop at the next "<" or the next "<a", so an email that repeats an unclosed tag thousands of
 // times can't make them start over from every one (which froze the page).
-const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^<>]*)>/g;
+const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)(?![a-zA-Z0-9])([^<>]*)>/g;
 const ANCHOR = /<a\b[^<>]*>((?:(?!<a\b)[\s\S])*?)<\/a\s*>/gi;
 const IMAGE = /<img\b[^<>]*>/gi;
 const STYLE_ATTR = /\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i;

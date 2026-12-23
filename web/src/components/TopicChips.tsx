@@ -51,7 +51,8 @@ export function EditChips<T>({
   const [dragged, setDragged] = useState<string | null>(null);
   const byId = new Map(items.map((x) => [id(x), x]));
   const ids = items.map(id);
-  const shown = (order ?? ids).flatMap((k) => (byId.has(k) ? [byId.get(k)!] : []));
+  // A chip dropped on another group is gone from here, without an end to its drag.
+  const shown = (dragged && byId.has(dragged) && order ? order : ids).flatMap((k) => (byId.has(k) ? [byId.get(k)!] : []));
   const step = (k: string, by: number) => {
     const from = ids.indexOf(k);
     const next = moved(ids, from, from + by);

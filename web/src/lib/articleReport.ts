@@ -29,6 +29,9 @@ export const MAX_REPORT_URL = 7500;
 /** Said where the text is cut short; the whole text is on the clipboard then. */
 export const CUT_NOTE = "… (cut short here: the whole text is on the clipboard, paste it below)";
 
+/** Without half emoji, which a cut can leave and an address can't hold. */
+const withoutHalves = (text: string) => text.replace(/\p{Surrogate}/gu, "");
+
 /** The pre-filled "new issue" page for link, with text (the article as Content shows it), and whether the text was cut short. */
 export function report(link: string, problem: ReportProblem, comment: string, appName: string, version = "", text = ""): { url: string; cut: boolean } {
   let host = link;
@@ -43,7 +46,7 @@ export function report(link: string, problem: ReportProblem, comment: string, ap
   const note = comment.trim().slice(0, MAX_REPORT_COMMENT);
   if (note) lines.push("", note);
   const head = lines.join("\n");
-  const url = (body: string) => `${NEW_ISSUE}?${[`labels=${REPORT_LABEL}`, `title=${encodeURIComponent(title)}`, `body=${encodeURIComponent(body)}`].join("&")}`;
+  const url = (body: string) => `${NEW_ISSUE}?${[`labels=${REPORT_LABEL}`, `title=${encodeURIComponent(withoutHalves(title))}`, `body=${encodeURIComponent(withoutHalves(body))}`].join("&")}`;
   const withText = (shown: string) => `${head}\n\n**Text in Content:**\n\n\`\`\`\`\n${shown}\n\`\`\`\``;
   const whole = text.trim();
   if (!whole) return { url: url(head), cut: false };

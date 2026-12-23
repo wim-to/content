@@ -2,6 +2,20 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-23: What the fifth full audit changed
+
+Details in `docs/audit/report.md`. The choices:
+- **HTML from outside gets its nesting limited before a browser parses it** (`web/src/lib/shallow.ts`): a browser takes quadratic
+  time on tags that are never closed, so 200 KB in a feed froze the web app at every start. Rejected: a parser of our own (a new
+  dependency, slower) and a lower size limit (long articles are real). A test tries hundreds of random combinations of tags.
+- **A saved newsletter's text is kept before a sync takes its email away**, in the account or else on the device. Rejected: keeping
+  the emails of removed tags, which would keep the feed too.
+- **An account has a random id of its own (`born`)** next to the one made from its address, so an address added to a deleted
+  account doesn't open the account its owner makes later. Nothing changes for addresses added before.
+- **A CodePen loads after a tap**, like a Mastodon post: anyone can put any script in one.
+- **A read mark is only removed from the account by making that article unread**, not because an article left the device.
+- **Kept as it is, for the owner to decide:** an address added to an account can't be seen or removed in the apps.
+
 ## 2026-12-23: What the fourth full audit changed
 
 Details in `docs/audit/report.md`. The choices:

@@ -817,6 +817,7 @@ function SearchBar({ onSettings, onSearch, onAdd }: { onSettings: () => void; on
       <button
         type="button"
         onClick={onSearch}
+        data-opens-search
         aria-label={t("search")}
         title={t("search") + " (/)"}
         className="mr-1 flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md border bg-background px-3 text-left text-sm text-muted-foreground shadow-xs transition-colors hover:bg-accent"
@@ -1062,7 +1063,7 @@ function NoteCardButton({ note, feed, open, onOpen, label }: { note: NoteContent
       <div className="flex flex-col gap-2 px-4 py-3">
         {label ? <span className="text-xs font-medium text-muted-foreground">{label}</span> : null}
         {/* An unread newsletter: bold, with a dot, as unread articles in Feeds and the Inbox. */}
-        <h3 className={cn("line-clamp-3 font-serif leading-snug break-words", note.unread ? "font-bold" : "font-medium", !image && "[@media(hover:none)]:pr-9")}>
+        <h3 dir="auto" className={cn("line-clamp-3 font-serif leading-snug break-words", note.unread ? "font-bold" : "font-medium", !image && "[@media(hover:none)]:pr-9")}>
           {note.unread ? <span role="img" className="mr-2 mb-0.5 inline-block size-2 rounded-full bg-unread align-middle" aria-label={t("unread")} /> : null}
           {note.title}
         </h3>
@@ -1259,6 +1260,7 @@ function RowButton({
         <div className="flex items-start gap-2">
           {unread ? <span className="mt-2 size-2 shrink-0 rounded-full bg-unread" aria-label={t("unread")} /> : null}
           <h3
+            dir="auto"
             className={cn(
               "min-w-0 leading-snug break-words",
               view === "small" ? "line-clamp-2 text-sm" : view === "large" ? "line-clamp-3 text-lg" : "line-clamp-3 text-[0.95rem]",
@@ -1363,13 +1365,13 @@ function RefreshFailures({ library, problems }: { library: Library; problems: Re
   if (problems.size === 0) return null;
   if (allOffline(library, problems))
     return (
-      <div className="px-4 pb-2">
+      <div className="px-4 pt-2 pb-2">
         <Alert tone="warning">{t("syncOffline")}</Alert>
       </div>
     );
   const { blocked, failed } = refreshFailures(library, problems, extensionPresent());
   return (
-    <div className="space-y-2 px-4 pb-2 empty:hidden">
+    <div className="space-y-2 px-4 pt-2 pb-2 empty:hidden">
       {failed.length > 0 ? <Alert tone="warning">{plural("feedsFailed", failed.length).replace("{names}", () => someNames(failed))}</Alert> : null}
       {blocked.length > 0 ? <Alert tone="warning">{plural("feedsBlocked", blocked.length).replace("{names}", () => someNames(blocked))}</Alert> : null}
     </div>

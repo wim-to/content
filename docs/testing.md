@@ -357,7 +357,8 @@ own phone:
       typing; a second click closes it.
 - [ ] **Posts and other embeds** (an article with a Bluesky, Mastodon, Threads or Reddit post, or
       a Twitch video, Google map, CodePen or GIPHY): the post or map shows in the article, a post as
-      high as it is (no big empty space, nothing cut off), its links open in the browser or app.
+      high as it is (no big empty space, nothing cut off), its links open in the browser or app. A
+      Mastodon post and a CodePen show a card first and load after a tap.
       Web app: the same.
 - [ ] **Players show straight away** (an article with a Spotify, SoundCloud, Bandcamp or YouTube
       player): open it: the players are there at once, no card to tap first, and nothing plays by

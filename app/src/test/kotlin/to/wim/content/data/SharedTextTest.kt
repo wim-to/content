@@ -36,6 +36,18 @@ class SharedTextTest {
         }
 
     @Test
+    fun `a saved article that can't be loaded shows the text kept on this device`() =
+        runBlocking {
+            suspend fun offline(
+                saved: Boolean,
+                kept: String?,
+            ) = SharedText.resolve(saved, stored = { error("offline") }, extract = { null }, store = { error("offline") }, kept = { kept })
+            assertEquals("<p>Kept</p>", offline(true, "<p>Kept</p>"))
+            assertNull(offline(true, null))
+            assertNull(offline(false, "<p>Kept</p>"))
+        }
+
+    @Test
     fun `the first device's text is stored, and every device shows that one`() {
         assertEquals("<p>Phone</p>", open("a", page = "<p>Phone</p>"))
         assertEquals("<p>Phone</p>", account["a"])

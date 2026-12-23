@@ -57,8 +57,11 @@ export interface KeptNewsletter {
  * the account first. One saved elsewhere, whose email isn't here (yet), is known by the address's code
  * in its link. As Android's NewsletterAddresses.savedIn.
  */
-export function savedNewsletters(lib: Library, folderId: string): KeptNewsletter[] {
-  const feeds = new Map(lib.feeds.filter((f) => f.folderId === folderId).flatMap((f) => (codeOfFeed(f.url) ? [[f.url, codeOfFeed(f.url)] as const] : [])));
+export const savedNewsletters = (lib: Library, folderId: string): KeptNewsletter[] => savedOf(lib, lib.feeds.filter((f) => f.folderId === folderId).map((f) => f.url));
+
+/** The saved newsletters of the feeds `urls`, as savedNewsletters. */
+export function savedOf(lib: Library, urls: string[]): KeptNewsletter[] {
+  const feeds = new Map(urls.flatMap((url) => (codeOfFeed(url) ? [[url, codeOfFeed(url)] as const] : [])));
   if (feeds.size === 0) return [];
   const codes = new Set(feeds.values());
   return lib.items.flatMap((i) => {
@@ -68,6 +71,17 @@ export function savedNewsletters(lib: Library, folderId: string): KeptNewsletter
     const code = codeOfEmail(i.url);
     return email || (code && codes.has(code)) ? [{ key: i.key, url: i.url, html: email?.html ?? null }] : [];
   });
+}
+
+/**
+ * The saved newsletters whose email is here and goes with its feed when the feeds become `after` (the
+ * tag was removed on another device). That device may not have known of the save, and the emails
+ * themselves are deleted with the tag, so this can be the last copy. As Android's NewsletterAddresses.savedInGone.
+ */
+export function savedInGone(lib: Library, after: { url: string }[]): KeptNewsletter[] {
+  const stay = new Set(after.map((f) => f.url));
+  const gone = lib.feeds.filter((f) => !stay.has(f.url)).map((f) => f.url);
+  return savedOf(lib, gone).filter((n) => n.html !== null);
 }
 
 /** The code of the address a newsletter email's link (isNewsletterEmail) belongs to; null for any other link. */

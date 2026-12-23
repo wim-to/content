@@ -46,9 +46,9 @@ export interface Embed {
   /** What plays in the card's place once clicked, or null. */
   player?: string | null;
   /**
-   * The player loads only once the card is clicked. For a service anyone can run on a host of
-   * their own (Mastodon): shown straight away, any site could have its page loaded just by an
-   * article being opened, which pictures can't do either.
+   * The player loads only once the card is clicked. For one that runs what anyone wrote just by an
+   * article being opened: a service anyone can have on a host of their own (Mastodon), or one that
+   * starts its author's scripts at once (CodePen).
    */
   waits?: boolean;
   size?: EmbedSize;
@@ -98,9 +98,8 @@ const MASTODON = /^https:\/\/([a-z0-9.-]+\.[a-z]{2,})\/@([A-Za-z0-9_]+(?:@[a-z0-
 const THREADS = /^https:\/\/(?:www\.)?threads\.(?:net|com)\/@([A-Za-z0-9._]+)\/post\/([A-Za-z0-9_-]+)\/embed/;
 const REDDIT = /^https:\/\/(?:embed\.reddit\.com|(?:www\.)?redditmedia\.com)\/(r\/[A-Za-z0-9_]+\/comments\/[A-Za-z0-9]+(?:\/[^?#]*)?)/;
 const TWITCH = /^https:\/\/(?:player\.twitch\.tv\/\?|clips\.twitch\.tv\/embed\?)/;
-// Google's own country domains only (google.com, google.be, google.co.uk, google.com.au): a looser
-// pattern also let "google.example.com" through.
-const GOOGLE_MAPS = /^https:\/\/(?:www\.|maps\.)?google\.(?:com|[a-z]{2}|com?\.[a-z]{2})\/maps\/embed/;
+// Google's own country addresses: anyone can have a "google.co.nl".
+const GOOGLE_MAPS = /^https:\/\/(?:www\.|maps\.)?google\.(?:com|[a-z]{2}|co\.(?:ao|bw|ck|cr|id|il|in|jp|ke|kr|ls|ma|mz|nz|th|tz|ug|uk|uz|ve|vi|za|zm|zw)|com\.(?:af|ag|ai|ar|au|bd|bh|bn|bo|br|bz|co|cu|cy|do|ec|eg|et|fj|gh|gi|gt|hk|jm|kh|kw|lb|ly|mm|mt|mx|my|na|ng|ni|np|om|pa|pe|pg|ph|pk|pr|py|qa|sa|sb|sg|sl|sv|tj|tr|tw|ua|uy|vc|vn))\/maps\/embed/;
 const CODEPEN = /^https:\/\/codepen\.io\/([A-Za-z0-9_-]+)\/embed\/(?:preview\/)?([A-Za-z0-9]+)/;
 const GIPHY = /^https:\/\/giphy\.com\/embed\/([A-Za-z0-9]+)/;
 
@@ -276,7 +275,7 @@ export function embedOf(url: string, statedHeight: number | null = null): Embed 
   }
   if (GOOGLE_MAPS.test(url)) return { kind: "googleMaps", url, thumbnailUrl: null, player: url, size: { aspect: 4 / 3, height: null } };
   m = CODEPEN.exec(url);
-  if (m) return { kind: "codepen", url: `https://codepen.io/${m[1]}/pen/${m[2]}`, thumbnailUrl: null, player: url, size: fixed(400) };
+  if (m) return { kind: "codepen", url: `https://codepen.io/${m[1]}/pen/${m[2]}`, thumbnailUrl: null, player: url, size: fixed(400), waits: true };
   m = GIPHY.exec(url);
   if (m) return { kind: "giphy", url: `https://giphy.com/gifs/${m[1]}`, thumbnailUrl: null, player: `https://giphy.com/embed/${m[1]}`, size: { aspect: 4 / 3, height: null } };
   m = TWEET.exec(url);

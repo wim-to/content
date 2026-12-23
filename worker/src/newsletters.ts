@@ -32,7 +32,7 @@
  */
 
 import PostalMime from "postal-mime";
-import { allowedOrigins, corsHeaders, derive, jsonObject, plain, type Storage } from "./account";
+import { allowedOrigins, corsHeaders, derive, jsonObject, limitedText, plain, type Storage } from "./account";
 import type { Env } from "./index";
 
 /** Emails larger than this (as sent, with attachments) are refused. */
@@ -231,8 +231,10 @@ export class NewsletterInbox {
   }
 
   /** This code takes mail until [until] (milliseconds), then refuses it: its tag has a new address. An inbox's emails and feed stay. */
-  retire(until: number): Promise<void> {
-    return this.storage.put("until", until);
+  /** Null: takes mail for good again. */
+  async retire(until: number | null): Promise<void> {
+    if (until === null) await this.storage.delete("until");
+    else await this.storage.put("until", until);
   }
 
   /** Whether this code no longer takes mail (its tag's new address does). */
@@ -251,6 +253,8 @@ export class NewsletterInbox {
     if (!forwarded && (await this.stopped())) return false;
     const email = await emailOf(raw, this.clock());
     const sealed = await this.seal(email);
+    // Deleted while the email was read: nothing is left behind in it.
+    if (!(await this.owner())) return false;
     await this.storage.put(`m:${String(email.at).padStart(15, "0")}:${email.id}`, sealed);
     await pruneInbox(this.storage, this.clock());
     return true;
@@ -349,7 +353,8 @@ export async function emailOf(raw: ArrayBuffer | Uint8Array, now: number): Promi
   const parsed = await PostalMime.parse(raw, { attachmentEncoding: "base64" });
   const from = (parsed.from?.name?.trim() || parsed.from?.address?.trim() || "").slice(0, MAX_LINE_CHARS);
   const site = senderSite(parsed.from?.address);
-  const html = parsed.html?.trim() ? parsed.html : textAsHtml(parsed.text ?? "");
+  // Without characters no page shows: written out as JSON each takes six places, and a kept email must fit in 2 MB.
+  const html = (parsed.html?.trim() ? parsed.html : textAsHtml(parsed.text ?? "")).slice(0, MAX_HTML_CHARS).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/\p{Surrogate}/gu, "");
   const id = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
   const header = (name: string) => parsed.headers?.find((h) => h.key === name)?.value;
   const unsubscribe = unsubscribeOf(header("list-unsubscribe"), header("list-unsubscribe-post"));
@@ -359,7 +364,7 @@ export async function emailOf(raw: ArrayBuffer | Uint8Array, now: number): Promi
     from,
     ...(site ? { site } : {}),
     subject: (parsed.subject?.trim() ?? "").slice(0, MAX_LINE_CHARS),
-    html: html.length > MAX_HTML_CHARS ? html.slice(0, MAX_HTML_CHARS) : html,
+    html,
     ...(unsubscribe ? { unsubscribe } : {}),
   };
 }
@@ -375,7 +380,7 @@ const MAX_UNSUBSCRIBE_CHARS = 2048;
 export function unsubscribeOf(list: string | null | undefined, post: string | null | undefined): Unsubscribe | null {
   let https: string | undefined;
   let mailto: string | undefined;
-  for (const match of (list ?? "").matchAll(/<([^>]*)>/g)) {
+  for (const match of (list ?? "").matchAll(/<([^<>]*)>/g)) {
     const value = match[1].replace(/\s+/g, "");
     if (!value || value.length > MAX_UNSUBSCRIBE_CHARS) continue;
     if (!https && /^https:\/\//i.test(value)) https = value;
@@ -484,7 +489,7 @@ const PUBLIC_SECOND_LEVEL = new Set(["co", "com", "net", "org", "gov", "edu", "a
  */
 export function senderSite(address: string | null | undefined): string | null {
   const domain = address?.trim().toLowerCase().split("@").pop() ?? "";
-  if (!address?.includes("@") || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) return null;
+  if (!address?.includes("@") || domain.length > 253 || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) return null;
   const labels = domain.split(".");
   const tld = labels[labels.length - 1];
   const keep = labels.length >= 3 && tld.length === 2 && PUBLIC_SECOND_LEVEL.has(labels[labels.length - 2]) ? 3 : 2;
@@ -617,7 +622,7 @@ export async function inboxAnswer(storage: Storage, masterKey: string, route: st
     }
     case "nlRetire": {
       const body = (await request.json()) as { until?: unknown };
-      if (typeof body.until !== "number") return plain(400, "Send until");
+      if (typeof body.until !== "number" && body.until !== null) return plain(400, "Send until");
       if (!(await inbox.owner())) return plain(404, "Unknown address");
       await inbox.retire(body.until);
       return new Response(null, { status: 204 });
@@ -753,11 +758,13 @@ export async function addressesAnswer(storage: Storage, env: Env, accountId: str
           if (!(await storage.get("devices"))) return "gone";
           const now = (await stored()).filter((a) => !isLegacy(a));
           const same = now.find((a) => a.tagHash === tagHash);
+          if (!same && now.length >= MAX_ADDRESSES) return "many";
           if (!same) await storage.put("newsletters", [...now, address]);
           return same ?? null;
         });
         if (theirs !== null) await wipe(env, code);
         if (theirs === "gone") return plain(401, "Sign in again");
+        if (theirs === "many") return plain(409, "Too many addresses");
         if (theirs !== null) return json(await shown(theirs));
         return json(await shown(address), 201);
       }
@@ -780,20 +787,36 @@ export async function addressesAnswer(storage: Storage, env: Env, accountId: str
         const change = await oneByOne(storage, async () => {
           const latest = await stored();
           const address = latest.find((a) => a.code === before.code && !isLegacy(a));
-          if (!address) return null;
+          if (!address) return "gone";
           const previous = receivingOf(address);
           const working = (address.old ?? []).filter((o) => o.until > now);
+          if (working.length >= MAX_OLD_ADDRESSES) return "many";
+          // First: an old address that can't be told now would go on taking mail for good.
+          const stopAt = (time: number | null) =>
+            inboxStub(env, previous)
+              .fetch("https://newsletter/nlRetire", { method: "POST", headers: { "X-Code": previous }, body: JSON.stringify({ until: time }) })
+              .then((r) => r.ok, () => false);
+          if (!(await stopAt(until))) {
+            // It may have heard all the same, while it stays the address in use.
+            await stopAt(null);
+            return "busy";
+          }
           const stopped = (address.old ?? []).filter((o) => o.until <= now);
           const renewed: NewsletterAddress = { ...address, receiving: fresh, old: [...working, { code: previous, until }] };
-          await storage.put("newsletters", latest.map((a) => (a === address ? renewed : a)));
-          return { previous, stopped, renewed };
+          try {
+            await storage.put("newsletters", latest.map((a) => (a === address ? renewed : a)));
+          } catch {
+            await stopAt(null);
+            return "busy";
+          }
+          return { stopped, renewed };
         });
-        if (!change) {
+        if (typeof change === "string") {
           await wipe(env, fresh);
-          return plain(404, "Not found");
+          if (change === "many") return plain(429, "Too many new addresses; try again later");
+          return change === "gone" ? plain(404, "Not found") : plain(503, "Try again");
         }
-        const { previous, stopped, renewed } = change;
-        await inboxStub(env, previous).fetch("https://newsletter/nlRetire", { method: "POST", headers: { "X-Code": previous }, body: JSON.stringify({ until }) });
+        const { stopped, renewed } = change;
         // Codes that stopped taking mail are forgotten, except the inbox itself, which holds the emails.
         for (const o of stopped) if (o.code !== renewed.code) await wipe(env, o.code);
         return json(await shown(renewed));
@@ -897,8 +920,8 @@ export async function handleNewsletterUnsubscribe(request: Request, url: URL, en
     const { success } = await env.LIMITER.limit({ key: request.headers.get("CF-Connecting-IP") ?? "unknown" });
     if (!success) return answer(429, "Too many requests");
   }
-  const body = await request.text();
-  if (body.length > 1024) return answer(413, "Too large");
+  const body = await limitedText(request, 1024);
+  if (body === null) return answer(413, "Too large");
   let id: unknown;
   try {
     id = (JSON.parse(body) as { id?: unknown } | null)?.id;

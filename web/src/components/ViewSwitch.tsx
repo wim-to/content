@@ -3,6 +3,7 @@ import { t } from "@/lib/i18n";
 import { feedTabOf } from "@/lib/library";
 import { sameTab, savedStates } from "@/lib/saved";
 import { cn } from "./ui/cn";
+import { radioKeys } from "./ui/focus";
 
 /**
  * Which view of the place: Unread / All in Feeds, To read / All in Saved: the same articles
@@ -11,7 +12,7 @@ import { cn } from "./ui/cn";
  */
 export function ViewSwitch({ labels, selected, onSelect, onPick, className }: { labels: string[]; selected: number; onSelect: (index: number) => void; /** Any view was clicked, also the one shown. */ onPick?: () => void; className?: string }) {
   return (
-    <div role="radiogroup" aria-label={t("view")} className={cn("flex h-9 items-center rounded-lg pointer-coarse:h-auto bg-muted p-[3px] text-muted-foreground", className)}>
+    <div role="radiogroup" onKeyDown={radioKeys} aria-label={t("view")} className={cn("flex h-9 items-center rounded-lg pointer-coarse:h-auto bg-muted p-[3px] text-muted-foreground", className)}>
       {labels.map((label, i) => {
         const on = i === selected;
         return (
@@ -20,6 +21,7 @@ export function ViewSwitch({ labels, selected, onSelect, onPick, className }: { 
             type="button"
             role="radio"
             aria-checked={on}
+            tabIndex={on ? 0 : -1}
             onClick={() => {
               if (!on) onSelect(i);
               onPick?.();

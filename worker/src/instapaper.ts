@@ -17,6 +17,7 @@
  * connected service (#215): signing in to it opens no Content account.
  */
 
+import { limitedText, TIMEOUT_MS } from "./account";
 import type { Env } from "./index";
 
 export const API_BASE = "https://www.instapaper.com/api/2";
@@ -108,6 +109,7 @@ async function articleText(request: Request, env: Env, fetcher: Fetcher, cors: R
       headers: { Authorization: auth, Accept: "application/json", "Content-Type": "application/json", "User-Agent": USER_AGENT },
       body: JSON.stringify({ instaparser_api_key: key }),
       redirect: "manual",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
     return plain(502, "Couldn't reach Instapaper", cors);
@@ -167,6 +169,7 @@ async function exchangeCode(
       },
       body: new URLSearchParams({ client_id: clientId, client_secret: secret, redirect_uri: redirect, code }).toString(),
       redirect: "manual",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
     return plain(502, "Couldn't reach Instapaper", cors);
@@ -208,8 +211,9 @@ async function forward(request: Request, fetcher: Fetcher, url: URL, cors: Recor
   }
   let body: string | undefined;
   if (request.method === "POST") {
-    body = await request.text();
-    if (body.length > (subPath === "/bookmarks" ? MAX_SAVE_BYTES : MAX_BODY_BYTES)) return plain(413, "Too large", cors);
+    const text = await limitedText(request, subPath === "/bookmarks" ? MAX_SAVE_BYTES : MAX_BODY_BYTES);
+    if (text === null) return plain(413, "Too large", cors);
+    body = text;
   }
 
   let upstream: Response;
@@ -238,8 +242,8 @@ async function forward(request: Request, fetcher: Fetcher, url: URL, cors: Recor
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) return null;
+  const text = await limitedText(request, MAX_BODY_BYTES);
+  if (text === null) return null;
   try {
     const value: unknown = JSON.parse(text);
     return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;

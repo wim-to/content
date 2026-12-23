@@ -455,11 +455,10 @@ export function takeIn(lib: Library, base: Record<string, ItemRow>, rows: ItemRo
  * old. Only that is told to the account: a mark that is old by this browser's clock or dates may
  * still be recent on another device, which would show the article as unread again.
  */
-function markedUnread(lib: Library, key: string, known: RowData, keepSince: number, articles: Map<string, Article>): boolean {
-  const k = key.slice(READ.length);
-  const article = articles.get(k);
-  if (article) return !article.read;
-  return !(k in lib.readElsewhere) && (readTimeOf(known) ?? 0) >= keepSince;
+function markedUnread(key: string, articles: Map<string, Article>): boolean {
+  const article = articles.get(key.slice(READ.length));
+  // Without the article nobody can have marked it unread here.
+  return article !== undefined && !article.read;
 }
 
 /** The rows whose data in this browser differs from what was last synced, to save. */
@@ -475,7 +474,7 @@ export function itemChanges(lib: Library, base: Record<string, ItemRow>, keepSin
     if (local.has(key) || !ofLibrary(key)) continue;
     if (known.data === null) continue;
     articles ??= new Map(lib.articles.map((a) => [articleKey(a), a]));
-    if (key.startsWith(READ) && !markedUnread(lib, key, known.data, keepSince, articles)) continue;
+    if (key.startsWith(READ) && !markedUnread(key, articles)) continue;
     out.push({ key, baseVersion: known.version, data: null });
   }
   return out;
@@ -492,7 +491,7 @@ export function forgetOldReads(lib: Library, base: Record<string, ItemRow>, keep
     if (!key.startsWith(READ) || known.data === null) continue;
     articles ??= new Map(lib.articles.map((a) => [articleKey(a), a]));
     if (localRow(lib, key, keepSince, known.data, articles)) continue;
-    if (!markedUnread(lib, key, known.data, keepSince, articles)) delete base[key];
+    if (!markedUnread(key, articles)) delete base[key];
   }
 }
 

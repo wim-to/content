@@ -230,6 +230,12 @@ describe("tags removed or renamed on another device", () => {
     expect(followTopics(tagged(["Work"]), [folder("a", "Work")], [folder("a", "Job")]).items[0].tags).toEqual(["Job"]);
   });
 
+  it("take an item along that had nothing else on it, as removing a tag here does", () => {
+    const lib = { ...emptyLibrary(), folders: [{ id: "a", title: "Work", icon: "folder" }], items: [{ ...saved("x.example/1", "Work"), readingList: null }, saved("x.example/2", "Work")] };
+    expect(followTopics(lib, lib.folders, []).items.map((i) => i.key)).toEqual(["x.example/2"]);
+    expect(removeTopic(lib, "a").items.map((i) => i.key)).toEqual(["x.example/2"]);
+  });
+
   it("stay when the name is still a tag, or was never one of the account's", () => {
     for (const lib of [tagged(["Work"]), tagged(["New"])]) expect(followTopics(lib, [folder("a", "Work")], [folder("b", "work")])).toBe(lib);
   });

@@ -21,6 +21,7 @@ export function ImageViewer({ src, alt, onClose }: { src: string; alt: string; o
   const [stored, setZoom] = useState<Zoom>(NO_ZOOM);
   const pointers = useRef(new Map<number, Point>());
   const moved = useRef(false);
+  const beside = useRef(false);
   const shown = fitted(picture, screen);
   // Kept inside the window when it or the picture's size changes.
   const zoom = clamped(stored, shown, screen);
@@ -89,6 +90,8 @@ export function ImageViewer({ src, alt, onClose }: { src: string; alt: string; o
             className="absolute inset-0 touch-none overflow-hidden select-none"
             onPointerDown={(e) => {
               if (pointers.current.size === 0) moved.current = false;
+              // The box captures the pointer, so the click that follows is always on the box.
+              beside.current = e.target === e.currentTarget;
               pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
               e.currentTarget.setPointerCapture(e.pointerId);
             }}
@@ -98,7 +101,7 @@ export function ImageViewer({ src, alt, onClose }: { src: string; alt: string; o
             onDoubleClick={(e) => setZoom((z) => doubleTap(clamped(z, shown, screen), fromCentre(e.clientX, e.clientY), shown, screen))}
             onClick={(e) => {
               // A click beside the picture (not the end of a drag) closes it.
-              if (!moved.current && e.target === e.currentTarget && zoom.scale === 1) onClose();
+              if (!moved.current && beside.current && e.target === e.currentTarget && zoom.scale === 1) onClose();
             }}
           >
             <img

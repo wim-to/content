@@ -86,7 +86,10 @@ fun TopicChipRow(
             ReorderableColumn(
                 items = topics,
                 key = { it.id },
-                onMove = { from, to -> actions!!.onReorder(topics.map { it.id }.toMutableList().apply { add(to, removeAt(from)) }) },
+                onMove = { from, to ->
+                    // A tag can be removed on another device while this one is dragged.
+                    if (from in topics.indices && to in topics.indices) actions!!.onReorder(topics.map { it.id }.toMutableList().apply { add(to, removeAt(from)) })
+                },
             ) { topic ->
                 Row(
                     Modifier

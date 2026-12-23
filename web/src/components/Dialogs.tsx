@@ -14,6 +14,7 @@ import { FolderIcon, SymbolSvg } from "./FolderIcon";
 import { useIcons } from "./useIcons";
 import { Button } from "./ui/button";
 import { cn } from "./ui/cn";
+import { radioKeys } from "./ui/focus";
 import { Dialog } from "./ui/dialog";
 import { Input, Label } from "./ui/input";
 import { Segmented } from "./ui/segmented";
@@ -703,7 +704,7 @@ export function FolderDialog({
         <div className="space-y-1.5">
           <Label htmlFor="icon-search">{t("icon")}</Label>
           <Input id="icon-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchIcons")} />
-          <div className="grid grid-cols-8 gap-1 pt-2" role="radiogroup" aria-label={t("icon")}>
+          <div className="grid grid-cols-8 gap-1 pt-2" role="radiogroup" onKeyDown={radioKeys} aria-label={t("icon")}>
             {found.map((i) => (
               <button
                 key={i.name}
@@ -1110,7 +1111,7 @@ export function EmailLinkForm({ id = "account-email" }: { id?: string } = {}) {
       <Button type="submit" disabled={!valid || sending}>
         {t("accountEmailSend")}
       </Button>
-      {sentTo ? <p className="text-sm">{t("accountEmailSent").replace("{email}", () => sentTo)}</p> : null}
+      {sentTo ? <p role="status" className="text-sm">{t("accountEmailSent").replace("{email}", () => sentTo)}</p> : null}
       {failed ? (
         <p className="text-sm text-destructive" role="alert">
           {t("accountEmailFailed")}

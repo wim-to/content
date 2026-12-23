@@ -26,6 +26,11 @@ describe("reporting a badly cleaned-up article (#181)", () => {
 });
 
 describe("the text Content shows goes with a report (#251)", () => {
+  it("can be cut anywhere in a text full of emoji, and so can the comment", () => {
+    expect(() => report("https://x.test/a", "other", "", "Web", "", "\u{1F600}".repeat(3000))).not.toThrow();
+    expect(() => report("https://x.test/a", "other", "x".repeat(MAX_REPORT_COMMENT - 1) + "\u{1F600}", "Web")).not.toThrow();
+  });
+
   it("sends the text as it is when it fits", () => {
     const { url, cut } = report("https://example.com/a", "textMissing", "", "Web", "", "First paragraph.\n\nSecond.");
     expect(cut).toBe(false);

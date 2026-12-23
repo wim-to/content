@@ -111,7 +111,7 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
               <div className="flex items-start gap-2 px-4 sm:px-6 pt-5 pb-3">
                 <div className="min-w-0 flex-1 pointer-coarse:pt-2">
                   <D.Title className="text-xl font-bold tracking-tight wrap-break-word">{title}</D.Title>
-                  {description ? <D.Description className="mt-1 text-sm text-muted-foreground">{description}</D.Description> : <D.Description className="sr-only">{title}</D.Description>}
+                  {description ? <D.Description className="mt-1 text-sm wrap-anywhere text-muted-foreground">{description}</D.Description> : <D.Description className="sr-only">{title}</D.Description>}
                 </div>
                 {headerAction ? <div className="-mt-1 -mr-2 shrink-0">{headerAction}</div> : null}
                 <D.Close className="-mr-2 cursor-pointer rounded-md p-2 opacity-70 transition-opacity hover:opacity-100" aria-label={closeLabel}>
@@ -176,7 +176,7 @@ function DialogPage({ host, open, onOpenChange, title, description, children, fo
         </button>
         <div className="min-w-0 flex-1 pt-0.5 pointer-coarse:pt-2.5">
           <h2 className="text-xl font-bold tracking-tight wrap-break-word">{title}</h2>
-          {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
+          {description ? <p className="mt-1 text-sm wrap-anywhere text-muted-foreground">{description}</p> : null}
         </div>
         {headerAction ? <div className="-mr-2 shrink-0">{headerAction}</div> : null}
       </div>

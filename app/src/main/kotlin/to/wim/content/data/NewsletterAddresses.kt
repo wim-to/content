@@ -1,5 +1,7 @@
 package to.wim.content.data
 
+import to.wim.content.feed.FetchError
+import to.wim.content.feed.FetchException
 import java.security.MessageDigest
 
 /**
@@ -175,8 +177,14 @@ object NewsletterAddresses {
     fun savedIn(
         library: Library,
         folderId: String,
+    ): List<Kept> = savedOf(library, library.feeds.filter { it.folderId == folderId }.map { it.url })
+
+    /** The saved newsletters of the feeds [urls], as [savedIn]. */
+    fun savedOf(
+        library: Library,
+        urls: List<String>,
     ): List<Kept> {
-        val feeds = library.feeds.filter { it.folderId == folderId }.mapNotNull { feed -> codeOfFeed(feed.url)?.let { feed.url to it } }.toMap()
+        val feeds = urls.mapNotNull { url -> codeOfFeed(url)?.let { url to it } }.toMap()
         if (feeds.isEmpty()) return emptyList()
         return library.items.filter { it.readingList != null }.mapNotNull { item ->
             val email = ReadingLists.feedArticle(item, library)?.takeIf { it.feedUrl in feeds }
@@ -184,8 +192,36 @@ object NewsletterAddresses {
         }
     }
 
+    /**
+     * The saved newsletters whose email is here and goes with its feed when only the feeds [stay] are left
+     * (the tag was removed on another device). That device may not have known of the save, and the emails
+     * themselves are deleted with the tag, so this can be the last copy. As the web's savedInGone.
+     */
+    fun savedInGone(
+        library: Library,
+        stay: Set<String>,
+    ): List<Kept> = savedOf(library, library.feeds.map { it.url }.filter { it !in stay }).filter { it.html != null }
+
     /** The code of the address a newsletter email's link ([isNewsletterEmail]) belongs to; null for any other link. */
     fun codeOfEmail(url: String?): String? = url?.trim()?.takeIf { isNewsletterEmail(it) }?.substringAfter("/newsletters/")?.substringBefore("/")
+
+    /**
+     * All of [newsletter]'s text: a long email is here only in part ([Library.MAX_HTML_LENGTH]), so its page
+     * is loaded ([page]), as for one that isn't here. Gone there already: what is here is all there is.
+     */
+    suspend fun wholeText(
+        newsletter: Kept,
+        page: suspend () -> String,
+    ): String? {
+        val here = newsletter.html
+        if (here != null && here.length < Library.MAX_HTML_LENGTH) return here
+        return try {
+            emailIn(page())
+        } catch (e: FetchException) {
+            if (e.error != FetchError.NotFound) throw e
+            null
+        } ?: here
+    }
 
     /** The email in its page ([isNewsletterEmail]'s link), whole: extracting an article from it would drop parts. As the web's emailIn. */
     fun emailIn(page: String): String? = page.substringAfter("<body>", page).substringBeforeLast("</body>").ifBlank { null }

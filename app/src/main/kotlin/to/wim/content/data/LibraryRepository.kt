@@ -1,6 +1,8 @@
 package to.wim.content.data
 
 import android.content.Context
+import android.database.SQLException
+import android.util.Log
 import to.wim.content.data.db.ItemTextRow
 import to.wim.content.data.db.LibraryDao
 import to.wim.content.data.db.LibraryDatabase
@@ -315,6 +317,18 @@ class LibraryRepository(
 
     /** Forgets what was synced with the account (signed out, or another account). */
     suspend fun forgetSynced() = dao.clearSynced()
+
+    /** The text kept with item [itemKey] ([putText]); null when there is none, or it can't be read. */
+    suspend fun text(
+        itemKey: String,
+        source: String,
+    ): String? =
+        try {
+            dao.text(itemKey, source)
+        } catch (e: SQLException) {
+            Log.w("RssReader", "Text not read", e)
+            null
+        }
 
     suspend fun putText(
         itemKey: String,

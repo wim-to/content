@@ -302,9 +302,12 @@ class ArticleBlocksTest {
         assertEquals(EmbedKind.GoogleMaps, Embeds.of("https://www.google.co.uk/maps/embed?pb=1").kind)
         // Only Google's own addresses: another site whose name starts with "google." is not a map.
         assertEquals(EmbedKind.Other, Embeds.of("https://google.evil.example/maps/embed?pb=1").kind)
+        assertEquals(EmbedKind.Other, Embeds.of("https://google.co.nl/maps/embed?pb=1").kind)
         val pen = Embeds.of("https://codepen.io/someone/embed/preview/abcDEF?default-tab=result")
         assertEquals(EmbedKind.CodePen, pen.kind)
         assertEquals("https://codepen.io/someone/pen/abcDEF", pen.url)
+        // It starts its author's scripts as soon as it is there: only after a tap.
+        assertTrue(pen.waits)
         assertEquals(400, pen.size.height)
         val gif = Embeds.of("https://giphy.com/embed/xT9IgG50Fb7Mi0prBC")
         assertEquals(EmbedKind.Giphy, gif.kind)

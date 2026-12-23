@@ -1,4 +1,5 @@
 import { toPlainText } from "./html";
+import { shallow } from "./shallow";
 
 /** The readable article from a web page, the same way as the Android app (articleExtractor.ts). */
 export { extractArticle } from "./articleExtractor";
@@ -28,7 +29,7 @@ export function needsFullText(html: string, link?: string | null): boolean {
 function linksTo(html: string, link: string): boolean {
   const target = normalized(link);
   if (!target) return false;
-  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+  const doc = new DOMParser().parseFromString(`<body>${shallow(html)}</body>`, "text/html");
   return Array.from(doc.querySelectorAll("a[href]")).some((a) => normalized(a.getAttribute("href") ?? "") === target);
 }
 

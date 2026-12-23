@@ -1,4 +1,5 @@
 import type { Item } from "./items";
+import { shallow } from "./shallow";
 
 /** What a web page says about itself: its title, description and picture (Open Graph, else the page's own), as on Android. */
 export interface PageInfo {
@@ -11,7 +12,7 @@ const MAX_DESCRIPTION = 400;
 
 /** Reads `html` of the page at `url`. Only https pictures are kept. */
 export function parsePageInfo(html: string, url: string): PageInfo {
-  const doc = new DOMParser().parseFromString(html, "text/html");
+  const doc = new DOMParser().parseFromString(shallow(html), "text/html");
   const meta = (...names: string[]): string | null => {
     for (const name of names) {
       const value = doc.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.getAttribute("content")?.trim();
