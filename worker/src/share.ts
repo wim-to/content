@@ -30,7 +30,7 @@
 import { allowedOrigins, corsHeaders, derive, hex, plain, sha256 } from "./account";
 import { emailIdOf, normalEmail } from "./email";
 import { checkTarget, type Env } from "./index";
-import { anyPushReady, poke, pushAddressOf, pushReady, pushTargetOf, type PushTarget, type SharePreview } from "./push";
+import { anyPushReady, cut, poke, pushAddressOf, pushReady, pushTargetOf, type PushTarget, type SharePreview } from "./push";
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -41,6 +41,8 @@ const MAX_BODY = 512 * 1024;
 const MAX_TEXT = 2048;
 /** The longest message for the receiver. */
 export const MAX_MESSAGE = 1000;
+/** The sender waits for this name: without it in time, the address is shown. */
+const GRAVATAR_TIMEOUT_MS = 3000;
 
 /**
  * A browser or phone has one push address, and it belongs to the account signed in there now. When
@@ -58,7 +60,7 @@ async function claimPushAddress(ns: DurableObjectNamespace, masterKey: string, a
   await ns.get(ns.idFromName(previous.account)).fetch("https://account/pushDropIf", { method: "POST", headers: { "X-Account": previous.account }, body: JSON.stringify({ device: previous.device, address }) });
 }
 
-export async function handleShare(request: Request, env: Env, url: URL, fetcher: Fetcher): Promise<Response> {
+export async function handleShare(request: Request, env: Env, url: URL, fetcher: Fetcher, later?: (work: Promise<unknown>) => void): Promise<Response> {
   const origin = request.headers.get("Origin");
   if (origin && !allowedOrigins(env).includes(origin)) return plain(403, "Not allowed");
   const cors = origin ? corsHeaders(origin) : {};
@@ -149,7 +151,12 @@ export async function handleShare(request: Request, env: Env, url: URL, fetcher:
   if (added.status === 404) return plain(404, "No Content account for this address", cors);
   if (added.status === 429) return plain(429, "Too much waiting in their inbox", cors);
   if (!added.ok) return plain(503, "Try again", cors);
-  if (anyPushReady(env)) await notify(inbox, to, env, fetcher, previewOf(message));
+  if (anyPushReady(env)) {
+    // It has arrived: a slow push service must not make the sender's app give up and send it again.
+    const notified = notify(inbox, to, env, fetcher, previewOf(message));
+    if (later) later(notified);
+    else await notified;
+  }
   return new Response(null, { status: 204, headers: cors });
 }
 
@@ -181,7 +188,7 @@ export function shareOf(body: Record<string, unknown>): { to: string; from: { em
     items.push({ url, title: clip(item?.title) || url, imageUrl, description: clip(item?.description) });
   }
   // A short message for the receiver (#167), shown with what was shared.
-  const message = clip(body.message).slice(0, MAX_MESSAGE) || null;
+  const message = cut(clip(body.message), MAX_MESSAGE) || null;
   return { to, from: { email: fromEmail, name: senderName(fromBody?.name) }, items, message };
 }
 
@@ -212,7 +219,7 @@ export async function gravatarName(email: string, fetcher: Fetcher): Promise<str
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email.trim().toLowerCase()));
   const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
   try {
-    const answer = await fetcher(`https://api.gravatar.com/v3/profiles/${hash}`, { headers: { Accept: "application/json" } });
+    const answer = await fetcher(`https://api.gravatar.com/v3/profiles/${hash}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(GRAVATAR_TIMEOUT_MS) });
     if (!answer.ok) return "";
     const profile = (await answer.json()) as { display_name?: unknown } | null;
     return senderName(profile?.display_name);
@@ -226,12 +233,12 @@ export async function gravatarName(email: string, fetcher: Fetcher): Promise<str
  * name instead of the address that was checked) or holds characters that can't be seen.
  */
 export function senderName(value: unknown): string {
-  const name = clip(value).replace(/[\p{Cc}\s\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/gu, " ").trim().slice(0, 100);
-  return /[@\uFF20\uFE6B]/.test(name) ? "" : name;
+  const name = clip(value).replace(/[\p{Cc}\s\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/gu, " ").trim();
+  return /[@\uFF20\uFE6B]/.test(name) ? "" : cut(name, 100);
 }
 
 function clip(value: unknown): string {
-  return typeof value === "string" ? value.trim().slice(0, MAX_TEXT) : "";
+  return typeof value === "string" ? cut(value.trim(), MAX_TEXT) : "";
 }
 
 function withCors(answer: Response, cors: Record<string, string>): Response {

@@ -2,6 +2,14 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-23: Only the user's own change keeps a feed that was removed elsewhere
+
+Found in the focused round after the full audit (`docs/audit/report.md`):
+- **A change of a feed beats its removal on another device only when the user made it**: its name, topic or tags. A title,
+  website or icon the app found by itself doesn't (both apps).
+- **Sharing answers as soon as the article is in the other's inbox.** The notification follows by itself, so a slow push
+  service can't make the sender share it twice.
+
 ## 2026-12-22: What the full audit changed
 
 Details in `docs/audit/report.md`. The choices:

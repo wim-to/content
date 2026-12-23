@@ -932,4 +932,11 @@ class ServiceSyncTest {
             assertEquals(listOf("a.example/1"), lib.items.filter { it.readingList != null }.map { it.key })
             assertEquals(true, lib.item("a.example/1")?.liked)
         }
+
+    @Test
+    fun `an article saved before links were written as browsers write them is found by the service's link`() {
+        val lib = Library().addToReadingList("https://x.example/café", "T", 5).first
+        val key = ServiceSync.keyFor(lib, emptyMap(), ServiceSync.looseIndex(lib, emptyMap()), "https://x.example/caf%C3%A9")
+        assertEquals(lib.items.single().key, key)
+    }
 }

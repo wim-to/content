@@ -459,4 +459,26 @@ class LibraryTest {
         assertEquals(1, merged.addToReadingList("https://x.example/caf%C3%A9", null, 10).first.items.size)
         assertEquals("https://x.example/caf%C3%A9", ReadingLists.feedArticle(merged.items.single(), merged)?.id)
     }
+
+    @Test
+    fun `an article read elsewhere stays read when its link gets the new spelling`() {
+        fun link(id: String) = item(id, 100).copy(link = id)
+        val (old, new) = "https://x.example/café" to "https://x.example/caf%C3%A9"
+        val feed = Library().addFeed(Feed(a, "A"))
+        // Unread here under the old one, read on the web under the new one.
+        val both = feed.merge(a, parsed(link(old)), now = 5).copy(readElsewhere = mapOf(Article.keyOf(a, new) to 5L))
+        assertTrue(both.merge(a, parsed(link(new)), now = 9).articles.single().read)
+        // A new phone, while an older one read it under the old spelling.
+        val fresh = feed.copy(readElsewhere = mapOf(Article.keyOf(a, old) to 5L))
+        assertTrue(fresh.merge(a, parsed(link(new)), now = 9).articles.single().read)
+        // Marked unread here on purpose: it stays so.
+        val unread = feed.merge(a, parsed(link(new)), now = 5).copy(readElsewhere = mapOf(Article.keyOf(a, old) to 5L))
+        assertFalse(unread.merge(a, parsed(link(new)), now = 9).articles.single().read)
+    }
+
+    @Test
+    fun `a link shared with an accent finds the article saved from its feed`() {
+        val saved = Library().addToReadingList("https://x.example/caf%C3%A9", "T", 5).first
+        assertEquals(1, saved.addToReadingList("https://x.example/café", "T", 6).first.items.size)
+    }
 }

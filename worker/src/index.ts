@@ -72,16 +72,17 @@ const ALLOWED_TYPES = [/xml/, /rss/, /atom/, /^text\/html/, /^text\/plain/, /jso
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
 export default {
-  fetch: (request: Request, env: Env) => handle(request, env, (input, init) => fetch(input, init)),
+  fetch: (request: Request, env: Env, ctx: ExecutionContext) => handle(request, env, (input, init) => fetch(input, init), (work) => ctx.waitUntil(work)),
   // Newsletters sent to an address (Cloudflare Email Routing, newsletters.ts).
   email: (message: IncomingEmail, env: Env) => receiveEmail(message, env),
 };
 
-export async function handle(request: Request, env: Env, fetcher: Fetcher): Promise<Response> {
+/** With `later` for work the answer doesn't wait for. */
+export async function handle(request: Request, env: Env, fetcher: Fetcher, later?: (work: Promise<unknown>) => void): Promise<Response> {
   const requestUrl = new URL(request.url);
   if (requestUrl.pathname.startsWith("/instapaper/")) return handleInstapaper(request, env, fetcher, requestUrl);
   if (requestUrl.pathname.startsWith("/account/email/")) return handleEmail(request, env, requestUrl, fetcher);
-  if (requestUrl.pathname.startsWith("/account/share") || requestUrl.pathname.startsWith("/account/inbox") || requestUrl.pathname === "/account/profile" || requestUrl.pathname.startsWith("/account/push")) return handleShare(request, env, requestUrl, fetcher);
+  if (requestUrl.pathname.startsWith("/account/share") || requestUrl.pathname.startsWith("/account/inbox") || requestUrl.pathname === "/account/profile" || requestUrl.pathname.startsWith("/account/push")) return handleShare(request, env, requestUrl, fetcher, later);
   if (requestUrl.pathname === "/account" || requestUrl.pathname.startsWith("/account/")) return handleAccount(request, env, requestUrl);
   // Unsubscribe from a newsletter (newsletters.ts): both apps POST here directly, the web app with CORS.
   if (requestUrl.pathname.startsWith("/newsletters/") && requestUrl.pathname.endsWith("/unsubscribe")) return handleNewsletterUnsubscribe(request, requestUrl, env, fetcher, checkTarget);

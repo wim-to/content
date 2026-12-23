@@ -13,6 +13,7 @@ import to.wim.content.data.cleanTags
 import to.wim.content.data.item
 import to.wim.content.data.newItem
 import to.wim.content.data.putItem
+import to.wim.content.data.itemForLink
 import to.wim.content.sync.Json
 import to.wim.content.sync.SyncException
 import to.wim.content.sync.SyncProblem
@@ -483,7 +484,7 @@ object ServiceSync {
     ): String? {
         val exact = ItemKeys.of(url) ?: return null
         if (library.item(exact) != null || rows.containsKey(exact)) return exact
-        val match = ItemKeys.loose(url)?.let { loose[it] } ?: return exact
+        val match = ItemKeys.loose(url)?.let { loose[it] } ?: library.itemForLink(url)?.key ?: return exact
         return match.takeIf { rows[it]?.linked != true } ?: exact
     }
 

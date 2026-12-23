@@ -24,7 +24,7 @@ object SyncMerge {
         val folders = mergeRecords(b.folders, ownFolders, remote.folders, ::mergeFolder) { it.id }
         val folderIds = folders.mapTo(HashSet()) { it.id }
         val feeds =
-            mergeRecords(b.feeds, ownFeeds, remote.feeds, ::mergeFeed) { it.url }
+            mergeRecords(b.feeds, ownFeeds, remote.feeds, ::mergeFeed, ::ownFeed) { it.url }
                 .map { if (it.folderId != null && it.folderId !in folderIds) it.copy(folderId = null) else it }
         return SyncDocument(folders, feeds, settings(b.settings, local.settings, remote.settings), legacyRead = remote.legacyRead)
     }
@@ -113,12 +113,17 @@ object SyncMerge {
         )
     }
 
+    /** A feed without what the app fills in itself: a new title, website or icon doesn't bring back a feed removed elsewhere. */
+    private fun ownFeed(feed: SyncFeed) = feed.copy(title = if (feed.renamed) feed.title else "", siteUrl = null, iconUrl = null)
+
     /** Three-way merge of keyed records, keeping the order of the side that reordered. */
     private fun <T> mergeRecords(
         base: List<T>,
         local: List<T>,
         remote: List<T>,
         both: (base: T?, local: T, remote: T) -> T,
+        /** What counts as an edit against a removal: the user's own part of a record. */
+        own: (T) -> T = { it },
         key: (T) -> String,
     ): List<T> {
         val b = base.associateBy(key)
@@ -133,7 +138,7 @@ object SyncMerge {
                     here == b[k] -> there
                     there == b[k] -> here
                     here != null && there != null -> both(b[k], here, there)
-                    else -> here ?: there
+                    else -> (here ?: there)?.takeIf { left -> b[k]?.let(own) != own(left) }
                 }
             if (pick != null) merged[k] = pick
         }

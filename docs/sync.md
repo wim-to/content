@@ -148,7 +148,7 @@ One sync, after the document:
    a page never splits one save). Each row is merged three ways with the row as this device last
    synced it (the base, kept in the `sync_rows` table, web `syncRows` store) and this device's own
    data: whatever differs from the base on one side is a change on that side and wins; both changed,
-   this device wins, except that an edit beats a removal. Items merge per field, tags as a set (each
+   this device wins, except that an edit by the user beats a removal (a feed's own new title, website or icon does not). Items merge per field, tags as a set (each
    side's additions and removals count) and highlights per highlight.
 2. **Save this device's changes:** every row whose data differs from its base, with that base's
    version (`POST /account/items`, at most 500 rows and 3 MB per call, as the account takes 4 MB at a time). A row another device saved first comes

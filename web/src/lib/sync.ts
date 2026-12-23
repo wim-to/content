@@ -134,7 +134,7 @@ export function merge(base: SyncDocument | null, local: SyncDocument, remote: Sy
   const own = base ? local : { ...local, folders: underAccount(local.folders, remote.folders, (f) => f.id), feeds: underAccount(local.feeds, remote.feeds, (f) => f.url) };
   const folders = mergeRecords(b.folders, own.folders, remote.folders, (f) => f.id, mergeFolder);
   const folderIds = new Set(folders.map((f) => f.id));
-  const feeds = mergeRecords(b.feeds, own.feeds, remote.feeds, (f) => f.url, mergeFeed).map((f) =>
+  const feeds = mergeRecords(b.feeds, own.feeds, remote.feeds, (f) => f.url, mergeFeed, ownFeed).map((f) =>
     f.folderId && !folderIds.has(f.folderId) ? { ...f, folderId: null } : f,
   );
   // A device without synced settings yet takes the file's, so its defaults don't overwrite them.
@@ -198,13 +198,18 @@ function mergeFeed(base: SyncFeed | undefined, local: SyncFeed, remote: SyncFeed
   };
 }
 
-function mergeRecords<T>(base: T[], local: T[], remote: T[], key: (t: T) => string, both: (base: T | undefined, local: T, remote: T) => T): T[] {
+/** A feed without what the app fills in itself: a new title, website or icon doesn't bring back a feed removed elsewhere. */
+const ownFeed = (f: SyncFeed): SyncFeed => ({ ...f, title: f.renamed ? f.title : "", siteUrl: null, iconUrl: null });
+
+/** With `own` for what counts as an edit against a removal: the user's own part of a record. */
+function mergeRecords<T>(base: T[], local: T[], remote: T[], key: (t: T) => string, both: (base: T | undefined, local: T, remote: T) => T, own: (t: T) => T = (t) => t): T[] {
   const b = new Map(base.map((t) => [key(t), t]));
   const l = new Map(local.map((t) => [key(t), t]));
   const r = new Map(remote.map((t) => [key(t), t]));
+  const edited = (before: T | undefined, left: T | undefined) => (before && left && same(own(before), own(left)) ? undefined : left);
   const merged = new Map<string, T>();
   for (const k of new Set([...l.keys(), ...r.keys(), ...b.keys()])) {
-    const pick = same(l.get(k), b.get(k)) ? r.get(k) : same(r.get(k), b.get(k)) ? l.get(k) : l.has(k) && r.has(k) ? both(b.get(k), l.get(k)!, r.get(k)!) : (l.get(k) ?? r.get(k));
+    const pick = same(l.get(k), b.get(k)) ? r.get(k) : same(r.get(k), b.get(k)) ? l.get(k) : l.has(k) && r.has(k) ? both(b.get(k), l.get(k)!, r.get(k)!) : edited(b.get(k), l.get(k) ?? r.get(k));
     if (pick !== undefined) merged.set(k, pick);
   }
   const baseOrder = base.map(key).filter((k) => l.has(k));

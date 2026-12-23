@@ -63,11 +63,18 @@ describe("merge", () => {
   });
 
   it("lets this device win, but an edit beats a removal", () => {
-    const local = { ...base, feeds: base.feeds.map((f) => (f.url === "a" ? { ...f, title: "Local" } : f)).filter((f) => f.url !== "c") };
-    const remote = { ...base, feeds: base.feeds.map((f) => (f.url !== "b" ? { ...f, title: "Remote" } : f)) };
+    const local = { ...base, feeds: base.feeds.map((f) => (f.url === "a" ? { ...f, title: "Local", renamed: true } : f)).filter((f) => f.url !== "c") };
+    const remote = { ...base, feeds: base.feeds.map((f) => (f.url !== "b" ? { ...f, title: "Remote", renamed: true } : f)) };
     const merged = S.merge(base, local, remote);
     expect(merged.feeds.find((f) => f.url === "a")!.title).toBe("Local");
     expect(merged.feeds.find((f) => f.url === "c")!.title).toBe("Remote");
+  });
+
+  it("a feed removed elsewhere stays removed when only its own title, website or icon changed here", () => {
+    const local = { ...base, feeds: base.feeds.map((f) => ({ ...f, title: "New", siteUrl: "https://new.example", iconUrl: "https://new.example/i.png" })) };
+    const remote = { ...base, feeds: base.feeds.filter((f) => f.url !== "a") };
+    expect(S.merge(base, local, remote).feeds.map((f) => f.url)).not.toContain("a");
+    expect(S.merge(base, remote, local).feeds.map((f) => f.url)).not.toContain("a");
   });
 
   it("merges a feed and a tag changed on both sides per field", () => {

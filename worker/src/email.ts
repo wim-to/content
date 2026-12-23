@@ -160,10 +160,11 @@ async function finish(request: Request, env: Env, claims: LinkClaims, cors: Reco
   if (!claim.ok) return plain(503, "Try again", cors);
   const { account } = (await claim.json()) as { account: string };
   if (claims.account) return json({ email: claims.email }, cors);
-  const key = await addDeviceKey(env, account);
+  // An overloaded or restarting object throws instead of answering.
+  const key = await addDeviceKey(env, account).catch(() => null);
   if (!key) {
     // Nobody was signed in, so the link isn't used up: opening it again works.
-    await directory.fetch("https://account/emailClaim", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ ...body, release: true }) });
+    await directory.fetch("https://account/emailClaim", { method: "POST", headers: { "X-Account": emailId }, body: JSON.stringify({ ...body, release: true }) }).catch(() => undefined);
     return plain(503, "Try again", cors);
   }
   return json({ key, email: claims.email }, cors);
