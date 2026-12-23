@@ -2,6 +2,18 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-23: What the third full audit changed
+
+Details in `docs/audit/report.md`. The choices:
+- **Videos follow the pictures' rules**: https only, no tracking addresses, nothing of 0 to 2 pixels. A video a site hosts itself loads
+  nothing before Play (`preload="none"`); its preview picture shows until then, unless pictures are off.
+- **A feed is the same feed however its address is written** (`feedKey` in both apps, tested with the same list,
+  `testdata/feed-addresses.txt`). New feeds are kept as browsers write the address. Feeds already followed keep theirs: changing it
+  would lose what was read. Rejected for now: joining feeds that are already there twice.
+- **An iframe address longer than 4096 characters is only a link.** No player has one that long.
+- **An address that was added to an account opens an account of its own again once that account is deleted.**
+- **Android makes articles over 50,000 characters ready in the background**, and works out the place you left off once they are shown.
+
 ## 2026-12-23: Saved newsletters have their text in the account
 
 Found in the second focused round (`docs/audit/report.md`):
