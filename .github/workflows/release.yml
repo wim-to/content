@@ -5,19 +5,18 @@
 #     The next version is computed from the latest vX.Y.Z tag, the tag is created and
 #     the release is published.
 #   - Choose "none" to only build a downloadable APK (no tag, no release).
-#   - Or push a tag yourself: git tag v1.2.3 && git push origin v1.2.3
+# Every run must be on main: the GitHub environment "release" accepts no other branch or tag.
 #
 # It refuses to publish when: not on main, the tag/release already exists, the new
 # version is not higher than the previous one, or nothing changed since the previous release.
 #
-# Signing uses four repository secrets (see docs/installation.md): ANDROID_KEYSTORE_BASE64,
-# ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD. Without them a
+# Signing uses four secrets (see docs/installation.md): ANDROID_KEYSTORE_BASE64 (the key itself, a secret of the
+# environment "release", so only a run on main can read it), ANDROID_KEYSTORE_PASSWORD,
+# ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD (repository secrets, useless without the key). Without them a
 # publish fails; a "none" build falls back to a debug APK with a warning.
 name: Release
 
 on:
-  push:
-    tags: ["v*.*.*"]
   workflow_dispatch:
     inputs:
       bump:
@@ -37,6 +36,8 @@ jobs:
   release:
     name: Build and publish
     runs-on: ubuntu-latest
+    # Holds the signing key. GitHub only lets main use it (Settings > Environments > release).
+    environment: release
     timeout-minutes: 30
     permissions:
       # Needed only to create the tag and the GitHub Release.
@@ -60,7 +61,6 @@ jobs:
       - name: Decide version and check release rules
         id: plan
         env:
-          EVENT: ${{ github.event_name }}
           BUMP: ${{ inputs.bump }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -74,14 +74,7 @@ jobs:
             git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vxF "${1:-}" | head -n 1 || true
           }
 
-          if [ "$EVENT" = "push" ]; then
-            tag="$GITHUB_REF_NAME"
-            version="$(python3 scripts/release_version.py parse-tag "$tag")" || fail "Tag $tag must look like v1.2.3."
-            git merge-base --is-ancestor "$GITHUB_SHA" origin/main || fail "Tag $tag points to a commit that is not on main."
-            if gh release view "$tag" >/dev/null 2>&1; then fail "A release for $tag already exists."; fi
-            previous="$(latest_tag "$tag")"
-            publish=true
-          elif [ "$BUMP" = "none" ]; then
+          if [ "$BUMP" = "none" ]; then
             echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "Build only: no tag and no release will be created."
             exit 0
@@ -175,7 +168,7 @@ jobs:
           done
           if [ -n "$missing" ]; then
             if [ "$PUBLISH" = "true" ]; then
-              echo "::error title=Signing secrets missing::Add these repository secrets before releasing:$missing (see docs/installation.md, 'Signing key')."
+              echo "::error title=Signing secrets missing::Add these secrets before releasing:$missing (see docs/installation.md, 'Signing key')."
               exit 1
             fi
             echo "::warning title=Signing secrets missing::$missing not set. Building a DEBUG APK instead of a signed release."
@@ -301,6 +294,7 @@ jobs:
   # play-internal:
   #   name: Upload to Google Play (internal testing)
   #   needs: release
+  #   environment: release
   #   if: needs.release.outputs.publish == 'true'
   #   runs-on: ubuntu-latest
   #   timeout-minutes: 30
