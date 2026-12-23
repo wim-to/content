@@ -214,6 +214,17 @@ export function embedOf(url: string, statedHeight: number | null = null): Embed 
   m = YOUTUBE_ID.exec(url);
   if (m) {
     const id = m[1];
+    // What a channel sends live now.
+    const channel = id === "live_stream" ? (query(url, "channel") ?? "") : "";
+    if (/^[A-Za-z0-9_-]{10,40}$/.test(channel)) {
+      return {
+        kind: "youtube",
+        url: `https://www.youtube.com/channel/${channel}/live`,
+        thumbnailUrl: null,
+        player: `https://www.youtube-nocookie.com/embed/live_stream?channel=${channel}&rel=0&playsinline=1`,
+        size: VIDEO_SIZE,
+      };
+    }
     return {
       kind: "youtube",
       url: `https://www.youtube.com/watch?v=${id}`,

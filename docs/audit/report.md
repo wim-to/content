@@ -1,3 +1,27 @@
+# Full audit 12, 2026-12-23 (seventh of the new rounds)
+
+One round over all five areas by six new reviewers. **Nothing Critical or High: one of the two clean rounds in a row.** 7 Medium and
+about 15 Low.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Data | Android's backup of a very large library: from about 190 full feeds it stayed over the limit, from about 100 it left out all saved texts although they fit | Medium | FIXED |
+| Performance | Web: tags within a line that are never closed, with text from right to left, froze an article made for it | Medium | FIXED |
+| Performance | Web: a paragraph with thousands of links took minutes to check for "read more" | Medium | FIXED |
+| Bugs | An article saved halfway didn't remember where you were (both) | Medium | FIXED |
+| Bugs | A new account saw "No articles yet" instead of the first screen that helps to add feeds (both) | Medium | FIXED |
+| Security | The limits per internet address on the server didn't hold for IPv6, where one connection has endless addresses | Medium | FIXED |
+| Bugs | The message about an article that can't be loaded spoke of the feed's text when there was none (both) | Low | FIXED |
+| Bugs | Articles with footnotes or a table of contents counted as summaries (both) | Low | FIXED |
+| Bugs | A channel's live player on YouTube didn't play (both) | Low | FIXED |
+| Bugs | Android: text typed in a page of a sheet was lost when the phone was turned | Low | FIXED |
+| Screens | Web: six places where a long word or name ran out of its box | Low | FIXED |
+| Screens | Dutch: "aanmelden" and "inloggen" were mixed | Low | FIXED |
+| Docs | User guide: old names (Organise, Add link); privacy policy: players' cookies, sender's address, times of sign-in emails | Low | FIXED |
+
+**Left as they are, small:** the state of syncing is one row, which gets too large for Android from about 4,000 feeds; an old newsletter
+that wasn't saved and whose text didn't fit in the backup can't be loaded again on a new phone.
+
 # Full audit 11, 2026-12-23 (sixth of the new rounds)
 
 One round over all five areas by six new reviewers. **One High**, so the count of two clean rounds in a row starts again. 7 Medium and

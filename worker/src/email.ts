@@ -23,6 +23,7 @@
  * through Resend (RESEND_API_KEY); Resend sees the address and the email. Nothing is logged.
  */
 
+import { clientOf } from "./limits";
 import { accountIdOf, addDeviceKey, allowedOrigins, base64url, corsHeaders, derive, hex, limitedText, plain, TIMEOUT_MS } from "./account";
 import type { Env } from "./index";
 
@@ -69,7 +70,7 @@ export async function handleEmail(request: Request, env: Env, url: URL, fetcher:
   if (request.method !== "POST") return plain(405, "Not available", cors);
   if (!env.ACCOUNTS || !env.ACCOUNT_KEY) return plain(503, "Accounts aren't set up on this server", cors);
   if (env.LIMITER) {
-    const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+    const ip = clientOf(request);
     const { success } = await env.LIMITER.limit({ key: `email:${ip}` });
     if (!success) return plain(429, "Too many requests", cors);
   }
@@ -100,7 +101,7 @@ export async function handleEmail(request: Request, env: Env, url: URL, fetcher:
   // Emails cost the sender's quota and its good name, and anyone can type anyone's address: a few a
   // minute from one IP address, and a pause per address that holds whoever asks.
   if (env.MAIL_LIMITER) {
-    const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+    const ip = clientOf(request);
     const { success } = await env.MAIL_LIMITER.limit({ key: ip });
     if (!success) return plain(429, "Too many requests", cors);
   }

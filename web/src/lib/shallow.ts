@@ -13,6 +13,9 @@ const DEEPEST = 250;
 /** Open text styles at once: a browser opens every one again in each next paragraph. */
 const MOST_STYLES = 20;
 
+/** Open tags within a line at once (`<span>`, `<time>`): with text from right to left and blocks in them, the time to lay them out explodes. */
+const MOST_INLINE = 25;
+
 /**
  * How many tags may count as closed by the end of the one around them (`<div><span>x</div>`), as a
  * browser does. Where it wouldn't have, that adds this much extra depth, twice, at most.
@@ -119,12 +122,14 @@ export function shallow(html: string, deepest = DEEPEST): string {
   /** Open drawings and formulas. */
   let drawings = 0;
   let styles = 0;
+  let inline = 0;
   /** Whether there was a drawing so far: from then on it isn't certain what the browser is in. */
   let drawing = false;
   const close = (tag: Opened) => {
     tag.closed = true;
     if (!tag.kept) return;
     if (STYLES.has(tag.name)) styles--;
+    if (tag.inline) inline--;
     if (tag.name === "svg" || tag.name === "math") drawings--;
     if (!NESTS_IN_DRAWING.has(tag.name)) depth--;
   };
@@ -263,8 +268,9 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (!known) open.set(name, (known = []));
     while (known.at(-1)?.closed) known.pop();
     const apart = NESTS_IN_DRAWING.has(name);
-    const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES) && (!PLAYERS.has(name) || players++ < MOST_PLAYERS) && (!CONTROLS.has(name) || controls++ < MOST_CONTROLS) && (!HIDDEN.has(name) || hidden <= MOST_HIDDEN);
-    const element: Opened = { name, kept, closed: false, order: ++opened };
+    const within = !apart && drawings === 0 && !SPECIAL.has(name) && !STYLES.has(name) && !RUBY.has(name) && !PLAYERS.has(name);
+    const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES) && (!within || inline < MOST_INLINE) && (!PLAYERS.has(name) || players++ < MOST_PLAYERS) && (!CONTROLS.has(name) || controls++ < MOST_CONTROLS) && (!HIDDEN.has(name) || hidden <= MOST_HIDDEN);
+    const element: Opened = { name, kept, closed: false, order: ++opened, inline: within };
     known.push(element);
     if (!kept) continue;
     if (!STYLES.has(name) && name !== "a") stack.push(element);
@@ -272,6 +278,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (name === "svg" || name === "math") drawings++;
     if (!apart) depth++;
     if (STYLES.has(name)) styles++;
+    if (within) inline++;
     out.push(whole);
   }
   if (at < html.length) out.push(html.slice(at));
@@ -304,6 +311,8 @@ interface Opened {
   /** False: left out. */
   kept: boolean;
   closed: boolean;
+  /** Counts for [MOST_INLINE]. */
+  inline: boolean;
   /** How many were opened up to this one. */
   order: number;
 }

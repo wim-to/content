@@ -5,6 +5,7 @@ import android.app.backup.BackupDataInput
 import android.app.backup.BackupDataOutput
 import android.app.backup.FullBackupDataOutput
 import android.content.Context
+import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.os.ParcelFileDescriptor
@@ -163,7 +164,10 @@ object LibraryBackup {
         return null
     }
 
-    /** Makes [copy] from [library], at most [room] bytes when leaving out texts can do that. */
+    /**
+     * Makes [copy] from [library], at most [room] bytes. What was synced goes first: a restored library is combined
+     * with the account's anyway. Then texts, and only then the oldest articles themselves.
+     */
     fun write(
         library: File,
         copy: File,
@@ -176,14 +180,37 @@ object LibraryBackup {
         }
         if (copy.length() <= room) return
         open(copy, SQLiteDatabase.OPEN_READWRITE).use { database ->
-            // The tables need room of their own, and a text a little more than its length.
-            for (part in listOf(90, 70, 35, 0)) {
-                for (statement in leaveOut(room / 100 * part)) database.execSQL(statement)
-                database.execSQL("VACUUM")
+            database.execSQL("DELETE FROM sync_rows")
+            database.execSQL("VACUUM")
+            // Aims a little lower every time, as what a row takes is only known afterwards.
+            for (part in listOf(97, 90, 80, 65, 50, 30)) {
                 if (copy.length() <= room) break
+                val aim = room / 100 * part
+                val saved = database.number("SELECT COALESCE(SUM(LENGTH(CAST(html AS BLOB))), 0) FROM item_texts")
+                // Tens of thousands of articles are too much without their text too. Saved texts keep half the room then.
+                val roomForRows = aim - minOf(saved, aim / 2)
+                if (database.rowsLength(copy) > roomForRows) {
+                    // Without texts first: half empty pages with texts count as rows.
+                    database.execSQL("UPDATE articles SET html = '' WHERE html <> ''")
+                    database.execSQL("VACUUM")
+                }
+                val rows = database.rowsLength(copy)
+                if (rows > roomForRows) {
+                    val articles = database.number("SELECT COUNT(*) FROM articles")
+                    val gone = minOf(articles, articles * (rows - roomForRows) / rows + 1)
+                    for (statement in leaveOutArticles(gone)) database.execSQL(statement)
+                }
+                for (statement in leaveOutTexts(aim - minOf(rows, roomForRows))) database.execSQL(statement)
+                database.execSQL("VACUUM")
             }
         }
     }
+
+    /** What [copy] takes without its texts. */
+    private fun SQLiteDatabase.rowsLength(copy: File): Long =
+        copy.length() - number("SELECT (SELECT COALESCE(SUM(LENGTH(CAST(html AS BLOB))), 0) FROM item_texts) + (SELECT COALESCE(SUM(LENGTH(CAST(html AS BLOB))), 0) FROM articles)")
+
+    private fun SQLiteDatabase.number(query: String): Long = DatabaseUtils.longForQuery(this, query, null)
 
     /** A damaged file is left as it is: Android's own answer is to delete it. */
     private fun open(
@@ -192,15 +219,25 @@ object LibraryBackup {
     ): SQLiteDatabase = SQLiteDatabase.openDatabase(file.path, null, flags) { }
 
     /**
-     * The statements that leave at most [texts] bytes of texts. What was synced goes first: a restored
-     * library is combined with the account's anyway. The saved articles' texts stay longest, the feeds'
+     * The statements that take out the oldest [count] articles of the feeds. A read one leaves its mark, as when
+     * its feed is removed (Library.removeFeed): it comes back read when the feed still has it.
+     */
+    private fun leaveOutArticles(count: Long): List<String> {
+        val oldest = "rowid IN (SELECT rowid FROM articles ORDER BY COALESCE(publishedAt, fetchedAt), rowid LIMIT $count)"
+        return listOf(
+            "INSERT OR IGNORE INTO read_elsewhere (`key`, time) SELECT `key`, COALESCE(publishedAt, fetchedAt) FROM articles WHERE `read` = 1 AND $oldest",
+            "DELETE FROM articles WHERE $oldest",
+        )
+    }
+
+    /**
+     * The statements that leave at most [texts] bytes of texts. The saved articles' texts stay longest, the feeds'
      * own before those from a website (a newsletter's text is nowhere else); then the feeds' newest
      * articles. The others keep their title and link, and get their text again when their feed is
      * refreshed or they are opened.
      */
-    private fun leaveOut(texts: Long): List<String> =
+    private fun leaveOutTexts(texts: Long): List<String> =
         listOf(
-            "DELETE FROM sync_rows",
             "DELETE FROM item_texts WHERE rowid IN (SELECT id FROM (SELECT rowid AS id, " +
                 "SUM(LENGTH(CAST(html AS BLOB))) OVER (ORDER BY source <> 'feed', savedAt DESC, rowid ROWS UNBOUNDED PRECEDING) AS total FROM item_texts) WHERE total > $texts)",
             "UPDATE articles SET html = '' WHERE html <> '' AND rowid IN (SELECT id FROM (SELECT rowid AS id, " +

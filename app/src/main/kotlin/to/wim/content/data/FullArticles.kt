@@ -34,19 +34,23 @@ fun needsFullText(
 // A link, or where a paragraph starts or ends. Every character is read about once, whatever is in the text.
 private val linksAndParagraphs = Regex("""<(/?p|a)\b[^>]*>""", RegexOption.IGNORE_CASE)
 private val href = Regex("""(?<![^\s"'/])href\s*+=\s*+(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""", RegexOption.IGNORE_CASE)
-private val toComments = Regex("#(?:comments?|respond)\\b", RegexOption.IGNORE_CASE)
+// "#more-12" is where the article goes on after its teaser; another place in it is a footnote or its table of contents.
+private val toPlaceInText = Regex("#(?!more\\b).", RegexOption.IGNORE_CASE)
+private val campaign = Regex("""(?<=[?&])utm_[a-z]+=[^&]*(?:&|$)""")
 
 /**
- * Whether [html] has a link to [link] (ignoring http/https, "www.", a #fragment and a trailing slash).
- * Not counted, as WordPress puts them under whole articles too: a link to the comments, and one in a
- * paragraph that links to the site's home page as well ("The post … appeared first on …").
+ * Whether [html] has a link to [link] (ignoring http/https, "www.", a trailing slash and utm_ parameters).
+ * Not counted, as whole articles have them too: one to a place in the article (a footnote, the comments), and one in a
+ * paragraph that links to the site's home page as well (WordPress: "The post … appeared first on …").
  */
 private fun linksTo(
     html: String,
     link: String,
 ): Boolean {
     fun String.normalized() =
-        trim().substringBefore('#').removeSuffix("/").substringAfter("://").removePrefix("www.").lowercase()
+        trim().substringBefore('#').removeSuffix("/").substringAfter("://").removePrefix("www.").lowercase().let { address ->
+            if ("utm_" in address) campaign.replace(address, "").trimEnd('?', '&').removeSuffix("/") else address
+        }
     val target = link.normalized()
     if (target.isEmpty()) return false
     val home = target.substringBefore('/')
@@ -63,7 +67,7 @@ private fun linksTo(
         }
         val address = href.hits(tag.value).firstOrNull()?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.let(Html::decodeEntities) ?: continue
         val to = address.normalized()
-        if (to == target && !toComments.containsMatchIn(address)) toArticle = true
+        if (to == target && !toPlaceInText.containsMatchIn(address)) toArticle = true
         if (to == home) toHome = true
     }
     return toArticle && !(inParagraph && toHome)

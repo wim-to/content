@@ -62,6 +62,11 @@ class ArticleExtractorTest {
         // WordPress puts these under whole articles too.
         assertFalse(needsFullText("$text<p>The post <a href=\"$link/\">T</a> appeared first on <a href=\"https://example.com\">A</a>.</p>", link))
         assertFalse(needsFullText("$text<p><a href=\"$link/#comments\">3 comments</a></p>", link))
+        assertFalse(needsFullText("$text<p>So they say.<a href=\"$link#fn1\">1</a></p>", link))
+        assertTrue(needsFullText("$text<p><a href=\"$link#more-12\">Read on</a></p>", link))
+        assertTrue(needsFullText("$text<p><a href=\"$link?utm_source=rss&amp;utm_medium=feed\">Read on</a></p>", link))
+        assertTrue(needsFullText("$text<p><a href=\"$link\">Read on</a></p>", "$link?utm_source=rss"))
+        assertFalse(needsFullText("$text<p><a href=\"$link?page=2\">Read on</a></p>", link))
         assertTrue(needsFullText("$text<p><a href=\"$link\">Read more</a></p><p><a href=\"https://example.com/\">A</a></p>", link))
     }
 

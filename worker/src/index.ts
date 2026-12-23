@@ -9,7 +9,7 @@
  * an emailed link in email.ts (/account/email/...).
  */
 
-import { MAX_BYTES, USER_AGENT } from "./limits";
+import { MAX_BYTES, USER_AGENT, clientOf } from "./limits";
 import { allowedOrigins, handleAccount, TIMEOUT_MS } from "./account";
 import { handleEmail } from "./email";
 import { handleShare } from "./share";
@@ -105,7 +105,7 @@ async function answerTo(request: Request, env: Env, fetcher: Fetcher, later?: (w
   if (request.method !== "GET") return plain(405, "Only GET", cors);
 
   if (env.LIMITER) {
-    const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+    const ip = clientOf(request);
     const { success } = await env.LIMITER.limit({ key: ip });
     if (!success) return plain(429, "Too many requests", cors);
   }

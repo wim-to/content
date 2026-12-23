@@ -251,8 +251,8 @@ export function ManagePeopleDialog({ onAdded, onForgot, onClose }: { onAdded: (e
             );
           })}
         </ul>
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-start justify-end gap-2">
+          <div className="min-w-0 grow basis-40 space-y-1">
             <Input
               type="email"
               autoComplete="email"

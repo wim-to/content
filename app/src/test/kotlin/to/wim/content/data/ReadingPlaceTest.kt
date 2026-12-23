@@ -101,4 +101,15 @@ class ReadingPlaceTest {
         readOn.found(0.45f)
         assertEquals(0.45f, readOn.toStore(900, 2000))
     }
+
+    @Test
+    fun `an article saved halfway keeps the place where it was saved`() {
+        val place = ReadingPlace(0f)
+        place.found(0.5f)
+        assertEquals(0.5f, place.toStore(500, 1000))
+        // One with a stored place that merely opens there stores nothing.
+        val stored = ReadingPlace(0.5f)
+        stored.found(0.5f)
+        assertNull(stored.toStore(500, 1000))
+    }
 }

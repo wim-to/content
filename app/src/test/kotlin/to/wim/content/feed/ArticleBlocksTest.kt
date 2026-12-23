@@ -394,6 +394,10 @@ class ArticleBlocksTest {
 
     @Test
     fun `playlists and unlisted videos keep what they need to play`() {
+        val live = Embeds.of("https://www.youtube.com/embed/live_stream?channel=UC12_ab-cdefgh")
+        assertEquals("https://www.youtube.com/channel/UC12_ab-cdefgh/live", live?.url)
+        assertEquals("https://www.youtube-nocookie.com/embed/live_stream?channel=UC12_ab-cdefgh&rel=0&playsinline=1", live?.player)
+        assertNull(live?.thumbnailUrl)
         val list = Embeds.of("https://www.youtube.com/embed/videoseries?list=PL12_ab-c")
         assertEquals("https://www.youtube.com/playlist?list=PL12_ab-c", list.url)
         assertEquals("https://www.youtube-nocookie.com/embed/videoseries?list=PL12_ab-c&rel=0&playsinline=1", list.player)

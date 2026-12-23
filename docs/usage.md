@@ -147,15 +147,14 @@ sidebar lists them). A feed added while a tag
 is open goes into that tag. Long-pressing Content's icon on the home screen offers your first four
 tags: tap one to open the app on it (#251).
 
-**Sheets:** every sheet (Add, save, Organise, Add feed, Edit feed, a tag, a highlight, Report a
-problem) has **Cancel** at the bottom left and its main button at the bottom right (Manage feeds and Manage tags: **Done** at the bottom right). The save sheet is called
-**Save** while saving and **Organise** for an article saved before. On the web, **+** in the
+**Sheets:** every sheet (Add, save, Add feed, Edit feed, a tag, a highlight, Report a
+problem) has **Cancel** at the bottom left and its main button at the bottom right (Manage feeds and Manage tags: **Done** at the bottom right). On the web, **+** in the
 search bar asks the same as on the phone, and Settings has the same two buttons and pages. A tall sheet stops
 just below the status bar. With the keyboard open, Back, a swipe down or a tap beside the sheet
 closes the keyboard first; the sheet stays until you do it again.
 
 **Saved:** an article you save from a feed gets the feed's tag by itself (Save, the long press, the
-save sheet). In the save and Organise sheets you turn tags on or off, every tag in your order,
+save sheet). In the save sheet you turn tags on or off, every tag in your order,
 and **Edit tags** shows Manage tags in the same sheet, with a back arrow. **Editing tags:** in Manage tags every tag is a row with a pen and a grip at the end (on the web a chip
 with a grip and a pen): drag it to reorder your tags (on the web also ← → on a focused chip), tap one
 to rename it, change its icon or remove it (the sheet asks first); another tag's name isn't
@@ -339,7 +338,7 @@ See [account.md](account.md) and [sync.md](sync.md) for how it works.
 Tap an article to read it. It is marked as read. Saved articles have no read state of their
 own (archiving is what puts them away), but opening one marks the feed article it came from as
 read, in both apps. Tap (or click) the article's **title** to open it on its
-website (in the web app, in a new tab) (the same as ⋮ › **Open in browser**). In the top bar:
+website (in the web app, in a new tab) (the same as ⋮ › **Open in browser**, on the web **Open website**). In the top bar:
 
 | Button | What it does |
 |---|---|
@@ -379,8 +378,8 @@ five new ones a month: the others stay in Content, say "Not in Instapaper yet" i
 highlights, and are tried again the next day.
 
 **Save** in the reader saves in one tap: "Saved to To read" shows, with **Undo**, and the toolbar
-then has Archive, Like and Tags. Saving from a long press, **Add link** or another app's share
-menu opens **Organise** (#304; it was "Save and share", #256): the **Tags** with **Like** in front (every tag, in your
+then has Archive, Like and Tags. Saving from a long press, **+** › **Save article** or another app's share
+menu opens the save sheet (#304): the **Tags** with **Like** in front (every tag, in your
 order, tap to turn one on or off; **Edit tags** opens Manage tags over the sheet) and a **Note**. It
 doesn't send: to send an article to people with Content, use **Share** (or the share menu's **Send
 with Content**). Above the tags, **To read** or **Archive** says where the article goes (To read
@@ -393,7 +392,7 @@ For an article saved before there is no big sheet: its toolbar in the reader has
 button (see Saved), and pressing and holding it in Saved (web: right-click) offers **Archive** (or
 **Back to read** in the Archive), **Tags** (the tag chips only) and **Share**. **Remove from
 Saved** is in the reader's **⋮**; it asks first, in a popup. When it
-closes, a message says where the article went; after a long press, **Add link** or a link shared from
+closes, a message says where the article went; after a long press, **+** › **Save article** or a link shared from
 another app it also has **Open**, which goes to the article in Saved.
 
 **Inbox** (#167, #246). Signed in, the **Inbox** is the third place in the bar at the bottom (on the web,
@@ -417,7 +416,7 @@ replaced by the complete article (without the site's menus, ads and comments). I
 feed's text stays and a line says so. The page button in the top bar switches
 between the two for the open article; **Settings › Article view › Load full articles** turns the
 automatic loading off. Full articles are kept for a while, so opening one again is instant.
-⋮ › **Open in browser** always opens the original page. 
+⋮ › **Open in browser** (**Open website** in the web app) always opens the original page. 
 
 **Pictures and videos.** The list shows each article's picture as a thumbnail; a link you save or
 share from another app gets the picture (and description) the page itself names, and so does a saved article without a picture when you open it. In the reader the
@@ -457,7 +456,7 @@ Connecting Instapaper changes nothing here: what is in Saved is also kept in the
 **From other apps** (#235, #256). Content has three targets in other apps' share menus, each opening
 over the app you were in:
 
-- **Save**: the Organise sheet (list, tags, note). It only saves; to send, pick the next one.
+- **Save**: the save sheet (list, tags, note). It only saves; to send, pick the next one.
 - **Send with Content**: only the people to send it to; nothing lands in Saved. Signed out, it asks
   you to sign in to your Content account first.
 - **Add feed**: Add feed with the shared link filled in; tap **Add**.
@@ -484,8 +483,8 @@ off.
 **Content**. Only the **Save** sheet opens, over the app you were in (the rest of Content
 stays closed): the site, then the **List** (To read, or **Archive** for a link you keep
 for reference), the **Tags** with **Like** in front, and a **Note**. **Save** saves
-it and says where it went, and you are back in that app; **Cancel** saves nothing. **Add link** in
-Saved opens the same sheet with a field for the address. A
+it and says where it went, and you are back in that app; **Cancel** saves nothing. **+** ›
+**Save article** opens the same sheet with a field for the address. A
 link shared without a title gets the page's own title, description and picture. Shared text without
 a web link says "No link to save".
 
@@ -516,8 +515,9 @@ account about once a day, while the phone is charging and on Wi-Fi. Setting up a
 that backup, or copying data from the old phone, restores them when the app is installed again
 from the same source. Downloaded full articles are not backed up; they load again when needed.
 Android backs up at most 25 MB per app. With more in it than that (from about 25 feeds that send whole
-articles), your library still goes entirely, but the texts of older feed articles stay out (with a great
-many saved articles also those of the oldest saved ones): after restoring they show their title and link, and get their text again when their feed is refreshed or
+articles), your feeds, tags and saved articles still all go, but the texts of older feed articles stay out (with a great
+many saved articles also those of the oldest saved ones, and with tens of thousands of articles the
+oldest feed articles themselves): after restoring they show their title and link, and get their text again when their feed is refreshed or
 you open them. Copying from phone to phone takes everything.
 
 ## Language
@@ -560,7 +560,7 @@ Instapaper, it is also kept in your Instapaper account (see Instapaper account).
   bottom right, as in Feeds and the Inbox (in the web app it ends the list), with **Undo**. What
   you read on one device is read on the others. Emails imported when you connected Instapaper come in read.
 - **To read** shows how many articles there are and about how long they take at the top.
-  **The Archive looks like a page of notes**: cards in two columns, each with its picture, the title,
+  **Saved articles look like a page of notes**: cards in two columns, each with its picture, the title,
   a few lines of your first highlight (quoted) or else the article's description, a glimpse of your
   note in small letters, its tags as small chips, then the site, a marker icon with how many
   highlights it has, and a heart when liked.
@@ -630,5 +630,5 @@ block. The **Content extension** (Chrome, Edge, Firefox and other Chromium brows
 |---|---|
 | "No feed found at this address" | Try the site's feed address instead; look for an RSS or feed link on the site. |
 | "Couldn't connect" | Check the internet connection and pull down to try again. |
-| A feed shows only short summaries | That is what the site publishes; tap ⋮ › **Open in browser** (**Read on website** in the web app). |
+| A feed shows only short summaries | That is what the site publishes; tap ⋮ › **Open in browser** (**Open website** in the web app). |
 | Not sure Save worked | The **Save** sheet opens and the message says "Saved to To read"; the article is in **Saved › To read**. |

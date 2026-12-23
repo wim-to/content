@@ -122,7 +122,7 @@ function Sheet({
                 onClick={() => setChoice((c) => withArchived(c, archive))}
                 className={cn("inline-flex h-full cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors", on ? "bg-card text-foreground shadow-sm" : "hover:text-foreground")}
               >
-                {archive ? <Archive className="size-4" aria-hidden="true" /> : <BookOpen className="size-4" aria-hidden="true" />}
+                {archive ? <Archive className="size-4 shrink-0" aria-hidden="true" /> : <BookOpen className="size-4 shrink-0" aria-hidden="true" />}
                 {archive ? t("archiveTab") : t("toRead")}
               </button>
             );

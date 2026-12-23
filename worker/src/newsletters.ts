@@ -31,6 +31,7 @@
  *                                             how: {done} | {open: url} | {mailto} | {none} (2026-11-15)
  */
 
+import { clientOf } from "./limits";
 import PostalMime from "postal-mime";
 import { allowedOrigins, corsHeaders, derive, jsonObject, limitedText, plain, type Storage } from "./account";
 import type { Env } from "./index";
@@ -940,7 +941,7 @@ export async function handleNewsletterUnsubscribe(request: Request, url: URL, en
   const [, code, token] = match;
   if (token !== (await feedToken(env.ACCOUNT_KEY, code))) return answer(404, "Not found");
   if (env.LIMITER) {
-    const { success } = await env.LIMITER.limit({ key: request.headers.get("CF-Connecting-IP") ?? "unknown" });
+    const { success } = await env.LIMITER.limit({ key: clientOf(request) });
     if (!success) return answer(429, "Too many requests");
   }
   const body = await limitedText(request, 1024);

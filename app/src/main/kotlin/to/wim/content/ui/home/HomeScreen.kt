@@ -525,7 +525,10 @@ fun HomeScreen(
                     val content =
                         when {
                             !state.loaded -> HomeContent.Loading
-                            state.feeds.isEmpty() -> HomeContent.NoFeeds
+                            // Signed in every account has a feed for newsletters, which no one added.
+                            state.feeds.isEmpty() ||
+                                !state.hasAnyArticles && !state.refreshing && state.feeds.all { NewsletterAddresses.isNewsletterFeed(it.url) } &&
+                                !NewsletterAddresses.isNewsletterFeed((state.selection as? FeedSelection.Single)?.feedUrl) -> HomeContent.NoFeeds
                             !state.hasAnyArticles && state.refreshing -> HomeContent.Loading
                             !state.hasAnyArticles -> HomeContent.NoArticles
                             state.articles.isEmpty() -> HomeContent.Empty

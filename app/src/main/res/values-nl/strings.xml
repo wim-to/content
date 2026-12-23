@@ -95,7 +95,7 @@
         <item quantity="other">Verstuurd naar %1$d personen</item>
     </plurals>
     <string name="share_user_no_account">Er is geen Content-account voor dit adres.</string>
-    <string name="share_user_signed_out">Meld je eerst aan bij je Content-account.</string>
+    <string name="share_user_signed_out">Log eerst in bij je Content-account.</string>
     <plurals name="share_user_received">
         <item quantity="one">%1$s deelde %2$d artikel met jou</item>
         <item quantity="other">%1$s deelde %2$d artikels met jou</item>
@@ -105,11 +105,11 @@
     <string name="site_sign_in_again">Opnieuw inloggen</string>
     <string name="site_sign_in_title">Inloggen bij %1$s</string>
     <string name="site_sign_in_done">Klaar</string>
-    <string name="site_sign_in_saved">Aangemeld bij %1$s. De artikels laden volledig.</string>
-    <string name="site_sign_in_nothing">%1$s gaf geen aanmelding. Meld je eerst aan op de pagina en tik dan op Klaar.</string>
-    <string name="site_sign_ins_title">Sites waar je aangemeld bent</string>
-    <string name="site_sign_ins_none">Betaal je voor een site? Open een van haar artikels, dan ⋮ › Inloggen bij deze site. De aanmelding blijft op deze telefoon en gaat alleen naar die site.</string>
-    <string name="site_sign_ins_hint">Hun aanmeldingen blijven op deze telefoon en gaan alleen naar die site, zodat artikels waarvoor je betaalt volledig laden.</string>
+    <string name="site_sign_in_saved">Ingelogd bij %1$s. De artikels laden volledig.</string>
+    <string name="site_sign_in_nothing">%1$s gaf geen login. Log eerst in op de pagina en tik dan op Klaar.</string>
+    <string name="site_sign_ins_title">Sites waar je ingelogd bent</string>
+    <string name="site_sign_ins_none">Betaal je voor een site? Open een van haar artikels, dan ⋮ › Inloggen bij deze site. De login blijft op deze telefoon en gaat alleen naar die site.</string>
+    <string name="site_sign_ins_hint">Je logins blijven op deze telefoon en gaan alleen naar die site, zodat artikels waarvoor je betaalt volledig laden.</string>
     <string name="site_sign_in_remove">Verwijderen</string>
     <string name="site_sign_in_remove_title">Inloggegevens van %1$s verwijderen?</string>
     <string name="site_sign_in_remove_confirm">Om de artikels weer volledig te laden, moet je daar opnieuw inloggen.</string>
@@ -126,8 +126,8 @@
     <string name="reader_show_full">Volledig artikel tonen</string>
     <string name="reader_show_feed_text">Tekst uit feed tonen</string>
     <string name="reader_loading_full">Volledig artikel laden…</string>
-    <string name="reader_full_failed">Het volledige artikel kon niet geladen worden. Je ziet de tekst uit de feed.</string>
-    <string name="reader_full_failed_signed_in">Het volledige artikel kon niet geladen worden. Je ziet de tekst uit de feed. Is de aanmelding bij de site verlopen, meld je dan opnieuw aan.</string>
+    <string name="reader_full_failed">Het volledige artikel kon niet geladen worden.</string>
+    <string name="reader_full_failed_signed_in">Het volledige artikel kon niet geladen worden. Is de login bij de site verlopen, log dan opnieuw in.</string>
     <string name="reader_always_website_title">Altijd de website openen</string>
     <string name="reader_always_website_summary">Bewaarde artikels openen nog in de lezer</string>
     <string name="reader_full_articles_title">Volledige artikels laden</string>
@@ -143,11 +143,11 @@
     <string name="share_target_missing_short">%1$s is niet geïnstalleerd</string>
     <string name="feeds_opml_hint">Zoals Feedly of Inoreader.</string>
     <string name="import_feedly_title">Vanuit Feedly</string>
-    <string name="import_feedly_step1">Meld je aan op feedly.com en ga naar feedly.com/i/opml. Er wordt een bestand met je feeds gedownload.</string>
+    <string name="import_feedly_step1">Log in op feedly.com en ga naar feedly.com/i/opml. Er wordt een bestand met je feeds gedownload.</string>
     <string name="import_step_import">Tik hierboven op OPML importeren en kies het bestand.</string>
     <string name="import_feedly_note">Boards en Read Later blijven in Feedly.</string>
     <string name="import_inoreader_title">Vanuit Inoreader</string>
-    <string name="import_inoreader_step1">Meld je aan op inoreader.com en open Preferences (het tandwiel) en dan Import/Export.</string>
+    <string name="import_inoreader_step1">Log in op inoreader.com en open Preferences (het tandwiel) en dan Import/Export.</string>
     <string name="import_inoreader_step2">Kies onder Export voor Export to OPML file. Er wordt een bestand met je feeds gedownload.</string>
     <string name="import_substack_title">Vanuit Substack</string>
     <string name="import_substack_step1">Open in de Substack-app of je browser de publicatie, een van haar berichten of een note van de schrijver.</string>
@@ -278,7 +278,7 @@
     <string name="reading_list_empty_title">Niets te lezen</string>
     <string name="reading_list_archive_empty_title">Nog niets gearchiveerd</string>
     <string name="reading_list_none_title">Niets hier</string>
-    <string name="services_reading_body">Content bewaart je items zelf. Meld je aan met Instapaper om ze daar ook te bewaren.</string>
+    <string name="services_reading_body">Content bewaart je items zelf. Log in bij Instapaper om ze daar ook te bewaren.</string>
     <string name="services_problem_later">Instapaper vroeg even te wachten. De rest gaat later.</string>
     <string name="services_problem_account">Wacht tot Content met je account kan synchroniseren.</string>
     <string name="services_syncs_everything">Synchroniseert alles in Bewaard</string>
@@ -327,11 +327,11 @@
     <string name="account_others_signed_out">Andere apparaten uitgelogd</string>
     <string name="account_add_email">E-mailadres toevoegen</string>
     <string name="account_add_email_summary">Dan meldt een link naar dat adres je ook aan, bij dezelfde bibliotheek.</string>
-    <string name="account_link_signed_in">Aangemeld</string>
+    <string name="account_link_signed_in">Ingelogd</string>
     <string name="account_link_added">E-mailadres toegevoegd</string>
     <string name="account_link_expired">Die link is al gebruikt of te oud. Vraag een nieuwe.</string>
     <string name="account_link_taken">Dat adres hoort al bij een ander Content-account.</string>
-    <string name="account_link_other">Open die link waar je aangemeld bent bij het account waaraan het adres wordt toegevoegd.</string>
+    <string name="account_link_other">Open die link waar je ingelogd bent bij het account waaraan het adres wordt toegevoegd.</string>
     <string name="account_question_title">Inloggen als %1$s?</string>
     <string name="account_question_adds">Wat er op dit apparaat staat (feeds, bewaarde artikels, een verbonden Instapaper en je instellingen) komt bij dat account. Heb je deze link niet gevraagd, annuleer dan.</string>
     <string name="account_question_empty">Wat je vanaf nu op dit apparaat toevoegt, komt bij dat account. Heb je deze link niet gevraagd, annuleer dan.</string>
@@ -355,7 +355,7 @@
     <string name="add_choice_feed_body">Volg een website of feed</string>
     <string name="add_choice_article">Artikel bewaren</string>
     <string name="add_choice_article_body">Bewaar een artikel voor later</string>
-    <string name="settings_account_signed_out">Niet aangemeld</string>
+    <string name="settings_account_signed_out">Niet ingelogd</string>
     <string name="section_article_view">Artikelweergave</string>
     <string name="manage_feeds_drop_here">Sleep hier een feed naartoe</string>
     <string name="manage_feeds_none">Nog geen RSS-feeds.</string>
@@ -376,7 +376,7 @@
     <string name="setting_newsletter_unread_summary">Nieuwe e-mails uit Instapaper blijven vet tot je ze leest</string>
     <string name="add_choice_newsletter">Nieuwsbrieffeed</string>
     <string name="add_choice_newsletter_body">Abonneer je met een e-mailadres per tag</string>
-    <string name="newsletter_own_sign_in_first">Meld je aan voor een adres per tag.</string>
+    <string name="newsletter_own_sign_in_first">Log in voor een adres per tag.</string>
     <string name="newsletter_own_sign_in">Inloggen</string>
     <string name="newsletter_own_offline">Het adres kon niet geladen worden. Controleer je verbinding.</string>
     <string name="newsletter_own_pending">Dit adres is nog niet klaar. Probeer het zo meteen opnieuw.</string>

@@ -126,8 +126,8 @@
     <string name="reader_show_full">Ganzen Artikel anzeigen</string>
     <string name="reader_show_feed_text">Text aus dem Feed anzeigen</string>
     <string name="reader_loading_full">Ganzer Artikel wird geladen…</string>
-    <string name="reader_full_failed">Der ganze Artikel konnte nicht geladen werden. Du siehst den Text aus dem Feed.</string>
-    <string name="reader_full_failed_signed_in">Der ganze Artikel konnte nicht geladen werden. Du siehst den Text aus dem Feed. Ist die Anmeldung bei der Website abgelaufen, melde dich erneut an.</string>
+    <string name="reader_full_failed">Der ganze Artikel konnte nicht geladen werden.</string>
+    <string name="reader_full_failed_signed_in">Der ganze Artikel konnte nicht geladen werden. Ist die Anmeldung bei der Website abgelaufen, melde dich erneut an.</string>
     <string name="reader_always_website_title">Immer die Website öffnen</string>
     <string name="reader_always_website_summary">Gespeicherte Artikel öffnen sich weiter im Reader</string>
     <string name="reader_full_articles_title">Ganze Artikel laden</string>
