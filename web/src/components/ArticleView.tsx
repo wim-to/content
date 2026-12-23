@@ -173,6 +173,8 @@ export function ArticleView({
   const progressKey = saved?.key ?? null;
   const startAt = saved?.progress ?? 0;
   const textReady = !useFull || !!loaded;
+  // So that space, Page Down and the arrow keys read on at once.
+  useEffect(() => page.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
     const el = page.current;
     if (!progressKey || !el || restored.current || !textReady) return;
@@ -289,7 +291,7 @@ export function ArticleView({
           <ReaderStyleControls />
         </Group>
       </Dialog>
-      <div ref={page} className={cn("min-h-0 flex-1 overflow-y-auto bg-card text-foreground", pageClass(style, appDark))}>
+      <div ref={page} tabIndex={-1} className={cn("min-h-0 flex-1 overflow-y-auto outline-none bg-card text-foreground", pageClass(style, appDark))}>
         <div className="mx-auto max-w-2xl px-5 pt-8 pb-16">
           <div className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
             {/* A newsletter shows who sent it, with their website's icon. */}
@@ -326,7 +328,7 @@ export function ArticleView({
               article.title
             )}
           </h1>
-          {article.author && !sender ? <p className="mt-2 text-sm text-muted-foreground">{article.author}</p> : null}
+          {article.author && !sender ? <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">{article.author}</p> : null}
           {/* A saved article: + Note (without a note) and its highlights, as on Android; the note
               below, clicked to edit. Its tags are the toolbar's Tags button. */}
           {saved ? (

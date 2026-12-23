@@ -20,11 +20,11 @@ object Html {
     private val openingTag = Regex("""<[a-zA-Z][^>]*>""")
     /** A "<" before a space or a number is a character of the text ("a < b"). */
     private val tags = Regex("""<[a-zA-Z/!?][^>]*>""")
-    private val blockBreaks = Regex("""<(br|/p|/div|/li|/h[1-6]|/blockquote|/tr|/td|/th)\b[^>]*>""", RegexOption.IGNORE_CASE)
+    private val blockBreaks = Regex("""<(br|hr|/?(?:p|div|li|[uod]l|d[td]|h[1-6]|blockquote|tr|table|section|article|figure|figcaption|pre)|/t[dh])\b[^>]*>""", RegexOption.IGNORE_CASE)
     private val spaces = Regex("""\s+""")
     private val entity = Regex("""&(#[xX][0-9a-fA-F]{1,6}|#\d{1,7}|[a-zA-Z][a-zA-Z0-9]{1,31});""")
 
-    /** HTML 4's named entities (and XML's own five), as Unicode code points. */
+    /** HTML 4's named entities (and XML's own five) and the later ones people use, as Unicode code points. */
     val namedEntities: Map<String, Int> =
         mapOf(
             "quot" to 34, "amp" to 38, "apos" to 39, "lt" to 60, "gt" to 62, "nbsp" to 160, "iexcl" to 161,
@@ -67,6 +67,10 @@ object Html {
             "equiv" to 8801, "le" to 8804, "ge" to 8805, "sub" to 8834, "sup" to 8835, "nsub" to 8836, "sube" to 8838,
             "supe" to 8839, "oplus" to 8853, "otimes" to 8855, "perp" to 8869, "sdot" to 8901, "lceil" to 8968,
             "rceil" to 8969, "lfloor" to 8970, "rfloor" to 8971, "lang" to 9001, "rang" to 9002, "loz" to 9674,
+            "num" to 35, "excl" to 33, "quest" to 63, "comma" to 44, "period" to 46, "colon" to 58, "semi" to 59, "lpar" to 40, "rpar" to 41,
+            "lsqb" to 91, "rsqb" to 93, "lbrack" to 91, "rbrack" to 93, "lcub" to 123, "rcub" to 125, "sol" to 47, "bsol" to 92, "ast" to 42,
+            "plus" to 43, "equals" to 61, "percnt" to 37, "dollar" to 36, "commat" to 64, "lowbar" to 95, "grave" to 96, "vert" to 124,
+            "hyphen" to 8208, "horbar" to 8213, "NewLine" to 10, "Tab" to 9, "check" to 10003, "cross" to 10007, "star" to 9734, "starf" to 9733,
             "spades" to 9824, "clubs" to 9827, "hearts" to 9829, "diams" to 9830,
         )
 
@@ -75,7 +79,7 @@ object Html {
      * fonts and sizes stripped so the reader's own style (and dark or sepia pages) apply.
      */
     fun clean(html: String): String {
-        val kept = HtmlScan.replaceElements(HtmlScan.withoutComments(html), removedBlocks, "")
+        val kept = HtmlScan.replaceElements(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(html)), removedBlocks, "")
         // Only inside tags: an article about code can have " width=100" in its text.
         return HtmlScan
             .replaceTags(HtmlScan.replaceTags(kept, removedTags) { "" }, openingTag) { it.value.replace(presentationAttributes, "") }
@@ -85,7 +89,7 @@ object Html {
     /** The text of some HTML, on one line: tags removed, entities decoded, whitespace collapsed. */
     fun toPlainText(html: String): String {
         if ('<' !in html) return decodeEntities(html).replace('\u00A0', ' ').replace(spaces, " ").trim()
-        val kept = HtmlScan.replaceElements(HtmlScan.withoutComments(html), removedBlocks, " ")
+        val kept = HtmlScan.replaceElements(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(html)), removedBlocks, " ")
         val text = HtmlScan.replaceTags(HtmlScan.replaceTags(kept, blockBreaks) { " " }, tags) { "" }
         return decodeEntities(text).replace('\u00A0', ' ').replace(spaces, " ").trim()
     }

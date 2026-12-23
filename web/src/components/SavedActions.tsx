@@ -63,7 +63,7 @@ export function LibraryBar({
     <Group>
       {/* What moves it: Archive in words while to read (the next step), the unarchive icon once archived. */}
       {archived ? (
-        <Button variant="ghost" size="icon" aria-label={t("toRead")} title={t("toRead")} onClick={() => app.archiveItem(item.key, false)}>
+        <Button variant="ghost" size="icon" aria-label={t("toRead")} title={t("toRead")} onClick={(e) => e.detail > 1 || app.archiveItem(item.key, false)}>
           <ArchiveRestore />
         </Button>
       ) : (
@@ -71,7 +71,9 @@ export function LibraryBar({
           variant="ghost"
           className="min-w-11 px-2.5 sm:px-4"
           aria-label={t("archive")}
-          onClick={() => {
+          onClick={(e) => {
+            // A double click on Save, whose place this takes.
+            if (e.detail > 1) return;
             app.archiveItem(item.key, true);
             onArchived(() => app.archiveItem(item.key, false));
           }}

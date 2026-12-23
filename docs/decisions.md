@@ -2,6 +2,17 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-23: What the seventh full audit changed
+
+Details in `docs/audit/report.md`. The choices:
+- **Code and captions are paragraphs too on Android,** so they can be highlighted, as on the web.
+- **Pictures of at most 48 pixels wide are icons:** in the line on the web, left out on Android (a formula or emoji becomes its
+  text), where a picture in a line isn't possible. One given in percent isn't an icon.
+- **An author written as "ann@site.example (Ann)" shows as "Ann".**
+- **A click beside a dialog while typing only ends the typing;** a second click closes it (web, as Android's keyboard does).
+- **Patterns on text from a site are never of the kind that can start over many times;** each has a test with thousands of the same
+  character. This was wrong twice in fixes of earlier audits.
+
 ## 2026-12-23: What the sixth full audit changed
 
 Details in `docs/audit/report.md`. The choices:

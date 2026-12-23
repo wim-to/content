@@ -58,6 +58,8 @@ sealed interface ArticleBlock {
 object ArticleBlocks {
     private val special = HtmlScan.openingOf("figure", "iframe", "video", "img")
     private val alone = setOf("iframe", "img")
+    private val withoutText = HtmlScan.openingOf("script", "style", "template")
+    private val linkTag = Regex("""<a\b[^>]*>""", RegexOption.IGNORE_CASE)
     private val noscript = HtmlScan.openingOf("noscript")
     private val img = Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE)
     private val video = HtmlScan.openingOf("video")
@@ -71,17 +73,19 @@ object ArticleBlocks {
         baseUrl: String,
     ): List<ArticleBlock> {
         // Posts written for a service's script (Bluesky, Mastodon, Threads, Reddit) become their iframes.
-        val html = Embeds.postQuotesToFrames(html)
-        val blocks = mutableListOf<ArticleBlock>()
+        val html = HtmlScan.replaceElements(Embeds.postQuotesToFrames(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(TextLayout.withoutPlaces(html)))), withoutText, "")
+        // The article's text with the places of what is not text, and that itself.
+        val flow = StringBuilder()
+        val own = ArrayList<ArticleBlock>()
         // Text between pictures that turn out to be nothing (tracking pixels) is read as one run.
         val text = StringBuilder()
         fun addText(segment: String) {
             text.append(segment)
         }
         fun add(block: ArticleBlock) {
-            blocks += TextLayout.blocks(Html.clean(text.toString()))
+            flow.append(readable(text.toString(), baseUrl)).append(TextLayout.placeOf(own.size))
             text.setLength(0)
-            blocks += block
+            own += block
         }
         var last = 0
         for (element in HtmlScan.elements(html, special, alone)) {
@@ -93,21 +97,42 @@ object ArticleBlocks {
                 "video" -> videoBlock(element, baseUrl)?.let(::add)
                 else -> {
                     val attrs = attributes(element.tag)
-                    if (isEmoji(attrs)) addText(Html.escape(attrs["alt"].orEmpty())) else imageFor(element.tag, baseUrl)?.let { add(ArticleBlock.Image(it, null)) }
+                    when {
+                        isEmoji(attrs) -> addText(Html.escape(attrs["alt"].orEmpty()))
+                        // An icon in a sentence, or a formula: as a picture of its own it would be as wide as the page.
+                        isSmall(attrs) -> if (isFormula(attrs)) addText(Html.escape(attrs["alt"].orEmpty()))
+                        else -> imageFor(element.tag, baseUrl)?.let { add(ArticleBlock.Image(it, null)) }
+                    }
                 }
             }
         }
         addText(html.substring(last))
-        blocks += TextLayout.blocks(Html.clean(text.toString()))
-        // Pages that write a caption twice (once for a hidden picture viewer) show it once.
-        return blocks.filterIndexed { i, block -> i == 0 || block !is ArticleBlock.Text || !sameText(block, blocks[i - 1]) }
+        flow.append(readable(text.toString(), baseUrl))
+        val blocks = TextLayout.blocks(flow.toString(), own)
+        // Pages that write a caption twice (once for a hidden picture viewer) show it once. Only under a
+        // picture (the article's own, above the text, too): a song or poem repeats its lines.
+        return blocks.filterIndexed { i, block ->
+            i == 0 || block !is ArticleBlock.Text || !sameText(block, blocks[i - 1]) || (i > 1 && blocks[i - 2] !is ArticleBlock.Image && blocks[i - 2] !is ArticleBlock.Embed)
+        }
     }
+
+    /** A piece of an article's text for [TextLayout], its links with their whole address. */
+    private fun readable(
+        html: String,
+        baseUrl: String,
+    ): String =
+        HtmlScan.replaceTags(TextLayout.whole(Html.clean(html)), linkTag) { hit ->
+            val address = attributes(hit.value)["href"]?.trim()
+            val link = address?.let { if (it.startsWith("mailto:", ignoreCase = true)) it else WebAddress.resolve(baseUrl, it) }
+            // tel:, sms: and the like: its words stay, without a link (as in the web app).
+            if (link == null) "<a>" else "<a href=\"${Html.escape(link)}\">"
+        }
 
     /** The article's picture: the first real image in [html]. */
     fun firstImage(
         html: String,
         baseUrl: String,
-    ): String? = img.hits(HtmlScan.upToLastTag(html)).firstNotNullOfOrNull { if (isEmoji(attributes(it.value))) null else imageFor(it.value, baseUrl) }
+    ): String? = img.hits(HtmlScan.upToLastTag(HtmlScan.withPlainAttributes(html))).firstNotNullOfOrNull { if (isEmoji(attributes(it.value))) null else imageFor(it.value, baseUrl) }
 
     /**
      * True when two addresses show the same picture, also in another size (sites serve
@@ -151,6 +176,22 @@ object ArticleBlocks {
     private fun isPixel(attrs: Map<String, String>): Boolean =
         listOf("width", "height").any { (attrs[it]?.trim()?.removeSuffix("px")?.toFloatOrNull() ?: 3f) <= 2f } || EmailCleanup.isPixelStyle(attrs["style"])
 
+    /** Pictures at most this wide (or high) are icons. As the web app's SMALL_IMAGE. */
+    private const val SMALL_IMAGE = 48f
+
+    private fun isSmall(attrs: Map<String, String>): Boolean {
+        fun size(name: String) = attrs[name]?.trim()?.removeSuffix("px")?.toFloatOrNull()
+        // "100%": as wide as the text, whatever its height.
+        if (attrs["width"].orEmpty().trim().endsWith('%')) return false
+        return (size("width") ?: size("height") ?: return false) <= SMALL_IMAGE
+    }
+
+    /** WordPress and wikis write formulas as small pictures, with the formula as alt text. */
+    private fun isFormula(attrs: Map<String, String>): Boolean = formula.containsMatchIn(attrs["class"].orEmpty())
+
+    /** "latex", "wp-katex-image", "mathjax", not "img-text". */
+    private val formula = Regex("(?:^|[^a-z])(?:la|ka)?tex(?:[^a-z]|$)|math", RegexOption.IGNORE_CASE)
+
     /** ":slightly_smiling_face:" fits; a sentence about a picture doesn't. */
     private const val LONGEST_EMOJI = 24
 
@@ -183,7 +224,7 @@ object ArticleBlocks {
         return when {
             captionText == null -> shown
             image != null -> shown.map { if (it === image) image.copy(caption = captionText) else it }
-            else -> shown + TextLayout.blocks(Html.clean("<p>$caption</p>"))
+            else -> shown + TextLayout.blocks(readable("<p>$caption</p>", baseUrl))
         }
     }
 
@@ -213,8 +254,14 @@ object ArticleBlocks {
         baseUrl: String,
     ): ArticleBlock.Embed? {
         val attrs = attributes(tag)
-        return embedFor(attrs["src"], baseUrl, Embeds.statedHeight(attrs["height"], attrs["style"]))
+        return embedFor(frameAddress(attrs), baseUrl, Embeds.statedHeight(attrs["height"], attrs["style"]))
     }
+
+    /** An iframe's address as written, also where a page only loads it once you scroll to it. As the web app's frameAddress. */
+    private fun frameAddress(attrs: Map<String, String>): String? =
+        listOf("src", "data-src", "data-lazy-src").firstNotNullOfOrNull { name -> attrs[name]?.trim()?.takeUnless { it.isEmpty() || notAnAddress.containsMatchIn(it) } }
+
+    private val notAnAddress = Regex("^(?:about|data|javascript):", RegexOption.IGNORE_CASE)
 
     /**
      * The embed card for an iframe or video address, or null when there's nothing to open.
@@ -287,8 +334,8 @@ object ArticleBlocks {
     }
 
     private fun attributes(tag: String): Map<String, String> {
-        val start = tag.substringBefore('>')
-        return attribute.findAll(start).associate { m ->
+        // The first of two with the same name counts, as in a browser.
+        return attribute.findAll(tag.substringBefore('>')).toList().asReversed().associate { m ->
             m.groupValues[1].lowercase() to Html.decodeEntities(m.groups[3]?.value ?: m.groups[4]?.value ?: m.groups[5]?.value.orEmpty())
         }
     }

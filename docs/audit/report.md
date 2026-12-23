@@ -1,3 +1,36 @@
+# Full audit 7, 2026-12-23 (second of the new rounds)
+
+One round over all five areas by six new reviewers. Nothing Critical; one High, in a fix of audit 6 that wasn't live yet and was
+repaired there. The rest: about 20 Medium and 25 Low.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | A picture's description with a ">" in it broke the article around it (both) | Medium | FIXED |
+| Bugs | Android: links written from the site's root, numbered lists, formulas and small icons weren't shown as the site wrote them | Medium | FIXED |
+| Bugs | Android: a highlight couldn't be made in code or under a picture, and one on a word that was there twice landed on the first | Medium | FIXED |
+| Bugs | Players that a page only loads while scrolling were missing (both) | Medium | FIXED |
+| Bugs | Full articles lost short lists such as ingredients (both) | Medium | FIXED |
+| Bugs | Newsletters built with letters of size 0 around their columns lost those columns (both) | Medium | FIXED |
+| Bugs | Web and server: Instapaper that doesn't answer kept syncing waiting without end | Medium | FIXED |
+| Screens | Web: a message lay under an open dialog; a click beside a dialog closed it with what was typed | Medium | FIXED |
+| Screens | Web: small drawings were as wide as the page | Medium | FIXED |
+| Screens | Android: pictures were blurred when zoomed in, and one that couldn't load showed nothing | Medium | FIXED |
+| Screens | Android: "Today" and "5 minutes ago" stood still while the app stayed open; Edit feed opened a second sheet over the first | Low | FIXED |
+| Screens | Web: an opened article didn't have the keyboard, so Space didn't scroll it | Low | FIXED |
+| Wording | Different words on phone and web for the same thing in Dutch, French, German and Spanish | Low | FIXED |
+
+**The fixes were reviewed by two others** before the merge. They found one more High, in a fix of this round: an author of a few
+thousand brackets froze the app at every start (both). Also: letter sizes of thousands of zeros froze a newsletter, the button in
+a message closed the dialog under it, and about ten Low points. All fixed, with tests that time them.
+
+**Checks at the end:** all tests, lint and builds pass; 240 simulated runs with random devices without a fault; 275,000 random
+hostile articles through the web app's cleaning without a script, style or foreign frame coming through.
+
+**Left as they are:** feed articles without an id and without a link can come back once as new, because their text is now read
+better; a highlight of one word that is a whole paragraph can move to a caption with the same word; two saved newsletters with the
+same mail id count as one; an address with a "|" in it and hosts with "ß" are read differently on phone and web (changing that would
+change stored ids); a picture that a page writes twice (once for browsers without scripts) can show twice.
+
 # Full audit 6, 2026-12-23 (first of the new rounds)
 
 One round over all five areas by six new reviewers. Nothing Critical, one High.

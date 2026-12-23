@@ -18,7 +18,12 @@ object TextLayout {
             "figure", "figcaption", "details", "summary", "hr",
         )
 
-    private class OpenList(val ordered: Boolean, var count: Int = 0)
+    private class OpenList(
+        val ordered: Boolean,
+        /** The number of the item it is at. */
+        var number: Int,
+        val step: Int,
+    )
 
     private class Builder {
         val blocks = mutableListOf<ArticleBlock>()
@@ -52,7 +57,7 @@ object TextLayout {
                 lists.isNotEmpty() -> {
                     endQuote()
                     val depth = lists.size
-                    val itemMarker = marker ?: if (lists.last().ordered) "${lists.last().count}." else bullet(depth)
+                    val itemMarker = marker ?: if (lists.last().ordered) "${lists.last().number}." else bullet(depth)
                     // Later paragraphs of the same item get no marker of their own.
                     marker = ""
                     listItems += ArticleBlock.ListItem(html, itemMarker, depth)
@@ -84,12 +89,53 @@ object TextLayout {
         }
     }
 
-    fun blocks(html: String): List<ArticleBlock> {
-        val b = Builder()
-        // After the last ">" there is only text, and maybe a tag that was cut off: that shows nowhere, as in a browser.
+    /** The place of the reader's own block number [index] in the text, for [blocks]. */
+    fun placeOf(index: Int): String = "<$PLACE $index>"
+
+    /** A site's own text can't say where the reader's blocks go. */
+    fun withoutPlaces(html: String): String = html.replace("<$PLACE", "<span", ignoreCase = true)
+
+    private const val PLACE = "readerblock"
+    private val number = Regex("""\d+""")
+    private val numberIn = Regex("""\s(start|value)\s*=\s*["']?\s*(-?\d{1,6})""", RegexOption.IGNORE_CASE)
+    private val reversed = Regex("""\sreversed\b""", RegexOption.IGNORE_CASE)
+
+    /** [html], where what comes after the last ">" is only text, and maybe a tag that was cut off: that shows nowhere, as in a browser. */
+    fun whole(html: String): String {
         val end = html.lastIndexOf('>') + 1
         val rest = html.substring(end).let { it.substring(0, cutOffTag.find(it)?.range?.first ?: it.length) }
-        val tokens = token.hits(html.substring(0, end) + rest.replace("<", "&lt;")).toList()
+        return html.substring(0, end) + rest.replace("<", "&lt;")
+    }
+
+    /** How many items the list has whose opening tag is right before token [from]: one that counts down starts there. */
+    private fun itemsFrom(
+        tokens: List<Hit>,
+        from: Int,
+    ): Int {
+        var depth = 0
+        var items = 0
+        for (i in from until minOf(tokens.size, from + MOST_LOOKED_AT)) {
+            val closing = tokens[i].groupValues[1] == "/"
+            when (tokens[i].groupValues[2].lowercase()) {
+                "ol", "ul" -> if (!closing) depth++ else if (depth-- == 0) return items
+                "li" -> if (!closing && depth == 0) items++
+            }
+        }
+        return items
+    }
+
+    private const val MOST_LOOKED_AT = 2_000
+
+    /**
+     * The blocks of [html]. [own] are the reader's other blocks (pictures, players), which stand where
+     * [placeOf] says: a list or quote goes on after them.
+     */
+    fun blocks(
+        html: String,
+        own: List<ArticleBlock> = emptyList(),
+    ): List<ArticleBlock> {
+        val b = Builder()
+        val tokens = token.hits(whole(html)).toList()
         var index = 0
         while (index < tokens.size) {
             val m = tokens[index]
@@ -102,6 +148,13 @@ object TextLayout {
             }
             val closing = m.groupValues[1] == "/"
             when {
+                name == PLACE -> {
+                    val block = number.find(m.value)?.value?.toIntOrNull()?.let(own::getOrNull) ?: continue
+                    b.flush()
+                    b.endGroups()
+                    b.blocks += block
+                }
+
                 b.inPre && name != "pre" -> if (name == "br") b.buffer.append('\n') else b.buffer.append(m.value)
 
                 name == "br" -> {
@@ -127,7 +180,11 @@ object TextLayout {
                         b.lists.removeLastOrNull()
                         if (b.lists.isEmpty()) b.endList()
                     } else {
-                        b.lists.addLast(OpenList(ordered = name == "ol"))
+                        val ordered = name == "ol"
+                        val down = ordered && reversed.containsMatchIn(m.value)
+                        val first = if (ordered) numbered(m.value, "start") else null
+                        val step = if (down) -1 else 1
+                        b.lists.addLast(OpenList(ordered, number = (first ?: if (down) itemsFrom(tokens, index) else 1) - step, step = step))
                     }
                 }
 
@@ -136,8 +193,8 @@ object TextLayout {
                     if (!closing) {
                         val list = b.lists.lastOrNull()
                         if (list != null) {
-                            list.count++
-                            b.marker = if (list.ordered) "${list.count}." else bullet(b.lists.size)
+                            list.number = numbered(m.value, "value") ?: (list.number + list.step)
+                            b.marker = if (list.ordered) "${list.number}." else bullet(b.lists.size)
                         }
                     }
                 }
@@ -212,8 +269,13 @@ object TextLayout {
 
     /** Inside a cell these only start a new line. */
     private val CELL_BREAKS = setOf("p", "div", "br")
-    private val NOT_IN_A_ROW = setOf("ul", "ol", "li", "blockquote", "pre", "h1", "h2", "h3", "h4", "h5", "h6")
+    private val NOT_IN_A_ROW = setOf(PLACE, "ul", "ol", "li", "blockquote", "pre", "h1", "h2", "h3", "h4", "h5", "h6")
     private const val LONGEST_CELL = 100
+
+    private fun numbered(
+        tag: String,
+        name: String,
+    ): Int? = numberIn.findAll(tag).firstOrNull { it.groupValues[1].equals(name, ignoreCase = true) }?.groupValues?.get(2)?.toInt()
 
     private fun bullet(depth: Int): String = if (depth % 2 == 1) "•" else "◦"
 

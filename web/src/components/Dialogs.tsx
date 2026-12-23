@@ -3,7 +3,7 @@ import { ConfirmRemove, RemoveButton } from "./ConfirmRemove";
 import { HiddenWordsRow } from "./HiddenWords";
 import { insertedBefore, topicNameTaken } from "@/lib/topics";
 import { CHIP_TYPE, EditChips, TopicChips, chip, chipOn } from "./TopicChips";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { gravatarUrl } from "@/lib/account";
 import { app, useApp, type ListView, type Theme } from "@/lib/app";
 import { formatDate, formatRelative, plural, t, type Key } from "@/lib/i18n";
@@ -44,12 +44,21 @@ export function AddFeedDialog({ open, onOpenChange, folderId }: Props & { folder
   const chosen = topicId && library.folders.some((f) => f.id === topicId) ? topicId : null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Closed while a feed is still being added: its answer must not close what was opened since.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const add = async () => {
     // Enter again while it is being added.
     if (busy) return;
     setBusy(true);
     setError(null);
     const result = await app.addFeed(input, chosen);
+    if (!alive.current) return;
     setBusy(false);
     if (result === "added") onOpenChange(false);
     else setError(t(addErrors[result]));

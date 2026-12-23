@@ -10,7 +10,7 @@
 
 import { parseSrcset } from "./srcset";
 import Defuddle from "defuddle";
-import { embedFor } from "./embeds";
+import { embedFor, frameAddress } from "./embeds";
 import { escapeHtml, toPlainText } from "./html";
 import { isEmoji } from "./pixels";
 import { shallow } from "./shallow";
@@ -57,7 +57,7 @@ export function extractArticle(html: string, pageUrl: string): string | null {
     return null;
   }
   if (!content) return null;
-  const result = introsAsParagraphs(serialize(new DOMParser().parseFromString(`<body>${shallow(content, DEEPEST)}</body>`, "text/html").body, pageUrl).trim());
+  const result = introsAsParagraphs(serialize(new DOMParser().parseFromString(`<body>${shallow(content, DEEPEST)}</body>`, "text/html").body, pageUrl).trim()).replaceAll(KEEP, "");
   return toPlainText(result).length < MIN_TEXT_LENGTH ? null : result;
 }
 
@@ -66,8 +66,37 @@ function prepared(page: Document): Document {
   for (const audio of Array.from(page.querySelectorAll("audio"))) audio.remove();
   for (const img of Array.from(page.querySelectorAll("img"))) if (isEmoji(img)) img.replaceWith(img.getAttribute("alt") ?? "");
   for (const img of Array.from(page.querySelectorAll("img")).slice(MOST_PICTURES)) img.remove();
+  // Defuddle removes one that is loaded only once you scroll to it: it has no address yet.
+  for (const frame of Array.from(page.querySelectorAll("iframe"))) {
+    const address = frameAddress(frame);
+    if (address) frame.setAttribute("src", address);
+  }
+  for (const list of Array.from(page.querySelectorAll("p + ul, p + ol"))) if (isShortList(list)) list.lastElementChild!.append(KEEP);
   return page;
 }
+
+/** Defuddle removes a short list as the page's own (date, author, share buttons) unless an item ends a sentence. Taken out again after it. */
+const KEEP = "\uE000.";
+
+/** Whether Defuddle may take a list of the article for one of the page: a few words an item, right after a paragraph, and nothing a page's own list has. */
+function isShortList(list: Element): boolean {
+  const items = Array.from(list.children);
+  return (
+    items.length > 1 &&
+    items.length <= 8 &&
+    items.every((item) => item.localName === "li" && (item.textContent ?? "").trim() !== "") &&
+    (list.previousElementSibling?.textContent ?? "").trim().length > SHORT_LINE &&
+    (list.textContent ?? "").length < LONGEST_SHORT_LIST &&
+    !list.closest("li, td, th, header, footer, nav, aside") &&
+    !list.querySelector("a, time, button, svg, input") &&
+    !/meta|share|social|tag|byline|author|date|crumb|related|menu/i.test(`${list.getAttribute("class") ?? ""} ${list.id} ${list.parentElement?.getAttribute("class") ?? ""}`)
+  );
+}
+
+/** A paragraph shorter than this may be a line about the article (its author, its date). */
+const SHORT_LINE = 40;
+/** Defuddle leaves lists of more than 30 words alone. */
+const LONGEST_SHORT_LIST = 600;
 
 // ---- Writing the result -------------------------------------------------------------------
 
@@ -108,7 +137,7 @@ function serializeElement(el: Element, pageUrl: string): string {
     return `${out}>`;
   }
   if (tag === "iframe") {
-    const raw = el.getAttribute("src") ?? el.getAttribute("data-src");
+    const raw = frameAddress(el);
     const src = raw !== null ? absolute(pageUrl, raw) : null;
     return src && (KNOWN_EMBEDS.test(src) || (embedFor(src, pageUrl)?.kind ?? "other") !== "other") ? `<iframe${attr("src", src)}></iframe>` : "";
   }

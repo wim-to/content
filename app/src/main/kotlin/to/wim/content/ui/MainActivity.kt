@@ -32,7 +32,9 @@ class MainActivity : ComponentActivity() {
             RssReaderAppTheme {
                 // Send with Content offers the people shared with before (#235), with their Gravatar names.
                 ProvideShareRecipients {
-                    RssReaderNavigation(openRequest = openRequest, onOpened = { openRequest = null })
+                    ProvideNow {
+                        RssReaderNavigation(openRequest = openRequest, onOpened = { openRequest = null })
+                    }
                 }
             }
         }

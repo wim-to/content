@@ -221,6 +221,40 @@ function moreThan(count: number, html: string): boolean {
   return true;
 }
 
+/**
+ * Every opening tag of [names] in [html], in order, read as a browser does: a ">" in an attribute is part
+ * of it, and what is in a comment or an iframe is none. Those in a `<title>` and the like do come along:
+ * in a drawing they are real.
+ */
+export function* tagsIn(html: string, ...names: string[]): Generator<{ start: number; end: number }> {
+  const wanted = new Set(names);
+  /** Up to where the text of the last `<title>` and the like runs: what starts in it ends in it. */
+  let rawEnd = 0;
+  for (let start = html.indexOf("<"), at = 0; start >= 0; start = html.indexOf("<", at)) {
+    const raw = start < rawEnd;
+    const closing = html[start + 1] === "/";
+    if (!isLetter(html.charCodeAt(start + (closing ? 2 : 1)))) {
+      at = raw || !(closing || html[start + 1] === "!" || html[start + 1] === "?") ? start + 1 : afterComment(html, start);
+      continue;
+    }
+    const tag = readTag(html, start + (closing ? 2 : 1));
+    if (raw && (!tag || tag.end > rawEnd)) {
+      at = rawEnd;
+      continue;
+    }
+    // Without an end nothing after it is a tag either.
+    if (!tag) return;
+    at = tag.end;
+    if (closing) continue;
+    if (wanted.has(tag.name)) yield { start, end: tag.end };
+    if (raw || !RAW.has(tag.name)) continue;
+    const ending = new RegExp(`</${tag.name}(?=[\\s/>])`, "gi");
+    ending.lastIndex = tag.end;
+    rawEnd = ending.exec(html)?.index ?? html.length;
+    if (tag.name === "iframe") at = rawEnd;
+  }
+}
+
 const isLetter = (c: number) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
 const isSpace = (c: number) => c === 32 || c === 9 || c === 10 || c === 12 || c === 13;
 

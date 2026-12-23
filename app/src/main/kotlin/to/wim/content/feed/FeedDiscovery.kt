@@ -33,7 +33,8 @@ object FeedDiscovery {
         if (name.any { it in MAPPED_AWAY }) return null
         val host = runCatching { IDN.toASCII(name, IDN.ALLOW_UNASSIGNED) }.getOrNull()?.takeIf { hostName.matches(it) } ?: return null
         if (!host.contains('.') && host != "localhost") return null
-        val uri = "https://$user$host$port${escape(rest)}"
+        // The port for http://, which every address loses here.
+        val uri = "https://$user$host${port.takeUnless { it == ":80" }.orEmpty()}${escape(rest)}"
         return uri.takeIf { runCatching { URI(it) }.isSuccess }
     }
 

@@ -54,6 +54,10 @@ export interface Embed {
   size?: EmbedSize;
 }
 
+/** The address of an `<iframe>` as written, also where a page only loads it once you scroll to it (its `src` is empty or about:blank until then). As Android's ArticleBlocks. */
+export const frameAddress = (frame: Element): string | null =>
+  ["src", "data-src", "data-lazy-src"].map((name) => frame.getAttribute(name)?.trim()).find((address) => address && !/^(?:about|data|javascript):/i.test(address)) ?? null;
+
 /** The service's own name, never translated; null for a site's video and unknown embeds. */
 export const EMBED_SERVICES: Record<EmbedKind, string | null> = {
   youtube: "YouTube",

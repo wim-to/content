@@ -20,6 +20,15 @@ class ArticleTextTest {
     }
 
     @Test
+    fun `the same words twice in a paragraph, each at its own place`() {
+        val twice = ArticleText(listOf("Intro.", "The cat saw the cat."))
+        assertEquals(4, twice.locate(1, "cat", 4)!!.first - twice.locate(1, "The")!!.first)
+        assertEquals(16, twice.locate(1, "cat", 16)!!.first - twice.locate(1, "The")!!.first)
+        // Nothing after it: where it is after all.
+        assertEquals(twice.locate(1, "cat"), twice.locate(1, "cat", 18))
+    }
+
+    @Test
     fun `highlights are drawn in each paragraph they touch, approximate ones marked`() {
         val second = article.locate(1, "says yes")!!
         val h1 = Anchors.create(article.text, second.first, second.last + 1, "a", 1)

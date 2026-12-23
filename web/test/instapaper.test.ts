@@ -207,3 +207,9 @@ describe("reorderedPositions", () => {
     expect(reorderedPositions(folders, 5, 1)).toBeNull();
   });
 });
+
+it("an answer that breaks off halfway is no connection, not a fault", async () => {
+  const body = new ReadableStream({ start: (c) => c.error(new TypeError("network error")) });
+  const { doFetch } = fakeFetch(() => new Response(body));
+  await expect(new InstapaperApi("t", doFetch, PROXY).list({ kind: "home" }).catch((e: InstapaperError) => e.problem)).resolves.toBe("offline");
+});

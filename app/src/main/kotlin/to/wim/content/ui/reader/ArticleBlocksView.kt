@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,6 +77,7 @@ import to.wim.content.R
 import to.wim.content.data.Mark
 import to.wim.content.feed.ArticleBlock
 import to.wim.content.feed.EmbedKind
+import to.wim.content.feed.hits
 import to.wim.content.ui.ExternalApps
 
 /**
@@ -110,9 +112,15 @@ fun HeroImage(url: String) {
 class Highlighting(
     val marks: Map<Int, List<Mark>>,
     /** Text selected in paragraph [Int] was highlighted, with a note to write when the Boolean is true. */
-    val onCreate: (Int, String, Boolean) -> Unit,
+    val onCreate: (Int, Selected, Boolean) -> Unit,
     /** A highlight was tapped. */
     val onOpen: (String) -> Unit,
+)
+
+/** Text selected in a paragraph, and where in it the word starts that the selection starts in. */
+class Selected(
+    val text: String,
+    val from: Int,
 )
 
 /** A paragraph's place among the reader's paragraphs, for [Highlighting]. */
@@ -128,7 +136,6 @@ fun paragraphText(html: String): String = AnnotatedString.fromHtml(html).trimmed
  * A run of article text in the reader's style; links open through [onOpenLink]. With [paragraph],
  * its highlights are drawn and selecting text offers Highlight and Note.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TextBlock(
     html: String,
@@ -139,21 +146,39 @@ fun TextBlock(
     onOpenLink: (String) -> Unit,
 ) {
     val open by rememberUpdatedState(onOpenLink)
+    val base =
+        remember(html, links) {
+            AnnotatedString
+                .fromHtml(html, linkStyles = links) { link -> (link as? LinkAnnotation.Url)?.let { open(it.url) } }
+                .trimmed()
+        }
+    MarkedText(base, style, modifier, paragraph)
+}
+
+/** [base] with its highlights and the menu over selected text, for [TextBlock], code and captions. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MarkedText(
+    base: AnnotatedString,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    paragraph: Paragraph? = null,
+    color: Color = Color.Unspecified,
+    softWrap: Boolean = true,
+) {
     val openHighlight by rememberUpdatedState(paragraph?.highlighting?.onOpen)
     val marks = paragraph?.let { it.highlighting.marks[it.index] }.orEmpty()
     val exactColor = HIGHLIGHT
     val roughColor = HIGHLIGHT.copy(alpha = 0.18f)
     val text =
-        remember(html, links, marks) {
-            val base =
-                AnnotatedString
-                    .fromHtml(html, linkStyles = links) { link -> (link as? LinkAnnotation.Url)?.let { open(it.url) } }
-                    .trimmed()
-            if (marks.isEmpty()) {
+        remember(base, marks, paragraph == null) {
+            if (paragraph == null) {
                 base
             } else {
                 buildAnnotatedString {
                     append(base)
+                    // Each word knows its place: selected text comes without one, and the same words can be in it twice.
+                    for (word in WORD.hits(base.text)) addStringAnnotation(PLACE, word.range.first.toString(), word.range.first, word.range.last + 1)
                     for (mark in marks) {
                         val start = mark.start.coerceIn(0, base.length)
                         val end = mark.end.coerceIn(start, base.length)
@@ -173,7 +198,7 @@ fun TextBlock(
         }
     if (text.isEmpty()) return
     if (paragraph == null) {
-        SelectionContainer { Text(text, style = style, modifier = modifier) }
+        SelectionContainer { Text(text, style = style, color = color, softWrap = softWrap, modifier = modifier) }
         return
     }
     // Highlight and Note come first in the menu over selected text (#251). Compose always puts its own
@@ -186,25 +211,30 @@ fun TextBlock(
     val shareLabel = stringResource(R.string.action_share)
     val selectAllLabel = stringResource(android.R.string.selectAll)
     val context = LocalContext.current
-    val textApps = remember(context) { ExternalApps.processTextApps(context) }
+    val textApps = LocalTextApps.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val create by rememberUpdatedState(paragraph.highlighting.onCreate)
     val index = paragraph.index
     fun selected() = selection.selectedTexts.joinToString("") { it.text }
+
+    fun selection(): Selected {
+        val first = selection.selectedTexts.firstNotNullOfOrNull { part -> part.getStringAnnotations(PLACE, 0, part.length).minByOrNull { it.start } }
+        return Selected(selected(), first?.item?.toIntOrNull() ?: 0)
+    }
     SelectionContainer(
         selection,
         Modifier
             .filterTextContextMenuComponents { it.key is OwnMenuKey }
             .appendTextContextMenuComponents {
                 item(HighlightKey, highlightLabel, R.drawable.ic_highlight) {
-                    val selected = selection.selectedTexts.joinToString("") { it.text }
+                    val selected = selection()
                     close()
                     selection.clear()
                     create(index, selected, false)
                 }
                 item(NoteKey, noteLabel, R.drawable.ic_edit_note) {
-                    val selected = selection.selectedTexts.joinToString("") { it.text }
+                    val selected = selection()
                     close()
                     selection.clear()
                     create(index, selected, true)
@@ -229,8 +259,14 @@ fun TextBlock(
                     }
                 }
             },
-    ) { Text(text, style = style, modifier = modifier) }
+    ) { Text(text, style = style, color = color, softWrap = softWrap, modifier = modifier) }
 }
+
+private const val PLACE = "place"
+private val WORD = Regex("""\S+""")
+
+/** The apps that act on selected text (Translate, …), asked for once per article: that takes a moment. */
+val LocalTextApps = staticCompositionLocalOf<List<ExternalApps.TextApp>> { emptyList() }
 
 /** A highlight's colour: a marker yellow that reads on the light, sepia and dark pages. */
 private val HIGHLIGHT = Color(0xFFFFD54F).copy(alpha = 0.45f)
@@ -319,21 +355,21 @@ fun QuoteBlock(
 fun CodeBlock(
     block: ArticleBlock.Code,
     style: TextStyle,
+    paragraph: Paragraph? = null,
 ) {
-    SelectionContainer {
-        Text(
-            block.text,
-            style = style.copy(fontFamily = FontFamily.Monospace, fontSize = style.fontSize * 0.85f, lineHeight = 1.4.em),
-            softWrap = false,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .horizontalScroll(rememberScrollState())
-                    .padding(12.dp),
-        )
-    }
+    MarkedText(
+        remember(block.text) { AnnotatedString(block.text) },
+        style = style.copy(fontFamily = FontFamily.Monospace, fontSize = style.fontSize * 0.85f, lineHeight = 1.4.em),
+        softWrap = false,
+        paragraph = paragraph,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .horizontalScroll(rememberScrollState())
+                .padding(12.dp),
+    )
 }
 
 /** A list: each item behind its bullet or number, nested items further in. */
@@ -375,10 +411,16 @@ fun ListBlockView(
 fun InlineImage(
     url: String,
     caption: String?,
+    /** The caption's place. */
+    paragraph: Paragraph? = null,
 ) {
     var failed by remember(url) { mutableStateOf(false) }
     var open by remember(url) { mutableStateOf(false) }
-    if (failed) return
+    // Without its picture a caption says little, unless the reader marked something in it.
+    if (failed) {
+        if (caption != null && paragraph != null && !paragraph.highlighting.marks[paragraph.index].isNullOrEmpty()) Caption(caption, paragraph)
+        return
+    }
     if (open) ImageViewer(url, caption) { open = false }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         AsyncImage(
@@ -393,10 +435,16 @@ fun InlineImage(
                     .clickable(onClickLabel = stringResource(R.string.reader_image_view), role = Role.Image) { open = true },
         )
         if (caption != null) {
-            Text(caption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Caption(caption, paragraph)
         }
     }
 }
+
+@Composable
+private fun Caption(
+    caption: String,
+    paragraph: Paragraph?,
+) = MarkedText(remember(caption) { AnnotatedString(caption) }, MaterialTheme.typography.bodySmall, paragraph = paragraph, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /**
  * Embedded content (a video, a post): an embed with a player shows that player straight away

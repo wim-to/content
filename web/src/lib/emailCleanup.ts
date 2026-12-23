@@ -33,6 +33,9 @@ const TOP_TEXT = 400;
 const LINK_MAX = 80;
 
 const WEAK_HIDDEN = /(?:^|;)(?:max-height:0(?:px)?|opacity:0|font-size:0(?:px)?|mso-hide:all)(?:;|$)/;
+/** Hidden by more than its letters' size: mail builders also set that to 0 around columns, which then set their own. */
+const WEAK_HIDDEN_OTHERWISE = /(?:^|;)(?:max-height:0(?:px)?|opacity:0|mso-hide:all)(?:;|$)/;
+const OWN_SIZE = /font-size\s*:\s*0*(?:\.0*)?[1-9]/i;
 const PIXEL_STYLE = /(?:^|;)(?:width|height):[01](?:px)?(?:;|$)/;
 const SPACER_NAME = /(?:^|\/)(?:spacer|space|blank|transparent|clear|shim|1x1|pixel|px)[a-z0-9_.-]*\.(?:gif|png)(?:\?|#|$)/;
 
@@ -143,7 +146,7 @@ export function removeHidden(html: string): string {
     const start = open.index! + open[0].length;
     const inner = html.substring(start, tokens[j].index!);
     // Display none is hidden for sure; the other signs also hide a wrapper around pictures, so they only count for plain text.
-    if (!strong && (RICH_INNER.test(inner) || textLength(inner) > PREHEADER_MAX)) {
+    if (!strong && (RICH_INNER.test(inner) || textLength(inner) > PREHEADER_MAX || (!WEAK_HIDDEN_OTHERWISE.test(style!) && OWN_SIZE.test(inner)))) {
       i++;
       continue;
     }
