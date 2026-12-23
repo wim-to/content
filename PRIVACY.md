@@ -28,7 +28,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   (YouTube, Vimeo, Spotify, SoundCloud, Dailymotion, Apple Music, Apple Podcasts, Bandcamp, TikTok),
   and its embedded posts, maps, code and GIFs (Bluesky, Mastodon servers, Threads, Reddit, Twitch,
   Google Maps, CodePen, GIPHY), shows the service's own player in the article as soon as you open it, without playing until you
-  tap (or click) play. A Mastodon post loads only after you tap it: any website can be a Mastodon server. It loads from that service (YouTube's from youtube-nocookie.com), with
+  tap (or click) play. A Mastodon post loads only after you tap it, as any website can be a Mastodon server, and so does a CodePen, which holds whatever its maker put in it. It loads from that service (YouTube's from youtube-nocookie.com), with
   its own scripts, and may set its own cookies, under that service's privacy policy; it sees your
   IP address and that Content's web app is the page showing it. A video the article's own site
   hosts plays in the app's own player, from that site, and loads only when you play it (its preview
@@ -66,7 +66,8 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   folders, website and icon addresses), your folders and two settings (Load full articles and Mark
   as read on scroll; not the view settings such as theme, text settings, pictures and list view, the
   Unread filter, or the Save and Share targets, which stay on each device); and one record per item:
-  which articles you read in the last 120 days (feed address, article id and date), and each article
+  which articles you read (feed address, article id and date; a mark goes when you make the article unread
+  or delete the account, and has no other end date), and each article
   you saved (its address, title, picture address, the feed it came
   from, when you added it, whether you archived or liked it, its collection, tags, your note, your
   highlights with the highlighted passage and a few words around it, and how far you read it).

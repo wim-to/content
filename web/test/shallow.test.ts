@@ -46,10 +46,35 @@ describe("shallow", () => {
   });
 
   it("stays within bounds when an end tag doesn't close what seems to be in it", () => {
-    for (const part of ["<section><td><div></section><span></div>", "<span><div></span>", "<div><button><span></div>"]) {
+    for (const part of ["<li><dt>", "<svg><html>", "<trac\u212A>", "<<!---->div>", "<caption><li></caption><caption><dt></caption>", "<span><li></span><span><dt></span>", "<svg><section><li></section></svg><svg><section><dt></section></svg>", "<form><li></form><form><dt></form>", "<section><td><div></section><span></div>", "<span><div></span>", "<div><button><span></div>"]) {
       expect(depth(shallow(part.repeat(20_000))), part).toBeLessThan(2_600);
     }
   }, 60_000);
+
+  it("stays within bounds for any few tags over and over", () => {
+    const names = "p li dt ul dl div span b a svg g math mi foreignObject section td tr table caption form button object h1 select option html body ruby rt template pre title nobr".split(" ");
+    let seed = 7;
+    const random = (below: number) => (seed = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9, ((seed ^ (seed >>> 13)) >>> 0) % below);
+    for (let round = 0; round < 250; round++) {
+      const some = Array.from({ length: 1 + random(4) }, () => names[random(names.length)]);
+      const part = Array.from({ length: 2 + random(7) }, () => ["<", "<", "</"][random(3)] + some[random(some.length)] + ">").join("");
+      expect(depth(shallow(part.repeat(3_000))), part).toBeLessThan(2_600);
+    }
+  }, 120_000);
+
+  it("doesn't count paragraphs, list items and cells without an end tag", () => {
+    const read = (text: string) => new DOMParser().parseFromString(text, "text/html").body.innerHTML;
+    const parts = ["<p><span>x</p>", "<p><i>x</i><div>y</div>", "<div><p>x</div>", "<ul><li>x<ul><li>y</ul></ul>", "<dl><dt>x<dd><p>y</dl>", "<li><a href=x>y</a>", "<table><tr><td><p>x</table>"];
+    for (const part of parts) {
+      const html = `${part.repeat(900)}<h2>Next</h2><blockquote>q</blockquote>`;
+      expect(read(shallow(html)), part).toBe(read(html));
+    }
+  }, 60_000);
+
+  it("a < before something that is left out doesn't become a tag", () => {
+    const html = `${MANY}<<!-- x -->img src="https://t.example/p.gif">`;
+    expect(new DOMParser().parseFromString(shallow(html), "text/html").querySelector("img")).toBeNull();
+  });
 
   it("closes the right tag again after one that was left out", () => {
     const html = `${MANY}${"<i><u>".repeat(10)}<b>left out</b>${"</u></i>".repeat(10)}<b>bold</b> not`;

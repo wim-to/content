@@ -197,6 +197,13 @@ class TopicsTest {
     }
 
     @Test
+    fun `an item with nothing but a tag goes with it when it is removed on another device`() {
+        val only = saved("x.example/2", "work").copy(readingList = null)
+        val lib = Library(items = listOf(only, only.copy(key = "x.example/3", liked = true)))
+        assertEquals(listOf("x.example/3"), lib.followTopics(mapOf("a" to "Work"), emptyMap()).items.map { it.key })
+    }
+
+    @Test
     fun `a tag with the first name of a renamed tag gets an id of its own`() {
         val lib = Library(folders = listOf(Folder(topicIdFor("Work"), "Job")), items = listOf(saved("x.example/1", "Work"))).topicsForTags()
         assertEquals(listOf("topic:work" to "Job", "topic:work~2" to "Work"), lib.folders.map { it.id to it.title })

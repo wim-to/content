@@ -359,7 +359,10 @@ class SyncManager(
     private suspend fun keepBeforeGone(newsletters: List<NewsletterAddresses.Kept>) {
         if (accountKey() == null) return
         for (one in newsletters) {
-            if (!keepNewsletterTexts(listOf(one))) library.putText(one.key, ReadingLists.EXTRACTED, one.html.orEmpty())
+            if (keepNewsletterTexts(listOf(one))) continue
+            // The library has a long email only in part; an earlier reading may have left all of it.
+            val html = one.html.orEmpty()
+            if (html.length > library.text(one.key, ReadingLists.EXTRACTED).orEmpty().length) library.putText(one.key, ReadingLists.EXTRACTED, html)
         }
     }
 

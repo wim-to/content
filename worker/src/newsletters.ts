@@ -231,8 +231,10 @@ export class NewsletterInbox {
   }
 
   /** This code takes mail until [until] (milliseconds), then refuses it: its tag has a new address. An inbox's emails and feed stay. */
-  retire(until: number): Promise<void> {
-    return this.storage.put("until", until);
+  /** Null: takes mail for good again. */
+  async retire(until: number | null): Promise<void> {
+    if (until === null) await this.storage.delete("until");
+    else await this.storage.put("until", until);
   }
 
   /** Whether this code no longer takes mail (its tag's new address does). */
@@ -620,7 +622,7 @@ export async function inboxAnswer(storage: Storage, masterKey: string, route: st
     }
     case "nlRetire": {
       const body = (await request.json()) as { until?: unknown };
-      if (typeof body.until !== "number") return plain(400, "Send until");
+      if (typeof body.until !== "number" && body.until !== null) return plain(400, "Send until");
       if (!(await inbox.owner())) return plain(404, "Unknown address");
       await inbox.retire(body.until);
       return new Response(null, { status: 204 });
@@ -790,13 +792,23 @@ export async function addressesAnswer(storage: Storage, env: Env, accountId: str
           const working = (address.old ?? []).filter((o) => o.until > now);
           if (working.length >= MAX_OLD_ADDRESSES) return "many";
           // First: an old address that can't be told now would go on taking mail for good.
-          const told = await inboxStub(env, previous)
-            .fetch("https://newsletter/nlRetire", { method: "POST", headers: { "X-Code": previous }, body: JSON.stringify({ until }) })
-            .then((r) => r.ok, () => false);
-          if (!told) return "busy";
+          const stopAt = (time: number | null) =>
+            inboxStub(env, previous)
+              .fetch("https://newsletter/nlRetire", { method: "POST", headers: { "X-Code": previous }, body: JSON.stringify({ until: time }) })
+              .then((r) => r.ok, () => false);
+          if (!(await stopAt(until))) {
+            // It may have heard all the same, while it stays the address in use.
+            await stopAt(null);
+            return "busy";
+          }
           const stopped = (address.old ?? []).filter((o) => o.until <= now);
           const renewed: NewsletterAddress = { ...address, receiving: fresh, old: [...working, { code: previous, until }] };
-          await storage.put("newsletters", latest.map((a) => (a === address ? renewed : a)));
+          try {
+            await storage.put("newsletters", latest.map((a) => (a === address ? renewed : a)));
+          } catch {
+            await stopAt(null);
+            return "busy";
+          }
           return { stopped, renewed };
         });
         if (typeof change === "string") {

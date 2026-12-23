@@ -84,6 +84,27 @@ it("a new address isn't given while the old one can't be told to stop", async ()
   expect(addresses.map((a) => a.address)).toEqual([made.address]);
 });
 
+it("an address that wasn't renewed after all goes on taking mail", async () => {
+  const w = world();
+  const ann = await w.open("/account/email/start", "ann@x.example");
+  const made = (await (await w.call("POST", "/account/newsletters", ann.key, { tagHash: null })).json()) as { code: string };
+  const real = w.env.ACCOUNTS!;
+  let lost = 0;
+  w.env.ACCOUNTS = {
+    idFromName: (name: string) => name,
+    get: (id: string) => ({
+      fetch: async (input: string, init?: RequestInit) => {
+        const answer = await (real.get(id as never) as unknown as { fetch: typeof fetch }).fetch(input, init);
+        if (input.endsWith("/nlRetire") && lost++ === 0) throw new Error("the answer got lost");
+        return answer;
+      },
+    }),
+  } as unknown as DurableObjectNamespace;
+  expect((await w.call("POST", "/account/newsletters/new", ann.key, { code: made.code })).status).toBe(503);
+  expect(lost).toBe(2);
+  expect(w.objects.get(`newsletter:${made.code}`)!.storage.map.has("until")).toBe(false);
+});
+
 it("an object that fails still gives an answer the web app may read", async () => {
   const w = world();
   const ann = await w.open("/account/email/start", "ann@x.example");

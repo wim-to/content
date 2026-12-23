@@ -70,7 +70,7 @@ fun Library.followTopics(
         items =
             items.map { i ->
                 if (i.tags.none { key(it) in to }) i else i.copy(tags = cleanTags(i.tags.mapNotNull { if (key(it) in to) to[key(it)] else it }))
-            },
+            }.filter { it.kept }, // With nothing else of the user's on it, it goes with its tag.
     )
 }
 

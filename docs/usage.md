@@ -423,7 +423,7 @@ Tab reaches a picture and Enter opens it; then + and − zoom, 0 shows the whole
 keys move it. Embedded videos and audio from **YouTube, Vimeo, Spotify, SoundCloud, Dailymotion,
 Apple Music, Apple Podcasts, Bandcamp, TikTok and Twitch**, posts from **Bluesky, Mastodon, Threads
 and Reddit**, and **Google Maps, CodePen and GIPHY** show the service's own player right in the
-article as soon as you open it (a post as high as it is; a Mastodon post after a tap on its card, as any website can be a Mastodon server); it plays when you tap play, and **Open in …** under it opens the
+article as soon as you open it (a post as high as it is; a Mastodon post and a CodePen after a tap on the card, as those can hold anything); it plays when you tap play, and **Open in …** under it opens the
 same thing in the service's app or site. Full screen works from the player's own button. A video
 the website hosts itself shows in a plain video player the same way. Those services see that you
 opened the article (see PRIVACY.md). X and Instagram posts, and embeds of other kinds, are cards that

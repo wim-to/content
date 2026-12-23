@@ -9,3 +9,6 @@ Before (main 073338f): all checks pass. After: web 592 tests (without the simula
 
 # Full audit 4 of 2026-12-23, before and after
 Before (main 9702bc7): web 57 files / 653 tests, lint clean, build ok (JS 1,113.63 kB, 336.36 kB gzip); worker 176 tests, typecheck clean; scripts 39 tests; Android `testDebugUnitTest lintDebug` passes (778 tests). After: web 659, worker 176, scripts 39, Android 785; lint, types and build clean; simulator seeds 1000 to 1299 pass.
+
+# Full audit 5 of 2026-12-23, before and after
+Before (main 3ee88b6): web 57 files / 659 tests, lint clean, build ok (JS 1,114.66 kB, 336.66 kB gzip); worker 176 tests, typecheck clean; scripts 39 tests; Android `testDebugUnitTest lintDebug` passes (785 tests, 32 lint warnings). After: web 702, worker 187, scripts 39, Android 792 (31 lint warnings); lint, types and build clean.

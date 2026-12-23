@@ -30,8 +30,32 @@ const STYLES = new Set(["b", "big", "code", "em", "font", "i", "nobr", "s", "sma
 /** Never hold anything. */
 const EMPTY = new Set(["area", "base", "basefont", "bgsound", "br", "col", "embed", "frame", "hr", "image", "img", "input", "keygen", "link", "meta", "param", "source", "track", "wbr"]);
 
-/** The next one closes the one before, so they needn't be closed; a page has only one of the last three. */
-const CLOSED_BY_NEXT = new Set(["p", "li", "dt", "dd", "html", "head", "body"]);
+/**
+ * Which open element a next one closes, when only elements without a layout of their own are open in it:
+ * `<li>` within a list in a list item closes nothing.
+ */
+const CLOSED_BY_NEXT = new Map([
+  ["li", new Set(["li"])],
+  ["dt", new Set(["dt", "dd"])],
+  ["dd", new Set(["dt", "dd"])],
+]);
+const PARAGRAPH = new Set(["p"]);
+const ENDS_PARAGRAPH = new Set(
+  "address article aside blockquote center dd details dialog dir div dl dt fieldset figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup li main menu nav ol p pre search section summary ul".split(" "),
+);
+
+/** What the HTML standard calls special, and what separates one scope from another: nothing outside is closed from in it. */
+const SPECIAL = new Set([
+  ...ENDS_PARAGRAPH,
+  ..."annotation-xml applet body button caption col colgroup desc foreignobject form frameset head html listing marquee math mi mn mo ms mtext noscript object optgroup option plaintext select svg table tbody td template tfoot th thead title tr".split(" "),
+]);
+const THROUGH_ITEM = new Set(["p", "div", "address"]);
+
+/** Their end tag closes nothing in them. */
+const ENDS_ALONE = new Set([...STYLES, "a", "html", "head", "body", "form"]);
+
+/** In these a list item without an end tag ends for certain; the others may not have been opened where they stood. */
+const HOLDS_ITEMS = new Set("article aside blockquote dd details div dl dt figure footer header li main menu nav ol section ul".split(" "));
 
 /** The same, but in a drawing (`<svg>`) they do nest: many are fine, tens of thousands aren't. */
 const NESTS_IN_DRAWING = new Set(["a", "td", "th", "tr", "thead", "tbody", "tfoot", "colgroup", "option"]);
@@ -65,6 +89,27 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (tag.name === "svg" || tag.name === "math") drawings--;
     if (!NESTS_IN_DRAWING.has(tag.name)) depth--;
   };
+  const specialIn = (tag: Opened) => {
+    for (let i = stack.length - 1; i >= 0 && stack[i] !== tag; i--) if (!stack[i]!.closed && SPECIAL.has(stack[i]!.name)) return true;
+    return false;
+  };
+  /** Counts the open one of [names] as closed, when nothing that isn't in [through] is open in it. */
+  const endBefore = (names: Set<string>, through?: Set<string>) => {
+    let within = 0;
+    for (let i = stack.length - 1; i >= 0; i--) {
+      const { name, closed } = stack[i]!;
+      if (closed) continue;
+      if (names.has(name)) {
+        if (closedAround + within > MOST_CLOSED_AROUND) return;
+        closedAround += within;
+        for (const ended of stack.splice(i)) if (!ended.closed) close(ended);
+        return;
+      }
+      if (SPECIAL.has(name) && !through?.has(name)) return;
+      // A paragraph in a list item ends with it for certain.
+      if (name !== "p") within++;
+    }
+  };
   let at = 0;
   while (at < html.length) {
     const start = html.indexOf("<", at);
@@ -74,7 +119,8 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (!isLetter(html.charCodeAt(start + (closing ? 2 : 1)))) {
       const next = html[start + 1];
       if (next !== "!" && next !== "?" && !closing) {
-        out.push("<");
+        // Written so that it can't become a tag with what comes after something that is left out.
+        out.push("&lt;");
         at = start + 1;
         continue;
       }
@@ -91,21 +137,29 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (closing) {
       const known = open.get(name);
       while (known?.at(-1)?.closed) known.pop();
-      const ended = known?.pop();
+      const ended = known?.at(-1);
+      if (ended?.kept && !ENDS_ALONE.has(name) && !SPECIAL.has(name) && specialIn(ended)) {
+        // A browser passes over it.
+        out.push(whole);
+        continue;
+      }
+      known?.pop();
       if (ended) close(ended);
       while (name === "ruby" && ended?.kept && RUBY.has(stack.at(-1)?.name ?? "")) {
         const aid = stack.pop()!;
         // Written out, so that it is certain.
-        if (aid.kept && !aid.closed) out.push(`</${aid.name}>`);
-        if (!aid.closed) close(aid);
+        if (aid.closed) continue;
+        out.push(`</${aid.name}>`);
+        close(aid);
       }
       if (ended?.kept) {
-        while (!STYLES.has(name) && stack.length > 0 && closedAround < MOST_CLOSED_AROUND) {
+        while (!ENDS_ALONE.has(name) && stack.length > 0 && closedAround < MOST_CLOSED_AROUND) {
           const inside = stack.pop()!;
           if (inside === ended) break;
           if (inside.closed) continue;
           close(inside);
-          if (inside.kept) closedAround++;
+          const certain = inside.name === "p" || (!drawing && (NESTS_IN_DRAWING.has(inside.name) || (HOLDS_ITEMS.has(name) && CLOSED_BY_NEXT.has(inside.name))));
+          if (!certain) closedAround++;
         }
       }
       // The end of a tag that was left out would close another one.
@@ -133,18 +187,18 @@ export function shallow(html: string, deepest = DEEPEST): string {
       at = close ? close.end : html.length;
       continue;
     }
-    if (CLOSED_BY_NEXT.has(name)) {
-      out.push(whole);
-      continue;
-    }
+    const before = CLOSED_BY_NEXT.get(name);
+    if (before) endBefore(before, THROUGH_ITEM);
+    if (ENDS_PARAGRAPH.has(name)) endBefore(PARAGRAPH);
     let known = open.get(name);
     if (!known) open.set(name, (known = []));
+    while (known.at(-1)?.closed) known.pop();
     const apart = NESTS_IN_DRAWING.has(name);
     const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES);
     const opened: Opened = { name, kept, closed: false };
     known.push(opened);
-    if (!STYLES.has(name)) stack.push(opened);
     if (!kept) continue;
+    if (!STYLES.has(name) && name !== "a") stack.push(opened);
     if (name === "svg" || name === "math") drawings++;
     if (!apart) depth++;
     if (STYLES.has(name)) styles++;
@@ -189,7 +243,8 @@ function readTag(html: string, from: number): { name: string; end: number; selfC
   let i = from;
   const ends = (c: number) => isSpace(c) || c === SLASH || c === GREATER;
   while (i < html.length && !ends(html.charCodeAt(i))) i++;
-  const name = html.slice(from, i).toLowerCase();
+  // Only these letters, as a browser does: toLowerCase also makes a "k" of the Kelvin sign.
+  const name = html.slice(from, i).replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
   while (i < html.length) {
     const c = html.charCodeAt(i);
     if (c === GREATER) return { name, end: i + 1, selfClosing: html.charCodeAt(i - 1) === SLASH };
