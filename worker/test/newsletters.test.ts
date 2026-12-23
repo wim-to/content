@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { Account, accountIdOf, addDeviceKey, type Storage } from "../src/account";
 import { checkTarget, handle, type Env } from "../src/index";
-import { pruneInbox, BACKFILL_PER_LOAD, KEEP, KEEP_DAYS, MAX_FEED_BYTES, MAX_HTML_CHARS, MAX_INBOX_TOTAL_BYTES, MAX_OLD_ADDRESSES, OLD_ADDRESS_DAYS, NewsletterInbox, addressOf, atomEntry, atomFeed, emailToken, emailUrlOf, cleanTagHash, codeOf, emailOf, feedToken, guessSite, newCode, receiveEmail, senderSite, unsubscribeAnswer, unsubscribeLinkOf, unsubscribeOf, type IncomingEmail, type NewsletterEmail } from "../src/newsletters";
+import { pruneInbox, BACKFILL_PER_LOAD, KEEP, KEEP_DAYS, MAX_FEED_BYTES, MAX_HTML_CHARS, MAX_INBOX_TOTAL_BYTES, MAX_OLD_ADDRESSES, OLD_ADDRESS_DAYS, NewsletterInbox, addressOf, atomEntry, atomFeed, emailToken, emailUrlOf, cleanTagHash, codeOf, emailOf, feedToken, guessSite, newCode, receiveEmail, senderSite, textAsHtml, unsubscribeAnswer, unsubscribeLinkOf, unsubscribeOf, type IncomingEmail, type NewsletterEmail } from "../src/newsletters";
 
 const APP = "https://app.example";
 const MASTER = "a-test-master-key-of-at-least-32-characters";
@@ -846,5 +846,29 @@ describe("a feed that always arrives (2026-12-21)", () => {
     expect((await call(env, "POST", "/account/newsletters/new", key, null)).status).toBe(404);
     expect((await handle(new Request(`${address.feedUrl}/unsubscribe`, { method: "POST", body: "null" }), env, async () => new Response("", { status: 500 }))).status).toBe(400);
     expect(unsubscribeLinkOf('<a href="https://x.example/u">Unsubscribe &#99999999; &#xfffffff;</a>', checkTarget)).toBe("https://x.example/u");
+  });
+});
+
+describe("a newsletter in plain text", () => {
+  it("has its addresses as links", () => {
+    expect(textAsHtml("Confirm: https://a.example/c?x=1&y=2.\nBye <b>\n\n(See https://a.example/more)")).toBe(
+      '<p>Confirm: <a href="https://a.example/c?x=1&amp;y=2">https://a.example/c?x=1&amp;y=2</a>.<br>Bye &lt;b&gt;</p>\n<p>(See <a href="https://a.example/more">https://a.example/more</a>)</p>',
+    );
+    expect(textAsHtml("https://en.wikipedia.org/wiki/Mercury_(planet) and http://... or javascript:x")).toBe(
+      '<p><a href="https://en.wikipedia.org/wiki/Mercury_(planet)">https://en.wikipedia.org/wiki/Mercury_(planet)</a> and http://... or javascript:x</p>',
+    );
+  });
+
+  it("leaves out the marks around a link, not the ones in it", () => {
+    const linked = (text: string) => [...textAsHtml(text).matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+    expect(linked("*https://a.example/b*, _https://a.example/c_ and 'https://a.example/d'.")).toEqual(["https://a.example/b", "https://a.example/c", "https://a.example/d"]);
+    expect(linked("Your code: https://a.example/?t=ab_ and https://a.example/x*")).toEqual(["https://a.example/?t=ab_", "https://a.example/x*"]);
+    expect(linked("[https://a.example/e](https://a.example/f) [https://a.example/g]")).toEqual(["https://a.example/e", "https://a.example/f", "https://a.example/g"]);
+  });
+
+  it("is quick for a long run of brackets", () => {
+    const start = performance.now();
+    textAsHtml("https://a" + ")".repeat(500_000) + " https://b(" + ")".repeat(500_000));
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 });

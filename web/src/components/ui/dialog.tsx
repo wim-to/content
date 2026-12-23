@@ -103,6 +103,14 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
             const byFocus = e.detail.originalEvent.type === "focusin";
             if (byFocus ? e.target instanceof Element && e.target.closest("[data-toast]") : onMessage.current) e.preventDefault();
           }}
+          // Opened from another dialog, that one took the focus from the field before it was gone: Radix
+          // would then start at the first button, Close.
+          onOpenAutoFocus={(e) => {
+            const field = content.current?.querySelector<HTMLElement>("[data-autofocus]");
+            if (!field) return;
+            e.preventDefault();
+            field.focus();
+          }}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
             giveFocusBack(content.current);

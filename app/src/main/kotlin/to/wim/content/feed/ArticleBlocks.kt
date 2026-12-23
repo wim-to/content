@@ -132,29 +132,49 @@ object ArticleBlocks {
     fun firstImage(
         html: String,
         baseUrl: String,
-    ): String? = img.hits(HtmlScan.upToLastTag(HtmlScan.withPlainAttributes(html))).firstNotNullOfOrNull { if (isEmoji(attributes(it.value))) null else imageFor(it.value, baseUrl) }
+    ): String? =
+        img.hits(HtmlScan.upToLastTag(HtmlScan.withPlainAttributes(html))).firstNotNullOfOrNull {
+            val attrs = attributes(it.value)
+            // An icon or the writer's portrait isn't the article's picture.
+            if (isEmoji(attrs) || isSmall(attrs)) null else imageFor(it.value, baseUrl)
+        }
 
     /**
      * True when two addresses show the same picture, also in another size (sites serve
-     * "photo-1024x768.jpg" in the feed and "photo.jpg?w=2000" on the page).
+     * "photo-1024x768.jpg" in the feed and "photo.jpg?w=2000" on the page). Only good for leaving out
+     * the picture above the title: some sites call every picture the same. As the web app's isSameImage.
      */
     fun isSameImage(
         a: String?,
         b: String?,
     ): Boolean {
         if (a == null || b == null) return false
-        return pictureName(a) == pictureName(b) && pictureName(a).isNotEmpty()
+        return a == b || pictureName(a)?.let { it == pictureName(b) } == true
     }
 
-    /** A picture's file name without the size in it. */
-    private fun pictureName(url: String): String =
-        url
-            .substringBefore('?')
-            .substringBefore('#')
-            .substringAfterLast('/')
-            .lowercase()
-            .replace(Regex("""-\d+x\d+(?=\.[a-z]+$)"""), "")
-            .replace(Regex("""@\dx(?=\.[a-z]+$)"""), "")
+    /** A picture's file name without the size in it; null when that says nothing ("image.php?id=5"); one without a type has to be long (Unsplash). */
+    private fun pictureName(url: String): String? {
+        // Next.js and Substack have another picture's address in their own.
+        val own = nextPicture.find(url)?.let { it.groupValues[1].replace("%3f", "%3F").substringBefore("%3F") } ?: url
+        val path = own.substringBefore('?').substringBefore('#').replace("%2F", "/", ignoreCase = true).lowercase()
+        val name = path.substringAfterLast('/').replace(pictureSize, "")
+        val file = pictureFile.find(name)
+        return when {
+            // Then only the same picture in the same place.
+            file != null && saysNothing.matches(name.substring(0, file.range.first)) -> path.substringBeforeLast('/', "") + "/" + name
+            file != null || (name.length >= 16 && name.any { it in '0'..'9' }) -> name
+            else -> null
+        }
+    }
+
+    private val nextPicture = Regex("""/_next/image/?\?(?:[^#]*&)?url=([^&#]+)""")
+
+    /** What many sites call every picture: "image.png", the Guardian's "5000.jpg", YouTube's "hqdefault.jpg". */
+    private val saysNothing =
+        Regex("""\d{0,5}|(?:image|img|image-asset|picture|pic|file|cover|header|hero|banner|thumb|thumbnail|preview|original|full|large|medium|small|master|main|index|default|unnamed|untitled|download|screenshot|(?:hq|mq|sd|maxres)default)[-_]?\d{0,3}""")
+
+    private val pictureSize = Regex("""(?:-\d+x\d+|@\dx)(?=\.[a-z]+$)""")
+    private val pictureFile = Regex("""\.(?:jpe?g|png|webp|gif|avif)$""")
 
     /** A picture address fit to load: absolute, https, not a data: URI. */
     fun imageUrl(
@@ -231,7 +251,7 @@ object ArticleBlocks {
     /** The same picture once: sites write it for phones and for computers. */
     private fun withoutRepeats(blocks: List<ArticleBlock>): List<ArticleBlock> {
         val seen = HashSet<String>()
-        return blocks.filter { block -> block !is ArticleBlock.Image || pictureName(block.url).let { it.isEmpty() || seen.add(it) } }
+        return blocks.filter { block -> block !is ArticleBlock.Image || seen.add(pictureName(block.url) ?: block.url) }
     }
 
     private fun videoBlock(

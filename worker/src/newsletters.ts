@@ -539,12 +539,35 @@ export function guessSite(email: Pick<NewsletterEmail, "from" | "html">): string
   return best;
 }
 
-function textAsHtml(text: string): string {
+/** [text] as HTML, its web addresses as links: "confirm your subscription" had to be copied by hand. */
+function withLinks(text: string): string {
+  let out = "";
+  let from = 0;
+  // Markdown's [https://…](https://…): the text and the address are one link each.
+  for (const { 0: found, index } of text.matchAll(/https?:\/\/[a-z0-9[](?:(?!\]\()[^\s<>"])*/gi)) {
+    // Marks around it, not of it: *https://…*. A code can end in one of them.
+    const around = "'*_[".includes(text[index - 1] || " ") ? text[index - 1]!.replace("[", "]") : "";
+    let open = found.split(")").length - found.split("(").length;
+    let end = found.length;
+    // The end of the sentence, or of the brackets around it, isn't part of it.
+    for (; ; end--) {
+      const last = found[end - 1]!;
+      if (last === ")" && open > 0) open--;
+      else if (!".,;:!?".includes(last) && last !== around) break;
+    }
+    const address = escapeXml(found.slice(0, end));
+    out += `${escapeXml(text.slice(from, index))}<a href="${address}">${address}</a>`;
+    from = index + end;
+  }
+  return out + escapeXml(text.slice(from));
+}
+
+export function textAsHtml(text: string): string {
   return text
     .split(/\r?\n\r?\n/)
     .map((p) => p.trim())
     .filter(Boolean)
-    .map((p) => `<p>${escapeXml(p).replace(/\r?\n/g, "<br>")}</p>`)
+    .map((p) => `<p>${withLinks(p).replace(/\r?\n/g, "<br>")}</p>`)
     .join("\n");
 }
 

@@ -2,6 +2,20 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-23: What the tenth full audit changed
+
+Details in `docs/audit/report.md`. The choices:
+- **The picture above the title gives way to the one in the text** when both are the same, on both apps: there it has its caption and
+  its place. Nothing is ever taken out of the text for it, so a wrong guess costs a picture shown twice, never one that is gone.
+- **Two addresses are the same picture by a file name that says something** (`isSameImage`), without the size in it. "image.php" says
+  nothing; "5000.jpg" and "image.png" only count within one folder.
+- **A picture that says it is less than 100 pixels wide is an article's own only when it has no other.**
+- **Tags that browsers themselves are slow with are changed before an article is read on the web** (`shallow.ts`): choices of a form
+  and `<marquee>` keep only their text, `<fieldset>` becomes a plain box on a page with thousands of tags in them, and text direction
+  "auto" is left to the paragraph. Quote marks of `<q>` are fixed ones.
+- **What is chosen shows in high contrast by an outline,** and an article prints whole, black on white.
+- **The web's article text grows with the browser's text size,** on top of the size chosen in the app.
+
 ## 2026-12-23: What the ninth full audit changed
 
 Details in `docs/audit/report.md`. The choices:

@@ -5,6 +5,8 @@ import { emptyLibrary, articlesFor, articlesInTab, feedTabOf, reorderFeedsIn, mo
 import { importOpml, parseOpml, writeOpml } from "../src/lib/opml";
 import { decodeText, FetchError } from "../src/lib/proxy";
 import { sanitizeArticle, showsPicture } from "../src/lib/sanitize";
+import { parsePageInfo } from "../src/lib/pageInfo";
+import { isSameImage } from "../src/lib/pixels";
 import { parseSrcset } from "../src/lib/srcset";
 import { embedFor, embedOf, postQuotesToFrames, statedHeight, videoEmbed, VERTICAL_SIZE, VIDEO_SIZE } from "../src/lib/embeds";
 import { heightFromMessage, playAll, playEmbed } from "../src/lib/embedPlayer";
@@ -404,6 +406,29 @@ describe("sanitize", () => {
     expect(html).toContain("&amp;");
     expect(showsPicture(html, url)).toBe(true);
     expect(showsPicture(html, "https://img.example/b.jpg")).toBe(false);
+    expect(showsPicture(html, "https://img.example/a-1024x683.jpg?w=300")).toBe(true);
+  });
+
+  // Android's ArticleBlocksTest has the same ones.
+  it("knows the same picture by a name that says something", () => {
+    const substack = "https://substackcdn.com/image/fetch/w_1456,c_limit/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F1a2b_1200x800.png";
+    expect(isSameImage(substack, "https://substack-post-media.s3.amazonaws.com/public/images/1a2b_1200x800.png")).toBe(true);
+    expect(isSameImage("https://a.com/wp/photo-1024x768.jpg", "https://a.com/wp/photo.jpg?w=2000")).toBe(true);
+    expect(isSameImage("https://a.com/x/photo@2x.png", "https://cdn.a.com/photo.png")).toBe(true);
+    expect(isSameImage("https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=400", "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=2000")).toBe(true);
+    expect(isSameImage("https://a.com/image.php?id=5", "https://a.com/image.php?id=5")).toBe(true);
+    expect(isSameImage("https://a.com/image.php?id=5", "https://a.com/image.php?id=6")).toBe(false);
+    expect(isSameImage("https://a.com/1/large", "https://a.com/2/large")).toBe(false);
+    // Names that many sites give every picture.
+    expect(isSameImage("https://i.guim.co.uk/img/a/master/5000.jpg?width=140", "https://i.guim.co.uk/img/a/master/5000.jpg?width=700")).toBe(true);
+    for (const name of ["5000.jpg", "hqdefault.jpg", "image.png", "image-asset.jpeg", "IMAGE-2.png"]) expect(isSameImage(`https://a.com/1/${name}`, `https://a.com/2/${name}`), name).toBe(false);
+    expect(isSameImage("https://a.com/_next/image?url=%2Fimg%2Fcat.jpg&w=640&q=75", "https://a.com/_next/image?w=1200&url=%2Fimg%2Fcat.jpg")).toBe(true);
+    expect(isSameImage("https://a.com/_next/image?url=%2Fimg%2Fcat.jpg&w=640", "https://a.com/_next/image?url=%2Fimg%2Fdog.jpg&w=640")).toBe(false);
+  });
+
+  it("takes a page's title, not that of a drawing in it", () => {
+    expect(parsePageInfo("<body><svg><title>Logo</title></svg><p>x</p>", "https://a.example/").title).toBeNull();
+    expect(parsePageInfo("<title> Page </title><body><svg><title>Logo</title></svg>", "https://a.example/").title).toBe("Page");
   });
 
   it("waits for a tap before loading a Mastodon post: any website can be its server", () => {

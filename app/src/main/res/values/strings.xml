@@ -238,6 +238,7 @@
     <string name="section_instapaper">Instapaper</string>
     <string name="instapaper_sign_in">Sign in with Instapaper</string>
     <string name="instapaper_sign_out">Sign out</string>
+    <string name="instapaper_sign_out_body">Signing out disconnects Instapaper on all your devices.</string>
     <string name="instapaper_sign_in_done">Signed in to Instapaper</string>
     <string name="instapaper_sign_in_failed">Signing in to Instapaper didn’t work. Try again.</string>
     <string name="instapaper_problem_signed_out">Your Instapaper sign-in no longer works. Sign in again.</string>

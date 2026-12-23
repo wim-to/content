@@ -30,6 +30,20 @@ const MOST_PLAYERS = 100;
 const CONTROLS = new Set(["form", "button"]);
 const MOST_CONTROLS = 300;
 
+/** Left out, what is in them stays: Chromium goes through an option again for everything that is added in it, and a few hundred nested marquees crash it. */
+const NEVER = new Set(["option", "optgroup", "marquee"]);
+
+/** Of the head of a page or hidden; a browser takes long over tens of thousands of them. The rest is left out. */
+const HIDDEN = new Set(["link", "style", "template"]);
+const MOST_HIDDEN = 1_000;
+
+/**
+ * What a `<fieldset>` becomes when a page has very much in them, for the article finder, which leaves them
+ * out: a `<div>` with this attribute.
+ */
+export const FIELDSET = "data-content-fieldset";
+const MUCH_IN_FIELDSETS = 3_000;
+
 /** With fewer tags than this nothing can take long, and the HTML stays exactly as it is. */
 const FEW_TAGS = 500;
 
@@ -66,7 +80,7 @@ const ENDS_ALONE = new Set([...STYLES, "a", "html", "head", "body", "form"]);
 const HOLDS_ITEMS = new Set("article aside blockquote dd details div dl dt figure footer header li main menu nav ol section ul".split(" "));
 
 /** The same, but in a drawing (`<svg>`) they do nest: many are fine, tens of thousands aren't. */
-const NESTS_IN_DRAWING = new Set(["a", "td", "th", "tr", "thead", "tbody", "tfoot", "colgroup", "option"]);
+const NESTS_IN_DRAWING = new Set(["a", "td", "th", "tr", "thead", "tbody", "tfoot", "colgroup"]);
 const MOST_UNCLOSED = 1_000;
 
 /** What is inside these is text to a browser, but not in a drawing: a "<" in it is written so that it is text in both. */
@@ -87,6 +101,9 @@ export function shallow(html: string, deepest = DEEPEST): string {
   let depth = 0;
   let players = 0;
   let controls = 0;
+  let hidden = 0;
+  let based = false;
+  const boxes = muchInFieldsets(html);
   /** Open drawings and formulas. */
   let drawings = 0;
   let styles = 0;
@@ -141,9 +158,24 @@ export function shallow(html: string, deepest = DEEPEST): string {
     const tag = readTag(html, start + (closing ? 2 : 1));
     // A tag that never ends isn't shown, nor is anything after it.
     if (!tag) return out.join("");
-    const { name, end, selfClosing } = tag;
+    const { end, selfClosing } = tag;
+    // A browser looks for the legend of a fieldset again for everything that is added in it.
+    const box = boxes && tag.name === "fieldset";
+    const name = box ? "div" : tag.name;
     at = end;
-    const whole = html.slice(start, end);
+    if (NEVER.has(name)) continue;
+    if (name === "base") {
+      // Only the first one with an address counts, and a browser goes through all of them for every next one.
+      if (based || !/[\s/"']href\s*=/i.test(html.slice(start, end))) continue;
+      based = true;
+    }
+    if (!closing && HIDDEN.has(name) && ++hidden > MOST_HIDDEN && name !== "template") {
+      if (name === "style") at = afterText(html, name, end);
+      continue;
+    }
+    const written = attributes(html, start, tag);
+    // Without a direction a browser works out that of a <bdi> again for everything that is added; its own comes first.
+    const whole = box ? (closing ? "</div>" : `<div ${FIELDSET}${written.slice(9)}`) : name === "bdi" && !closing ? `${written.slice(0, -1)} dir="ltr">` : written;
     if (closing) {
       const known = open.get(name);
       while (known?.at(-1)?.closed) known.pop();
@@ -163,15 +195,21 @@ export function shallow(html: string, deepest = DEEPEST): string {
         close(aid);
       }
       if (ended?.kept) {
-        while (!ENDS_ALONE.has(name) && stack.length > 0 && closedAround < MOST_CLOSED_AROUND) {
+        while (!ENDS_ALONE.has(name) && stack.length > 0) {
           const inside = stack.pop()!;
           if (inside === ended) break;
           if (inside.closed) continue;
-          close(inside);
           const certain = inside.name === "p" || (!drawing && (NESTS_IN_DRAWING.has(inside.name) || (HOLDS_ITEMS.has(name) && CLOSED_BY_NEXT.has(inside.name))));
+          if (!certain && closedAround >= MOST_CLOSED_AROUND) {
+            stack.push(inside);
+            break;
+          }
           if (!certain) closedAround++;
+          close(inside);
         }
       }
+      // Or they pile up, and every next paragraph goes through all of them.
+      while (stack.at(-1)?.closed) stack.pop();
       // The end of a tag that was left out would close another one.
       if (ended?.kept !== false) out.push(whole);
       continue;
@@ -204,7 +242,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (!known) open.set(name, (known = []));
     while (known.at(-1)?.closed) known.pop();
     const apart = NESTS_IN_DRAWING.has(name);
-    const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES) && (!PLAYERS.has(name) || players++ < MOST_PLAYERS) && (!CONTROLS.has(name) || controls++ < MOST_CONTROLS);
+    const kept = apart ? !drawing || known.length < MOST_UNCLOSED : depth < deepest && (!STYLES.has(name) || styles < MOST_STYLES) && (!PLAYERS.has(name) || players++ < MOST_PLAYERS) && (!CONTROLS.has(name) || controls++ < MOST_CONTROLS) && (!HIDDEN.has(name) || hidden <= MOST_HIDDEN);
     const opened: Opened = { name, kept, closed: false };
     known.push(opened);
     if (!kept) continue;
@@ -216,6 +254,27 @@ export function shallow(html: string, deepest = DEEPEST): string {
   }
   if (at < html.length) out.push(html.slice(at));
   return out.join("");
+}
+
+/** Where what comes after the text of the `<style>` that opened up to [from] starts. */
+function afterText(html: string, name: string, from: number): number {
+  const ending = new RegExp(`</${name}(?=[\\s/>])`, "gi");
+  ending.lastIndex = from;
+  const stop = ending.exec(html)?.index;
+  return (stop === undefined ? null : readTag(html, stop + 2)?.end) ?? html.length;
+}
+
+/** Whether there are very many tags from the first fieldset to the last one's end. Hardly any page has. */
+function muchInFieldsets(html: string): boolean {
+  const first = html.search(/<fieldset[\s/>]/i);
+  if (first < 0) return false;
+  let opened = 0;
+  let last = first;
+  for (const { index, 0: tag } of html.matchAll(/<\/?fieldset(?=[\s/>])/gi)) {
+    opened += tag[1] === "/" ? -1 : 1;
+    last = index;
+  }
+  return moreThan(MUCH_IN_FIELDSETS, html.slice(first, opened > 0 ? html.length : last));
 }
 
 interface Opened {
@@ -282,8 +341,31 @@ function afterComment(html: string, start: number): number {
 
 const [QUOTE, APOSTROPHE, SLASH, EQUALS, GREATER] = [34, 39, 47, 61, 62];
 
+interface Tag {
+  name: string;
+  end: number;
+  selfClosing: boolean;
+  /** Where its `dir` attributes start that have no direction in them: `auto`, or something that may be read as it. */
+  undirected: number[];
+}
+
+/**
+ * [html] from [from] to the end of [tag], without a `dir="auto"`: a browser works it out again for
+ * everything that is added in it. The reader finds the direction itself (sanitize.ts). It gets another name,
+ * so nothing else in the tag changes.
+ */
+function attributes(html: string, from: number, tag: Tag): string {
+  let text = "";
+  for (const at of tag.undirected) {
+    text += `${html.slice(from, at)}dix`;
+    from = at + 3;
+  }
+  return text + html.slice(from, tag.end);
+}
+
 /** The tag whose name starts at [from]; null when it never ends. */
-function readTag(html: string, from: number): { name: string; end: number; selfClosing: boolean } | null {
+function readTag(html: string, from: number): Tag | null {
+  const undirected: number[] = [];
   let i = from;
   const ends = (c: number) => isSpace(c) || c === SLASH || c === GREATER;
   while (i < html.length && !ends(html.charCodeAt(i))) i++;
@@ -291,19 +373,22 @@ function readTag(html: string, from: number): { name: string; end: number; selfC
   const name = html.slice(from, i).replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
   while (i < html.length) {
     const c = html.charCodeAt(i);
-    if (c === GREATER) return { name, end: i + 1, selfClosing: html.charCodeAt(i - 1) === SLASH };
+    if (c === GREATER) return { name, end: i + 1, selfClosing: html.charCodeAt(i - 1) === SLASH, undirected };
     if (isSpace(c) || c === SLASH) {
       i++;
       continue;
     }
     // An attribute's name; a "=" can only be its first character.
+    const attribute = i;
     i++;
     while (i < html.length && !ends(html.charCodeAt(i)) && html.charCodeAt(i) !== EQUALS) i++;
     let next = i;
     while (isSpace(html.charCodeAt(next))) next++;
     if (html.charCodeAt(next) !== EQUALS) continue;
+    const named = i;
     i = next + 1;
     while (isSpace(html.charCodeAt(i))) i++;
+    if (named - attribute === 3 && /^dir$/i.test(html.slice(attribute, named)) && !/^["']?(?:rtl|ltr)\b/i.test(html.slice(i, i + 5))) undirected.push(attribute);
     const quote = html.charCodeAt(i);
     if (quote === QUOTE || quote === APOSTROPHE) {
       const end = html.indexOf(html[i]!, i + 1);
@@ -311,7 +396,7 @@ function readTag(html: string, from: number): { name: string; end: number; selfC
       i = end + 1;
     } else {
       while (i < html.length && !isSpace(html.charCodeAt(i)) && html.charCodeAt(i) !== GREATER) i++;
-      if (html.charCodeAt(i) === GREATER) return { name, end: i + 1, selfClosing: false };
+      if (html.charCodeAt(i) === GREATER) return { name, end: i + 1, selfClosing: false, undirected };
     }
   }
   return null;

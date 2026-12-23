@@ -35,7 +35,7 @@ function RowText({ icon: Icon, title, summary }: { icon?: LucideIcon; title: str
 /** A row that leads to a page: icon, title, what it holds, chevron. */
 export function GroupLink({ icon, title, summary, onClick }: { icon?: LucideIcon; title: string; summary?: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className={cn(rowBox, "cursor-pointer transition-colors hover:bg-accent focus-visible:-outline-offset-2")}>
+    <button type="button" onClick={onClick} className={cn(rowBox, "flex-wrap cursor-pointer transition-colors hover:bg-accent focus-visible:-outline-offset-2")}>
       <RowText icon={icon} title={title} summary={summary ? <span className="block truncate">{summary}</span> : undefined} />
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
     </button>

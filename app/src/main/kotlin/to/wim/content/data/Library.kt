@@ -50,6 +50,9 @@ data class Article(
 ) {
     val key: String get() = keyOf(feedUrl, id)
 
+    /** Its link's key ([ItemKeys.of]), made once: every change to the library asks it of every article. */
+    internal val linkKey: String? by lazy(LazyThreadSafetyMode.PUBLICATION) { ItemKeys.of(link) }
+
     /** When the article appeared: its publication date, or when it was first fetched. */
     val sortTime: Long get() = publishedAt ?: fetchedAt
 
@@ -156,14 +159,12 @@ data class Library(
     /** Made once per library, on first use: with thousands of articles, searching a list for each of them takes seconds. */
     private val feedsByUrl by lazy { feeds.asReversed().associateBy { it.url } }
     private val articlesByKey by lazy { articles.asReversed().associateBy { it.key } }
-    internal val articlesByLink by lazy {
-        buildMap<String, Article> { articles.forEach { article -> ItemKeys.of(article.link)?.let { putIfAbsent(it, article) } } }
-    }
+    internal val articlesByLink by lazy { linksOf(articles) }
 
     /** Saved links from before links were written as browsers write them ("é" as %C3%A9), by the key they would have now. */
     internal val itemsRespelled by lazy {
         buildMap<String, Item> {
-            items.forEach { item -> ItemKeys.of(WebAddress.resolve(item.url, item.url))?.takeIf { it != item.key }?.let { putIfAbsent(it, item) } }
+            items.forEach { item -> ItemKeys.respelled(item.url, item.key)?.let { putIfAbsent(it, item) } }
         }
     }
 
@@ -561,6 +562,15 @@ data class Library(
         }
 
     companion object {
+        /** The articles by their link's key, the first one with it. The last list's are kept: a change to only the items has the same articles. */
+        private fun linksOf(articles: List<Article>): Map<String, Article> =
+            lastLinks?.takeIf { it.first === articles }?.second
+                ?: buildMap<String, Article> { articles.forEach { article -> article.linkKey?.let { putIfAbsent(it, article) } } }
+                    .also { lastLinks = articles to it }
+
+        @Volatile
+        private var lastLinks: Pair<List<Article>, Map<String, Article>>? = null
+
         /** Bounds storage: feeds rarely list more than 50 articles at a time. */
         const val MAX_ARTICLES_PER_FEED = 200
 

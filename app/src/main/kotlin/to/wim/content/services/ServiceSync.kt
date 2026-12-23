@@ -472,6 +472,8 @@ object ServiceSync {
         }
         // Being added there when that was cut off, and taken out of Saved since.
         for ((key, row) in rows) if (row.adding) ItemKeys.loose(row.url)?.let { index.putIfAbsent(it, key) }
+        // Made here, once: per article taken in, finding these again took minutes with thousands of them.
+        for ((written, item) in library.itemsRespelled) index[WRITTEN + written] = item.key
         return index
     }
 
@@ -484,9 +486,16 @@ object ServiceSync {
     ): String? {
         val exact = ItemKeys.of(url) ?: return null
         if (library.item(exact) != null || rows.containsKey(exact)) return exact
-        val match = ItemKeys.loose(url)?.let { loose[it] } ?: library.itemForLink(url)?.key ?: return exact
+        val match =
+            ItemKeys.loose(url)?.let { loose[it] }
+                ?: loose[WRITTEN + exact]
+                ?: ItemKeys.respelled(url)?.takeIf { library.item(it) != null }
+                ?: return exact
         return match.takeIf { rows[it]?.linked != true } ?: exact
     }
+
+    /** Before the key a link has as browsers write it, in [looseIndex]: an item whose link was stored with its accents as typed. */
+    private const val WRITTEN = "written:"
 
     /** Before the service's id: the key of a second copy there of an article in step under another address (see [takeIn]). */
     private const val TWIN = "twin:"

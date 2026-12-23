@@ -27,7 +27,7 @@ export function ViewSwitch({ labels, selected, onSelect, onPick, className }: { 
               onPick?.();
             }}
             className={cn(
-              "flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center rounded-md px-3 text-sm font-medium transition-colors",
+              "flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center rounded-md px-2 text-sm font-medium transition-colors",
               on ? "bg-card text-foreground shadow-sm" : "hover:text-foreground",
             )}
           >

@@ -226,14 +226,33 @@ internal object HtmlScan {
 
     private fun Char.endsName() = isHtmlSpace() || this == '/' || this == '>'
 
-    /** [html] without its comments; one that never ends stays. */
+    private val commentOrScript = Regex("""<!--|<(script|style)(?=[\s/>])""", RegexOption.IGNORE_CASE)
+
+    /** A page without its comments, scripts and styles: a "<!--" in a script starts no comment. */
+    fun withoutCommentsAndScripts(html: String): String {
+        val out = StringBuilder(html.length)
+        var copied = 0
+        for (hit in commentOrScript.hits(html)) {
+            val start = hit.range.first
+            if (start < copied) continue
+            val name = hit.groupValues[1]
+            val end = if (name.isEmpty()) html.indexOf("-->", start + 2) else html.indexOf("</$name", start, ignoreCase = true)
+            out.append(html, copied, start)
+            // One that never ends takes the rest with it, as in a browser.
+            if (end < 0) return out.toString()
+            copied = end + 3
+        }
+        return out.append(html, copied, html.length).toString()
+    }
+
+    /** [html] without its comments; one that never ends stays. "<!-->" is a whole one. */
     fun withoutComments(html: String): String {
         var at = html.indexOf("<!--")
         if (at < 0) return html
         val out = StringBuilder(html.length)
         var copied = 0
         while (at >= 0) {
-            val end = html.indexOf("-->", at + 4)
+            val end = html.indexOf("-->", at + 2)
             if (end < 0) break
             out.append(html, copied, at)
             copied = end + 3

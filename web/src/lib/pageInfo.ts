@@ -22,7 +22,7 @@ export function parsePageInfo(html: string, url: string): PageInfo {
     return null;
   };
   return {
-    title: (meta("og:title", "twitter:title") ?? (doc.querySelector("title")?.textContent?.trim() || null))?.slice(0, MAX_NAME_LENGTH) ?? null,
+    title: (meta("og:title", "twitter:title") ?? (doc.title.trim() || null))?.slice(0, MAX_NAME_LENGTH) ?? null,
     description: meta("og:description", "description", "twitter:description")?.slice(0, MAX_DESCRIPTION) ?? null,
     imageUrl: shortLink(httpsAddress(shortLink(meta("og:image", "twitter:image")), url)),
   };

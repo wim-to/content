@@ -29,6 +29,9 @@ export function pixels(value: string | null): number | null {
   return match ? Math.round(Number(match[1])) : null;
 }
 
+/** Pictures at most this wide (in CSS pixels) are icons or emoji: they stay small, in the line. */
+export const SMALL_IMAGE = 48;
+
 /** Whether a picture or video says it is at most 2 pixels wide or high: a tracking pixel. */
 export const isPixel = (element: Element) => ["width", "height"].some((name) => (pixels(element.getAttribute(name)) ?? 3) <= 2);
 
@@ -40,3 +43,29 @@ export const isEmoji = (img: Element) => {
 
 /** ":slightly_smiling_face:" fits; a sentence about a picture doesn't. */
 const LONGEST_EMOJI = 24;
+
+/**
+ * True when two addresses show the same picture, also in another size (sites serve "photo-1024x768.jpg"
+ * in the feed and "photo.jpg?w=2000" on the page). Only good for leaving out the picture above the
+ * title: some sites call every picture the same. As Android's ArticleBlocks.isSameImage.
+ */
+export function isSameImage(a: string, b: string): boolean {
+  if (a === b) return true;
+  const name = pictureName(a);
+  return name !== null && name === pictureName(b);
+}
+
+/** What many sites call every picture: "image.png", the Guardian's "5000.jpg", YouTube's "hqdefault.jpg". */
+const SAYS_NOTHING = /^(?:\d{0,5}|(?:image|img|image-asset|picture|pic|file|cover|header|hero|banner|thumb|thumbnail|preview|original|full|large|medium|small|master|main|index|default|unnamed|untitled|download|screenshot|(?:hq|mq|sd|maxres)default)[-_]?\d{0,3})$/;
+
+/** A picture's file name without the size in it; null when that says nothing ("image.php?id=5"); one without a type has to be long (Unsplash). */
+function pictureName(url: string): string | null {
+  // Next.js and Substack have another picture's address in their own.
+  const own = /\/_next\/image\/?\?(?:[^#]*&)?url=([^&#]+)/.exec(url)?.[1]?.split(/%3F/i, 1)[0] ?? url;
+  const path = own.split(/[?#]/, 1)[0]!.replace(/%2F/gi, "/").toLowerCase();
+  const name = path.slice(path.lastIndexOf("/") + 1).replace(/(?:-\d+x\d+|@\dx)(?=\.[a-z]+$)/, "");
+  const file = /^(.*)\.(?:jpe?g|png|webp|gif|avif)$/.exec(name);
+  // Then only the same picture in the same place.
+  if (file && SAYS_NOTHING.test(file[1]!)) return path.slice(0, path.lastIndexOf("/") + 1) + name;
+  return file || (name.length >= 16 && /\d/.test(name)) ? name : null;
+}

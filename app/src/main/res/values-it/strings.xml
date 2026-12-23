@@ -244,6 +244,7 @@
     <string name="section_instapaper">Instapaper</string>
     <string name="instapaper_sign_in">Accedi con Instapaper</string>
     <string name="instapaper_sign_out">Esci</string>
+    <string name="instapaper_sign_out_body">Se esci, Instapaper si scollega su tutti i tuoi dispositivi.</string>
     <string name="instapaper_sign_in_done">Accesso a Instapaper effettuato</string>
     <string name="instapaper_sign_in_failed">Accesso a Instapaper non riuscito. Riprova.</string>
     <string name="instapaper_problem_signed_out">L’accesso a Instapaper non funziona più. Accedi di nuovo.</string>

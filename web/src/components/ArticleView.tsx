@@ -207,8 +207,8 @@ export function ArticleView({
   }, [progressKey]);
 
   return (
-    <article className="relative flex h-full min-w-0 flex-col" aria-label={article.title}>
-      <div className="flex flex-wrap items-center justify-end gap-1 border-b px-2 py-2">
+    <article className="relative flex h-full min-w-0 flex-col print:block" aria-label={article.title}>
+      <div className="flex flex-wrap items-center justify-end gap-1 border-b px-2 py-2 print:hidden">
         <Button variant="ghost" size="icon" onClick={onBack} aria-label={t("back")} className="lg:hidden">
           <ArrowLeft />
         </Button>
@@ -291,7 +291,7 @@ export function ArticleView({
           <ReaderStyleControls />
         </Group>
       </Dialog>
-      <div ref={page} tabIndex={-1} className={cn("min-h-0 flex-1 overflow-y-auto outline-none bg-card text-foreground", pageClass(style, appDark))}>
+      <div ref={page} tabIndex={-1} className={cn("min-h-0 flex-1 overflow-y-auto print:overflow-visible outline-none bg-card text-foreground", pageClass(style, appDark))}>
         <div className="mx-auto max-w-2xl px-5 pt-8 pb-16">
           <div className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
             {/* A newsletter shows who sent it, with their website's icon. */}
@@ -316,7 +316,7 @@ export function ArticleView({
               </>
             )}
             <span aria-hidden="true">·</span>
-            <time className="shrink-0" dateTime={new Date(sortTime(article)).toISOString()}>{formatDateTime(sortTime(article))}</time>
+            <time className="max-w-[70%] shrink-0" dateTime={new Date(sortTime(article)).toISOString()}>{formatDateTime(sortTime(article))}</time>
           </div>
           <h1 dir="auto" className={cn("text-3xl leading-tight font-bold wrap-anywhere", style.font === "serif" ? "font-serif" : "font-sans")}>
             {/* The title opens the article on its website, as on Android. */}

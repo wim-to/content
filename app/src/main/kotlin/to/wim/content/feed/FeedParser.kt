@@ -53,6 +53,10 @@ object FeedParser {
 
     /** Namespaces of plain RSS elements: none, or RSS 1.0's. */
     private val rssNamespaces = setOf(null, "", RSS1_NS)
+
+    /** And what the feed itself is in. */
+    private fun rssNamespacesOf(root: Element): Set<String?> = if (root.prefix.isNullOrEmpty()) rssNamespaces + root.namespaceURI else rssNamespaces
+
     private val atomNamespaces = setOf(ATOM_NS, "http://purl.org/atom/ns#", null, "")
 
     /**
@@ -69,7 +73,7 @@ object FeedParser {
         val root = parseXml(bytes, served) ?: throw NotAFeedException("Not XML")
         return try {
             when (root.localName ?: root.nodeName) {
-                "rss", "RDF" -> parseRss(root.child("channel", rssNamespaces) ?: root, root, baseUrl)
+                "rss", "RDF" -> parseRss(root.child("channel", rssNamespacesOf(root)) ?: root, root, baseUrl)
                 "feed" -> parseAtom(root, baseUrl)
                 else -> throw NotAFeedException("Unknown root element ${root.nodeName}")
             }
@@ -85,7 +89,7 @@ object FeedParser {
     ): Element? {
         val trimmed = withNumericEntities(trimLeadingWhitespace(bytes))
         val source = InputSource(ByteArrayInputStream(trimmed))
-        (servedCharset(bytes, served) ?: declaredWestern(bytes))?.let { source.encoding = it }
+        (servedCharset(bytes, served) ?: declaredLarger(bytes))?.let { source.encoding = it }
         // Hand-made feeds sometimes only parse as text, without the encoding they declare.
         parseXml(source)?.let { return it }
         val text = withoutDeclaration(trimmed, source.encoding)
@@ -106,16 +110,18 @@ object FeedParser {
         val charset = served?.takeIf { !hasMark(bytes) && runCatching { Charset.isSupported(it) }.getOrDefault(false) } ?: return null
         // Called UTF-8 while it isn't: a file that names another charset knows better.
         if (charset.equals("utf-8", ignoreCase = true) && declaredCharset(bytes) != Charsets.UTF_8 && !isUtf8(bytes)) return null
-        if (charset.lowercase() !in WESTERN) return charset
+        if (charset.lowercase() !in WESTERN) return BrowserCharsets.of(charset)?.name() ?: charset
         // What many servers say of everything. A file that says it is UTF-8, and is, knows better.
         if (declaredCharset(bytes) == Charsets.UTF_8 && isUtf8(bytes)) return null
         // Browsers read these as windows-1252, which has the curly quotes.
         return "windows-1252"
     }
 
-    /** "windows-1252" for a file that calls itself ISO-8859-1: browsers read it so, or its curly quotes are lost. */
-    private fun declaredWestern(bytes: ByteArray): String? =
-        "windows-1252".takeIf { !hasMark(bytes) && declaredCharset(bytes) in listOf(Charsets.ISO_8859_1, Charsets.US_ASCII) }
+    /** "windows-1252" for a file that calls itself ISO-8859-1, and the like: browsers read it so, or its curly quotes are lost. */
+    private fun declaredLarger(bytes: ByteArray): String? {
+        val declared = declaredCharset(bytes)
+        return BrowserCharsets.of(declared).takeIf { it != declared && !hasMark(bytes) }?.name()
+    }
 
     /** Whether the text begins with the mark of UTF-8 or UTF-16. */
     private fun hasMark(bytes: ByteArray): Boolean {
@@ -216,6 +222,8 @@ object FeedParser {
         root: Element,
         baseUrl: String,
     ): ParsedFeed {
+        // Old feeds name a namespace of their own for all of it (http://backend.userland.com/rss2).
+        val rssNamespaces = rssNamespacesOf(root)
         val siteUrl = channel.childText("link", rssNamespaces)?.let { webLink(baseUrl, it) }
         val linkBase = siteUrl ?: baseUrl
         // RSS 2.0 puts items inside the channel, RSS 1.0 next to it.
@@ -309,22 +317,31 @@ object FeedParser {
         base: String,
     ): String? {
         val media = item.children("group", setOf(MEDIA_NS)).flatMap { it.childElements() } + item.childElements()
-        val candidates =
+        val (small, candidates) =
             media.filter { it.namespaceURI == MEDIA_NS && (it.localName == "content" || it.localName == "thumbnail") }
                 .filter { el ->
                     el.localName == "thumbnail" ||
                         el.getAttribute("medium") == "image" ||
                         el.getAttribute("type").startsWith("image/") ||
                         IMAGE_FILE.containsMatchIn(el.getAttribute("url"))
-                }.sortedByDescending { it.getAttribute("width").toIntOrNull() ?: 0 }
-                .map { it.getAttribute("url") } +
+                }
+                .sortedByDescending { it.getAttribute("width").toIntOrNull() ?: 0 }
+                // Blogger's 72 pixels, GitHub's portrait of who released it: only when there is nothing else. 0 says nothing.
+                .partition { (it.getAttribute("width").toIntOrNull() ?: 0) in 1 until SMALLEST_PICTURE }
+                .let { (small, large) -> small.map { it.getAttribute("url") } to large.map { it.getAttribute("url") } }
+        val others =
                 item.childElements()
                     .filter { (it.localName == "enclosure" || (it.localName == "link" && it.getAttribute("rel") == "enclosure")) }
                     .filter { it.getAttribute("type").startsWith("image/") || IMAGE_FILE.containsMatchIn(it.getAttribute("url") + it.getAttribute("href")) }
                     .map { it.getAttribute("url").ifEmpty { it.getAttribute("href") } } +
                 item.children("image", setOf(ITUNES_NS)).map { it.getAttribute("href") }
-        return candidates.firstNotNullOfOrNull { ArticleBlocks.imageUrl(it, base) } ?: ArticleBlocks.firstImage(html, base)
+        return (candidates + others).firstNotNullOfOrNull { ArticleBlocks.imageUrl(it, base) }
+            ?: ArticleBlocks.firstImage(html, base)
+            ?: small.firstNotNullOfOrNull { ArticleBlocks.imageUrl(it, base) }
     }
+
+    /** A picture that says it is less wide than this is an article's own only when it has no other. */
+    private const val SMALLEST_PICTURE = 100
 
     private val IMAGE_FILE = Regex("""\.(jpe?g|png|webp|gif|avif)(\?|$)""", RegexOption.IGNORE_CASE)
 

@@ -100,4 +100,17 @@ class FeedDiscoveryTest {
         }
         assertEquals("https://example.com/", FeedDiscovery.feedAddress("https://Example.com"))
     }
+    @Test
+    fun `reads link tags as browsers do`() {
+        val page =
+            """
+            <!-- <link rel="alternate" type="application/rss+xml" href="/old"> -->
+            <link title="News > Today" rel="alternate" type="application/rss+xml" href="/feed">
+            """.trimIndent()
+        val tag = FeedDiscovery.linkTags(page).single()
+        assertEquals("/feed", tag["href"])
+        assertEquals("News > Today", tag["title"])
+        val scripts = """<!--><script>a = "<!--"; b = '<link rel="alternate" href="/no">'</script ><link href="/yes"><!-- <script> --><link href="/too"><!-- never ends <link href="/no">"""
+        assertEquals(listOf("/yes", "/too"), FeedDiscovery.linkTags(scripts).map { it["href"] })
+    }
 }

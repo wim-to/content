@@ -1,3 +1,39 @@
+# Full audit 10, 2026-12-23 (fifth of the new rounds)
+
+One round over all five areas by six new reviewers. **Two High**, so the count of two clean rounds in a row starts again. 5 Medium and
+about 20 Low.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Performance | Android and web: importing everything from Instapaper compared every article with every other: 5,000 articles took over a minute | High | FIXED |
+| Performance | Web: an article with thousands of choices of a form, or of a few other rare tags, froze the page | High | FIXED |
+| Bugs | Android: the picture above the title took the same one out of the text, with its caption | Medium | FIXED |
+| Bugs | Web: the picture above the title stood in the text again when the site gave it in another size | Medium | FIXED |
+| Bugs | Android: pictures with the same file name were taken for one, and gone from the text | Medium | FIXED |
+| Bugs | A tiny picture (a portrait, 72 pixels) became the article's picture (both) | Medium | FIXED |
+| Bugs | Links in newsletters in plain text couldn't be opened, not even the one that confirms a subscription | Medium | FIXED |
+| Bugs | Web: a space between two styled words was lost in highlights | Low | FIXED |
+| Bugs | Android: previews stopped at a loose "<" | Low | FIXED |
+| Bugs | Android: some letters in feeds with an old Chinese, Japanese, Korean or Turkish character set | Low | FIXED |
+| Bugs | Old RSS feeds in a namespace of their own were empty (both) | Low | FIXED |
+| Bugs | Android: a feed's link with ">" in its title wasn't found; one inside a comment was | Low | FIXED |
+| Bugs | Web: a page without a title took that of a drawing in it; feeds with an odd file type were refused | Low | FIXED |
+| Bugs | Web: a live connection that died without saying so was noticed only much later | Low | FIXED |
+| Screens | Web: + > Save article didn't start in the address field | Low | FIXED |
+| Screens | Web: printing an article gave one page; high contrast didn't show which switch or tab was on; text at 200% | Low | FIXED |
+| Screens | Android: the two top tiles of Settings broke words at large text | Low | FIXED |
+| Screens | Signing out of Instapaper didn't say that it does so on every device (both) | Low | FIXED |
+| Docs | User guide and overview: old names, archiving on the web, forwarded emails, what syncs | Low | FIXED |
+
+**The fixes were reviewed by two others** before the merge: nothing Critical or High, 3 Medium and about 15 Low. Fixed: a new slowness
+on the web with boxes that are never closed, which also lost list items; the two top tiles of Settings on the web stood narrow on a wide
+window; rare tags that crash a browser tab or keep it busy; pictures with a name that says nothing ("5000.jpg", "image.png") counted
+as the same (both); a tiny picture is now used when an article has no other (both); switches dropped under their text on a narrow
+phone; the line about signing out of Instapaper shows only with an account; French wording; names in the user guide.
+
+**Left as they are, small:** a short highlight over a space that used to be lost isn't found again; a few long words still break at 200%
+text; on Android a link with odd characters in it is written slightly differently than on the web.
+
 # Full audit 9, 2026-12-23 (fourth of the new rounds)
 
 One round over all five areas by six new reviewers. **One High**, so the count of two clean rounds in a row starts again. 9 Medium and

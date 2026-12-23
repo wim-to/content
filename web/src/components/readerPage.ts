@@ -29,7 +29,8 @@ export function pageClass(style: ReaderStyle, appDark: boolean): string {
 export function textStyle(style: ReaderStyle): CSSProperties {
   return {
     fontFamily: style.font === "serif" ? "var(--font-serif)" : "var(--font-sans)",
-    fontSize: `${style.textSize}px`,
+    // In rem: larger text set in the browser makes the article larger too.
+    fontSize: `${style.textSize / 16}rem`,
     lineHeight: LINE_HEIGHT[style.spacing],
   };
 }

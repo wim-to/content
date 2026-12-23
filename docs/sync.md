@@ -1,10 +1,10 @@
 # Sync
 
-Reader keeps feeds, folders, read articles, the reading list, Bookmarks (with notes, tags and
-highlights) and settings the same on every device and in the web app through the user's **Reader
-account**, which signing in with Instapaper opens (`docs/account.md`). The account's feed loader
+Content keeps feeds, tags, read articles, Saved (with notes, tags and highlights) and settings the
+same on every device and in the web app through the user's **Content account**, opened with an
+emailed sign-in link (`docs/account.md`). The account's feed loader
 stores, encrypted, one small sync document per account (folders, feeds, settings) and one row per
-item (#106): the reading list and Bookmarks, and every read article.
+item (#106): everything in Saved, and every read article.
 
 ## When it syncs
 
@@ -133,7 +133,7 @@ and JSON data (`null` once deleted):
 - The article id is the item's `guid` (RSS) or `id` (Atom), else its link, else `hash:` + the hex of
   Java's `String.hashCode` of `title|date|first 500 characters of the text` (see
   `FeedParser.fallbackId`). The web app computes the same ids.
-- **No article text** is in a row: not the feed's text, not Reader's extraction, not the description.
+- **No article text** is in a row: not the feed's text, not Content's extraction, not the description.
   Every device downloads or extracts the text again. Tests check the payload (`ItemSyncTest`,
   `syncRows.test.ts`).
 - A feed article dated more than two years ago is read when its feed is refreshed (#317): its mark

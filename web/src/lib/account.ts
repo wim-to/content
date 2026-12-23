@@ -336,22 +336,35 @@ export class LiveUpdates {
       return;
     }
     this.socket = socket;
+    // Whether anything came in since the last ping.
+    let heard = true;
     socket.onopen = () => {
       this.failures = 0;
-      this.ping = setInterval(() => socket.readyState === WebSocket.OPEN && socket.send("ping"), PING_MS);
+      heard = true;
+      this.ping = setInterval(() => {
+        // Not even the server's "pong" since the last ping: the connection is gone (another network, a
+        // router that forgot it), which the browser itself can take many minutes to say.
+        if (!heard) return lost();
+        heard = false;
+        if (socket.readyState === WebSocket.OPEN) socket.send("ping");
+      }, PING_MS);
     };
     socket.onmessage = (event) => {
+      heard = true;
       const version = versionOf(event.data);
       if (version !== null) this.onVersion(version);
     };
-    socket.onclose = (event) => {
+    const lost = (code?: number) => {
+      // Said once per connection: a dead one closes later, when the next is already there.
+      if (this.socket !== socket) return;
       if (this.ping) clearInterval(this.ping);
       this.ping = null;
-      if (this.socket !== socket) return;
       this.socket = null;
+      socket.close();
       // 4401: the account was deleted; the next sync says so.
-      if (event.code !== 4401) this.scheduleRetry();
+      if (code !== 4401) this.scheduleRetry();
     };
+    socket.onclose = (event) => lost(event.code);
   }
 
   private scheduleRetry() {

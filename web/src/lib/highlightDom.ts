@@ -30,6 +30,8 @@ export function pageText(root: HTMLElement): PageText {
   let lastBlock: Node | null = null;
   // What a line break or a paragraph gap in the middle of a block puts between its texts, as in the Android app.
   let between = "";
+  // A space between two styled words in a text without paragraphs; between blocks it is only how the page was written.
+  let space: Text | null = null;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (node instanceof Element) {
       if (node.tagName === "BR") between ||= "\n";
@@ -38,9 +40,17 @@ export function pageText(root: HTMLElement): PageText {
     }
     const value = (node as Text).data;
     const block = blockOf(node, root);
-    if (!value.trim() && block === root) continue;
+    if (!value.trim() && block === root) {
+      space ??= node as Text;
+      continue;
+    }
     // A player's own words change when it starts, and aren't the article's.
     if (node.parentElement?.closest("a.embed, .embed-player, .embed-open")) continue;
+    if (space && lastBlock === root && block === root && !between) {
+      segments.push({ node: space, start: text.length });
+      text += space.data;
+    }
+    space = null;
     if (text) text += lastBlock && block !== lastBlock ? PARAGRAPH_SEPARATOR : between;
     between = "";
     lastBlock = block;

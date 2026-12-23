@@ -1,5 +1,6 @@
 package to.wim.content.services
 
+import to.wim.content.data.Article
 import to.wim.content.data.Item
 import to.wim.content.data.Library
 import to.wim.content.data.Newsletters
@@ -961,5 +962,17 @@ class ServiceSyncTest {
         val lib = Library().addToReadingList("https://x.example/café", "T", 5).first
         val key = ServiceSync.keyFor(lib, emptyMap(), ServiceSync.looseIndex(lib, emptyMap()), "https://x.example/caf%C3%A9")
         assertEquals(lib.items.single().key, key)
+    }
+
+    @Test
+    fun `thousands of articles are taken in within seconds`() {
+        val feed = "https://a.example/feed"
+        val articles = List(5_000) { Article(feed, "$it", "Story", "https://a.example/$it", null, "", 1, 1) }
+        val entries = List(5_000) { RemoteEntry("$it", "https://site${it % 50}.example/story-$it?utm_source=x", "Story $it", addedAt = 9, archived = false, liked = false, tags = emptyList()) }
+        val start = System.nanoTime()
+        val taken = ServiceSync.takeIn(Library(articles = articles), HashMap(), RemoteChanges(entries, emptyList(), "1"), progress = true)
+        assertEquals(5_000, taken.items.size)
+        // Took over a minute here when every article taken in looked through all links again.
+        assertTrue((System.nanoTime() - start) / 1_000_000 < 15_000)
     }
 }
