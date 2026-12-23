@@ -138,6 +138,18 @@ class AccountClient(
     }
 
     /**
+     * Stores a saved newsletter's whole email as item [key]'s text, also over one with less in it (an
+     * extraction); the feed loader decides. Gives back the one that is stored.
+     */
+    suspend fun storeEmail(
+        key: String,
+        html: String,
+    ): String? {
+        val body = Json.write(linkedMapOf("key" to key, "html" to html, "whole" to true)).toRequestBody(JSON_TYPE)
+        return call(request("/account/texts").post(body).build()) { _, answer -> htmlFrom(answer) }
+    }
+
+    /**
      * Replaces item [key]'s stored text with [html], loaded with a site's sign-in (#467, #468), when
      * it has clearly more text than the stored one (the feed loader decides, as `SharedText.isFuller`
      * does); true when it did, or when the item had none yet.

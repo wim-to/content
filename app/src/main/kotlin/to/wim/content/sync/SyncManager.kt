@@ -25,7 +25,6 @@ import to.wim.content.data.Library
 import to.wim.content.data.LibraryRepository
 import to.wim.content.data.Received
 import to.wim.content.data.SharedArticle
-import to.wim.content.data.SharedText
 import to.wim.content.feed.FetchError
 import to.wim.content.feed.FetchException
 import to.wim.content.feed.Fetched
@@ -346,9 +345,7 @@ class SyncManager(
 
     private suspend fun keepText(newsletter: NewsletterAddresses.Kept): Boolean {
         val html = (newsletter.html ?: NewsletterAddresses.emailIn(fetch(newsletter.url).text())).orEmpty()
-        if (html.isEmpty()) return true
-        val stored = storeText(newsletter.key, html) ?: return false
-        return stored == html || !SharedText.isFuller(html, stored) || replaceText(newsletter.key, html)
+        return html.isEmpty() || keyInStep()?.let { AccountClient(http, it).storeEmail(newsletter.key, html) } != null
     }
 
     /**
@@ -492,7 +489,7 @@ class SyncManager(
                 SyncStatus.Idle
             } catch (e: SyncException) {
                 if (e.problem == SyncProblem.SignedOut) refusedKey = used
-                SyncStatus.Failed(if (e.problem == SyncProblem.Offline && used != null && used == refusedKey) SyncProblem.SignedOut else e.problem)
+                SyncStatus.Failed(if (e.problem != SyncProblem.Storage && used != null && used == refusedKey) SyncProblem.SignedOut else e.problem)
             } catch (e: IOException) {
                 Log.w("RssReader", "Sync couldn't store", e)
                 SyncStatus.Failed(SyncProblem.Storage)

@@ -39,7 +39,7 @@ import { importOpml, parseOpml, writeOpml } from "./opml";
 import { describedBy, needsDescription, parsePageInfo } from "./pageInfo";
 import { decodeText, fetchViaProxy, FetchError, type FetchProblem } from "./proxy";
 import { extensionPresent, fetchViaExtension } from "./extension";
-import { isFuller, resolveText, upgradeText } from "./sharedText";
+import { resolveText, upgradeText } from "./sharedText";
 import { cached, forgetAll as forgetFullArticles } from "./fullArticleStore";
 import { extractArticle } from "./fullArticle";
 import { defaultReaderStyle, readerStyleOf, type ReaderStyle } from "./readerStyle";
@@ -851,8 +851,7 @@ class AppStore {
     const keep = async ({ key, url, html }: KeptNewsletter): Promise<boolean> => {
       const own = html ?? emailIn((await whenFree(() => fetchViaProxy(url, true), 3)).text);
       if (!own) return true;
-      const stored = await client.storeText(key, own);
-      return stored !== null && (stored === own || !isFuller(own, stored) || (await client.replaceText(key, own)));
+      return (await client.storeEmail(key, own)) !== null;
     };
     const kept = await Promise.all(
       newsletters
@@ -1332,7 +1331,7 @@ class AppStore {
   upgradeWithSignIns = async (key: string, url: string): Promise<string | null> => {
     // The page can take long: another account that signs in here meanwhile doesn't get the text.
     const account = this.accountKey();
-    if (!extensionPresent() || instapaperBookmarkId(url) !== null || this.upgraded.has(key)) return null;
+    if (!extensionPresent() || instapaperBookmarkId(url) !== null || isNewsletterEmail(url) || this.upgraded.has(key)) return null;
     this.upgraded.add(key);
     let own: string | null;
     try {
@@ -1983,7 +1982,7 @@ class AppStore {
       if (this.accountKey() !== key) return this.set({ syncStatus: { kind: "idle" } });
       const problem = e instanceof SyncError ? e.problem : "storage";
       if (problem === "signedOut") this.refusedKey = key;
-      this.set({ syncStatus: { kind: "failed", problem: this.refusedKey === key && problem === "offline" ? "signedOut" : problem } });
+      this.set({ syncStatus: { kind: "failed", problem: this.refusedKey === key && problem !== "storage" ? "signedOut" : problem } });
     }
   }
 }

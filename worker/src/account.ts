@@ -563,15 +563,16 @@ export class AccountData {
    * Stores an item's text when it has none yet: the first device to extract the article decides,
    * and every other one gets that text back. With `replace`, a device that loaded the article with
    * a site's sign-in replaces a stored text that has clearly less in it (a paywall's preview, #467,
-   * #468; `isFuller`). Throws TooLarge when it doesn't fit.
+   * #468; `isFuller`); with `whole`, a saved newsletter's own email replaces any text with less in it
+   * (an extraction), as that email is deleted later. Throws TooLarge when it doesn't fit.
    */
-  writeText(key: string, html: string, replace = false, secret?: string): Promise<{ stored: boolean; html: string }> {
+  writeText(key: string, html: string, replace = false, secret?: string, whole = false): Promise<{ stored: boolean; html: string }> {
     return this.serialFor(secret, async () => {
       const id = await this.textId(key);
       const existing = await this.storage.get<SealedRow>("t:" + id);
       if (existing) {
         const stored = await this.openText(id, existing);
-        if (!replace || !isFuller(html, stored)) return { stored: false, html: stored };
+        if (!(whole ? plainLength(html) > plainLength(stored) : replace && isFuller(html, stored))) return { stored: false, html: stored };
       }
       if (this.size() > MAX_ACCOUNT_BYTES_WITH_TEXTS) throw new TooLarge();
       const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -767,7 +768,7 @@ export function itemChanges(body: string): { changes: ItemChange[]; refused: str
 }
 
 /** What a device may store at /account/texts: an item key and its article's HTML; "tooLarge", or null. */
-export function textOf(body: string): { key: string; html: string; replace: boolean } | "tooLarge" | null {
+export function textOf(body: string): { key: string; html: string; replace: boolean; whole: boolean } | "tooLarge" | null {
   let value: unknown;
   try {
     value = JSON.parse(body);
@@ -777,7 +778,7 @@ export function textOf(body: string): { key: string; html: string; replace: bool
   if (!isObject(value) || typeof value.key !== "string" || typeof value.html !== "string") return null;
   if (value.key.length === 0 || value.key.length > MAX_KEY_LENGTH || value.html.length === 0) return null;
   if (value.html.length > MAX_TEXT_BYTES) return "tooLarge";
-  return { key: value.key, html: value.html, replace: value.replace === true };
+  return { key: value.key, html: value.html, replace: value.replace === true, whole: value.whole === true };
 }
 
 /**
@@ -787,9 +788,11 @@ export function textOf(body: string): { key: string; html: string; replace: bool
  */
 export function isFuller(html: string, stored: string | null): boolean {
   if (stored === null) return true;
-  const plain = (text: string) => text.replace(/<[^>]*>/g, " ").replace(/&[#a-z0-9]+;/gi, " ").replace(/\s+/g, " ").trim().length;
-  return plain(html) >= plain(stored) * FULLER + FULLER_MIN;
+  return plainLength(html) >= plainLength(stored) * FULLER + FULLER_MIN;
 }
+
+/** How many characters of text an article's HTML has. */
+const plainLength = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&[#a-z0-9]+;/gi, " ").replace(/\s+/g, " ").trim().length;
 
 /** A replacing text has at least this many times the text of the stored one, and FULLER_MIN characters more. */
 const FULLER = 1.2;
@@ -883,7 +886,7 @@ async function answerDevice(data: AccountData, secret: string, route: string, re
       if (text === "tooLarge") return plain(413, "Too large");
       if (!text) return plain(400, 'Send {"key": <item key>, "html": <the article>}');
       try {
-        const result = await data.writeText(text.key, text.html, text.replace, secret);
+        const result = await data.writeText(text.key, text.html, text.replace, secret, text.whole);
         return json({ html: result.html }, result.stored ? 201 : 200);
       } catch (e) {
         if (e instanceof TooLarge) return plain(413, "Too large");

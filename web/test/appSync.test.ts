@@ -1365,7 +1365,7 @@ describe("saved newsletters", () => {
     signedIn();
     const app = await withNewsletter();
     const key = app.get().library.items[0].key;
-    await app.storeText(key, "<p>word</p>");
+    await app.storeText(key, text.replace("THE END", ""));
     expect(await app.removeFolder("t1")).toBe(true);
     expect(await app.storedText(key)).toBe(text);
   });
