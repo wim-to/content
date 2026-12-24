@@ -247,8 +247,9 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
 - Article list: three views (Small, Medium, Large card with a 16:9 picture). Unread rows sit on
   `surfaceContainer`, read rows on `surfaceContainerLow`; the feed name is in `primary`. Rows and
   cards don't swipe (#305): a long press holds their actions (Mark as read, Save, Share; in Saved
-  Archive or Back to read first). The top bar shows the section and its unread count, with no ⋮ menu (refresh is pull-down; adding
-  feeds lives on Manage feeds). Unread and All are the switch above the chip row (the chips: 16dp
+  Archive or Back to read first). Unread starts with a line with how many are unread, in the
+  same style as the line above To read (Body Small, `onSurfaceVariant`; the web: `text-xs`, muted); it scrolls
+  away with the list. There is no ⋮ menu (refresh is pull-down; adding feeds lives on Manage feeds). Unread and All are the switch above the chip row (the chips: 16dp
   sides, 8dp above and below, like the chips in Search); the list doesn't swipe sideways. The web app has the same switch. The top bar holds only icon buttons, as Material 3's top app bar does.
   In a narrow window the web app has the same Feeds | Saved navigation bar at the bottom.
   Settings is the last button of the search bar (the account's picture or a cogwheel).

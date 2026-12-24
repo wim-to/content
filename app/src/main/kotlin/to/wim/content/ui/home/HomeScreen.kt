@@ -616,17 +616,11 @@ private fun ArticleList(
         }
     val feedsByUrl = remember(state.feeds) { state.feeds.associateBy { it.url } }
     val days = remember(state.articles) { ArticleDays.group(state.articles, ZoneId.systemDefault()) }
-    // Where each list item is: a date header, or how many articles come before it.
+    // How many are unread, above the list in Unread (as To read says how many it holds).
+    val unreadCount = remember(state.unreadOnly, state.articles) { ListTop.unreadCount(state.unreadOnly, state.articles) }
+    // How many articles come before each row of the list (the count, a date header or an article).
     val articlesBefore =
-        remember(days) {
-            buildList {
-                var count = 0
-                days.forEach { (_, articles) ->
-                    add(count)
-                    articles.forEach { _ -> add(count++) }
-                }
-            }
-        }
+        remember(days, unreadCount != null) { ListTop.articlesBefore(unreadCount != null, days.map { (_, articles) -> articles.size }) }
     // New articles arriving above the ones on screen (a refresh on coming back, another device)
     // bring the list back to the top, so they aren't hidden above it and marked read unseen (#394).
     // Also while it was off screen: back from an article, Saved or the Inbox, it goes to the top then.
@@ -688,6 +682,17 @@ private fun ArticleList(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (unreadCount != null) {
+            item(key = UNREAD_COUNT) {
+                // Looks and sits like To read's line (SavedContent's Summary).
+                Text(
+                    text = pluralStringResource(R.plurals.home_subtitle_unread, unreadCount, unreadCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                )
+            }
+        }
         days.forEach { (day, articles) ->
             stickyHeader(key = "day:$day") { DayHeader(day) }
             items(articles, key = { it.key }) { article ->
@@ -751,6 +756,8 @@ private fun ArticleList(
         }
     }
 }
+
+private const val UNREAD_COUNT = "top:unread-count"
 
 private const val CAUGHT_UP_END = "end:caught-up"
 
