@@ -349,7 +349,8 @@ fun HomeScreen(
                         )
                         if (reading != null) {
                             ViewSwitch(
-                                labels = listOf(TabCount.label(stringResource(R.string.reading_list_to_read), state.toReadCount), stringResource(R.string.filter_all)),
+                                labels = listOf(stringResource(R.string.reading_list_to_read), stringResource(R.string.filter_all)),
+                                count = state.toReadCount,
                                 selected = Saved.states.indexOf(reading.filter.tab).coerceAtLeast(0),
                                 // A topic stays chosen when the view changes.
                                 onSelect = { i -> Saved.states.getOrNull(i)?.let { actions.onSavedFilter(reading.filter.copy(tab = it)) } },
@@ -391,7 +392,8 @@ fun HomeScreen(
                             )
                         } else if (inFeeds && state.feeds.isNotEmpty()) {
                             ViewSwitch(
-                                labels = listOf(TabCount.label(stringResource(R.string.filter_unread), state.unreadHere), stringResource(R.string.filter_all)),
+                                labels = listOf(stringResource(R.string.filter_unread), stringResource(R.string.filter_all)),
+                                count = state.unreadHere,
                                 selected = if (state.unreadOnly) 0 else 1,
                                 onSelect = { i -> actions.onUnreadOnlyChange(i == 0) },
                             )

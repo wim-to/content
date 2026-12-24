@@ -127,6 +127,8 @@ fun HomeSearchBar(
 @Composable
 fun ViewSwitch(
     labels: List<String>,
+    /** How many are in the first view (Unread, To read): its badge. */
+    count: Int,
     selected: Int,
     onSelect: (Int) -> Unit,
 ) {
@@ -135,6 +137,7 @@ fun ViewSwitch(
         selected = selected,
         onSelect = onSelect,
         label = { labels[it] },
+        badge = { if (it == 0) TabCount.badge(count) else null },
         modifier =
             Modifier
                 .padding(horizontal = 16.dp)

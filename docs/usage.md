@@ -275,7 +275,7 @@ See [account.md](account.md) and [sync.md](sync.md) for how it works.
 - **Mark all as read** is the round button at the bottom right of Feeds (in the web app: a button under the
   last article), in Unread and All, and marks what the section shows: ✓✓ with its words; while you
   scroll down it shrinks to just ✓✓, and scrolling up brings the words back. With nothing unread it goes.
-- **Unread** and **To read** in the switch show how many articles are in them ("Unread 12"), for the tag, feed
+- **Unread** and **To read** in the switch show how many articles are in them, in a badge after the word, for the tag, feed
   or chip you picked, also while you look at All. The number goes down as you read or archive; articles you
   read that are still in the Unread list don't count. Above 999 it says "999+".
 - **What stays in the Unread list.** An article you read (opened, also from Search,

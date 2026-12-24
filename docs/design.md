@@ -250,7 +250,8 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   Archive or Back to read first). There is no ⋮ menu (refresh is pull-down; adding
   feeds lives on Manage feeds). Unread and All are the switch above the chip row (the chips: 16dp
   sides, 8dp above and below, like the chips in Search). Unread, and To read in Saved, have how many are in
-  them after the word ("999+" at most, nothing for 0; on the web small and muted); the list doesn't swipe sideways. The web app has the same switch. The top bar holds only icon buttons, as Material 3's top app bar does.
+  them in a badge after the word ("999+" at most, none for 0): Material's large badge in `primary`, the other way
+  round (`onPrimary`) on the chosen button; on the web shadcn/ui's neutral badge; the list doesn't swipe sideways. The web app has the same switch. The top bar holds only icon buttons, as Material 3's top app bar does.
   In a narrow window the web app has the same Feeds | Saved navigation bar at the bottom.
   Settings is the last button of the search bar (the account's picture or a cogwheel).
   The header (the search bar, the switch, then the chip row) is one block that slides away
@@ -285,6 +286,7 @@ each platform's own, so no app feels like a port.
   | Filled tonal button | `secondary` button (neutral) |
   | Pill buttons (full round) | `rounded-md` buttons, `h-9` |
   | Connected button group with a check (Unread / All, To read / Archive) | Tabs list: muted track, the chosen one raised on `background`, no check |
+  | Large badge in `primary` (the count on Unread and To read) | Badge, neutral (`ui/badge.tsx`), as in shadcn/ui's tabs list |
   | Filter chip with a check | Toggle (outline): bordered, `accent` when on, no check |
   | Navigation bar with a pill behind the selected icon | Plain tab bar: selected in the text colour, the others muted |
   | Navigation drawer items (pills) | Sidebar menu buttons (`rounded-md`, `accent` when chosen) |

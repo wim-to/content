@@ -3,6 +3,7 @@ import { t } from "@/lib/i18n";
 import { feedTabOf, unreadKeys } from "@/lib/library";
 import { sameTab, savedStates, toReadHere } from "@/lib/saved";
 import { tabCount } from "@/lib/tabCount";
+import { Badge } from "./ui/badge";
 import { cn } from "./ui/cn";
 import { radioKeys } from "./ui/focus";
 import { useListedLibrary } from "./useListed";
@@ -11,7 +12,7 @@ import { useListedLibrary } from "./useListed";
  * Which view of the place: Unread / All in Feeds, To read / All in Saved: the same articles
  * narrowed. Drawn as shadcn/ui's tabs list (the chosen one raised), the web's own look. Above the
  * list on a phone-sized window, in the sidebar on a wide one. The first view (Unread, To read) has
- * how many are in it after its name ([count]), as on Android.
+ * how many are in it in a badge after its name ([count]).
  */
 export function ViewSwitch({ labels, count, selected, onSelect, onPick, className }: { labels: string[]; count: number; selected: number; onSelect: (index: number) => void; /** Any view was clicked, also the one shown. */ onPick?: () => void; className?: string }) {
   return (
@@ -25,18 +26,19 @@ export function ViewSwitch({ labels, count, selected, onSelect, onPick, classNam
             type="button"
             role="radio"
             aria-checked={on}
+            aria-label={number ? `${label} ${number}` : undefined}
             tabIndex={on ? 0 : -1}
             onClick={() => {
               if (!on) onSelect(i);
               onPick?.();
             }}
             className={cn(
-              "flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center rounded-md px-2 text-sm font-medium transition-colors",
+              "flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors",
               on ? "bg-card text-foreground shadow-sm" : "hover:text-foreground",
             )}
           >
             <span className="truncate">{label}</span>
-            {number ? <span className="ml-1.5 shrink-0 text-xs text-muted-foreground tabular-nums">{number}</span> : null}
+            {number ? <Badge>{number}</Badge> : null}
           </button>
         );
       })}

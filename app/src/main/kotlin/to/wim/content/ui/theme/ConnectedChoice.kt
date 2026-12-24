@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Badge
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -25,6 +26,9 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -40,7 +44,10 @@ import to.wim.content.R
  * there is always one choice.
  *
  * [icon] gives an option its own icon (list views, To read / Archive); without one, the chosen
- * option shows the check.
+ * option shows the check. [badge] gives an option a count: Material's large badge at the end of the
+ * label. Not in Material's default error colour, which hardly stands out on the chosen button's
+ * primary and says something is wrong: in primary like the app's other badges, and the other way
+ * round on the chosen button.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -52,6 +59,7 @@ fun <T> ConnectedChoice(
     modifier: Modifier = Modifier,
     icon: (@Composable (T) -> Painter)? = null,
     labelStyle: @Composable (T) -> TextStyle = { MaterialTheme.typography.labelLarge },
+    badge: (T) -> String? = { null },
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // In a narrow place (a popup, or large text) a share of the width can't hold the check, a word
@@ -60,10 +68,17 @@ fun <T> ConnectedChoice(
         val gaps = ButtonGroupDefaults.ConnectedSpaceBetween * (options.size - 1)
         val share = (maxWidth - gaps) / options.size
         val measurer = rememberTextMeasurer()
-        val words = options.map { option -> label(option).split(' ', '-').maxOf { measurer.measure(it, labelStyle(option)).size.width } }
+        val badgeStyle = MaterialTheme.typography.labelSmall
+        val density = LocalDensity.current
+        // The longest word of each option, with its badge after it.
+        val words =
+            options.map { option ->
+                val word = label(option).split(' ', '-').maxOf { measurer.measure(it, labelStyle(option)).size.width }
+                val count = badge(option)?.let { measurer.measure(it, badgeStyle).size.width + with(density) { (BadgeSpacing + BadgePadding * 2).roundToPx() } }
+                word + (count ?: 0)
+            }
         val iconSpace = ToggleButtonDefaults.IconSize + ToggleButtonDefaults.IconSpacing
         val full = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight)
-        val density = LocalDensity.current
         val fits = { padding: Dp, withIcon: Boolean -> with(density) { words.max() <= (share - padding * 2 - if (withIcon) iconSpace else 0.dp).roundToPx() } }
         // Also when a long word with its icon or check needs that padding ("Pequeña").
         val narrow = share < NarrowButtonWidth * density.fontScale || !fits(full.calculateStartPadding(LocalLayoutDirection.current), true)
@@ -83,7 +98,26 @@ fun <T> ConnectedChoice(
                     Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
                 }
                 // Two lines rather than a cut-off word when the text is large.
-                Text(label(option), style = labelStyle(option), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                val name = label(option)
+                val count = badge(option)
+                Text(
+                    name,
+                    // Read out as one: "Unread 12".
+                    modifier = Modifier.weight(1f, fill = false).semantics { if (count != null) contentDescription = "$name $count" },
+                    style = labelStyle(option),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+                if (count != null) {
+                    Spacer(Modifier.size(BadgeSpacing))
+                    val colors = MaterialTheme.colorScheme
+                    Badge(
+                        Modifier.clearAndSetSemantics {},
+                        containerColor = if (chosen) colors.onPrimary else colors.primary,
+                        contentColor = if (chosen) colors.primary else colors.onPrimary,
+                    ) { Text(count, maxLines = 1) }
+                }
             }
         }
         // With very large text not even less padding makes the longest word fit: then the buttons go under each other.
@@ -98,6 +132,10 @@ fun <T> ConnectedChoice(
         }
     }
 }
+
+/** Between a label and its badge, and the badge's own side padding (Material's). */
+private val BadgeSpacing = 6.dp
+private val BadgePadding = 4.dp
 
 /** The padding of a button in a narrow place. */
 private val NarrowPadding = 8.dp
