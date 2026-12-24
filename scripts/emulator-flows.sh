@@ -166,72 +166,175 @@ ACT=$(adb shell cmd package resolve-activity --brief "$PKG" | tail -1 | tr -d '\
 adb logcat -c
 
 # ================================================================== App flows
-# Throwaway check (never merged): a seeded library with one feed and two newsletter senders.
+# Content's own checks. The emulator has no Content account and the flows add no feed, so Content
+# starts empty and signed out: the Welcome screen, Saved, Search, the Add sheet and Settings.
+
+# Android's own permission popup would cover the first screen; the install already grants it.
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2> /dev/null
-pull_db() {
-  rm -f "$OUT"/library.db*
-  for f in library.db library.db-wal; do adb exec-out run-as "$PKG" cat "databases/$f" > "$OUT/$f"; done
+
+# open_settings: the cogwheel at the end of the search bar, then Settings' main page.
+open_settings() {
+  check_tap settings "$1"
+  check_text settings-page "$2" 10
 }
-FLOW=seed
+
+# ------------------------------------------------------------------ start
+# The first screen: no feeds and no account, so Content offers an account first, then this device only.
+FLOW=start
 start_app
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 check_text opens "Welcome to Content" 30
-adb shell am force-stop "$PKG"
-pull_db
-python3 scripts/seed_check.py seed "$OUT/library.db" && result OK seeded "library filled"
-adb push "$OUT/library.db" /data/local/tmp/library.db
-adb shell chmod 644 /data/local/tmp/library.db
-adb shell "run-as $PKG rm -f databases/library.db-wal databases/library.db-shm"
-adb shell "run-as $PKG cp /data/local/tmp/library.db databases/library.db"
-start_app
-check_text count-everything "41 unread" 30
-sleep 12
+check_text body "Create an account or sign in"
+check_text without-account "Or start on this device only"
+check_text add-feed "Add feed"
+check_text import "Import from another reader"
+check_text tabs "Saved"
 
-FLOW=button-unread
-check_text everything "Mark all as read"
-check_tap feed "Daily Feed"
-check_text feed-count "30 unread"
-check_text feed-button "Mark all as read"
-check_tap feed-off "Daily Feed"
-check_tap sender "Alpha News"
-check_text sender-count "8 unread"
-check_text sender-button "Mark all as read" 8
-
-FLOW=button-all
+# ------------------------------------------------------------------ Saved
+FLOW=saved
+check_tap tab "Saved"
+check_text to-read "Nothing to read" 10
+check_text hint "Swipe a feed article left"
 check_tap all "All"
-check_text sender-in-all "Alpha issue 1"
-check_text sender-button "Mark all as read" 8
-check_tap sender-off "Alpha News"
-check_text everything "Mark all as read"
-check_tap unread "Unread"
+check_text all-empty "Nothing here"
+check_tap to-read-again "To read"
+check_text to-read-back "Nothing to read"
+check_tap feed "Feed"
+check_text welcome "Welcome to Content" 10
 
-FLOW=scroll
-check_tap settings "Settings"
+# ------------------------------------------------------------------ Search
+FLOW=search
+check_tap open "Search articles"
+check_text start "Search your feeds" 10
+check_type typed "hello"
+check_text nothing "Nothing found" 10
+# The line under "Nothing found" stays above the keyboard.
+check_text nothing-line "No article contains" 5
+check_tap back "Back"
+check_text welcome "Welcome to Content" 10
+
+# ------------------------------------------------------------------ the Add sheet
+FLOW=add
+rec_start add
+check_tap plus "Add"
+check_text choices "RSS feed" 10
+check_text newsletter "Newsletter feed"
+check_text article "Keep an article to read later"
+check_tap rss "RSS feed" --contains
+check_text sheet "No tag" 10
+# An address that can't be one is refused at once, without going online; turning the phone keeps it.
+check_type typed "not an address"
+check_tap add "Add"
+check_text invalid "look like a web address" 10
+rotate 1
+check_text landscape-keeps-text "not an address" 10
+rotate 0
+check_text portrait-keeps-text "not an address" 10
+check_tap cancel "Cancel"
+check_gone closed "No tag" 10
+rec_stop add
+
+# ------------------------------------------------------------------ Settings
+FLOW=settings
+open_settings "Settings" "RSS feeds"
+check_text newsletters "Newsletter feeds"
+check_text account-row "Not signed in"
+check_tap account "Not signed in" --contains
+check_text account-page "Email me a sign-in link" 10
+check_tap back-account "Back"
+check_tap saved "Saved"
+check_text saved-page "Instapaper" 10
+check_tap back-saved "Back"
+check_tap article-view "Article view"
+check_text article-view-page "Show images" 10
+check_text always-website "Always open the website"
+check_tap back-article-view "Back"
+
+# ------------------------------------------------------------------ hide articles with words
+FLOW=hidden-words
 check_tap feed-page "Feed"
-check_tap switch "Mark as read on scroll"
-check_tap back1 "Back"
-check_tap back2 "Back"
-check_tap feed "Daily Feed"
-check_text count "30 unread"
-rec_start scroll
-for i in 1 2 3; do
-  adb shell input swipe 540 1700 540 900 1800
-  sleep 3
-  shot "scroll-down-$i"
-done
-cp "$OUT/shots/scroll-down-3.xml" "$OUT/after.xml"
-for i in 1 2 3 4 5 6; do adb shell input swipe 540 900 540 1800 600; sleep 1; done
-sleep 2
-rec_stop scroll
-shot scroll-back-up
-result OK back-up "see the screenshot" scroll-back-up.png
-adb shell am force-stop "$PKG"
-pull_db
-if SAID=$(python3 scripts/seed_check.py passed "$OUT/library.db" "$OUT/after.xml"); then
-  result OK only-passed-are-read "$SAID" scroll-down-3.png
-else
-  result FAIL only-passed-are-read "$SAID" scroll-down-3.png
-fi
+check_text feed-page-open "Mark as read on scroll" 10
+check_tap open "Hide articles with words" --contains
+check_text dialog "An article is hidden when every word" 10
+check_type typed "zzfilter"
+check_tap add "Add"
+check_text chip "Remove zzfilter"
+check_tap save "Save"
+check_gone dialog-closed "An article is hidden when every word" 10
+check_text kept "zzfilter"
+# Take it out again.
+check_tap reopen "Hide articles with words" --contains
+check_tap remove "Remove zzfilter" --contains
+check_tap save-again "Save"
+check_gone removed "zzfilter" 10
+check_tap back-feed "Back"
+
+# ------------------------------------------------------------------ appearance
+# The choices show in Settings' Appearance row ("Dark · Large"), then go back to System and Medium.
+FLOW=appearance
+check_tap open "Appearance" --contains
+check_text theme "Theme" 10
+check_tap dark "Dark" --contains
+check_tap large "Large" --contains
+check_tap back "Back"
+check_text summary "Dark · Large" 10
+check_tap open-again "Appearance" --contains
+check_tap system "System" --contains
+check_tap medium "Medium" --contains
+check_tap back-again "Back"
+check_text summary-back "System · Medium" 10
+check_tap back-settings "Back"
+check_text home "Welcome to Content" 10
+
+# ------------------------------------------------------------------ dark theme
+FLOW=dark
+adb shell cmd uimode night yes
+sleep 3
 start_app
+check_text opens "Welcome to Content" 20
+check_tap saved "Saved"
+check_text saved-empty "Nothing to read" 10
+check_tap settings "Settings"
+check_text settings "RSS feeds" 10
+adb shell cmd uimode night no
+sleep 2
+
+# ------------------------------------------------------------------ largest text
+# Nothing may fall off the screen with the biggest font size: the tabs, Add and Settings stay reachable.
+FLOW=large-text
+adb shell settings put system font_scale 2.0
+start_app
+check_text opens "Welcome to Content" 20
+check_tap saved "Saved"
+check_text saved-empty "Nothing to read" 10
+check_tap feed "Feed"
+check_tap plus "Add"
+check_text choices "RSS feed" 10
+check_tap cancel "Cancel"
+check_tap settings "Settings"
+check_text settings "RSS feeds" 10
+adb shell settings put system font_scale 1.0
+
+# ------------------------------------------------------------------ Dutch
+# The app's own language setting (Settings > System > Languages > App languages).
+FLOW=dutch
+adb shell cmd locale set-app-locales "$PKG" --locales nl-NL
+start_app
+check_text opens "Welkom bij Content" 20
+check_tap saved "Bewaard"
+check_text saved-empty "Niets te lezen" 10
+check_tap all "Alle"
+check_text all-empty "Niets hier"
+check_tap feed "Feed"
+check_tap search "Artikels zoeken"
+check_text search-start "Zoeken in je feeds" 10
+check_tap back "Terug"
+check_tap plus "Toevoegen"
+check_text choices "RSS-feed" 10
+check_tap cancel "Annuleren"
+check_tap settings "Instellingen"
+check_text settings "Niet aangemeld" 10
+adb shell cmd locale set-app-locales "$PKG" --locales ""
 
 # ================================================================== End of the app flows
 
