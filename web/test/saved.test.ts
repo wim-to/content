@@ -29,6 +29,7 @@ import {
   sourceOf,
   tabTags,
   toReadCount,
+  toReadHere,
   toReadTagCounts,
   type SavedFilter,
 } from "../src/lib/saved";
@@ -72,6 +73,10 @@ describe("Saved (#119, #147)", () => {
     expect(keys(savedItems(lib, filter({ tab: { kind: "archive" } })))).toEqual(["a.example/4"]);
     expect(keys(savedItems(lib, filter({ tab: { kind: "all" } })))).toEqual(["youtu.be/x", "a.example/4", "a.example/3", "a.example/2", "a.example/1"]);
     expect(toReadCount(lib)).toBe(2);
+    // The number on To read follows the chip, whichever tab shows.
+    expect(toReadHere(lib, filter({ tab: { kind: "all" } }))).toBe(2);
+    expect(toReadHere(lib, filter({ tab: { kind: "all" }, likedOnly: true }))).toBe(1);
+    expect(toReadHere(lib, filter({ tags: ["old"] }))).toBe(0);
   });
 
   it("filters by Liked and every chosen tag", () => {

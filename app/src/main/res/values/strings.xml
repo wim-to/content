@@ -214,10 +214,6 @@
         <item quantity="one">%1$d feed couldn’t be refreshed: %2$s</item>
         <item quantity="other">%1$d feeds couldn’t be refreshed: %2$s</item>
     </plurals>
-    <plurals name="home_subtitle_unread">
-        <item quantity="one">%d unread</item>
-        <item quantity="other">%d unread</item>
-    </plurals>
     <plurals name="refresh_added">
         <item quantity="one">%d new article</item>
         <item quantity="other">%d new articles</item>
@@ -271,12 +267,9 @@
     <string name="note_title">Note</string>
     <string name="note_remove_title">Remove note?</string>
     <string name="note_remove_body">The note on this article will be removed.</string>
-    <string name="duration_hours">%1$d h %2$d min</string>
-    <string name="duration_minutes">%d min</string>
     <string name="reading_list_to_read">To read</string>
     <string name="reading_list_archive">Archive</string>
     <string name="reading_list_liked">Liked</string>
-    <string name="reading_list_about">about %s</string>
     <string name="reading_list_empty_title">Nothing to read</string>
     <string name="reading_list_archive_empty_title">Nothing archived yet</string>
     <string name="reading_list_none_title">Nothing here</string>
@@ -294,10 +287,6 @@
     <plurals name="highlights_count">
         <item quantity="one">%d highlight</item>
         <item quantity="other">%d highlights</item>
-    </plurals>
-    <plurals name="reading_list_count">
-        <item quantity="one">%d item</item>
-        <item quantity="other">%d items</item>
     </plurals>
     <string name="highlights_title">Highlights</string>
     <string name="highlight_action">Highlight</string>

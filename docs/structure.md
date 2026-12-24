@@ -21,6 +21,7 @@ rss-reader/
 │   ├── decode_keystore.py            Decodes the keystore secret tolerantly, explains failures
 │   ├── VerifySigningKey.java         Checks the key password before the build
 │   ├── emulator-flows.sh             The emulator tests: taps through the app with adb (Content's "App flows" are its own)
+│   ├── emulator_seed.py              Fills the app's database with articles for emulator-flows.sh
 │   ├── emulator_ui.py                Reads the screen for emulator-flows.sh (uiautomator XML), builds its report
 │   └── tests/                        unittest suites for the Python scripts
 ├── build.gradle.kts                  Root build: plugin declarations
@@ -112,7 +113,7 @@ rss-reader/
 ```
 
 Saved and Instapaper (#107, #109, #119): `data/Saved.kt` (tabs, filters, folders),
-`data/ReadingLists.kt` (reading times, items as articles), `services/` (`ReadingListService`, `ServiceSync`, `ServiceManager`),
+`data/ReadingLists.kt` (items as articles), `services/` (`ReadingListService`, `ServiceSync`, `ServiceManager`),
 `instapaper/` (client, sign-in, account, `InstapaperReadingList`, `InstapaperText`: a forwarded email's text through the feed loader), `data/InstapaperLinks.kt` (the address an Instapaper article without one gets), `ui/home/SavedContent.kt`, `ui/reader/ItemSheets.kt`, `ui/reader/SavedBar.kt` (the reader's folder button, which opens Organise, #251), `ui/reader/HighlightSheets.kt` (a highlight and the list, #102),
 `ui/settings/InstapaperSettings.kt` (Instapaper in Settings, and the import question), `data/ServiceImport.kt` (the answer to it). The web app: `web/src/lib/instapaper.ts`,
 `web/src/components/SavedActions.tsx`, `worker/src/instapaper.ts`

@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
@@ -82,8 +81,6 @@ data class SavedHome(
     val onMarkRead: (Item) -> Unit = {},
     /** Mark all as read (the FAB) for the unread newsletters in the list shown, with Undo. */
     val onMarkAllRead: () -> Unit = {},
-    /** About how many minutes each item takes to read, by item key, when its text is known. */
-    val minutes: Map<String, Int>,
     /** So items show where they came from, like feed articles. */
     val library: Library,
     /** Titles of notes in the reader's font. */
@@ -93,8 +90,7 @@ data class SavedHome(
 )
 
 /**
- * Saved (#119): To read looks like the feeds, as it is a list to read through (with how many and
- * about how long on top); a folder and the Archive are collections, so their items are notes in a
+ * Saved (#119, #305): its items are notes in a
  * staggered grid, as in Noter: picture, title, your note or the description, then site, tags and
  * highlights (Saved.showsNotes).
  */
@@ -138,23 +134,6 @@ internal fun SavedContent(
     NotesGrid(home, showImages, onOpen, onArchive, onFile, onShare)
 }
 
-/** How many articles, and about how long they take. */
-@Composable
-private fun Summary(
-    home: SavedHome,
-    modifier: Modifier = Modifier,
-) {
-    val total = home.items.sumOf { ReadingLists.minutesLeft(home.minutes[it.key] ?: 0, it.progress) }
-    Text(
-        text =
-            pluralStringResource(R.plurals.reading_list_count, home.items.size, home.items.size) +
-                if (total > 0) " · " + stringResource(R.string.reading_list_about, duration(total)) else "",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier,
-    )
-}
-
 /** A folder or the Archive: its items as notes, two columns on a phone. */
 @Composable
 private fun NotesGrid(
@@ -179,7 +158,6 @@ private fun NotesGrid(
         verticalItemSpacing = 8.dp,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item(key = "summary", span = StaggeredGridItemSpan.FullLine) { Summary(home, Modifier.padding(start = 4.dp, bottom = 4.dp)) }
         items(home.items, key = { it.key }) { item ->
             val source = remember(item, home.library) { ReadingLists.source(item, home.library) }
             val note = remember(item) { Saved.note(item) }
@@ -361,8 +339,3 @@ internal fun NoteCard(
         }
     }
 }
-
-/** "2 h 40 min" or "12 min". */
-@Composable
-private fun duration(minutes: Int): String =
-    if (minutes >= 60) stringResource(R.string.duration_hours, minutes / 60, minutes % 60) else stringResource(R.string.duration_minutes, minutes)

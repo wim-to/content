@@ -11,8 +11,8 @@
 #
 # The helpers at the top work for every app. The part under "App flows" is Content's own: add a
 # flow for every fix a person can see. Nothing here signs in or adds a feed (the emulator has no
-# account and the flows shouldn't depend on a website), so only what an empty, signed-out Content
-# does is covered; see docs/testing.md.
+# account and the flows shouldn't depend on a website): they walk through an empty, signed-out
+# Content, and at the end through one filled by scripts/emulator_seed.py; see docs/testing.md.
 
 set -u
 APK=${1:-$(ls app/build/outputs/apk/debug/*.apk | head -1)}
@@ -45,7 +45,8 @@ shot() {
   cp "$OUT/ui.xml" "$OUT/shots/$1.xml"
 }
 
-# tap LABEL [--contains]: taps the item with this text or description; false when it isn't there.
+# tap LABEL [--contains] [--top]: taps the item with this text or description (--top: the highest one,
+# such as a chip and not the same name in the list); false when it isn't there.
 tap() {
   dump
   local at
@@ -335,6 +336,47 @@ check_tap cancel "Annuleren"
 check_tap settings "Instellingen"
 check_text settings "Niet aangemeld" 10
 adb shell cmd locale set-app-locales "$PKG" --locales ""
+
+# ------------------------------------------------------------------ the numbers and Mark all as read
+# A library filled by scripts/emulator_seed.py: 30 unread in Daily Feed, 8 from Alpha News, 3 from Beta Post.
+FLOW=lists
+adb shell am force-stop "$PKG"
+adb exec-out run-as "$PKG" cat databases/library.db > "$OUT/library.db"
+adb exec-out run-as "$PKG" cat databases/library.db-wal > "$OUT/library.db-wal"
+if python3 scripts/emulator_seed.py "$OUT/library.db"; then
+  result OK seed "the library is filled"
+else
+  result FAIL seed "couldn't fill the library"
+fi
+adb push "$OUT/library.db" /data/local/tmp/library.db > /dev/null
+adb shell chmod 644 /data/local/tmp/library.db
+adb shell "run-as $PKG rm -f databases/library.db-wal databases/library.db-shm"
+adb shell "run-as $PKG cp /data/local/tmp/library.db databases/library.db"
+rm -f "$OUT"/library.db*
+start_app
+check_text number "Unread 41" 30
+check_text mark-all "Mark all as read" 10
+check_tap feed "Daily Feed" --top
+check_text feed-number "Unread 30"
+check_tap feed-off "Daily Feed" --top
+# One newsletter sender has the button too, in Unread and All.
+check_tap sender "Alpha News" --top
+check_text sender-number "Unread 8"
+check_text sender-mark-all "Mark all as read"
+check_tap all "All"
+check_text sender-number-in-all "Unread 8"
+check_text sender-mark-all-in-all "Mark all as read"
+check_tap mark "Mark all as read"
+check_gone sender-read "Unread 8"
+check_tap sender-off "Alpha News" --top
+check_text number-after "Unread 33"
+# Save the first article: To read counts it.
+dump
+adb shell input swipe $($UI find "$OUT/ui.xml" "Daily item 1") $($UI find "$OUT/ui.xml" "Daily item 1") 900
+sleep 1.5
+check_tap save "Save"
+check_tap saved "Saved"
+check_text to-read-number "To read 1" 10
 
 # ================================================================== End of the app flows
 

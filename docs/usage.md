@@ -275,8 +275,9 @@ See [account.md](account.md) and [sync.md](sync.md) for how it works.
 - **Mark all as read** is the round button at the bottom right of Feeds (in the web app: a button under the
   last article), in Unread and All, and marks what the section shows: ✓✓ with its words; while you
   scroll down it shrinks to just ✓✓, and scrolling up brings the words back. With nothing unread it goes.
-- **Unread** shows how many articles are unread at the top of the list, for the tag or feed you picked. It goes
-  down as you read; articles you read that are still in the list don't count.
+- **Unread** and **To read** in the switch show how many articles are in them ("Unread 12"), for the tag, feed
+  or chip you picked, also while you look at All. The number goes down as you read or archive; articles you
+  read that are still in the Unread list don't count. Above 999 it says "999+".
 - **What stays in the Unread list.** An article you read (opened, also from Search,
   marked with its button or scrolled past) stays in the list, dimmed, so nothing disappears under
   your finger. The list starts afresh only when
@@ -562,8 +563,7 @@ Instapaper, it is also kept in your Instapaper account (see Instapaper account).
   way to make it unread again. While one is unread, **Mark all as read** is the round button at the
   bottom right, as in Feeds and the Inbox (in the web app it ends the list), with **Undo**. What
   you read on one device is read on the others. Emails imported when you connected Instapaper come in read.
-- **To read** shows how many articles there are and about how long they take at the top.
-  **Saved articles look like a page of notes**: cards in two columns, each with its picture, the title,
+- **Saved articles look like a page of notes**: cards in two columns, each with its picture, the title,
   a few lines of your first highlight (quoted) or else the article's description, a glimpse of your
   note in small letters, its tags as small chips, then the site, a marker icon with how many
   highlights it has, and a heart when liked.

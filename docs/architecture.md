@@ -117,7 +117,7 @@ or the archive. `data/Saved.kt` gives its tabs and filters (`SavedTab`, `SavedFi
 that must all match, the type read from the link), folders and their counts, chips, saving from the
 save sheet, filing, removing, renaming and removing folders, and `foldersToTags` (#187: a folder
 becomes a tag when the library is read or a row syncs in). `data/ReadingLists.kt` gives
-reading times and an item as a list/reader `Article` (with the feed article's text when the library
+an item as a list/reader `Article` (with the feed article's text when the library
 still has it). `ui/home/SavedContent.kt` shows it: To read and Archive with the feed list's
 `ArticleRow`, a folder as notes (`NoteCard`, after Noter) in a staggered grid; `HomeBar.kt` the
 view switch (`ViewSwitch`: To read and All) and the chip row; `ui/reader/ItemSheets.kt`

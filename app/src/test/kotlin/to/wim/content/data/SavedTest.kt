@@ -61,6 +61,10 @@ class SavedTest {
         assertEquals(listOf("a.example/3"), keys(SavedFilter(SavedTab.All, likedOnly = true)))
         assertEquals(listOf("a.example/3", "a.example/2"), keys(SavedFilter(SavedTab.All, tags = setOf("AI"))))
         assertEquals(listOf("a.example/2"), keys(SavedFilter(SavedTab.All, tags = setOf("ai", "news"))))
+        // The number on To read follows the chip, whichever tab shows.
+        assertEquals(2, Saved.toReadCount(library, SavedFilter(SavedTab.ToRead)))
+        assertEquals(2, Saved.toReadCount(library, SavedFilter(SavedTab.All)))
+        assertEquals(0, Saved.toReadCount(library, SavedFilter(SavedTab.All, likedOnly = true)))
         // Chips: the tab's topics in the topics' order (as Manage and ☰ list them); without topics, alphabetically.
         assertEquals(listOf("ai", "news"), Saved.tags(library, SavedTab.Folder("Work")))
         assertEquals(listOf("ai", "news", "old"), Saved.tags(library, SavedTab.All))

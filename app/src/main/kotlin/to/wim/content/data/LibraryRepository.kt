@@ -116,8 +116,6 @@ class LibraryRepository(
                 return@launch
             }
             dao.deleteServiceTexts()
-            // A rough word count from each kept text's length, for reading times; exact once a text is read again.
-            _textWords.value = dao.textLengths().associate { it.itemKey to it.length / HTML_CHARS_PER_WORD }
         }
     }
 
@@ -272,10 +270,6 @@ class LibraryRepository(
         edit { library -> library.changeItem(itemKey) { it.describedBy(info) } }
     }
 
-    /** About how many words the longest text kept for each item has, by item key, for reading times. */
-    private val _textWords = MutableStateFlow<Map<String, Int>>(emptyMap())
-    val textWords: StateFlow<Map<String, Int>> = _textWords.asStateFlow()
-
     /** What this device last synced of the account's items (sync/ItemSync.kt). */
     suspend fun itemSyncState(): ItemSyncState {
         val rows =
@@ -365,8 +359,6 @@ class LibraryRepository(
         html: String,
     ) {
         dao.putText(ItemTextRow(itemKey, source, html, clock()))
-        val words = ReadingLists.words(html)
-        _textWords.update { if ((it[itemKey] ?: 0) >= words) it else it + (itemKey to words) }
     }
 
     /**
@@ -608,9 +600,6 @@ class LibraryRepository(
         ): Library = Saved.foldersToTags(library).joinDuplicateItems().let { if (tagsToo) it.topicsForTags() else it }.feedFoldersToTags()
 
         private const val PARALLEL_DOWNLOADS = 4
-
-        /** Article HTML has about this many characters per word, tags included. */
-        private const val HTML_CHARS_PER_WORD = 7
     }
 }
 

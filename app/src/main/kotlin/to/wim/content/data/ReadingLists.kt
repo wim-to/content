@@ -2,10 +2,9 @@ package to.wim.content.data
 
 import to.wim.content.feed.Html
 import java.net.URI
-import kotlin.math.ceil
 
 /**
- * Saved items shown like articles in lists and the reader: reading times, the feed article they
+ * Saved items shown like articles in lists and the reader: the feed article they
  * came from, their source. Plain Kotlin, unit tested.
  */
 object ReadingLists {
@@ -19,18 +18,6 @@ object ReadingLists {
 
     /** The item key in a reader key, or null when it is a feed article's. */
     fun itemKeyOf(readerKey: String): String? = readerKey.takeIf { it.startsWith("$ITEM_FEED ") }?.removePrefix("$ITEM_FEED ")
-
-    /** About how many minutes reading [words] takes (230 words a minute), at least one. */
-    fun minutes(words: Int): Int = if (words <= 0) 0 else ceil(words / WORDS_PER_MINUTE).toInt().coerceAtLeast(1)
-
-    /** The minutes still to read at [progress] (0 to 1), at least one while not finished. */
-    fun minutesLeft(
-        minutes: Int,
-        progress: Float,
-    ): Int = if (minutes <= 0 || progress >= 0.99f) 0 else ceil(minutes * (1 - progress.coerceIn(0f, 1f))).toInt().coerceAtLeast(1)
-
-    /** The number of words in some HTML. */
-    fun words(html: String): Int = Html.toPlainText(html).split(' ').count { it.isNotBlank() }
 
     /**
      * The feed article an item came from, while the library has it: by its feed and id, else by its
@@ -87,6 +74,4 @@ object ReadingLists {
         val withWww = runCatching { URI(item.url).host }.getOrNull()?.takeIf { it.isNotEmpty() } ?: host
         return Feed(url = host, title = host, iconUrl = "https://$withWww/favicon.ico")
     }
-
-    private const val WORDS_PER_MINUTE = 230.0
 }

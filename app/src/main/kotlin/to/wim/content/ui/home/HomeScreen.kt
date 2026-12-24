@@ -169,7 +169,9 @@ data class HomeState(
     val section: HomeSection = HomeSection.Feeds,
     /** Saved, for its destination and the drawer. */
     val saved: SavedHome? = null,
-    /** How many articles are still to read, for the drawer and the navigation. */
+    /** How many articles are unread in the tag, feed or sender picked: the number on Unread, and whether Mark all as read shows. */
+    val unreadHere: Int = 0,
+    /** How many are still to read under Saved's chosen chip: the number on To read. */
     val toReadCount: Int = 0,
     /** Signed in to a Content account: the Inbox shows in the navigation bar (#246). */
     val signedIn: Boolean = false,
@@ -267,7 +269,6 @@ fun HomeScreen(
     val reading = state.saved?.takeIf { state.section == HomeSection.Saved }
     val inbox = state.inbox?.takeIf { state.section == HomeSection.Inbox }
     val inFeeds = reading == null && inbox == null
-    val unreadHere = state.unreadCounts[state.selection] ?: 0
     // Mark all as read is the FAB in Feeds (Unread and All) and the Inbox while something is unread (2026-11-07).
     val markAll: () -> Unit = {
         when {
@@ -281,7 +282,7 @@ fun HomeScreen(
             inbox != null -> ListEnd.inboxHasUnread(inbox.items)
             // Saved: while an unread newsletter is in the list shown.
             reading != null -> reading.items.any { it.unread }
-            inFeeds -> state.articles.isNotEmpty() && ListEnd.showsMarkAllRead(unreadHere)
+            inFeeds -> state.articles.isNotEmpty() && ListEnd.showsMarkAllRead(state.unreadHere)
             else -> false
         }
     val feedTags = state.topicChips ?: remember(state.feeds, state.folders) { feedTagsInOrder(state.feeds, state.folders) }
@@ -348,12 +349,12 @@ fun HomeScreen(
                         )
                         if (reading != null) {
                             ViewSwitch(
-                                labels = listOf(stringResource(R.string.reading_list_to_read), stringResource(R.string.filter_all)),
+                                labels = listOf(TabCount.label(stringResource(R.string.reading_list_to_read), state.toReadCount), stringResource(R.string.filter_all)),
                                 selected = Saved.states.indexOf(reading.filter.tab).coerceAtLeast(0),
                                 // A topic stays chosen when the view changes.
                                 onSelect = { i -> Saved.states.getOrNull(i)?.let { actions.onSavedFilter(reading.filter.copy(tab = it)) } },
                             )
-                            // No chips (no tags, nothing liked): keep their room, so the count doesn't touch the switch (#333).
+                            // No chips (no tags, nothing liked): keep their room, so the cards don't touch the switch (#333).
                             if (!Saved.showsChips(reading.tags, reading.showsLiked, reading.showsNewsletters)) Spacer(Modifier.height(8.dp))
                             TagChips(
                                 tags = reading.tags,
@@ -390,7 +391,7 @@ fun HomeScreen(
                             )
                         } else if (inFeeds && state.feeds.isNotEmpty()) {
                             ViewSwitch(
-                                labels = listOf(stringResource(R.string.filter_unread), stringResource(R.string.filter_all)),
+                                labels = listOf(TabCount.label(stringResource(R.string.filter_unread), state.unreadHere), stringResource(R.string.filter_all)),
                                 selected = if (state.unreadOnly) 0 else 1,
                                 onSelect = { i -> actions.onUnreadOnlyChange(i == 0) },
                             )
@@ -616,11 +617,17 @@ private fun ArticleList(
         }
     val feedsByUrl = remember(state.feeds) { state.feeds.associateBy { it.url } }
     val days = remember(state.articles) { ArticleDays.group(state.articles, ZoneId.systemDefault()) }
-    // How many are unread, above the list in Unread (as To read says how many it holds).
-    val unreadCount = remember(state.unreadOnly, state.articles) { ListTop.unreadCount(state.unreadOnly, state.articles) }
-    // How many articles come before each row of the list (the count, a date header or an article).
+    // Where each list item is: a date header, or how many articles come before it.
     val articlesBefore =
-        remember(days, unreadCount != null) { ListTop.articlesBefore(unreadCount != null, days.map { (_, articles) -> articles.size }) }
+        remember(days) {
+            buildList {
+                var count = 0
+                days.forEach { (_, articles) ->
+                    add(count)
+                    articles.forEach { _ -> add(count++) }
+                }
+            }
+        }
     // New articles arriving above the ones on screen (a refresh on coming back, another device)
     // bring the list back to the top, so they aren't hidden above it and marked read unseen (#394).
     // Also while it was off screen: back from an article, Saved or the Inbox, it goes to the top then.
@@ -682,17 +689,6 @@ private fun ArticleList(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (unreadCount != null) {
-            item(key = UNREAD_COUNT) {
-                // Looks and sits like To read's line (SavedContent's Summary).
-                Text(
-                    text = pluralStringResource(R.plurals.home_subtitle_unread, unreadCount, unreadCount),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-                )
-            }
-        }
         days.forEach { (day, articles) ->
             stickyHeader(key = "day:$day") { DayHeader(day) }
             items(articles, key = { it.key }) { article ->
@@ -756,8 +752,6 @@ private fun ArticleList(
         }
     }
 }
-
-private const val UNREAD_COUNT = "top:unread-count"
 
 private const val CAUGHT_UP_END = "end:caught-up"
 
