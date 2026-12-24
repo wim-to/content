@@ -2,6 +2,17 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-24: The numbers on Unread and To read are badges
+
+Owner's question after 6.21.0: a plain number after the word isn't how either design language shows a count.
+- **Android:** Material 3's [large badge](https://m3.material.io/components/badges/guidelines) at the end of the
+  label, four characters at most ("999+"). Material shows it on tabs and navigation; for a connected button group
+  it says nothing, so this follows the tab. Its default colour is error (red), and it asks for 3:1 contrast when
+  that is changed: red hardly stands out from the chosen button's `primary` and says something is wrong, so
+  the badge is in `primary` / `onPrimary` as the app's other badges, the other way round on the chosen button.
+- **Web:** shadcn/ui's badge (`ui/badge.tsx`), neutral, as shadcn/ui's own dashboard example has it in a tabs list. The
+  sidebar's counts stay plain muted numbers, as shadcn/ui's sidebar has them.
+
 ## 2026-12-24: Numbers on Unread and To read
 
 Owner's choice, on Android and the web. Unread and To read in the view switch show how many are in them

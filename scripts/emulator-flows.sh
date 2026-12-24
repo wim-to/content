@@ -377,6 +377,13 @@ sleep 1.5
 check_tap save "Save"
 check_tap saved "Saved" --bottom
 check_text to-read-number "To read 1" 10
+# The badges in the dark theme.
+adb shell cmd uimode night yes
+sleep 2
+check_text dark-to-read-number "To read 1" 10
+check_tap feeds "Feed" --bottom
+check_text dark-number "Unread 33"
+adb shell cmd uimode night no
 
 # ================================================================== End of the app flows
 

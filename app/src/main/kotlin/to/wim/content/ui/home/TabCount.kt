@@ -7,14 +7,11 @@ package to.wim.content.ui.home
 object TabCount {
     private const val MOST = 999
 
-    /** The name of the view, with how many are in it after it: none for 0, "999+" above 999. */
-    fun label(
-        name: String,
-        count: Int,
-    ): String =
+    /** The text of the badge: none for 0, "999+" above 999 (Material: four characters at most). */
+    fun badge(count: Int): String? =
         when {
-            count <= 0 -> name
-            count > MOST -> "$name $MOST+"
-            else -> "$name $count"
+            count <= 0 -> null
+            count > MOST -> "$MOST+"
+            else -> "$count"
         }
 }
