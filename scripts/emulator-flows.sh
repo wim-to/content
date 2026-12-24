@@ -195,7 +195,7 @@ check_text tabs "Saved"
 FLOW=saved
 check_tap tab "Saved"
 check_text to-read "Nothing to read" 10
-check_text hint "Swipe a feed article left"
+check_text hint "Press and hold a feed article"
 check_tap all "All"
 check_text all-empty "Nothing here"
 check_tap to-read-again "To read"
@@ -334,7 +334,7 @@ check_tap plus "Toevoegen"
 check_text choices "RSS-feed" 10
 check_tap cancel "Annuleren"
 check_tap settings "Instellingen"
-check_text settings "Niet aangemeld" 10
+check_text settings "Niet ingelogd" 10
 adb shell cmd locale set-app-locales "$PKG" --locales ""
 
 # ------------------------------------------------------------------ the numbers and Mark all as read
@@ -370,9 +370,9 @@ check_tap mark "Mark all as read"
 check_gone sender-read "Unread 8"
 check_tap sender-off "Alpha News" --top
 check_text number-after "Unread 33"
-# Save the first article: To read counts it.
+# Save the first article (held on its text, clear of the feed name): To read counts it.
 dump
-adb shell input swipe $($UI find "$OUT/ui.xml" "Daily item 1") $($UI find "$OUT/ui.xml" "Daily item 1") 900
+adb shell input swipe $($UI find "$OUT/ui.xml" "Text of Daily item 1.") $($UI find "$OUT/ui.xml" "Text of Daily item 1.") 900
 sleep 1.5
 check_tap save "Save"
 check_tap saved "Saved"
