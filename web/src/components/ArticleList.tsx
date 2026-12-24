@@ -473,7 +473,10 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
             ) : null}
           </Empty>
         ) : (
-          days.map(([day, list]) => (
+          <>
+          {/* How many are unread, above Unread, as To read says how many it holds. */}
+          {tab === "unread" ? <p className="px-3 pt-3 text-xs text-muted-foreground">{plural("unreadCount", unread)}</p> : null}
+          {days.map(([day, list]) => (
             <div key={day}>
               <h2 className="sticky top-0 z-10 bg-background px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground">{dayLabel(day)}</h2>
               <ul className="space-y-1">
@@ -490,7 +493,8 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
                 ))}
               </ul>
             </div>
-          ))
+          ))}
+          </>
         )}
         {more ? <div ref={endOfRows} aria-hidden="true" /> : null}
         {/* Mark all as read under the last article, in Unread and All while something is unread (Android

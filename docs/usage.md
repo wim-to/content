@@ -275,6 +275,8 @@ See [account.md](account.md) and [sync.md](sync.md) for how it works.
 - **Mark all as read** is the round button at the bottom right of Feeds (in the web app: a button under the
   last article), in Unread and All, and marks what the section shows: ✓✓ with its words; while you
   scroll down it shrinks to just ✓✓, and scrolling up brings the words back. With nothing unread it goes.
+- **Unread** shows how many articles are unread at the top of the list, for the tag or feed you picked. It goes
+  down as you read; articles you read that are still in the list don't count.
 - **What stays in the Unread list.** An article you read (opened, also from Search,
   marked with its button or scrolled past) stays in the list, dimmed, so nothing disappears under
   your finger. The list starts afresh only when

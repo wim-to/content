@@ -2,6 +2,14 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-24: Unread says how many are unread
+
+Owner's request: the line above To read ("12 items") now has a counterpart above Unread in Feeds
+("12 unread"), in the same style, on Android and the web. It counts what is still unread in the tag
+or feed shown, not the rows: articles read this visit stay in the list, dimmed, but don't count. All has no
+such line, as it also holds read articles. No reading time as in To read: feeds often send only a
+summary, so a total would be far too low.
+
 ## 2026-12-23: What the thirteenth full audit changed
 
 Details in `docs/audit/report.md`. The choices:
