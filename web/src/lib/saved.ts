@@ -108,6 +108,9 @@ export function folderCounts(lib: Library): Map<string, number> {
 /** How many items are in To read (outside folders). */
 export const toReadCount = (lib: Library) => lib.items.filter((i) => isIn(i, { kind: "toread" })).length;
 
+/** How many are still to read under the chip chosen, whichever tab shows: the number on To read. */
+export const toReadHere = (lib: Library, filter: SavedFilter) => savedItems(lib, { ...filter, tab: { kind: "toread" } }).length;
+
 /** The topics (tags) in a tab, in the topics' order (as Manage and the menu list them), for its chips. */
 export function tabTags(lib: Library, tab: SavedTab): string[] {
   return inTopicOrder(lib, recentTags(lib.items.filter((i) => isIn(i, tab))));

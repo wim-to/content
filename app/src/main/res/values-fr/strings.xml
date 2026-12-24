@@ -218,11 +218,6 @@
         <item quantity="many">%1$d flux n\'ont pas pu être actualisés\u00A0: %2$s</item>
         <item quantity="other">%1$d flux n\'ont pas pu être actualisés\u00A0: %2$s</item>
     </plurals>
-    <plurals name="home_subtitle_unread">
-        <item quantity="one">%d non lu</item>
-        <item quantity="many">%d non lus</item>
-        <item quantity="other">%d non lus</item>
-    </plurals>
     <plurals name="refresh_added">
         <item quantity="one">%d nouvel article</item>
         <item quantity="other">%d nouveaux articles</item>
@@ -277,12 +272,9 @@
     <string name="note_title">Note</string>
     <string name="note_remove_title">Supprimer la note\u00A0?</string>
     <string name="note_remove_body">La note de cet article sera supprimée.</string>
-    <string name="duration_hours">%1$d h %2$d min</string>
-    <string name="duration_minutes">%d min</string>
     <string name="reading_list_to_read">À lire</string>
     <string name="reading_list_archive">Archives</string>
     <string name="reading_list_liked">Aimés</string>
-    <string name="reading_list_about">environ %s</string>
     <string name="reading_list_empty_title">Rien à lire</string>
     <string name="reading_list_archive_empty_title">Rien d’archivé pour l’instant</string>
     <string name="reading_list_none_title">Rien ici</string>
@@ -302,11 +294,6 @@
         <item quantity="one">%d surlignage</item>
         <item quantity="many">%d surlignages</item>
         <item quantity="other">%d surlignages</item>
-    </plurals>
-    <plurals name="reading_list_count">
-        <item quantity="one">%d élément</item>
-        <item quantity="many">%d éléments</item>
-        <item quantity="other">%d éléments</item>
     </plurals>
     <string name="highlights_title">Surlignages</string>
     <string name="highlight_action">Surligner</string>

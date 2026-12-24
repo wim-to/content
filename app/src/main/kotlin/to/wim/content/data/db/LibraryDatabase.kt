@@ -13,12 +13,6 @@ import to.wim.content.data.Library
 import to.wim.content.data.LibraryChanges
 import to.wim.content.data.LibraryRows
 
-/** The length of the longest text kept for an item. */
-data class TextLength(
-    val itemKey: String,
-    val length: Int,
-)
-
 /** What changed in what this device last synced of the account's items, and their version. */
 data class SyncedRows(
     val put: List<SyncRowRow>,
@@ -135,9 +129,6 @@ abstract class LibraryDao {
     /** Instapaper's own texts, kept before #134: Reader always reads its own text now. */
     @Query("DELETE FROM item_texts WHERE source = 'instapaper'")
     abstract suspend fun deleteServiceTexts()
-
-    @Query("SELECT itemKey, MAX(LENGTH(html)) AS length FROM item_texts GROUP BY itemKey")
-    abstract suspend fun textLengths(): List<TextLength>
 
     @Query("SELECT html FROM item_texts WHERE itemKey = :itemKey AND source = :source")
     abstract suspend fun text(

@@ -148,8 +148,8 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   `secondaryContainer`, the same kind of label as Search's Feed / Saved) at the end of its card's
   top line in Feeds.
 - Saved's lists look like what they are for: To read and All are read through, so they use
-  the feed list's rows and its view setting (Small, Medium, Large), under a line with how many and
-  about how long; a folder is a collection to browse, so its items are notes in Noter's style:
+  the feed list's rows and its view setting (Small, Medium, Large), with no line above them (their
+  number is on the switch); a folder is a collection to browse, so its items are notes in Noter's style:
   `OutlinedCard`s on `surface` in a staggered grid (cells at least 160dp: two columns on a phone),
   the picture on top (96dp, cropped), the title (Title Medium, Medium weight, the reader's font, up to
   three lines), the first highlight (a `primary` quote mark and the reader's font in `onSurface`) or
@@ -247,10 +247,10 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
 - Article list: three views (Small, Medium, Large card with a 16:9 picture). Unread rows sit on
   `surfaceContainer`, read rows on `surfaceContainerLow`; the feed name is in `primary`. Rows and
   cards don't swipe (#305): a long press holds their actions (Mark as read, Save, Share; in Saved
-  Archive or Back to read first). Unread starts with a line with how many are unread, in the
-  same style as the line above To read (Body Small, `onSurfaceVariant`; the web: `text-xs`, muted); it scrolls
-  away with the list. There is no ⋮ menu (refresh is pull-down; adding feeds lives on Manage feeds). Unread and All are the switch above the chip row (the chips: 16dp
-  sides, 8dp above and below, like the chips in Search); the list doesn't swipe sideways. The web app has the same switch. The top bar holds only icon buttons, as Material 3's top app bar does.
+  Archive or Back to read first). There is no ⋮ menu (refresh is pull-down; adding
+  feeds lives on Manage feeds). Unread and All are the switch above the chip row (the chips: 16dp
+  sides, 8dp above and below, like the chips in Search). Unread, and To read in Saved, have how many are in
+  them after the word ("999+" at most, nothing for 0; on the web small and muted); the list doesn't swipe sideways. The web app has the same switch. The top bar holds only icon buttons, as Material 3's top app bar does.
   In a narrow window the web app has the same Feeds | Saved navigation bar at the bottom.
   Settings is the last button of the search bar (the account's picture or a cogwheel).
   The header (the search bar, the switch, then the chip row) is one block that slides away

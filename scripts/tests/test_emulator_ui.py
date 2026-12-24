@@ -92,6 +92,15 @@ class CommandLineTest(unittest.TestCase):
     def run_script(self, *args):
         return subprocess.run([sys.executable, SCRIPT, *args], capture_output=True, text=True)
 
+    def test_find_top_and_bottom_take_the_highest_and_lowest_match(self):
+        screen = (
+            '<hierarchy><node class="v" text="Alpha News" content-desc="" bounds="[0,1000][100,1040]"/>'
+            '<node class="v" text="Alpha News" content-desc="" bounds="[0,500][100,540]"/></hierarchy>'
+        )
+        self.assertEqual(find(screen, "Alpha News"), (50, 1020))
+        self.assertEqual(find(screen, "Alpha News", top=True), (50, 520))
+        self.assertEqual(find(screen, "Alpha News", bottom=True), (50, 1020))
+
     def test_find_prints_the_centre_or_fails(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "ui.xml")

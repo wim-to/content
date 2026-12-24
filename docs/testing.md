@@ -19,7 +19,7 @@ them again: it checks that CI passed on the commit it releases.
 
 | Check | Command | Catches |
 |---|---|---|
-| Script tests | `python3 -m unittest discover -s scripts/tests` | Version maths, keystore-secret decoding, the emulator tests' screen reader |
+| Script tests | `python3 -m unittest discover -s scripts/tests` | Version maths, keystore-secret decoding, the emulator tests' screen reader and test library |
 | Unit tests | `./gradlew testDebugUnitTest` | Logic bugs in plain-Kotlin classes (`app/src/test/`) |
 | Lint | `./gradlew lintDebug` | Android API misuse, missing translations, accessibility, hard-coded text, … (errors fail the build) |
 | Debug build | `./gradlew assembleDebug` | Compile errors; produces the APK to test on the phone |
@@ -104,7 +104,7 @@ the account; the web's `sharedNotes.test.ts`), `ServiceSyncTest`, `HighlightCopy
 | `SavedTest` | Saved (#119): each item in one place (To read, a folder, Archive) and All with them all, newest first; Liked and tags (all of them); chips in the tags' order (alphabetical without tags); folders and counts, a filter without a folder or tags that are gone; filing and archiving (out of the folder); renaming (joining) and removing folders; the folder through sync and its merge |
 | `TopicsTest` | Tags: every tag gets its tag once (the same id on every device), tags with one name joined with their feeds, no second tag with a taken name, renaming on feeds and saved articles (never to another tag's name, so tags are never merged), removing keeps feeds and articles, counts and the tags' order, a saved feed article gets its feed's tag; Feeds' places and Back going up a level; reordering tags and one tag's feeds; the tag being viewed (Edit tag). The web app's `test/topics.test.ts` checks the same library the same way. |
 | `FeedChipsTest` | Feeds' chip rows without ☰: the tags then the feeds without a tag, a chosen tag's feeds, one row (only the chosen tag, then its feeds, no loose ones), no row with a single chip unless something is chosen or it is a tag with two or more feeds, a feed keeping its tag lit (or lit itself in the first row when it has none), the chosen tag staying a chip, a tagged feed counting as in its tag |
-| `ReadingListsTest` | Reading times and minutes left, an item shown like its feed article (or with its description), its source (feed or website with favicon) |
+| `ReadingListsTest` | An item shown like its feed article (or with its description), its source (feed or website with favicon) |
 | `ServiceSyncTest` | An article the service has twice, with and without tracking parameters, becomes one here and there, rows from before move to the new key (#253); Saved and a fake service (#145): connecting imports the whole account, or nothing when the user says so (#251: what is there stays until it changes, Saved still goes there), folders in and out (filing, archiving leaves the folder), adding, archiving, liking and tagging sent once, what came in not sent back, removing sent (a bookmark stays), changes on both sides to other fields both kept, the same field: the later change wins (Reader's without a time from the service), deleted at the service leaves Saved unless changed here or another service keeps it in step, removed here but changed there stays, a link the service has joins it, a failure keeps everything and the rest goes next time, progress, notes; a save reaches every service whose scope covers its folder, a scope losing a folder archives its articles there (never deletes) and gaining it brings them back, an import lands each article in its place and leaves the rest there until it changes, another device's import, folder origins kept, entries stored and read back (rows from before #145 in step), what is stored during a sync is all it did there, a second copy there under another address, a new article sent with Content's text to a service that takes it only when saved in the last week, and added without it when there is none (#247); the web app's `test/serviceSync.test.ts` covers the same rules |
 | `FeedKindsTest` | RSS feeds and newsletter feeds: a newsletter address's feed is a newsletter feed, any other an RSS feed; reordering one kind in Manage feeds keeps the other kind's feeds in their places in the tag, and a feed dragged in from another tag keeps its place among its kind. The web app's `feedKinds.test.ts` the same |
 | `NewsletterAddressesTest` | Newsletter addresses: a newsletter address's feed is recognised and read from the feed loader's answer (one whose feed doesn't match its code refused); a tag is sent only as the SHA-256 of its id (the same as the web's); every tag and No tag is asked for once; an address whose tag is gone is removed after a day, never No tag's; the library gets one Newsletters feed per address under its tag (its own name, so a refresh keeps it), feeds of no address or of a gone tag are removed and a moved one goes back; removing a tag removes its newsletter feed; the page lists every tag, then No tag; Get a new address's answer takes the old one's place (same feed) and the old one shows until it stops. `LibraryTest` (and the web's `misc.test.ts`): a Newsletters feed keeps its unread and saved newsletters past the 200-article cap, not read ones, and RSS feeds only the 200 newest. The web app's `newsletterAddresses.test.ts` the same |
@@ -119,7 +119,7 @@ the account; the web's `sharedNotes.test.ts`), `ServiceSyncTest`, `HighlightCopy
 | `SectionOrderTest` | Manage feeds' list in sections: headings and rows flattened, a row passing headings, nothing above the first heading, a drop moving a feed into another tag (or reordering its own) |
 | `SettingsTest` | Text size limits, reader and theme darkness (and Auto dark), Save/Share targets (storage and the old Save setting), defaults |
 | `ListEndTest` | Mark all as read (the FAB): in Feeds' Unread and All while something in the section is unread; in the Inbox while something shared is unread; with its words while the header shows; All caught up at the end only in Unread with Mark as read on scroll, as tall as the list's window, when it has been scrolled all the way into, how far the line round its cookie has run over the last stretch (with a short list, nothing before scrolling, also after an article leaves the list), and how the tick, title and outline come in |
-| `ListTopTest` | The count above Unread: only what is still unread, none in All; how many articles come before each row of the list, with and without that line (Mark as read on scroll goes by it) |
+| `TabCountTest` | The number on Unread and To read: after the name, none for 0, "999+" above 999 (the web's `test/tabCount.test.ts` too) |
 | `CookieTest` | Content's cookie (nine bumps, its dips) and the pill that pull to refresh's indicator turns from |
 
 ## Strategy
@@ -146,7 +146,8 @@ Android app's debug APK (the web app, the Worker and the extension are not invol
 `scripts/emulator-flows.sh`, which taps through the app with `adb` and checks what is on screen with
 `uiautomator` (`scripts/emulator_ui.py`, tested in `scripts/tests/`). The emulator has no Content
 account, and no feed is added (that would depend on a website being up), so Content starts empty and
-signed out. It checks:
+signed out. At the end `scripts/emulator_seed.py` puts a feed and two newsletter senders with articles in
+the app's database. It checks:
 
 - the first screen, Welcome: the account first, then "start on this device only";
 - Saved: its empty To read and All views, and back to Feed;
@@ -157,14 +158,14 @@ signed out. It checks:
   (add a word, it shows in Settings, remove it again); Appearance (Dark and Large show in its row,
   then back to System and Medium);
 - dark mode, the largest font size (tabs, Add and Settings still reachable) and Dutch as the app's language;
+- with articles: the numbers on Unread and To read, Mark all as read for everything, a feed and one
+  newsletter sender, saving an article;
 - no crash or freeze in the log, and the app still runs at the end.
 
-**Not covered:** everything that needs feeds or an account: the article list and its rows, the
-reader, saving and filing articles, Saved with items, the Inbox, sharing, newsletters, sync, and
+**Not covered:** most of what needs feeds or an account: the reader, filing articles, the Inbox, sharing, newsletters, sync, and
 adding a feed (the address is checked, but not looked up online). Also not reachable: the share
 menu entries (Save, Send with Content, Add feed), the launcher's folder shortcuts and
-notifications. A possible later step is a debug-only demo mode with made-up feeds and articles (as
-Planner has), which would bring those screens into reach.
+notifications. The made-up articles can bring more of these screens into reach.
 
 Every step keeps a screenshot (and what uiautomator saw). Results: the job summary, the
 `emulator-results` artifact, and the branch `emulator-results/<branch>` (README.md with every

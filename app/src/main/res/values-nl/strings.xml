@@ -212,10 +212,6 @@
         <item quantity="one">%1$d feed kon niet vernieuwd worden: %2$s</item>
         <item quantity="other">%1$d feeds konden niet vernieuwd worden: %2$s</item>
     </plurals>
-    <plurals name="home_subtitle_unread">
-        <item quantity="one">%d ongelezen</item>
-        <item quantity="other">%d ongelezen</item>
-    </plurals>
     <plurals name="refresh_added">
         <item quantity="one">%d nieuw artikel</item>
         <item quantity="other">%d nieuwe artikels</item>
@@ -269,12 +265,9 @@
     <string name="note_title">Notitie</string>
     <string name="note_remove_title">Notitie verwijderen?</string>
     <string name="note_remove_body">De notitie bij dit artikel wordt verwijderd.</string>
-    <string name="duration_hours">%1$d u %2$d min</string>
-    <string name="duration_minutes">%d min</string>
     <string name="reading_list_to_read">Te lezen</string>
     <string name="reading_list_archive">Archief</string>
     <string name="reading_list_liked">Leuk gevonden</string>
-    <string name="reading_list_about">ongeveer %s</string>
     <string name="reading_list_empty_title">Niets te lezen</string>
     <string name="reading_list_archive_empty_title">Nog niets gearchiveerd</string>
     <string name="reading_list_none_title">Niets hier</string>
@@ -292,10 +285,6 @@
     <plurals name="highlights_count">
         <item quantity="one">%d markering</item>
         <item quantity="other">%d markeringen</item>
-    </plurals>
-    <plurals name="reading_list_count">
-        <item quantity="one">%d item</item>
-        <item quantity="other">%d items</item>
     </plurals>
     <string name="highlights_title">Markeringen</string>
     <string name="highlight_action">Markeren</string>

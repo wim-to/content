@@ -2,13 +2,19 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
-## 2026-12-24: Unread says how many are unread
+## 2026-12-24: Numbers on Unread and To read
 
-Owner's request: the line above To read ("12 items") now has a counterpart above Unread in Feeds
-("12 unread"), in the same style, on Android and the web. It counts what is still unread in the tag
-or feed shown, not the rows: articles read this visit stay in the list, dimmed, but don't count. All has no
-such line, as it also holds read articles. No reading time as in To read: feeds often send only a
-summary, so a total would be far too low.
+Owner's choice, on Android and the web. Unread and To read in the view switch show how many are in them
+("Unread 12"), and the lines above the lists ("12 unread", in 6.20.0 for a moment, and To read's "12 items ·
+about 40 min") are gone: both numbers are always in sight and the list starts at the first article.
+- Both follow what is picked: the tag, feed or sender in Feeds, the chip in Saved. Articles read this visit
+  that are still in Unread don't count. The number also shows while All does. None for 0, "999+" above 999
+  (`TabCount`, web `tabCount.ts`).
+- To read's total reading time went with its line, and so did the code that worked it out (Android only): a
+  switch has room for a number, not more.
+- **Mark all as read shows for one newsletter sender on Android too.** It went by the counts per tag and feed,
+  which have no senders, so the button never showed there; it now counts the list picked itself (`unreadHere`).
+- The emulator tests got a library with articles (`scripts/emulator_seed.py`), so lists can be checked too.
 
 ## 2026-12-23: What the thirteenth full audit changed
 

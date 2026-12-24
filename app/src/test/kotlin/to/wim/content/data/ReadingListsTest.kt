@@ -18,17 +18,6 @@ class ReadingListsTest {
             .setReadingState("third.example/b", ReadingState.Archived)
 
     @Test
-    fun `reading times`() {
-        assertEquals(0, ReadingLists.minutes(0))
-        assertEquals(1, ReadingLists.minutes(10))
-        assertEquals(5, ReadingLists.minutes(1_000))
-        assertEquals(3, ReadingLists.minutesLeft(10, 0.75f))
-        assertEquals(1, ReadingLists.minutesLeft(10, 0.98f))
-        assertEquals(0, ReadingLists.minutesLeft(10, 1f))
-        assertEquals(4, ReadingLists.words("<p>One two <b>three</b></p><p>four</p>"))
-    }
-
-    @Test
     fun `an item shows like the feed article it came from, or with its own description`() {
         val story = library.item("news.example/story")!!
         val article = ReadingLists.article(story, library)

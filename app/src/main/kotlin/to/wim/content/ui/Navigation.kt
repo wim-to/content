@@ -77,7 +77,6 @@ import to.wim.content.data.SharedText
 import to.wim.content.data.SavedFilter
 import to.wim.content.data.SavedTab
 import to.wim.content.data.ReadingLists
-import to.wim.content.data.ReadingTimes
 import to.wim.content.data.ReadingState
 import to.wim.content.data.addToReadingList
 import to.wim.content.data.addHighlight
@@ -242,7 +241,6 @@ fun RssReaderNavigation(
     val libraryOrNull by repository.library.collectAsStateWithLifecycle()
     val refreshing by repository.refreshing.collectAsStateWithLifecycle()
     val problems by repository.problems.collectAsStateWithLifecycle()
-    val textWords by repository.textWords.collectAsStateWithLifecycle()
     val syncStatus by app.sync.status.collectAsStateWithLifecycle()
     val serviceStatuses by app.services.statuses.collectAsStateWithLifecycle()
     val notCopied by app.services.notCopied.collectAsStateWithLifecycle()
@@ -954,10 +952,6 @@ fun RssReaderNavigation(
                         val newsletterDot = remember(library) { Newsletters.hasUnread(library) }
                         // What others shared arrives with a sync (#167): take it in when the Inbox shows, not only at the next one.
                         LaunchedEffect(section) { if (section == HomeSection.Inbox) app.appScope.launch { app.sync.syncIfDue() } }
-                        val readingTimes = remember { ReadingTimes() }
-                        val minutes by produceState(emptyMap<String, Int>(), library.items, library.articles, textWords) {
-                            value = withContext(Dispatchers.Default) { readingTimes.minutes(library, textWords) }
-                        }
                         HomeScreen(
                             state =
                                 HomeState(
@@ -970,6 +964,7 @@ fun RssReaderNavigation(
                                     selection = shownSelection,
                                     unreadOnly = current.unreadOnly,
                                     unreadCounts = unreadCounts,
+                                    unreadHere = remember(listed, shownSelection) { listed.unreadCount(shownSelection) },
                                     refreshing = refreshing || refreshRunning,
                                     hasAnyArticles = library.articles.isNotEmpty(),
                                     loaded = libraryOrNull != null,
@@ -995,12 +990,11 @@ fun RssReaderNavigation(
                                                     }
                                                 }
                                             },
-                                            minutes = minutes,
                                             library = library,
                                             titleFont = current.reader.font.fontFamily(),
                                             listView = current.listView,
                                         ),
-                                    toReadCount = remember(library) { library.items.count { Saved.isIn(it, SavedTab.ToRead) } },
+                                    toReadCount = remember(library, shownFilter) { Saved.toReadCount(library, shownFilter) },
                                     signedIn = accountState is AccountState.SignedIn,
                                     inboxUnread = remember(library) { Inbox.unread(library) },
                                     savedDot = newsletterDot,
@@ -1189,7 +1183,7 @@ fun RssReaderNavigation(
                                             kept = { item?.let { repository.text(it.key, ReadingLists.EXTRACTED) } },
                                         )
                                     if (html != null) {
-                                        // Kept with the item, so its reading time is known.
+                                        // Kept with the item, for the next time it is opened.
                                         item?.let { app.appScope.launch { repository.putText(it.key, ReadingLists.EXTRACTED, html) } }
                                         // Loaded with the sign-in: the whole article replaces a preview stored before,
                                         // in the account and in Instapaper (#467, #468).

@@ -113,6 +113,12 @@ object Saved {
                     filter.tags.all { t -> item.tags.any { it.equals(t, ignoreCase = true) } }
             }.sortedByDescending { it.readingList?.addedAt ?: it.createdAt }
 
+    /** How many are still to read under the chip [filter] has chosen, whichever tab it shows: the number on To read. */
+    fun toReadCount(
+        library: Library,
+        filter: SavedFilter,
+    ): Int = items(library, filter.copy(tab = SavedTab.ToRead)).size
+
     /** Every folder in use, sorted (case ignored). */
     /**
      * Folders became tags (#187): an item filed in a folder gets the folder's name as a tag instead,
@@ -171,7 +177,7 @@ object Saved {
 
     /**
      * Whether Saved shows its chip row (Liked and the tags) under To read / All. Without it the
-     * header keeps the row's room, so the count doesn't touch the switch (#333).
+     * header keeps the row's room, so the cards don't touch the switch (#333).
      */
     fun showsChips(
         tags: List<String>,

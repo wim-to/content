@@ -218,11 +218,6 @@
         <item quantity="many">Impossibile aggiornare %1$d feed: %2$s</item>
         <item quantity="other">Impossibile aggiornare %1$d feed: %2$s</item>
     </plurals>
-    <plurals name="home_subtitle_unread">
-        <item quantity="one">%d non letto</item>
-        <item quantity="many">%d non letti</item>
-        <item quantity="other">%d non letti</item>
-    </plurals>
     <plurals name="refresh_added">
         <item quantity="one">%d nuovo articolo</item>
         <item quantity="other">%d nuovi articoli</item>
@@ -277,12 +272,9 @@
     <string name="note_title">Nota</string>
     <string name="note_remove_title">Rimuovere la nota?</string>
     <string name="note_remove_body">La nota di questo articolo verrà rimossa.</string>
-    <string name="duration_hours">%1$d h %2$d min</string>
-    <string name="duration_minutes">%d min</string>
     <string name="reading_list_to_read">Da leggere</string>
     <string name="reading_list_archive">Archivio</string>
     <string name="reading_list_liked">Piaciuti</string>
-    <string name="reading_list_about">circa %s</string>
     <string name="reading_list_empty_title">Niente da leggere</string>
     <string name="reading_list_archive_empty_title">Ancora niente in archivio</string>
     <string name="reading_list_none_title">Niente qui</string>
@@ -302,11 +294,6 @@
         <item quantity="one">%d evidenziazione</item>
         <item quantity="many">%d evidenziazioni</item>
         <item quantity="other">%d evidenziazioni</item>
-    </plurals>
-    <plurals name="reading_list_count">
-        <item quantity="one">%d elemento</item>
-        <item quantity="many">%d elementi</item>
-        <item quantity="other">%d elementi</item>
     </plurals>
     <string name="highlights_title">Evidenziazioni</string>
     <string name="highlight_action">Evidenzia</string>
