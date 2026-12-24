@@ -1,7 +1,7 @@
 """Reads the screen and the app's state for the emulator tests (scripts/emulator-flows.sh).
 
 Commands (each prints its answer on one line, or nothing and exit code 1 when not found):
-  find UI.XML LABEL [--contains] [--top]   centre "x y" of the visible node whose text or description is LABEL (--top: the highest one on screen)
+  find UI.XML LABEL [--contains] [--top|--bottom]   centre "x y" of the visible node whose text or description is LABEL (--top, --bottom: the highest or lowest one on screen)
   field UI.XML                     centre "x y" of the first visible text field (to tap it before typing)
   texts UI.XML                     every text and description on screen, one per line
   pref PREFS.PB KEY                a string value from a Preferences DataStore file
@@ -37,9 +37,10 @@ def nodes(xml_text):
     return out
 
 
-def find(xml_text, label, contains=False, top=False):
+def find(xml_text, label, contains=False, top=False, bottom=False):
     """The centre of the first visible node whose text or description matches [label], ignoring case;
-    [top]: of the highest one on screen (a chip, not the same name in the list below it)."""
+    [top]: of the highest one on screen (a chip, not the same name in the list below it), [bottom]: of
+    the lowest (a tab in the navigation bar)."""
     want = label.casefold()
     hits = []
     for n in nodes(xml_text):
@@ -53,7 +54,9 @@ def find(xml_text, label, contains=False, top=False):
                 break
     if not hits:
         return None
-    return min(hits, key=lambda at: at[1]) if top else hits[0]
+    if top or bottom:
+        return (min if top else max)(hits, key=lambda at: at[1])
+    return hits[0]
 
 
 def field(xml_text):
@@ -115,7 +118,7 @@ def main(argv):
     cmd = argv[1] if len(argv) > 1 else ""
     if cmd == "find" and len(argv) >= 4:
         with open(argv[2], encoding="utf-8") as f:
-            hit = find(f.read(), argv[3], contains="--contains" in argv[4:], top="--top" in argv[4:])
+            hit = find(f.read(), argv[3], contains="--contains" in argv[4:], top="--top" in argv[4:], bottom="--bottom" in argv[4:])
         if hit is None:
             return 1
         print(f"{hit[0]} {hit[1]}")

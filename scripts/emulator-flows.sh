@@ -45,8 +45,8 @@ shot() {
   cp "$OUT/ui.xml" "$OUT/shots/$1.xml"
 }
 
-# tap LABEL [--contains] [--top]: taps the item with this text or description (--top: the highest one,
-# such as a chip and not the same name in the list); false when it isn't there.
+# tap LABEL [--contains] [--top|--bottom]: taps the item with this text or description (--top: the highest
+# one, such as a chip and not the same name in the list; --bottom: the lowest, such as a tab); false when it isn't there.
 tap() {
   dump
   local at
@@ -375,7 +375,7 @@ dump
 adb shell input swipe $($UI find "$OUT/ui.xml" "Text of Daily item 1.") $($UI find "$OUT/ui.xml" "Text of Daily item 1.") 900
 sleep 1.5
 check_tap save "Save"
-check_tap saved "Saved"
+check_tap saved "Saved" --bottom
 check_text to-read-number "To read 1" 10
 
 # ================================================================== End of the app flows
