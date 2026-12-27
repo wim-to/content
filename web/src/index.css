@@ -318,6 +318,8 @@ body {
   border-radius: 2px;
   cursor: pointer;
 }
+/* In a quote, whose grey is too light a contrast on the yellow. */
+.article blockquote mark[data-highlight] { color: var(--foreground); }
 .dark .article mark[data-highlight] {
   background: rgb(255 213 79 / 0.28);
 }
