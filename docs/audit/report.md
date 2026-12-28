@@ -1,3 +1,17 @@
+# Full audit 14, 2026-12-27 (first of a new series)
+
+One round over all five areas by new reviewers. **Nothing Critical or High.** 2 Medium and 5 Low.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Screens | Web: on a phone the browser's Back leaves Content instead of closing the article | Medium | PROPOSAL: a step in the browser's history per opened article; it changes how Back works |
+| Performance | Web: taking in a library of 10,000 or more saved articles for the first time freezes the page for a second at a time | Low | OPEN |
+| Performance | Web: the whole app is one file of 350 kB (compressed); the article finder could load later | Low | OPEN |
+| Performance | Android: a small article made for it, with figures hidden inside each other, froze the app when opened | Medium | FIXED |
+| Screens | Web: Escape on a page of Settings closed Settings instead of going back | Low | FIXED |
+| Screens | Web: a highlight inside a quote was hard to read on dark pages (3.2:1) | Low | FIXED |
+| Screens | Web: at 200% text the article's toolbar covers the + of the list in German | Low | OPEN |
+
 # Full audit 13, 2026-12-23 (eighth of the new rounds)
 
 One round over all five areas by six new reviewers. **Nothing Critical or High, as in the round before: two clean rounds in a row, so

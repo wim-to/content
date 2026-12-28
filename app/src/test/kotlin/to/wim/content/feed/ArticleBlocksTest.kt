@@ -490,4 +490,12 @@ class ArticleBlocksTest {
     fun `an icon isn't the article's first picture`() {
         assertEquals("https://example.com/posts/real.jpg", ArticleBlocks.firstImage("<img src=\"me.jpg\" width=\"40\" height=\"40\"><img src=\"real.jpg\">", base))
     }
+
+    @Test(timeout = 20_000)
+    fun `figures hidden inside each other don't keep the app busy`() {
+        // Every layer of <template> taken out shows one more </figure>, so each figure turns out to hold the next.
+        fun layer(k: Int) = if (k == 0) "" else "<tem".repeat(k - 1) + "<template></template>" + "plate></template>".repeat(k - 1)
+        val html = "<figure>".repeat(30) + "x" + (29 downTo 0).joinToString("") { "</fig" + layer(it) + "ure>" }
+        assertTrue(ArticleBlocks.split(html, base).isNotEmpty())
+    }
 }

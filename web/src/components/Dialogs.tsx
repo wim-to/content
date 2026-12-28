@@ -802,7 +802,7 @@ export function SettingsDialog({
     </button>
   );
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={page ? titles[page] : t("settings")} closeLabel={t("close")} wide>
+    <Dialog open={open} onOpenChange={onOpenChange} title={page ? titles[page] : t("settings")} closeLabel={t("close")} onBack={page ? () => setPage(null) : undefined} wide>
       {page === null ? (
         <div className="space-y-4">
           {/* Side by side, or under each other when large text leaves no room for that. */}

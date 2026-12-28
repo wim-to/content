@@ -22,6 +22,8 @@ type Props = {
   done?: string;
   /** The back arrow's label, when this dialog opens as a page of another. */
   backLabel?: string;
+  /** Set while this dialog shows a page of its own (Settings): Escape goes back with it instead of closing. */
+  onBack?: () => void;
   /** A button at the right end of the title row: Remove's trash can, away from Cancel and Save. */
   headerAction?: ReactNode;
   /**
@@ -50,7 +52,7 @@ export function Dialog(props: Props) {
   return host && !props.popup ? <DialogPage host={host} {...props} /> : <RootDialog {...props} />;
 }
 
-function RootDialog({ open, onOpenChange, title, description, children, footer, closeLabel, wide, cancel, done, headerAction }: Props) {
+function RootDialog({ open, onOpenChange, title, description, children, footer, closeLabel, wide, cancel, done, onBack, headerAction }: Props) {
   const [pages, setPages] = useState<Page[]>([]);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const top = pages.at(-1) ?? null;
@@ -126,9 +128,10 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
               field.blur();
               return;
             }
-            if (!top) return;
+            const back = top?.back ?? onBack;
+            if (!back) return;
             e.preventDefault();
-            top.back();
+            back();
           }}
         >
           <PageHost.Provider value={host}>

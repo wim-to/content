@@ -57,6 +57,8 @@ sealed interface ArticleBlock {
  */
 object ArticleBlocks {
     private val special = HtmlScan.openingOf("figure", "iframe", "video", "img")
+    private val specialInFigures = HtmlScan.openingOf("iframe", "video", "img")
+    private const val DEEPEST_FIGURE = 3
     private val alone = setOf("iframe", "img")
     private val players = Regex("""<(?:iframe|video)\b""", RegexOption.IGNORE_CASE)
     private val withoutText = HtmlScan.openingOf("script", "style", "template")
@@ -72,6 +74,13 @@ object ArticleBlocks {
     fun split(
         html: String,
         baseUrl: String,
+    ): List<ArticleBlock> = split(html, baseUrl, 0)
+
+    /** [depth]: how many figures [html] is in. Each one is read twice, so past [DEEPEST_FIGURE] a figure is read as plain content. */
+    private fun split(
+        html: String,
+        baseUrl: String,
+        depth: Int,
     ): List<ArticleBlock> {
         // Posts written for a service's script (Bluesky, Mastodon, Threads, Reddit) become their iframes.
         val html = withoutSpares(HtmlScan.replaceElements(Embeds.postQuotesToFrames(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(TextLayout.withoutPlaces(html)))), withoutText, ""), baseUrl)
@@ -89,11 +98,11 @@ object ArticleBlocks {
             own += block
         }
         var last = 0
-        for (element in HtmlScan.elements(html, special, alone)) {
+        for (element in HtmlScan.elements(html, if (depth < DEEPEST_FIGURE) special else specialInFigures, alone)) {
             addText(html.substring(last, element.start))
             last = element.end
             when (element.name) {
-                "figure" -> figureBlocks(element.inner.orEmpty(), baseUrl).forEach(::add)
+                "figure" -> figureBlocks(element.inner.orEmpty(), baseUrl, depth + 1).forEach(::add)
                 "iframe" -> frameEmbed(element.tag, baseUrl)?.let(::add)
                 "video" -> videoBlock(element, baseUrl)?.let(::add)
                 else -> {
@@ -230,15 +239,16 @@ object ArticleBlocks {
     private fun figureBlocks(
         figureHtml: String,
         baseUrl: String,
+        depth: Int,
     ): List<ArticleBlock> {
         val caption = HtmlScan.elements(figureHtml, figcaption).singleOrNull()?.inner
         val captionText = caption?.let(Html::toPlainText)?.ifEmpty { null }
         val inside = if (caption == null) figureHtml else HtmlScan.replaceElements(figureHtml, figcaption, "")
         // For browsers without scripts: the picture the figure already has, once more.
-        val withoutThem = split(HtmlScan.replaceElements(inside, noscript, ""), baseUrl)
-        val own = if (withoutThem.any { it !is ArticleBlock.Text }) withoutThem else split(inside, baseUrl)
+        val withoutThem = split(HtmlScan.replaceElements(inside, noscript, ""), baseUrl, depth)
+        val own = if (withoutThem.any { it !is ArticleBlock.Text }) withoutThem else split(inside, baseUrl, depth)
         // Some sites write the picture inside its caption.
-        val parts = own + split(caption.orEmpty(), baseUrl).filterIsInstance<ArticleBlock.Image>()
+        val parts = own + split(caption.orEmpty(), baseUrl, depth).filterIsInstance<ArticleBlock.Image>()
         // The picture on a player is what it looks like before it plays.
         val shown = if (parts.any { it is ArticleBlock.Embed }) parts.filterNot { it is ArticleBlock.Image } else withoutRepeats(parts)
         val image = shown.filterIsInstance<ArticleBlock.Image>().singleOrNull()
