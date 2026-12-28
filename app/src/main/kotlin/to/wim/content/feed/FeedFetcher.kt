@@ -5,6 +5,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -105,11 +106,25 @@ class FeedFetcher(
         goOn: () -> Unit,
     ): ByteArray {
         if (connection.contentLengthLong > MAX_BYTES) throw FetchException(FetchError.TooLarge)
-        connection.inputStream.use { input ->
+        return connection.inputStream.use { readAll(it, goOn) }
+    }
+
+    internal companion object {
+        /** A page or feed that isn't in after this long: a refresh of all feeds waits for the slowest one. */
+        const val MAX_READ_MS = 120_000L
+
+        /** All of [input], unless it is too large or still coming in after [MAX_READ_MS] (each read has its own time limit). */
+        fun readAll(
+            input: InputStream,
+            goOn: () -> Unit = {},
+            nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
+        ): ByteArray {
+            val started = nowMs()
             val out = ByteArrayOutputStream()
             val buffer = ByteArray(16 * 1024)
             while (true) {
                 goOn()
+                if (nowMs() - started > MAX_READ_MS) throw FetchException(FetchError.Offline)
                 val read = input.read(buffer)
                 if (read < 0) break
                 out.write(buffer, 0, read)
@@ -117,9 +132,7 @@ class FeedFetcher(
             }
             return out.toByteArray()
         }
-    }
 
-    private companion object {
         const val MAX_REDIRECTS = 5
 
         /** A sign-in goes to its service and back, often through a few more steps. */

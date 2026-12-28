@@ -24,6 +24,11 @@ const MEANS = new Set(["del", "ins", "mark", "picture", "q", "ruby", "sub", "sup
  */
 const MOST_CLOSED_AROUND = 1_000;
 
+/** Versions (`<source>`) in one `<picture>`: Chromium goes through all of them again for each that is added, and for each picture after them. */
+const MOST_SOURCES = 30;
+/** Pictures in one `<picture>`, which holds one: more only when it is never closed. */
+const MOST_PICTURED = 300;
+
 /** Reading aids in a `<ruby>`, which closes them: usually without an end tag, and an article can have thousands. */
 const RUBY = new Set(["rt", "rp", "rb", "rtc"]);
 
@@ -123,6 +128,10 @@ export function shallow(html: string, deepest = DEEPEST): string {
   let players = 0;
   let controls = 0;
   let summaries = 0;
+  /** Open pictures, and the versions and pictures since the first of these opened. */
+  let pictures = 0;
+  let sources = 0;
+  let pictured = 0;
   let hidden = 0;
   let based = false;
   const boxes = muchInFieldsets(html);
@@ -139,6 +148,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (STYLES.has(tag.name)) styles--;
     if (tag.inline) inline[tag.inline]--;
     if (tag.name === "summary") summaries--;
+    if (tag.name === "picture") pictures--;
     if (tag.name === "svg" || tag.name === "math") drawings--;
     if (!NESTS_IN_DRAWING.has(tag.name)) depth--;
   };
@@ -255,6 +265,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
       if (ended?.kept !== false) out.push(whole);
       continue;
     }
+    if (pictures > 0 && ((name === "source" && ++sources > MOST_SOURCES) || (name === "img" && ++pictured > MOST_PICTURED))) continue;
     if (EMPTY.has(name)) {
       // In a drawing only the "/" says it is empty.
       out.push(selfClosing ? whole : `${whole.slice(0, -1)} />`);
@@ -295,6 +306,7 @@ export function shallow(html: string, deepest = DEEPEST): string {
     if (STYLES.has(name)) styles++;
     if (within) inline[within]++;
     if (name === "summary") summaries++;
+    if (name === "picture" && pictures++ === 0) sources = pictured = 0;
     out.push(whole);
   }
   if (at < html.length) out.push(html.slice(at));
