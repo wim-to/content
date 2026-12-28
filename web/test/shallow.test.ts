@@ -232,6 +232,18 @@ it("only a few summaries are open at once, in a short text too", () => {
   expect(shallow(closed)).toBe(closed);
 });
 
+it("one <picture> holds only so many versions and pictures, ordinary ones stay as they are", () => {
+  const pair = '<source srcset="b.png 1x" /><img src="a.png" />';
+  for (const html of [`<picture>${pair.repeat(2_000)}</picture>end`, `<picture>${pair}`.repeat(2_000) + "end"]) {
+    const read = shallow(html);
+    expect(read.match(/<source/g)).toHaveLength(30);
+    expect(read.match(/<img/g)).toHaveLength(300);
+    expect(read.endsWith("end")).toBe(true);
+  }
+  const ordinary = `<picture>${pair}</picture><img src="c.png" />`.repeat(1_000);
+  expect(shallow(ordinary)).toBe(ordinary);
+});
+
 describe("a feed item or page with tags that are never closed", () => {
   for (const tag of ["<b> ", "<div>", "<b><p>", "<math>", "<nobr><div>"]) {
     it(`${tag.trim()} is read in time`, () => {

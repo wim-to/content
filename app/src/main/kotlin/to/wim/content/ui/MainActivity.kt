@@ -23,7 +23,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // A restored activity (a rotation) must not handle the same sign-in link twice.
-        if (savedInstanceState == null) {
+        // Nor does Content reopened from Recents: it gets the link or article it was once started with again.
+        if (savedInstanceState == null && (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
             finishInstapaperSignIn(intent)
             openRequest = intent?.getStringExtra(EXTRA_OPEN_ARTICLE)
         }

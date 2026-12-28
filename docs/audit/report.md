@@ -1,3 +1,18 @@
+# Full audit 15, 2026-12-28 (second of the new series)
+
+One round over all five areas by new reviewers. **Nothing Critical or High, as in the round before: two clean rounds in a row, so the
+rounds are finished.** 2 Medium and 3 Low.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Performance | Web: an article made for it, with thousands of pictures in one `<picture>`, froze the page for up to half a minute | Medium | FIXED: at most 30 versions and 300 pictures in one |
+| Bugs | Android: one feed that sends its answer very slowly held up the refresh of all feeds, without a message | Medium | FIXED: a feed gets two minutes |
+| Bugs | Android: Content reopened from the recent apps could use an old sign-in link again ("link expired") or open an old article | Low | FIXED |
+| Performance | Web: finding the article in a page of thousands of unclosed tables takes 2 to 4 seconds | Low | OPEN |
+| Bugs | Feed loader: a page can come in the language of someone who asked for it just before, for five minutes | Low | OPEN, not reproduced |
+
+Not checked: a real phone, a real Instapaper or email account, Cloudflare's own cache.
+
 # Full audit 14, 2026-12-27 (first of a new series)
 
 One round over all five areas by new reviewers. **Nothing Critical or High.** 2 Medium and 5 Low.
