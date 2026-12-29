@@ -23,6 +23,14 @@ New part.</media:description></media:group></entry></feed>""")
     }
 
     @Test
+    fun `gives a text without tags its paragraphs, and leaves out a picture that only counts`() {
+        fun item(xml: String) = parse("""<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>T</title><item><guid>1</guid><title>E</title>$xml</item></channel></rss>""").items.single()
+        assertEquals("<p>One, by &lt;jo@pod.example&gt;.</p><p>Two.</p>", item("<description>One, by &lt;jo@pod.example&gt;.\n\nTwo.</description>").html)
+        assertEquals("One.\n\n<b>Two</b>.", item("<description>One.\n\n&lt;b&gt;Two&lt;/b&gt;.</description>").html)
+        assertEquals(null, item("""<media:content medium="image" url="https://pixel.wp.com/g.gif?x=1"/><media:thumbnail url="https://s.example/p.gif" width="1" height="1"/>""").imageUrl)
+    }
+
+    @Test
     fun `reads an RSS 2 feed`() {
         val feed =
             parse(

@@ -99,8 +99,8 @@
     <string name="share_user_no_account">Il n’y a pas de compte Content pour cette adresse.</string>
     <string name="share_user_signed_out">Connectez-vous d’abord à votre compte Content.</string>
     <plurals name="share_user_received">
-        <item quantity="one">%1$s a partagé %2$d article avec vous</item>
-        <item quantity="other">%1$s a partagé %2$d articles avec vous</item>
+        <item quantity="one">%2$d article de la part de %1$s</item>
+        <item quantity="other">%2$d articles de la part de %1$s</item>
     </plurals>
     <string name="site_sign_in_menu">Se connecter à ce site</string>
     <string name="site_sign_in_again_menu">Se reconnecter à ce site</string>
@@ -256,8 +256,8 @@
     <string name="action_search">Rechercher</string>
     <string name="search_hint">Rechercher des articles</string>
     <string name="action_clear">Effacer</string>
-    <string name="search_start_title">Rechercher dans vos flux</string>
-    <string name="search_start_body">Trouve des mots dans les titres et le texte des articles de vos flux.</string>
+    <string name="search_start_title">Rechercher dans vos flux et éléments enregistrés</string>
+    <string name="search_start_body">Trouve des mots dans les articles de vos flux, et dans les titres, descriptions, tags, notes et surlignages de vos éléments enregistrés.</string>
     <string name="search_none_title">Aucun résultat</string>
     <string name="search_none_body">Aucun article ne contient tous ces mots.</string>
     <string name="search_label_feed">Flux</string>

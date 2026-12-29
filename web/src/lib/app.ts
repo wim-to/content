@@ -321,7 +321,13 @@ class AppStore {
     // The live connection only tells of other devices: a sync that failed is tried again also while it is up.
     const waiting = () => !this.live?.connected || (this.state.syncStatus.kind === "failed" && this.state.syncStatus.problem !== "signedOut");
     setInterval(() => visible() && waiting() && void this.syncIfDue(), S.VISIBLE_INTERVAL_MS);
-    window.addEventListener("online", () => visible() && void this.syncIfDue());
+    window.addEventListener("online", () => {
+      if (!visible()) return;
+      void this.syncIfDue();
+      // What couldn't be reached can be now.
+      const { problems } = this.state;
+      if (problems.size > 0 && Array.from(problems.values()).every((problem) => problem === "offline")) void this.refresh(false);
+    });
     this.updateLive();
   }
 

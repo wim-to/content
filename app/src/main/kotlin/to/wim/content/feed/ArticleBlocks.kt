@@ -202,7 +202,7 @@ object ArticleBlocks {
     }
 
     /** [imageUrl], for a picture or a video: not one that only counts who opened it. */
-    private fun loadable(
+    fun loadable(
         raw: String?,
         baseUrl: String,
     ): String? = imageUrl(raw, baseUrl)?.takeIf { url -> url.lowercase().let { lower -> TRACKERS.none { it in lower } } }

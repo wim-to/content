@@ -1,3 +1,32 @@
+# Full audit 22, 2026-12-29 (seventh of the new series)
+
+One round over all five areas by six new reviewers, and one more who only looked at the fixes of round 21. **Two High**, both in full articles,
+so the count of two clean rounds in a row starts again. The other five areas (the web app in use, Android, the worker and sync, security and
+privacy, Saved with Instapaper and the texts): nothing above Medium.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | An article that a site cuts in blocks around an ad (Ars Technica), or a discussion with one long post (Discourse, XenForo, phpBB), kept only the longest one (both) | High | FIXED |
+| Bugs | Hacker News discussions gave no article or no comments (both, in the fixes of round 21) | High | FIXED |
+| Bugs | Full articles left out: answers that open with a click, titles of a live blog's updates, words beside a picture, a word like "publicité" in a sentence, tips with a button, last chapters called "Further reading" (both) | Medium | FIXED |
+| Bugs | Full articles showed some lines about the author and hidden words (both, in the fixes of round 21) | Medium | FIXED |
+| Bugs | Web: Enter right after "Save to Content" (extension) closed the sheet and threw the article away | Medium | FIXED: Enter saves |
+| Bugs | Web: a double click on Save also liked the article, or opened Tags on a phone | Medium | FIXED |
+| Screens | Web: in the list of highlights a screen reader only said "button" | Medium | FIXED, and the reader's ⋮ menu has a name |
+| Bugs | A saved video with a long description showed only that, without the player (both, in the fixes of round 21) | Medium | FIXED |
+| Bugs | A short Chinese or Japanese article counted as none; a text without tags lost its paragraphs (both) | Low | FIXED |
+| Privacy | A player from SoundCloud, Apple or Bandcamp could start by itself when the site asked for it; a tracking picture that a feed names as the article's picture was loaded (both) | Low | FIXED |
+| Performance | Web: an article with tens of players loaded all of them at once; the extension took in all of a huge file before refusing it | Low | FIXED |
+| Bugs | Web: "Couldn't reach Content's server" stayed after the connection was back; tag icons weren't tried again | Low | FIXED |
+| Texts | The messages for a site that blocks the web app name the extension, as the one for feeds did; "Ann, Ben deelde"; Android's search says that it also looks in Saved | Low | FIXED |
+| Bugs | Web: a browser's Back leaves the app instead of closing the article | Low | PROPOSAL: Back closes an article on a phone |
+| Security | One account can use up the month's texts from Instaparser, or have many sign-in emails sent; newsletter inboxes don't count for an account's 500 MB | Low | PROPOSAL: a daily maximum for each |
+| Bugs | "Delete synced data" says it failed when only its answer got lost | Low | OPEN: taking "signed out" for success would say so too when another device signed this one out and nothing was deleted |
+| Bugs | Cancelling a sign-in for another address leaves an empty account that keeps that address | Low | OPEN |
+| Instapaper | A highlight made at Instapaper on a second copy of the same article doesn't arrive (both) | Low | OPEN |
+| Bugs | Android: "&copy" without a semicolon in a title stays as it is | Low | OPEN |
+| Screens | Web: "Newsletter feed" sticks out of its card at 200% text on a phone | Low | OPEN |
+
 # Full audit 21, 2026-12-29 (sixth of the new series)
 
 One round over all five areas by six new reviewers, and one more who only looked at the fixes of round 20. **Two High**, again the finder of

@@ -95,7 +95,7 @@ function Sheet({
       footer={
         <>
           {/* Just the word: To read or Archive is the choice above, with its own icons. */}
-          <Button onClick={() => save(choice)} disabled={!canConfirm(choice, saved || link !== null)}>
+          <Button data-autofocus={kind === "justSaved" ? "" : undefined} onClick={() => save(choice)} disabled={!canConfirm(choice, saved || link !== null)}>
             {t("saveArticle")}
           </Button>
         </>

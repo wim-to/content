@@ -251,8 +251,8 @@
     <string name="action_search">Search</string>
     <string name="search_hint">Search articles</string>
     <string name="action_clear">Clear</string>
-    <string name="search_start_title">Search your feeds</string>
-    <string name="search_start_body">Finds words in the titles and text of your feeds\' articles.</string>
+    <string name="search_start_title">Search your feeds and saved items</string>
+    <string name="search_start_body">Finds words in your feeds’ articles, and in the titles, descriptions, tags, notes and highlights of your saved items.</string>
     <string name="search_none_title">Nothing found</string>
     <string name="search_none_body">No article contains all these words.</string>
     <string name="search_label_feed">Feed</string>

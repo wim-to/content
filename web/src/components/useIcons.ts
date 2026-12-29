@@ -7,7 +7,11 @@ let cache: Map<string, SymbolIcon> | null = null;
 export function useIcons(): Map<string, SymbolIcon> | null {
   const [icons, setIcons] = useState(cache);
   useEffect(() => {
-    if (!icons) void loadIcons().then((m) => setIcons((cache = m)));
+    if (!icons) void loadIcons().then((m) => {
+      // None: the download failed, and is tried again the next time.
+      if (m.size > 0) cache = m;
+      setIcons(m);
+    });
   }, [icons]);
   return icons;
 }

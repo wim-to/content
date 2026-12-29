@@ -254,7 +254,7 @@ export function embedOf(url: string, statedHeight: number | null = null): Embed 
   if (url.startsWith("https://w.soundcloud.com/player/")) {
     const track = query(url, "url");
     const page = track?.startsWith("https://soundcloud.com/") ? track : "https://soundcloud.com";
-    return { kind: "soundcloud", url: page, thumbnailUrl: null, player: url, size: fixed(query(url, "visual") === "true" ? 300 : 166) };
+    return { kind: "soundcloud", url: page, thumbnailUrl: null, player: silent(url), size: fixed(query(url, "visual") === "true" ? 300 : 166) };
   }
   m = DAILYMOTION.exec(url);
   if (m) {
@@ -271,9 +271,9 @@ export function embedOf(url: string, statedHeight: number | null = null): Embed 
   if (m) {
     const [, service, path] = m;
     // One song or episode (?i=…) is a short player; an album, playlist or show a tall one.
-    return { kind: service === "music" ? "appleMusic" : "applePodcasts", url: `https://${service}.apple.com/${path}`, thumbnailUrl: null, player: url, size: fixed(query(url, "i") !== null ? 175 : 450) };
+    return { kind: service === "music" ? "appleMusic" : "applePodcasts", url: `https://${service}.apple.com/${path}`, thumbnailUrl: null, player: silent(url), size: fixed(query(url, "i") !== null ? 175 : 450) };
   }
-  if (url.startsWith("https://bandcamp.com/EmbeddedPlayer/")) return { kind: "bandcamp", url, thumbnailUrl: null, player: url, size: fixed(statedHeight ?? bandcampHeight(url)) };
+  if (url.startsWith("https://bandcamp.com/EmbeddedPlayer/")) return { kind: "bandcamp", url, thumbnailUrl: null, player: silent(url), size: fixed(statedHeight ?? bandcampHeight(url)) };
   m = TIKTOK.exec(url);
   if (m) return { kind: "tiktok", url: `https://www.tiktok.com/embed/v2/${m[1]}`, thumbnailUrl: null, player: `https://www.tiktok.com/player/v1/${m[1]}`, size: VERTICAL_SIZE };
   m = BLUESKY.exec(url);
@@ -318,6 +318,13 @@ export function videoEmbed(src: string | null | undefined, poster: string | null
 }
 
 /** One query parameter of `url`, decoded, or null. */
+/** A player's address without the site's wish to start it at once: nothing plays until it is tapped. */
+const silent = (url: string) => {
+  const [start = "", rest] = url.replace(/\/autoplay=[^/?]*/i, "").split(/\?(.*)/s);
+  const kept = (rest ?? "").split("&").filter((part) => part && !/^auto_?play=/i.test(part));
+  return kept.length > 0 ? `${start}?${kept.join("&")}` : start;
+};
+
 function query(url: string, name: string): string | null {
   for (const part of (url.split("?")[1] ?? "").split("&")) {
     const [key, ...rest] = part.split("=");

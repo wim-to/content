@@ -82,6 +82,9 @@ class ArticleBlocksTest {
         assertEquals(EmbedKind.SoundCloud, cloud.kind)
         assertEquals("https://soundcloud.com/artist/song", cloud.url)
         assertEquals("https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/artist/song&color=%23ff5500", cloud.player)
+        // Nothing starts by itself, whatever the site asks for.
+        assertEquals("https://w.soundcloud.com/player/?url=x&color=y", embed("https://w.soundcloud.com/player/?url=x&auto_play=true&color=y").player)
+        assertEquals("https://bandcamp.com/EmbeddedPlayer/album=1/size=large/", embed("https://bandcamp.com/EmbeddedPlayer/album=1/autoplay=true/size=large/").player)
         assertEquals(EmbedSize.fixed(166), cloud.size)
 
         val daily = embed("https://www.dailymotion.com/embed/video/x8abc12")

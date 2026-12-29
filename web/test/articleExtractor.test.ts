@@ -368,4 +368,41 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
     for (const own of ['<div id="related"><h3>Related</h3><ul><li><a href="https://s.example/1">A pond</a></li></ul></div>', '<div id="discussion"><h2>3 comments</h2><div class="reply"><p>A pond is what I would dig there instead, as it needs no water at all once the rain has filled it.</p></div></div>', '<h3>Read more</h3><ul><li><a href="https://s.example/1">A pond</a></li></ul>'])
       expect(text(`${lines(1, 6)}${own}`), own).not.toMatch(/pond/);
   });
+
+  it("keeps an article in blocks around an ad, and every post of a discussion", () => {
+    const long = (n: number) => lines(1, 10).replaceAll("<p>", `<p>Part ${n}. `);
+    const shapes: Record<string, string> = {
+      ars: `<main><article><div class="post-content">${long(1)}</div><div class="ad-wrap"></div><div class="post-content">${lines(1, 2)}<p>So it ends.</p></div></article></main>`,
+      xenforo: `<div class="block-body"><article class="message js-post"><div><article class="message-body">${long(1)}</article></div></article><article class="message js-post"><div><article class="message-body">${lines(1, 2)}<p>So it ends.</p></article></div></article></div>`,
+      discourse: `<div role="main"><div class="topic-body"><div class="post">${lines(1, 1)}<p>So it starts.</p></div></div><div class="topic-body"><div class="post">${long(2)}<p>So it ends.</p></div></div></div>`,
+    };
+    for (const [name, html] of Object.entries(shapes)) expect(text(html), name).toMatch(name === "discourse" ? /So it starts[^]*So it ends/ : /So it ends/);
+  });
+
+  it("reads a Hacker News discussion", () => {
+    const comment = (n: number) => `<tr class="athing comtr" id="${n}"><td><table><tr><td class="ind" indent="0"></td><td class="votelinks"></td><td class="default"><span class="comhead"><a class="hnuser" href="user?id=u${n}">u${n}</a> <span class="age" title="2024-01-01T00:00:00"><a href="item?id=${n}">1 hour ago</a></span></span><div class="comment"><div class="commtext c00">Comment ${n}: ${lines(n, n).replace(/<\/?p>/g, "")}</div></div></td></tr></table></td></tr>`;
+    const html = `<html><head><title>Oak | Hacker News</title></head><body><center><table id="hnmain"><tr><td><table class="fatitem"><tr class="athing submission" id="1"><td class="title"><span class="titleline"><a href="https://s.example/oak">Oak</a></span></td></tr><tr><td class="subtext"><span class="score">5 points</span> <a class="hnuser" href="user?id=a">a</a></td></tr></table><table class="comment-tree">${[2, 3, 4, 5].map(comment).join("")}</table></td></tr></table></center></body></html>`;
+    const page = toPlainText(extractArticle(html, "https://news.ycombinator.com/item?id=1") ?? "");
+    for (const n of [2, 3, 4, 5]) expect(page).toContain(`Comment ${n}:`);
+  });
+
+  it("keeps answers that wait for a click, titles of updates, and words beside a picture", () => {
+    const faq = ['hidden=""', 'aria-hidden="true"', 'style="display: none"'].map((hidden, i) => `<div class="faq-item"><h3><button aria-expanded="false">Question ${i}?</button></h3><div class="panel" ${hidden}><p>Answer ${i}.</p></div></div>`).join("");
+    const page = text(
+      lines(1, 2) + faq + `<section><header><h2>Second storm</h2><time>10:00</time></header>${lines(3, 3)}</section><section><header><h2>Third storm</h2></header>${lines(4, 4)}</section>` +
+        '<figure><figcaption>Fig. 1: Load.</figcaption><img src="https://s.example/a.png" alt=""><div><p>Each dot is one pile.</p></div></figure>' + lines(5, 6),
+    );
+    for (const words of ["Answer 0", "Answer 1", "Answer 2", "Second storm", "Third storm", "Each dot is one pile"]) expect(page).toContain(words);
+  });
+
+  it("keeps a word for ads in a sentence, a tip with a button, and where a link goes on a page with a base", () => {
+    const page = read(`<base href="https://s.example/"><p>La <strong>publicité</strong> est partout, même sur la jetée.</p>${lines(1, 2)}<aside class="note"><p>Copy this first.</p><button>Copy</button></aside><p>As <a href="../author/bo/">Bo Example</a> wrote, wood is best.</p>${lines(3, 5)}`);
+    expect(toPlainText(page)).toMatch(/La publicité est partout[^]*Copy this first/);
+    expect(page).toContain('href="https://s.example/author/bo/"');
+  });
+
+  it("counts signs of Chinese and Japanese as more than a letter", () => {
+    const paragraph = "<p>港の古い橋は来年の春まで閉鎖されると市が火曜日に発表した。住民の三分の一は別の道を使うことになる。</p>";
+    expect(extractArticle(`<html><head><title>橋</title></head><body><article>${paragraph.repeat(1)}<p>工事の費用は予想より高く、夏の前に決定が下される予定だ。反対派は計画の見直しを求めている。</p></article></body></html>`, "https://s.example/a")).not.toBeNull();
+  });
 });

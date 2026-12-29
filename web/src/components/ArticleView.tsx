@@ -278,7 +278,7 @@ export function ArticleView({
           {menuOpen ? (
             <>
               <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} aria-hidden="true" />
-              <div role="menu" ref={menu} onKeyDown={(e) => (e.key === "Tab" ? setMenuOpen(false) : menuKeys(e))} className="absolute right-0 z-30 mt-1 w-60 max-w-[calc(100vw-1rem)] rounded-md border bg-card p-1 shadow-md">
+              <div role="menu" aria-label={t("moreOptions")} ref={menu} onKeyDown={(e) => (e.key === "Tab" ? setMenuOpen(false) : menuKeys(e))} className="absolute right-0 z-30 mt-1 w-60 max-w-[calc(100vw-1rem)] rounded-md border bg-card p-1 shadow-md">
                 {saved ? <MenuItem icon={<Tag />} label={t("tags")} onClick={() => app.openTopics(saved.key)} close={() => setMenuOpen(false)} className={NARROW_ONLY} /> : null}
                 {/* What it offers follows readerMenu: a saved article's menu as soon as it is saved. */}
                 {readerMenu({ feedArticle: !fromSaved, saved: !!saved, hasLink: !!article.link, canLoad, longText, newsletter: newsletter || isNewsletterEmail(article.link), canUnsubscribe: canUnsubscribe(current) && !!sender, isPrivate: instapaperBookmarkId(article.link) !== null }).map((entry) => {
@@ -353,7 +353,7 @@ export function ArticleView({
                 <FeedIcon feed={sender} className="size-5" envelopeBadge={hasEnvelopeBadge(feed, sender)} />
                 <span className="truncate font-medium text-foreground">{sender.title}</span>
               </button>
-            ) : (
+            ) : !(sender ?? feed) ? null : (
               <span className="flex max-w-full min-w-0 items-center gap-2">
                 <FeedIcon feed={sender ?? feed} className="size-5" envelopeBadge={hasEnvelopeBadge(feed, sender)} />
                 <span className="truncate font-medium text-foreground">{(sender ?? feed)?.title}</span>

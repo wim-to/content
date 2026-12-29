@@ -250,7 +250,7 @@ object FeedParser {
                             ?.let(Html::toPlainText)
                             ?.let(::authorName)
                             ?.ifEmpty { null },
-                    html = html.ifEmpty { otherText(item) },
+                    html = if (html.isEmpty()) otherText(item) else asHtml(html),
                     publishedAt = date,
                     imageUrl = itemImage(item, html, link ?: linkBase),
                 )
@@ -266,11 +266,19 @@ object FeedParser {
     private fun otherText(item: Element): String {
         val media = setOf<String?>(MEDIA_NS)
         val text = item.child("group", media)?.childText("description", media) ?: item.childText("description", media) ?: item.childText("summary", setOf(ITUNES_NS)) ?: return ""
-        if (anyTag.containsMatchIn(text)) return text
-        return text.split(blankLines).filter { it.isNotBlank() }.joinToString("") { "<p>" + Html.escape(it.trim()).replace("\r", "").replace("\n", "<br>") + "</p>" }
+        return if (anyTag.containsMatchIn(text)) text else paragraphs(text)
     }
 
-    private val anyTag = Regex("""<[a-zA-Z][^<>]*>""")
+    /** A text written without HTML, with blank lines between its paragraphs. */
+    private fun asHtml(text: String): String =
+        if (blankLines.containsMatchIn(text.trim()) && !anyTag.containsMatchIn(text) && !anyEntity.containsMatchIn(text)) paragraphs(text) else text
+
+    private fun paragraphs(text: String): String =
+        text.split(blankLines).filter { it.isNotBlank() }.joinToString("") { "<p>" + Html.escape(it.trim()).replace("\r", "").replace("\n", "<br>") + "</p>" }
+
+    /** A real tag: an address between < and > isn't one. */
+    private val anyTag = Regex("""</?(?:p|br|a|div|span|ul|ol|li|b|i|u|strong|em|img|h[1-6]|hr|pre|code|table|tr|td|blockquote|figure|iframe|video|audio|font|center|section|article)(?:\s[^<>]*)?/?>""", RegexOption.IGNORE_CASE)
+    private val anyEntity = Regex("""&(?:#\w+|\w+);""")
     private val blankLines = Regex("""\n\s*\n""")
 
     private fun parseAtom(
@@ -298,7 +306,7 @@ object FeedParser {
                     title = title.ifEmpty { Html.snippet(html, 80) },
                     link = link,
                     author = entry.child("author", atomNamespaces)?.childText("name", atomNamespaces) ?: feedAuthor,
-                    html = html.ifEmpty { otherText(entry) },
+                    html = if (html.isEmpty()) otherText(entry) else asHtml(html),
                     publishedAt = date,
                     imageUrl = itemImage(entry, html, link ?: entryBase),
                     authorUrl = entry.child("author", atomNamespaces)?.childText("uri", atomNamespaces),
@@ -339,6 +347,8 @@ object FeedParser {
                 .sortedByDescending { it.getAttribute("width").toIntOrNull() ?: 0 }
                 // Blogger's 72 pixels, GitHub's portrait of who released it: only when there is nothing else. 0 says nothing.
                 .partition { (it.getAttribute("width").toIntOrNull() ?: 0) in 1 until SMALLEST_PICTURE }
+                // One of a pixel or two only counts who opened it.
+                .let { (small, large) -> small.filter { it.getAttribute("width").toInt() > 2 } to large }
                 .let { (small, large) -> small.map { it.getAttribute("url") } to large.map { it.getAttribute("url") } }
         val others =
                 item.childElements()
@@ -346,9 +356,9 @@ object FeedParser {
                     .filter { it.getAttribute("type").startsWith("image/") || IMAGE_FILE.containsMatchIn(it.getAttribute("url") + it.getAttribute("href")) }
                     .map { it.getAttribute("url").ifEmpty { it.getAttribute("href") } } +
                 item.children("image", setOf(ITUNES_NS)).map { it.getAttribute("href") }
-        return (candidates + others).firstNotNullOfOrNull { ArticleBlocks.imageUrl(it, base) }
+        return (candidates + others).firstNotNullOfOrNull { ArticleBlocks.loadable(it, base) }
             ?: ArticleBlocks.firstImage(html, base)
-            ?: small.firstNotNullOfOrNull { ArticleBlocks.imageUrl(it, base) }
+            ?: small.firstNotNullOfOrNull { ArticleBlocks.loadable(it, base) }
     }
 
     /** A picture that says it is less wide than this is an article's own only when it has no other. */

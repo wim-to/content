@@ -47,6 +47,8 @@ class ArticleExtractorTest {
     fun `only short feed texts count as summaries`() {
         assertTrue(needsFullText("<p>A short summary.</p>"))
         assertFalse(needsFullText("<p>${"word ".repeat(400)}</p>"))
+        // A video's page has the player, however long its description is.
+        assertTrue(needsFullText("<p>${"word ".repeat(400)}</p>", "https://www.youtube.com/watch?v=1"))
     }
 
     @Test

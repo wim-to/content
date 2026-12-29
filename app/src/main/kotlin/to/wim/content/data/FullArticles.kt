@@ -29,7 +29,10 @@ sealed interface FullArticle {
 fun needsFullText(
     feedHtml: String,
     link: String? = null,
-): Boolean = Html.toPlainText(feedHtml).length < FULL_TEXT_THRESHOLD || link != null && linksTo(feedHtml, link)
+): Boolean = Html.toPlainText(feedHtml).length < FULL_TEXT_THRESHOLD || link != null && (videoPage.containsMatchIn(link) || linksTo(feedHtml, link))
+
+/** A video, however long the description a feed has of it: its page has the player. */
+private val videoPage = Regex("""^https?://(?:(?:www\.|m\.)?youtube\.com/(?:watch|shorts/|live/)|youtu\.be/)""", RegexOption.IGNORE_CASE)
 
 // A link, or where a paragraph starts or ends. Every character is read about once, whatever is in the text.
 private val linksAndParagraphs = Regex("""<(/?p|a)\b[^>]*>""", RegexOption.IGNORE_CASE)

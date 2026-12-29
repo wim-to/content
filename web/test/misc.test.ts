@@ -686,6 +686,8 @@ describe("full articles", () => {
     expect(needsFullText(long + '<a href="http://www.a.example/post/#more">Read full article</a>', "https://a.example/post")).toBe(true);
     expect(needsFullText(long + '<a href="https://a.example/other">Elsewhere</a>', "https://a.example/post")).toBe(false);
     expect(needsFullText(long, null)).toBe(false);
+    // A video's page has the player, however long its description is.
+    expect(needsFullText(long, "https://www.youtube.com/watch?v=1")).toBe(true);
     // WordPress puts these under whole articles too.
     expect(needsFullText(long + '<p>The post <a href="https://a.example/post/">T</a> appeared first on <a href="https://a.example">A</a>.</p>', "https://a.example/post")).toBe(false);
     expect(needsFullText(long + '<p><a href="https://a.example/post/#comments">3 comments</a></p>', "https://a.example/post")).toBe(false);

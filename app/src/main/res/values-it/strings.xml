@@ -99,8 +99,8 @@
     <string name="share_user_no_account">Non c’è un account Content per questo indirizzo.</string>
     <string name="share_user_signed_out">Accedi prima al tuo account Content.</string>
     <plurals name="share_user_received">
-        <item quantity="one">%1$s ha condiviso %2$d articolo con te</item>
-        <item quantity="other">%1$s ha condiviso %2$d articoli con te</item>
+        <item quantity="one">%2$d articolo da parte di %1$s</item>
+        <item quantity="other">%2$d articoli da parte di %1$s</item>
     </plurals>
     <string name="site_sign_in_menu">Accedi a questo sito</string>
     <string name="site_sign_in_again_menu">Accedi di nuovo a questo sito</string>
@@ -256,8 +256,8 @@
     <string name="action_search">Cerca</string>
     <string name="search_hint">Cerca articoli</string>
     <string name="action_clear">Cancella</string>
-    <string name="search_start_title">Cerca nei tuoi feed</string>
-    <string name="search_start_body">Trova parole nei titoli e nel testo degli articoli dei tuoi feed.</string>
+    <string name="search_start_title">Cerca nei tuoi feed e negli elementi salvati</string>
+    <string name="search_start_body">Trova parole negli articoli dei tuoi feed e in titoli, descrizioni, tag, note ed evidenziazioni degli elementi salvati.</string>
     <string name="search_none_title">Nessun risultato</string>
     <string name="search_none_body">Nessun articolo contiene tutte queste parole.</string>
     <string name="search_label_feed">Feed</string>

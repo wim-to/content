@@ -23,7 +23,7 @@ data class PageInfo(
                 names.firstNotNullOfOrNull { name ->
                     doc.selectFirst("meta[property=$name], meta[name=$name]")?.attr("content")?.trim()?.takeIf { it.isNotEmpty() }
                 }
-            val image = meta("og:image", "twitter:image")?.let(Library::shortLink)?.let { WebAddress.resolve(url, it) }?.let(Library::shortLink)?.takeIf { it.startsWith("https://") }
+            val image = meta("og:image", "twitter:image")?.let(Library::shortLink)?.let { WebAddress.resolve(url, it) }?.let(Library::shortLink)?.takeIf { it.startsWith("https://") && ArticleBlocks.loadable(it, url) != null }
             return PageInfo(
                 title = (meta("og:title", "twitter:title") ?: doc.title().trim().takeIf { it.isNotEmpty() })?.take(Library.MAX_NAME_LENGTH),
                 description = meta("og:description", "description", "twitter:description")?.take(MAX_DESCRIPTION),

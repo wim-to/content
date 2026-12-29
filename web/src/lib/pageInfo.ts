@@ -1,5 +1,6 @@
 import type { Item } from "./items";
 import { MAX_NAME_LENGTH, shortLink } from "./library";
+import { isTracker } from "./pixels";
 import { shallow } from "./shallow";
 
 /** What a web page says about itself: its title, description and picture (Open Graph, else the page's own), as on Android. */
@@ -24,9 +25,11 @@ export function parsePageInfo(html: string, url: string): PageInfo {
   return {
     title: (meta("og:title", "twitter:title") ?? (doc.title.trim() || null))?.slice(0, MAX_NAME_LENGTH) ?? null,
     description: meta("og:description", "description", "twitter:description")?.slice(0, MAX_DESCRIPTION) ?? null,
-    imageUrl: shortLink(httpsAddress(shortLink(meta("og:image", "twitter:image")), url)),
+    imageUrl: notTracker(shortLink(httpsAddress(shortLink(meta("og:image", "twitter:image")), url))),
   };
 }
+
+const notTracker = (address: string | null) => (address && isTracker(address) ? null : address);
 
 function httpsAddress(address: string | null, base: string): string | null {
   try {

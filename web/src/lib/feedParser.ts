@@ -123,7 +123,7 @@ function parseRss(channel: Element, root: Element, baseUrl: string): ParsedFeed 
       title: title || snippet(html, 80),
       link,
       author: authorText ? authorName(toPlainText(authorText)) || null : null,
-      html: html || otherText(item),
+      html: html ? asHtml(html) : otherText(item),
       publishedAt: date,
       imageUrl: itemImage(item, html, link ?? linkBase),
     };
@@ -135,7 +135,16 @@ function parseRss(channel: Element, root: Element, baseUrl: string): ParsedFeed 
 /** What an item without a text of its own says elsewhere: a video's description (YouTube), or a podcast's. */
 function otherText(item: Element): string {
   const text = childText(child(item, "group", [MEDIA_NS]), "description", [MEDIA_NS]) ?? childText(item, "description", [MEDIA_NS]) ?? childText(item, "summary", [ITUNES_NS]) ?? "";
-  if (/<[a-z][^<>]*>/i.test(text)) return text;
+  return TAG.test(text) ? text : paragraphs(text);
+}
+
+/** A real tag: an address between < and > isn't one. */
+const TAG = /<\/?(?:p|br|a|div|span|ul|ol|li|b|i|u|strong|em|img|h[1-6]|hr|pre|code|table|tr|td|blockquote|figure|iframe|video|audio|font|center|section|article)(?:\s[^<>]*)?\/?>/i;
+
+/** A text written without HTML, with blank lines between its paragraphs. */
+const asHtml = (text: string) => (/\n\s*\n/.test(text.trim()) && !TAG.test(text) && !/&(?:#\w+|\w+);/.test(text) ? paragraphs(text) : text);
+
+function paragraphs(text: string): string {
   return text
     .split(/\n\s*\n/)
     .filter((part) => part.trim())
@@ -162,7 +171,7 @@ function parseAtom(feed: Element, baseUrl: string): ParsedFeed {
       title: title || snippet(html, 80),
       link,
       author: childText(child(entry, "author", ATOM_NSS), "name", ATOM_NSS) ?? feedAuthor,
-      html: html || otherText(entry),
+      html: html ? asHtml(html) : otherText(entry),
       publishedAt: date,
       imageUrl: itemImage(entry, html, link ?? entryBase),
       authorUrl: childText(child(entry, "author", ATOM_NSS), "uri", ATOM_NSS),
@@ -215,11 +224,12 @@ function itemImage(item: Element, html: string, base: string): string | null {
   const first = (urls: string[]) => {
     for (const c of urls) {
       const url = imageUrl(c, base);
-      if (url) return url;
+      if (url && !isTracker(url)) return url;
     }
     return null;
   };
-  return first(candidates) ?? firstImage(html, base) ?? first(addresses(pictures.filter(isSmall)));
+  // One of a pixel or two only counts who opened it.
+  return first(candidates) ?? firstImage(html, base) ?? first(addresses(pictures.filter((el) => isSmall(el) && widthOf(el) > 2)));
 }
 
 /** An https picture address, resolved against [base]; null for inline or insecure ones. */

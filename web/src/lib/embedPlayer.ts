@@ -25,6 +25,8 @@ export function playEmbed(card: HTMLAnchorElement): boolean {
     media = video;
   } else {
     const frame = doc.createElement("iframe");
+    // Of tens of videos in an article, only those near the screen.
+    frame.loading = "lazy";
     // Bluesky's post reports its height to the page with the id it was given.
     frame.src = card.dataset.kind === "bluesky" ? `${player}?id=${Math.random().toString(36).slice(2)}` : player;
     frame.setAttribute("allow", "autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write");

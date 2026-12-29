@@ -191,7 +191,7 @@ object Embeds {
             val track = query(url, "url")
             val page = track?.takeIf { it.startsWith("https://soundcloud.com/") } ?: "https://soundcloud.com"
             val visual = query(url, "visual") == "true"
-            return ArticleBlock.Embed(EmbedKind.SoundCloud, page, null, player = url, size = EmbedSize.fixed(if (visual) 300 else 166))
+            return ArticleBlock.Embed(EmbedKind.SoundCloud, page, null, player = silent(url), size = EmbedSize.fixed(if (visual) 300 else 166))
         }
         dailymotion.find(url)?.let {
             val id = it.groupValues[1]
@@ -207,10 +207,10 @@ object Embeds {
             val kind = if (service == "music") EmbedKind.AppleMusic else EmbedKind.ApplePodcasts
             // One song or episode (?i=…) is a short player; an album, playlist or show a tall one.
             val one = query(url, "i") != null
-            return ArticleBlock.Embed(kind, "https://$service.apple.com/$path", null, player = url, size = EmbedSize.fixed(if (one) 175 else 450))
+            return ArticleBlock.Embed(kind, "https://$service.apple.com/$path", null, player = silent(url), size = EmbedSize.fixed(if (one) 175 else 450))
         }
         if (url.startsWith("https://bandcamp.com/EmbeddedPlayer/")) {
-            return ArticleBlock.Embed(EmbedKind.Bandcamp, url, null, player = url, size = EmbedSize.fixed(statedHeight ?: bandcampHeight(url)))
+            return ArticleBlock.Embed(EmbedKind.Bandcamp, url, null, player = silent(url), size = EmbedSize.fixed(statedHeight ?: bandcampHeight(url)))
         }
         tikTok.find(url)?.let {
             val id = it.groupValues[1]
@@ -373,6 +373,16 @@ object Embeds {
     const val PLAYER_ORIGIN = "https://content.wim.to/"
 
     /** One query parameter of [url], decoded, or null. */
+    /** A player's address without the site's wish to start it at once: nothing plays until it is tapped. */
+    private fun silent(url: String): String {
+        val address = url.replace(autoplayPart, "")
+        val kept = address.substringAfter('?', "").split('&').filter { it.isNotEmpty() && !autoplay.containsMatchIn(it) }
+        return address.substringBefore('?') + if (kept.isEmpty()) "" else kept.joinToString("&", prefix = "?")
+    }
+
+    private val autoplayPart = Regex("""/autoplay=[^/?]*""", RegexOption.IGNORE_CASE)
+    private val autoplay = Regex("""^auto_?play=""", RegexOption.IGNORE_CASE)
+
     private fun query(
         url: String,
         name: String,
