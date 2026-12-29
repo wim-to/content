@@ -371,10 +371,13 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
 
   it("keeps an article in blocks around an ad, and every post of a discussion", () => {
     const long = (n: number) => lines(1, 10).replaceAll("<p>", `<p>Part ${n}. `);
+    const other = (from: number, to: number) => lines(from, to).replace(/of the story[^<]*/g, "says that the harbour master kept a boat ready for anyone who had to cross before the pier was mended.");
     const shapes: Record<string, string> = {
-      ars: `<main><article><div class="post-content">${long(1)}</div><div class="ad-wrap"></div><div class="post-content">${lines(1, 2)}<p>So it ends.</p></div></article></main>`,
-      xenforo: `<div class="block-body"><article class="message js-post"><div><article class="message-body">${long(1)}</article></div></article><article class="message js-post"><div><article class="message-body">${lines(1, 2)}<p>So it ends.</p></article></div></article></div>`,
-      discourse: `<div role="main"><div class="topic-body"><div class="post">${lines(1, 1)}<p>So it starts.</p></div></div><div class="topic-body"><div class="post">${long(2)}<p>So it ends.</p></div></div></div>`,
+      ars: `<main><article><div class="post-content">${long(1)}</div><div class="ad-wrap"></div><div class="post-content">${other(20, 21)}<p>So it ends.</p></div></article></main>`,
+      xenforo: `<div class="block-body"><article class="message js-post"><div><article class="message-body">${long(1)}</article></div></article><article class="message js-post"><div><article class="message-body">${other(20, 21)}<p>So it ends.</p></article></div></article></div>`,
+      discourse: `<div role="main"><div class="topic-body"><div class="post">${other(22, 22)}<p>So it starts.</p></div></div><div class="topic-body"><div class="post">${long(2)}<p>So it ends.</p></div></div></div>`,
+      // A block without a paragraph has the name Defuddle looks for too.
+      review: `<main><article><div class="post-content">${long(1)}</div><div class="post-content">${other(20, 23)}</div><div class="post-content"><h2>The good</h2><ul><li>Light</li><li>Fast</li></ul><p>So it ends.</p></div></article></main>`,
     };
     for (const [name, html] of Object.entries(shapes)) expect(text(html), name).toMatch(name === "discourse" ? /So it starts[^]*So it ends/ : /So it ends/);
   });
@@ -404,5 +407,18 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
   it("counts signs of Chinese and Japanese as more than a letter", () => {
     const paragraph = "<p>港の古い橋は来年の春まで閉鎖されると市が火曜日に発表した。住民の三分の一は別の道を使うことになる。</p>";
     expect(extractArticle(`<html><head><title>橋</title></head><body><article>${paragraph.repeat(1)}<p>工事の費用は予想より高く、夏の前に決定が下される予定だ。反対派は計画の見直しを求めている。</p></article></body></html>`, "https://s.example/a")).not.toBeNull();
+  });
+
+  it("doesn't take in the site's other articles for one in several blocks", () => {
+    const teaser = (n: number) => `<article class="post"><h3><a href="https://s.example/${n}">Pond ${n}</a></h3><p>A pond is what we would dig there, said the neighbours, who have wanted one for as long as they have lived here.</p></article>`;
+    const page = extractArticle(`<html><body><main><article class="post">${lines(1, 6)}</article>${[1, 2, 3].map(teaser).join("")}</main></body></html>`, "https://s.example/garden");
+    expect(page).toContain("Paragraph 6");
+    expect(page).not.toMatch(/pond/i);
+  });
+
+  it("keeps the dates of a list, and an article with an address that is none", () => {
+    const page = text(`${lines(1, 4)}<h2>Key dates</h2><ul><li><time>May 4, 2024</time>: registration opens for all</li><li><time>June 1, 2024</time>: the first pile is driven</li></ul>`);
+    expect(page).toMatch(/May 4, 2024: registration[^]*June 1, 2024: the first/);
+    expect(text(`<base href="https://"><p>As <a href="http://exa.example:port/author/x">Bo</a> wrote in the paper, wood is best.</p>${lines(1, 4)}`)).toContain("As Bo wrote");
   });
 });

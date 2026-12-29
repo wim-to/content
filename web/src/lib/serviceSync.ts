@@ -363,11 +363,20 @@ async function send(service: SavedSyncService, library: Library, keeper: Keeper,
       if (!added) continue;
       // Saved without a title (its address stands in): the service's title is better.
       const titled = item.title === item.url && added.title.trim() !== "" && added.title !== item.url;
-      const target = { ...entryOf(item, added.remoteId), ...(titled ? { title: added.title } : {}) };
+      // It has this article already, from another link here (a short link and where it goes): the two join, as at a first meeting.
+      const own = entryOf(item, added.remoteId);
+      const other = Object.entries(keeper.notes.rows).find(([key, r]) => key !== item.key && r.remoteId === added.remoteId)?.[1];
+      const joint = other && { ...merge(undefined, own, { ...other, want: undefined }, service.progress), title: other.title };
+      const target = joint ?? { ...own, ...(titled ? { title: added.title } : {}) };
       const sent = sameCore(added, target, service.progress) ? added : await refusals.around(() => service.update(added, target));
       if (!sent) continue;
       settled(sent);
-      if (titled) {
+      if (joint) {
+        await keeper.take((lib) => {
+          const here = itemOf(lib, item.key);
+          return here?.readingList ? put(lib, here.key, here, merge(own, entryOf(here, added.remoteId), joint, service.progress), joint, now) : lib;
+        });
+      } else if (titled) {
         await keeper.take((lib) =>
           changeItem(lib, item.key, (i) =>
             i.title !== i.url ? i : { ...i, title: added.title, description: i.description.trim() ? i.description : added.description, imageUrl: i.imageUrl ?? added.imageUrl },

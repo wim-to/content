@@ -155,6 +155,24 @@ describe("Saved and a service (serviceSync.ts)", () => {
     expect(service.entries.has(id)).toBe(false);
   });
 
+  it("a second link to an article already there leaves its tags, like and place as they are, and gets them", async () => {
+    const { box, service, sync } = setup();
+    await sync();
+    box.lib = addToReadingList(box.lib, "https://a.example/story", "Story", 1_000)[0];
+    box.lib = changeItem(setTags(setLiked(box.lib, "a.example/story", true), "a.example/story", ["work"]), "a.example/story", (i) => ({ ...i, progress: 0.6 }));
+    await sync();
+    const id = box.state.rows["a.example/story"].remoteId;
+    // The service follows the short link to the article it has.
+    service.add = async (_url, title) => ({ ...service.entries.get(id)!, title });
+    box.lib = setTags(addToReadingList(box.lib, "https://t.example/abc", "From a friend", 2_000)[0], "t.example/abc", ["friend"]);
+    for (let i = 0; i < 3; i++) expect(await sync()).toBeNull();
+    expect([...service.entries.values()]).toMatchObject([{ remoteId: id, title: "Story", liked: true, progress: 0.6 }]);
+    expect(service.entries.get(id)!.tags.toSorted()).toEqual(["friend", "work"]);
+    expect(itemOf(box.lib, "a.example/story")).toMatchObject({ liked: true, progress: 0.6, title: "Story" });
+    expect(itemOf(box.lib, "a.example/story")!.tags).toContain("work");
+    expect(itemOf(box.lib, "t.example/abc")).toMatchObject({ liked: true, progress: 0.6, title: "Story" });
+  });
+
   it("a reading place that was only rounded isn't a change here", () => {
     const at = (progress: number, patch: Partial<RemoteEntry> = {}) => remote("1", "https://a.example/1", { progress, ...patch });
     expect(merge(at(0.333), at(1 / 3, { liked: true }), at(0.8), true)).toMatchObject({ progress: 0.8, liked: true });

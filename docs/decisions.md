@@ -2,6 +2,15 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-29: The article finder checks its own result
+
+The rules that keep an article's text from being taken for something of the page (Defuddle goes by class names) kept bringing faults
+of their own. So the finder now compares what came out with the page's paragraphs. When over a quarter of what should be there is missing, or a
+whole block of the same kind, it runs once more on a page where the smallest element with all of them is the only `<article>`. The second
+result only counts when it has more of them. Not for pages that took over 4 seconds, or sites that Defuddle has its own reader for.
+- **YouTube feeds** show the player above the description in the reader; the page around the video isn't loaded for it.
+- **Saved newsletters** saved in the last two days have their text stored in the account after a sync, not only once opened.
+
 ## 2026-12-24: The numbers on Unread and To read are badges
 
 Owner's question after 6.21.0: a plain number after the word isn't how either design language shows a count.

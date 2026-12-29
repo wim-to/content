@@ -1504,7 +1504,7 @@ describe("saved newsletters", () => {
   const link = `https://w.example/newsletters/${code}/e/${"1".repeat(16)}/${"2".repeat(32)}`;
   const text = `<p>${"word ".repeat(500)}THE END</p>`;
 
-  async function withNewsletter(html = text) {
+  async function withNewsletter(html = text, savedAt = 20) {
     const { addFeed, addFolder, mergeFeed, newFeed } = await import("../src/lib/library");
     const { saveLink } = await import("../src/lib/saved");
     const app = await openTab();
@@ -1512,7 +1512,7 @@ describe("saved newsletters", () => {
     change((lib) => {
       const tagged = addFeed(addFolder(lib, { id: "t1", title: "News", icon: "folder" }), { ...newFeed(feed, "Newsletters"), folderId: "t1" });
       const filled = mergeFeed(tagged, feed, { title: "Newsletters", siteUrl: null, items: [{ id: "1", title: "Letter", link, author: null, html, publishedAt: 5, imageUrl: null }] }, 10);
-      return saveLink(filled, link, "Letter", 20)[0];
+      return saveLink(filled, link, "Letter", savedAt)[0];
     });
     return app;
   }
@@ -1527,6 +1527,15 @@ describe("saved newsletters", () => {
     expect(await app.storedText(key)).toBe(text);
     await settle();
     expect(server.calls.indexOf("POST /account/texts")).toBeLessThan(server.calls.indexOf("DELETE /account/newsletters"));
+  });
+
+  it("have their text in the account soon after they are saved, for a device without the email", async () => {
+    signedIn();
+    const app = await withNewsletter(text, Date.now());
+    const key = app.get().library.items[0].key;
+    await app.sync();
+    await settle();
+    expect(await app.storedText(key)).toBe(text);
   });
 
   it("replace a shorter text stored before their tag goes", async () => {

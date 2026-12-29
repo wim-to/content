@@ -266,8 +266,14 @@ object FeedParser {
     private fun otherText(item: Element): String {
         val media = setOf<String?>(MEDIA_NS)
         val text = item.child("group", media)?.childText("description", media) ?: item.childText("description", media) ?: item.childText("summary", setOf(ITUNES_NS)) ?: return ""
-        return if (anyTag.containsMatchIn(text)) text else paragraphs(text)
+        // The player above its description.
+        val video = item.childText("videoId", setOf(YOUTUBE_NS))?.takeIf { youTubeId.matches(it) }
+        val player = video?.let { """<iframe src="https://www.youtube.com/embed/$it"></iframe>""" }.orEmpty()
+        return player + if (anyTag.containsMatchIn(text)) text else paragraphs(text)
     }
+
+    private const val YOUTUBE_NS = "http://www.youtube.com/xml/schemas/2015"
+    private val youTubeId = Regex("""[\w-]{5,20}""")
 
     /** A text written without HTML, with blank lines between its paragraphs. */
     private fun asHtml(text: String): String =
@@ -277,7 +283,7 @@ object FeedParser {
         text.split(blankLines).filter { it.isNotBlank() }.joinToString("") { "<p>" + Html.escape(it.trim()).replace("\r", "").replace("\n", "<br>") + "</p>" }
 
     /** A real tag: an address between < and > isn't one. */
-    private val anyTag = Regex("""</?(?:p|br|a|div|span|ul|ol|li|b|i|u|strong|em|img|h[1-6]|hr|pre|code|table|tr|td|blockquote|figure|iframe|video|audio|font|center|section|article)(?:\s[^<>]*)?/?>""", RegexOption.IGNORE_CASE)
+    private val anyTag = Regex("""<!--|</?(?:p|br|a|div|span|ul|ol|li|dl|dt|dd|b|i|u|s|strong|em|small|big|sub|sup|del|ins|strike|mark|cite|q|abbr|time|kbd|var|tt|img|picture|h[1-6]|hr|pre|code|table|tr|td|blockquote|figure|figcaption|details|summary|iframe|embed|object|video|audio|font|center|section|article|main|aside|header|footer|style|script)(?:\s[^<>]*)?/?>""", RegexOption.IGNORE_CASE)
     private val anyEntity = Regex("""&(?:#\w+|\w+);""")
     private val blankLines = Regex("""\n\s*\n""")
 

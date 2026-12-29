@@ -1,7 +1,6 @@
 package to.wim.content.data
 
 import to.wim.content.feed.Html
-import java.net.URI
 
 /**
  * Saved items shown like articles in lists and the reader: the feed article they
@@ -71,7 +70,7 @@ object ReadingLists {
         if (library != null) {
             library.feeds.firstOrNull { ItemKeys.hostOf(it.siteUrl) == host || ItemKeys.hostOf(it.url) == host }?.let { return it }
         }
-        val withWww = runCatching { URI(item.url).host }.getOrNull()?.takeIf { it.isNotEmpty() } ?: host
+        val withWww = ItemKeys.siteHost(item.url) ?: host
         return Feed(url = host, title = host, iconUrl = "https://$withWww/favicon.ico")
     }
 }

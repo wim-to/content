@@ -170,5 +170,8 @@ object ItemKeys {
     /** True for addresses an item may have: web addresses only, so a saved item can't carry a script. */
     fun isWebLink(url: String?): Boolean = url != null && (url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true))
 
-    fun hostOf(url: String?): String = url?.let { runCatching { URI(it.trim()).host.orEmpty().removePrefix("www.") }.getOrDefault("") }.orEmpty()
+    fun hostOf(url: String?): String = siteHost(url)?.removePrefix("www.").orEmpty()
+
+    /** The host as the link has it. What comes after it doesn't count: java.net.URI refuses a link with a "|" or "{" there, which sites write. */
+    fun siteHost(url: String?): String? = url?.let { runCatching { URI(it.trim().split('/', '?', '#', limit = 4).take(3).joinToString("/")).host }.getOrNull() }?.takeIf { it.isNotEmpty() }
 }

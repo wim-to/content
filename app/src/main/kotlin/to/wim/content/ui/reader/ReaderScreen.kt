@@ -211,7 +211,9 @@ fun ReaderScreen(
     // Whether the text on screen is the one to show: a long one is made ready in the background first.
     var textShown by remember(article?.key) { mutableStateOf(false) }
     // The position is worked out on the text that stays: not while the full text is still loading (#270).
-    if (item != null && onList) ReadingProgress(scrollState, item.item.progress, ready = textShown && fullText !is FullTextState.Loading, item.onProgress)
+    // One that isn't saved keeps its place too when the phone turns; only a saved one's is stored.
+    val stored = item?.takeIf { onList }
+    ReadingProgress(scrollState, stored?.item?.progress ?: 0f, ready = textShown && fullText !is FullTextState.Loading, stored?.onProgress)
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -763,14 +765,19 @@ private fun ReadingProgress(
     scrollState: ScrollState,
     start: Float,
     ready: Boolean,
-    onProgress: (Float) -> Unit,
+    /** Null: nothing is stored. */
+    onProgress: ((Float) -> Unit)?,
 ) {
     val report by rememberUpdatedState(onProgress)
     // Not kept when Android closes the screen and brings it back: the page is then short again until its
     // text has loaded, and leaving it before the position is found would store the top as the progress.
     val place = remember { ReadingPlace(start, cameBack = scrollState.value > 0) }
     fun position(): Float? = place.progress(scrollState.value, scrollState.maxValue)
-    fun toStore(): Float? = place.toStore(scrollState.value, scrollState.maxValue)
+
+    fun store() {
+        val save = report ?: return
+        place.toStore(scrollState.value, scrollState.maxValue)?.let(save)
+    }
     // Rotated or folded: the same text has another height, so the place is found again from the part read.
     // Noted while composing, when the scroll position still belongs to the page as it was.
     val width = LocalConfiguration.current.screenWidthDp
@@ -790,6 +797,6 @@ private fun ReadingProgress(
         if (!byHand) place.scrollTo(max)?.let { scrollState.scrollTo(it) }
         place.found(ReadingPosition.of(scrollState.value, scrollState.maxValue), byHand)
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { toStore()?.let(report) }
-    DisposableEffect(Unit) { onDispose { toStore()?.let(report) } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { store() }
+    DisposableEffect(Unit) { onDispose { store() } }
 }

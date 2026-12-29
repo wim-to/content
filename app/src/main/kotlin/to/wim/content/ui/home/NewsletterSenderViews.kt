@@ -16,8 +16,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -120,6 +122,9 @@ internal fun SenderPage(
             before = name.trim()
         }
     }
+    // Also when the whole sheet is swiped away, which doesn't ask its pages.
+    val saveLast by rememberUpdatedState(save)
+    DisposableEffect(sender.key) { onDispose { saveLast() } }
     ContentSheet(onDismiss = {
         save()
         onBack()

@@ -190,6 +190,9 @@ class NewsletterAddressesTest {
         library = Saved.save(library, "https://example.com/saved", "x", 1).first
         assertEquals(listOf("<p>saved</p>"), NewsletterAddresses.savedInGone(library, emptySet()).map { it.html })
         assertEquals(emptyList<String?>(), NewsletterAddresses.savedInGone(library, setOf(feed)).map { it.html })
+        val day = 24 * 60 * 60 * 1000L
+        assertEquals(listOf("<p>saved</p>"), NewsletterAddresses.savedLately(library, day).map { it.html })
+        assertEquals(emptyList<String?>(), NewsletterAddresses.savedLately(library, 5 * day).map { it.html })
     }
 
     @Test

@@ -54,6 +54,8 @@ class LibraryItemsTest {
         assertEquals("vulture.com/article/can-nirosta-steel-survive.html", ItemKeys.of(flipboard))
         assertEquals(ItemKeys.of("https://vulture.com/article/can-nirosta-steel-survive.html"), ItemKeys.of(flipboard))
         assertEquals("a.example/p?id=3&b=2", ItemKeys.of("https://a.example/p?id=3&utm_source=x&b=2"))
+        for (rest in listOf("", "/a|b", "/{id}?x=^", "?a|b", "#a|b")) assertEquals("a.example", ItemKeys.hostOf("https://www.a.example$rest"))
+        assertEquals("", ItemKeys.hostOf("no link"))
         assertEquals("a.example/p", ItemKeys.of("https://a.example/p/?fbclid=1"))
         assertTrue(ItemKeys.of("https://a.example/p?id=3") != ItemKeys.of("https://a.example/p?id=4"))
         // Keys without tracking parameters stay exactly as before.

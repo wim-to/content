@@ -47,6 +47,9 @@ class ServiceSyncTest {
             calls += name
         }
 
+        /** Short links it follows to an article it has, by its id. */
+        val follows = HashMap<String, String>()
+
         /** What it answers for one address or id, always. */
         val refuses = HashMap<String, ServiceProblem>()
 
@@ -91,6 +94,7 @@ class ServiceSyncTest {
             call("add $url")
             refuse(url)
             contents[url] = content
+            follows[url]?.let { id -> return entries.getValue(id).copy(title = title) }
             val existing = entries.values.firstOrNull { it.url == url }
             val entry =
                 (existing ?: RemoteEntry("${nextId++}", url, title, addedAt = 5, archived = false, liked = false, tags = emptyList()))
@@ -346,6 +350,31 @@ class ServiceSyncTest {
         assertEquals(0.8f, merged.progress)
         assertTrue(merged.liked)
         assertEquals(0.5f, ServiceSync.merge(base, base.copy(progress = 0.5f), base, progress = true).progress)
+    }
+
+    @Test
+    fun `a second link to an article already there leaves its tags, like and place as they are, and gets them`() {
+        sync()
+        val story = "a.example/story"
+        library = library.addToReadingList("https://a.example/story", "Story", 1_000).first.setLiked(story, true).setTags(story, listOf("work"))
+        library = library.changeItem(story) { it.copy(progress = 0.6f) }
+        sync()
+        val id = state.rows.getValue(story).remoteId
+        service.follows["https://t.example/abc"] = id
+        library = library.addToReadingList("https://t.example/abc", "From a friend", 2_000).first.setTags("t.example/abc", listOf("friend"))
+        repeat(3) { sync() }
+        val there = service.entries.values.single()
+        assertEquals("Story", there.title)
+        assertTrue(there.liked)
+        assertEquals(0.6f, there.progress)
+        assertEquals(setOf("friend", "work"), there.tags.toSet())
+        for (key in listOf(story, "t.example/abc")) {
+            val item = library.item(key)!!
+            assertTrue(item.liked)
+            assertEquals(0.6f, item.progress)
+            assertEquals("Story", item.title)
+            assertTrue("work" in item.tags)
+        }
     }
 
     @Test

@@ -345,6 +345,8 @@ class SyncManager(
             false
         } catch (e: FetchException) {
             false
+        } catch (e: IOException) {
+            false
         }
 
     private suspend fun keepText(newsletter: NewsletterAddresses.Kept): Boolean {
@@ -612,6 +614,7 @@ class SyncManager(
         itemsLock.withLock { syncItems(target, topicChanges) }
         if (newFeeds) scope.launch { library.refreshAll() }
         keepNewsletters(target)
+        scope.launch { keepNewsletterTexts(NewsletterAddresses.savedLately(library.current(), clock())) }
     }
 
     /** The reading list, Bookmarks and read marks, one row per item (#106), and what others shared. */

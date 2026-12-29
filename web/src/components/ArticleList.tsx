@@ -1069,7 +1069,7 @@ function NoteCardButton({ rowKey, note, feed, open, onOpen, label }: { rowKey: s
       <div className="flex flex-col gap-2 px-4 py-3">
         {label ? <span className="text-xs font-medium text-muted-foreground">{label}</span> : null}
         {/* An unread newsletter: bold, with a dot, as unread articles in Feeds and the Inbox. */}
-        <h3 dir="auto" className={cn("line-clamp-3 font-serif leading-snug break-words", note.unread ? "font-bold" : "font-medium", !image && "[@media(hover:none)]:pr-9")}>
+        <h3 dir="auto" className={cn("line-clamp-3 font-serif leading-snug break-words", note.unread ? "font-bold" : "font-medium", !image && "[@media(hover:none)]:pr-12")}>
           {note.unread ? <span role="img" className="mr-2 mb-0.5 inline-block size-2 rounded-full bg-unread align-middle" aria-label={t("unread")} /> : null}
           {note.title}
         </h3>

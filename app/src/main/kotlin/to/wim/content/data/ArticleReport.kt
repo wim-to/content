@@ -50,7 +50,7 @@ object ArticleReport {
         version: String,
         text: String = "",
     ): Report {
-        val host = runCatching { java.net.URI(link).host }.getOrNull()?.removePrefix("www.") ?: link
+        val host = ItemKeys.hostOf(link).ifEmpty { link }
         val title = "Article cleanup: ${problem.label.lowercase()} on $host"
         val head =
             buildString {

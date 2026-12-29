@@ -1,3 +1,29 @@
+# Full audit 23, 2026-12-29 (eighth of the new series)
+
+One round over all five areas by six new reviewers, and one more who only looked at the fixes of round 22. **Two High**, both in full articles and
+both made by the same fix of round 22, so the count of two clean rounds in a row starts again. The other areas (lost data, security and privacy,
+the screens of both apps, sync with Instapaper, Android): nothing above Medium. That fix is gone. Instead the finder now looks at its own
+result: when a good part of the paragraphs, or a whole block, is missing, it tries a second time with those marked as the article, and takes that
+only when it has more of them. Compared before and after on 90 kinds of pages, 800 made-up combinations of blocks and the pages of the reviewers.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | An article in blocks of which one has no long paragraph ("The good, the bad") showed only that block (both, in the fixes of round 22) | High | FIXED |
+| Bugs | GitHub issues and pull requests gave no article (both, in the fixes of round 22) | High | FIXED |
+| Bugs | Full articles took in cookie notices, closing headings and picture credits, or lost dates in lists and a link with a mistake in its address (both, in the fixes of round 22) | Medium | FIXED |
+| Bugs | A video from a YouTube feed opened as the page around it, without the player (both, in the fixes of round 21) | Medium | FIXED: the player with the description under it |
+| Data | A newsletter that was saved without being opened had no text on a device that didn't have the email (both) | Medium | FIXED: its text goes to the account after it is saved |
+| Instapaper | Saving a second link (a short one) to an article that Instapaper has took away its tags, like, title and place there (both) | Medium | FIXED: the two join |
+| Bugs | Android: turning the phone lost the place in an article that isn't saved | Medium | FIXED |
+| Screens | Web, touch: the title of a note's card ran under its button | Medium | FIXED |
+| Security | Someone who shares an article chooses the name you see, and only the name shows | Medium | PROPOSAL: show the address beside the name of someone new. The privacy page now says that the name is the sender's choice |
+| Bugs | Android: a sender's new name was lost when the sheet was swiped away; links with "\|" or "{" had no site name | Low | FIXED |
+| Screens | Tables broke words, long words stuck out of the guide's steps (web); a feed with a problem, and "Link sent", weren't told by a screen reader (Android) | Low | FIXED |
+| Screens | Web: at 200% text on a small phone little of a dialog's middle is left to scroll; the Saved grid runs down the columns | Low | OPEN |
+| Release | The signing key is on the build machine while npm packages build | Low | PROPOSAL: build those first |
+| Security | No maximum for how many accounts share one mailbox, or for sign-in emails a day in all | Low | PROPOSAL, with the daily maxima of round 22 |
+| Bugs | LWN's comments show under its articles; dates with Dutch, German or French month names; a Chinese "turn on JavaScript" page counts as an article (both) | Low | OPEN |
+
 # Full audit 22, 2026-12-29 (seventh of the new series)
 
 One round over all five areas by six new reviewers, and one more who only looked at the fixes of round 21. **Two High**, both in full articles,

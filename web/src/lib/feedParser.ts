@@ -135,11 +135,15 @@ function parseRss(channel: Element, root: Element, baseUrl: string): ParsedFeed 
 /** What an item without a text of its own says elsewhere: a video's description (YouTube), or a podcast's. */
 function otherText(item: Element): string {
   const text = childText(child(item, "group", [MEDIA_NS]), "description", [MEDIA_NS]) ?? childText(item, "description", [MEDIA_NS]) ?? childText(item, "summary", [ITUNES_NS]) ?? "";
-  return TAG.test(text) ? text : paragraphs(text);
+  // The player above its description.
+  const video = item.namespaceURI !== null && YOUTUBE_ID.exec(childText(item, "videoId", [YOUTUBE_NS]) ?? "");
+  return (video ? `<iframe src="https://www.youtube.com/embed/${video[0]}"></iframe>` : "") + (TAG.test(text) ? text : paragraphs(text));
 }
+const YOUTUBE_NS = "http://www.youtube.com/xml/schemas/2015";
+const YOUTUBE_ID = /^[\w-]{5,20}$/;
 
 /** A real tag: an address between < and > isn't one. */
-const TAG = /<\/?(?:p|br|a|div|span|ul|ol|li|b|i|u|strong|em|img|h[1-6]|hr|pre|code|table|tr|td|blockquote|figure|iframe|video|audio|font|center|section|article)(?:\s[^<>]*)?\/?>/i;
+const TAG = /<!--|<\/?(?:p|br|a|div|span|ul|ol|li|dl|dt|dd|b|i|u|s|strong|em|small|big|sub|sup|del|ins|strike|mark|cite|q|abbr|time|kbd|var|tt|img|picture|h[1-6]|hr|pre|code|table|tr|td|blockquote|figure|figcaption|details|summary|iframe|embed|object|video|audio|font|center|section|article|main|aside|header|footer|style|script)(?:\s[^<>]*)?\/?>/i;
 
 /** A text written without HTML, with blank lines between its paragraphs. */
 const asHtml = (text: string) => (/\n\s*\n/.test(text.trim()) && !TAG.test(text) && !/&(?:#\w+|\w+);/.test(text) ? paragraphs(text) : text);

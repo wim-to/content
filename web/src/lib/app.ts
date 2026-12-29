@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { t } from "./i18n";
-import { codeOfFeed, emailIn, isNewsletterEmail, missingTags, orphans, reconcile, savedInGone, savedNewsletters, savedOf, tagHashes, type KeptNewsletter, type NewsletterAddress } from "./newsletterAddresses";
+import { codeOfFeed, emailIn, isNewsletterEmail, missingTags, orphans, reconcile, savedInGone, savedLately, savedNewsletters, savedOf, tagHashes, type KeptNewsletter, type NewsletterAddress } from "./newsletterAddresses";
 import { instapaperBookmarkId } from "./instapaperLinks";
 import { forgetRecipient, rememberRecipient } from "./recipients";
 import { notificationsOn, renew as renewNotifications, turnOff as turnOffNotifications, turnOn as turnOnNotifications, type TurnOnResult } from "./notifications";
@@ -2107,6 +2107,7 @@ class AppStore {
         await keepItems(items);
       });
       await this.keepNewsletters(client);
+      void this.keepNewsletterTexts(savedLately(this.state.library, Date.now()));
       this.updateSettings({ lastSyncedAt: Date.now() }, false);
       this.refusedKey = null;
       this.set({ syncStatus: { kind: "idle" } });

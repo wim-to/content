@@ -1222,7 +1222,7 @@ function ImportGuide({ title, steps, note }: { title: string; steps: string[]; n
               <span className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-muted text-xs font-medium text-foreground" aria-hidden="true">
                 {i + 1}
               </span>
-              <span>{step}</span>
+              <span className="min-w-0 wrap-anywhere">{step}</span>
             </li>
           ))}
         </ol>

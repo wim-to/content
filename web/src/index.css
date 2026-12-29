@@ -312,7 +312,7 @@ body {
 .article q::before { content: "\201C"; }
 .article q::after { content: "\201D"; }
 /* Whole words in a table: with "anywhere" its columns shrink to a letter each instead of scrolling. */
-.article table { display: block; overflow-x: auto; font-size: 0.95rem; overflow-wrap: break-word; }
+.article table { display: block; overflow-x: auto; font-size: 0.95rem; overflow-wrap: normal; }
 .article td, .article th { border: 1px solid var(--border); padding: 0.3em 0.5em; }
 
 /* Highlights (#102): a marker yellow that reads on the light, sepia and dark pages; lighter and underlined when only found roughly. */

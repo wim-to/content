@@ -245,9 +245,18 @@ object ServiceSync {
             // Saved without a title (its address stands in): the service's title is better.
             val titled = item.title == item.url && added.title.isNotBlank() && added.title != item.url
             if (titled) target = target.copy(title = added.title)
+            // It has this article already, from another link here (a short link and where it goes): the two join, as at a first meeting.
+            val other = keeper.notes.rows.entries.firstOrNull { (key, it) -> key != item.key && it.remoteId == added.remoteId }?.value
+            val joint = other?.let { merge(null, target, it.copy(want = null), progress).copy(title = it.title) }
+            if (joint != null) target = joint
             val sent = if (sameCore(added, target, progress)) added else refusals.around { service.update(added, target) } ?: continue
             keeper.note { it.rows[item.key] = sent.copy(linked = true, want = null) }
-            if (titled) {
+            if (joint != null) {
+                keeper.take { lib, _ ->
+                    val here = lib.item(item.key)?.takeIf { it.readingList != null }
+                    if (here == null) lib else put(lib, here.key, here, merge(entry(item, added.remoteId), entry(here, added.remoteId), joint, progress), joint)
+                }
+            } else if (titled) {
                 keeper.take { lib, _ ->
                     lib.changeItem(item.key) { i ->
                         if (i.title != i.url) i else i.copy(title = added.title, description = i.description.ifBlank { added.description }, imageUrl = i.imageUrl ?: added.imageUrl)
