@@ -134,6 +134,8 @@ class ReaderActions(
     val onMarkUnread: (() -> Unit)?,
     /** Switches between the full article and the feed's text. */
     val onToggleFullText: () -> Unit,
+    /** Loads the full article again after it failed. */
+    val onRetryFullText: () -> Unit = {},
     /** The feed sent more than a short intro. */
     val longText: Boolean = false,
     val onOpenLink: (String) -> Unit,
@@ -320,6 +322,7 @@ fun ReaderScreen(
                 onOpenLink = actions.onOpenLink,
                 onOpenInBrowser = actions.onOpenInBrowser,
                 onSignInAgain = actions.onSignIn?.takeIf { actions.signedIn },
+                onRetryFullText = actions.onRetryFullText,
                 onOpenSender = actions.onOpenSender,
                 scrollState = scrollState,
                 onTextShown = { textShown = it },
@@ -436,6 +439,7 @@ private fun ArticleBody(
     onOpenInBrowser: () -> Unit,
     /** Signed in to the site: a full article that didn't load offers to sign in again (its sign-in may have run out). */
     onSignInAgain: (() -> Unit)?,
+    onRetryFullText: () -> Unit,
     scrollState: ScrollState,
     onTextShown: (Boolean) -> Unit,
     /** A newsletter: tapping its sender opens the sender's page. */
@@ -586,6 +590,8 @@ private fun ArticleBody(
                             Icon(painterResource(R.drawable.ic_login), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                             Text(stringResource(R.string.site_sign_in_again), modifier = Modifier.padding(start = 8.dp))
                         }
+                    } else {
+                        OutlinedButton(onClick = onRetryFullText) { Text(stringResource(R.string.retry)) }
                     }
                 }
 

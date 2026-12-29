@@ -28,7 +28,7 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
     FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "object", "embed", "image", "feimage", "map", "area"],
     // width and height stay for now: they say how big a picture is meant to be (see below).
     // background: a table's picture, which would load past those rules too.
-    FORBID_ATTR: ["style", "id", "background", "usemap"],
+    FORBID_ATTR: ["style", "id", "background", "usemap", "crossorigin"],
     // A formula's source, which would stand beside the formula as text.
     ADD_FORBID_CONTENTS: ["annotation"],
     ADD_TAGS: ["iframe"],

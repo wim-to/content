@@ -12,6 +12,16 @@ class FeedParserTest {
     ) = FeedParser.parse(xml.toByteArray(), base)
 
     @Test
+    fun `a file that says UTF-16 and isn't is read`() {
+        val feed = """<?xml version="1.0" encoding="utf-16"?><rss version="2.0"><channel><title>Café</title><item><title>Eén</title><link>https://a.example/1</link></item></channel></rss>"""
+        assertEquals("Café", FeedParser.parse(feed.toByteArray(), "https://a.example/feed").title)
+        assertEquals("Café", FeedParser.parse(feed.toByteArray(Charsets.UTF_16), "https://a.example/feed").title)
+        val opml = """<?xml version="1.0" encoding="utf-16"?><opml version="2.0"><body><outline text="Café" xmlUrl="https://a.example/feed"/></body></opml>"""
+        assertEquals(listOf("Café"), Opml.parse(opml.toByteArray()).map { it.title })
+        assertEquals(listOf("Café"), Opml.parse(opml.toByteArray(Charsets.UTF_16)).map { it.title })
+    }
+
+    @Test
     fun `a video or podcast without a text shows its description`() {
         val video = parse("""<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xmlns:yt="http://www.youtube.com/xml/schemas/2015"><title>T</title><entry><id>yt:video:abcdefg_-12</id><yt:videoId>abcdefg_-12</yt:videoId><title>V</title><link rel="alternate" href="https://www.youtube.com/watch?v=1"/><media:group><media:title>V</media:title><media:description>One &lt;3 line.
 Second line.

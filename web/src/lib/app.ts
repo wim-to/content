@@ -526,7 +526,8 @@ class AppStore {
       if (this.state.settings === settings) this.settingsPending = false;
       this.tell("settings");
     });
-    this.settingsStored.catch(() => undefined);
+    // Said as for the library (store); a later change of either tries again.
+    this.settingsStored.catch(() => !this.storageRefuses && this.messageHandler?.(t("storageFailed")));
     return this.settingsStored;
   }
 
@@ -1548,9 +1549,10 @@ class AppStore {
       let text = own !== null && own.length < L.MAX_HTML_LENGTH ? own : null;
       if (!text) {
         const email = await this.loadEmail(url).catch(() => undefined);
-        text = email ?? (await whenAllowed(() => client.text(key))) ?? own;
-        // It is there, and couldn't be loaded just now.
+        text = email ?? (await whenAllowed(() => client.text(key)));
+        // It is there, and couldn't be loaded just now; what is here is only a part of it.
         if (!text && email === undefined) throw new SyncError("server");
+        text ??= own;
       }
       if (text) await keepOnlyCopy(url, text);
       this.takenBack.add(`${account} ${key}`);

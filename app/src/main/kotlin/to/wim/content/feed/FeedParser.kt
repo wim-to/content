@@ -70,7 +70,7 @@ object FeedParser {
         baseUrl: String,
         served: String? = null,
     ): ParsedFeed {
-        val root = parseXml(bytes, served) ?: throw NotAFeedException("Not XML")
+        val root = parseXml(withoutFalseUtf16(bytes), served) ?: throw NotAFeedException("Not XML")
         return try {
             when (root.localName ?: root.nodeName) {
                 "rss", "RDF" -> parseRss(root.child("channel", rssNamespacesOf(root)) ?: root, root, baseUrl)
@@ -101,6 +101,15 @@ object FeedParser {
     }
 
     private fun parseText(text: String): Element? = parseXml(InputSource(StringReader(text)))
+
+    /** A declaration that can be read as it is and still says UTF-16: it was saved as something else than it says, mostly UTF-8. */
+    internal fun withoutFalseUtf16(bytes: ByteArray): ByteArray {
+        val head = String(bytes, 0, minOf(bytes.size, 200), Charsets.ISO_8859_1)
+        val said = FALSE_UTF16.find(head)?.groups?.get(1)?.range ?: return bytes
+        return bytes.copyOfRange(0, said.first) + "utf-8".toByteArray() + bytes.copyOfRange(said.last + 1, bytes.size)
+    }
+
+    private val FALSE_UTF16 = Regex("""^[^<]*<\?xml[^>]*encoding\s*=\s*["'](utf-16(?:le|be)?)["']""", RegexOption.IGNORE_CASE)
 
     /** The charset the server names, when Java has it; the mark a UTF-8 or UTF-16 text begins with says more. */
     private fun servedCharset(

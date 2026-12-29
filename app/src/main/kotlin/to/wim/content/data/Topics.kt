@@ -157,6 +157,14 @@ fun chosenTopic(
     topics: List<Folder>,
 ): String? = id?.takeIf { chosen -> topics.any { it.id == chosen } }
 
+/** The topic being looked at, by its place in ☰ or its chip: where Add feed starts. */
+fun Library.topicOf(selection: FeedSelection): String? =
+    when (selection) {
+        is FeedSelection.InFolder -> selection.folderId
+        is FeedSelection.Tagged -> folders.firstOrNull { it.title.equals(selection.tag, ignoreCase = true) }?.id
+        else -> null
+    }
+
 /** The topics that have feeds, in the user's order: Feeds' places in ☰ and its chips. */
 fun feedTopics(
     feeds: List<Feed>,

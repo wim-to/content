@@ -1,3 +1,26 @@
+# Full audit 26, 2026-12-29 (eleventh of the new series)
+
+One round over the whole app by seven new reviewers, one of them only for the changes waiting to be merged: **nothing Critical or High**, in the app or
+in the fixes. The first clean round of this series.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Add feed didn't start on the tag whose chip is chosen, as the guide says (both) | Medium | FIXED |
+| Bugs | A full article that didn't load had no way to try again (both) | Medium | FIXED: Retry |
+| Bugs | Most links in "Show original email" did nothing | Medium | FIXED |
+| Bugs | The article finder left out a list of linked reviews after a short introduction, a chapter about cookies with a button in it, and a last box of a short article; formulas in feeds fell apart on the web (in the branch) | Medium | FIXED |
+| Data | "Delete synced data" could keep only the first part of a very long newsletter when loading it failed (both, in the branch) | Medium | FIXED: nothing is deleted then |
+| Bugs | Android: a feed or OPML file that says UTF-16 and isn't couldn't be read | Medium | FIXED |
+| Bugs | BBC News: an updated article comes back as a new one (both) | Medium | PROPOSAL (round 24) |
+| Bugs | Web: a browser's Back leaves the app instead of closing the article | Medium | PROPOSAL (round 22) |
+| Screens | A browser that was signed out from another device only says so in Settings, Account | Medium | PROPOSAL: a line above the list, in both apps |
+| Bugs | A feed's hidden pictures (tall ones for Pinterest) and hidden text are shown (both) | Medium | OPEN: not seen on a real feed; what is hidden can also be meant to open with a click |
+| Data | Web: a setting changed while the browser's storage is full was lost without a word | Low | FIXED: a message says so |
+| Bugs | Web: a feed picture that asks for special permission (`crossorigin`) didn't show; hidden words with an opening curly quote (both) | Low | FIXED |
+| Data | Android: a note typed in the sheet over another app is lost when Android closes Content meanwhile; two links that are one article at Instapaper; tens of thousands of highlights in Instapaper | Low | OPEN |
+| Bugs | Formulas written as scripts, tag names in titles, very old feeds with a DOCTYPE, pictures in `media:content`, posts with only a video | Low | OPEN |
+| Server | An address for newsletters cut off half-way while it is renewed; old random codes stay longer than 14 days | Low | OPEN |
+
 # Full audit 25, 2026-12-29 (tenth of the new series)
 
 One round over the whole app by six new reviewers, divided by what the user does: **nothing Critical or High in the app**. The seventh, who only

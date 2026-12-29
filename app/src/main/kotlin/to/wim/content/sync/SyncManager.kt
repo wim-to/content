@@ -446,9 +446,10 @@ class SyncManager(
                     failed = e
                     null
                 }
-            val text = email ?: whenAllowed { AccountClient(http, account).text(item.key) } ?: own
-            // It is there, and couldn't be loaded just now.
-            if (text == null) failed?.let { throw it }
+            val stored = email ?: whenAllowed { AccountClient(http, account).text(item.key) }
+            // It is there, and couldn't be loaded just now; what is here is only a part of it.
+            if (stored == null) failed?.let { throw it }
+            val text = stored ?: own
             if (text != null && text.length > library.text(item.key, ReadingLists.EXTRACTED).orEmpty().length) library.putText(item.key, ReadingLists.EXTRACTED, text)
             takenBack += account to item.key
         }

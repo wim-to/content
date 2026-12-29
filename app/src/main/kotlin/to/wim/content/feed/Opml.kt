@@ -18,7 +18,8 @@ object Opml {
     fun parse(bytes: ByteArray): List<Entry> {
         // A character XML has no place for in one name makes the whole file unreadable: then without them.
         // So does an empty first line, or a "&" on its own in a name or an address.
-        val root = root(bytes) ?: root(repaired(bytes)) ?: return emptyList()
+        val readable = FeedParser.withoutFalseUtf16(bytes)
+        val root = root(readable) ?: root(repaired(readable)) ?: return emptyList()
         if (!root.nodeName.equals("opml", ignoreCase = true)) return emptyList()
         val elements = root.getElementsByTagNameNS("*", "*")
         return (0 until elements.length)

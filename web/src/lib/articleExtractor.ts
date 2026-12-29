@@ -207,7 +207,7 @@ function prepared(page: Document, pageUrl: string, links: string[], where: numbe
   }
   // A question about cookies: on a page with little else it would be the article.
   for (const box of Array.from(page.querySelectorAll(CHOICES))) {
-    if (box.isConnected && box.textContent!.length < LONGEST_CHOICE && /cookies?\b/i.test(box.textContent!) && box.querySelector("button, input") && !box.querySelector(`article, h1, main, header, nav, ${ENTRIES}`) && !/(?:^|\s)(?:h-?entry|post|(?:category|tag)-)/i.test(box.className)) box.remove();
+    if (box.isConnected && box.textContent!.length < LONGEST_CHOICE && /cookies?\b/i.test(box.textContent!) && box.querySelector("button, input") && !isAboutChoices(box) && !/(?:^|\s)(?:h-?entry|post|(?:category|tag)-)/i.test(box.className)) box.remove();
   }
   keepFigureTexts(page);
   let prose = proseOf(page);
@@ -278,6 +278,11 @@ function showAnswers(page: Document) {
 }
 const MOST_ANSWERS = 500;
 const LONGEST_CHOICE = 5_000;
+/** Whether a box is a chapter or an article about cookies, and doesn't ask anything. */
+const isAboutChoices = (box: Element) =>
+  box.querySelector(`article, h1, main, header, nav, pre, ${ENTRIES}`) !== null ||
+  Array.from(box.querySelectorAll("p")).filter((p) => p.textContent!.trim().length > LONG_PARAGRAPH).length >= 3 ||
+  (HEADING.test(box.firstElementChild?.localName ?? "") && box.id.length > 0 && plainName(box.firstElementChild!.textContent!.slice(0, 200)).includes(plainName(box.id)));
 /** Boxes that ask about cookies; never a heading or a paragraph with the word in its name. */
 const CHOICES = ["cookie", "consent", "gdpr"].map((name) => `:is(div, section, aside, dialog, form):is([class*="${name}" i], [id*="${name}" i])`).join(", ");
 
@@ -382,6 +387,8 @@ function keepOneArticle(page: Document, prose: Prose, pageUrl: string) {
     return isTeaser(article, pageUrl);
   };
   const others = articles.slice(articles.indexOf(main) + 1).filter(isOther);
+  // With as much to say as the main one it is the main one that is an introduction: to a list of reviews, profiles, answers.
+  if (others.reduce((sum, other) => sum + (prose.counts.get(other) ?? 0), 0) > longest) return;
   for (const other of others.reverse()) {
     const part = page.createElement("div");
     for (const { name, value } of Array.from(other.attributes)) part.setAttribute(name, value);
@@ -419,14 +426,16 @@ const ENTRY_NAMES = ["post-content", "post-body", "article-content", "js-article
 const ENTRIES = [...ENTRY_NAMES.map((name) => `.${name}`), "article"].join(", ");
 /** Those for a whole article with its title, as the teaser of another one has it; the others hold the text of one. */
 const WHOLE_ENTRIES = ".post, .article_post, .article-wrapper, article";
-/** The title of something that is on another page. */
-const LINKED_TITLE = ':is(h1, h2, h3, h4) a[href]:not([href*="#"]), a[href]:not([href*="#"]) > :is(h1, h2, h3, h4)';
+/** As the title of something, that is on another page. */
+const LINK_AWAY = 'a[href]:not([href*="#"])';
 
 /** Whether a block is about something on another page: its title is a link, or it is a few lines with a "Read more". */
 function isTeaser(block: Element, pageUrl: string): boolean {
-  const title = block.querySelector(LINKED_TITLE);
-  if (title) {
-    const to = addressOf((title.closest("a[href]") ?? title).getAttribute("href")!, pageUrl);
+  // What it begins with; a link in a chapter's title further on is only that.
+  const first = Array.from(block.querySelectorAll("h1, h2, h3, h4, p")).find((element) => element.localName !== "p" || element.textContent!.trim().length > LONG_PARAGRAPH);
+  const title = first && first.localName !== "p" ? (first.querySelector(LINK_AWAY) ?? first.closest(LINK_AWAY)) : null;
+  if (title && block.contains(title)) {
+    const to = addressOf(title.getAttribute("href")!, pageUrl);
     if (to !== null) {
       const [at, here] = [new URL(to), new URL(pageUrl)];
       // An update of a live blog has a page of its own under this one's. A list of the best lamps goes to the makers' sites.
@@ -590,7 +599,10 @@ function keepLastSection(prose: Prose) {
     }
     // Defuddle leaves the end of a short article alone: with our words in it, it would be a long one, and lose a last section we don't keep.
     const isLastKept = !last || words.length > LONGEST_LAST || !INVITES.test(words);
-    const isShort = !isLastKept && parent.textContent!.length < SHORT_ARTICLE;
+    const end = children.at(-1);
+    // A box with a title of its own is one too ("Opening hours").
+    const isBoxLast = end !== undefined && !isHeading(end) && end.textContent!.length <= LONGEST_LAST && end.querySelector("h2, h3, h4, h5, h6") !== null;
+    const isShort = (!isLastKept || isBoxLast) && parent.textContent!.length < SHORT_ARTICLE;
     for (const title of children.filter(isHeading).slice(-MOST_LAST)) {
       // "Read more" with only links under it, after the article.
       const list = title.nextElementSibling;

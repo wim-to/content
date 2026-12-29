@@ -62,7 +62,7 @@ class ArticleFilter private constructor(
 
     companion object {
         /** In lower case, and with the apostrophe a keyboard types: titles mostly have the curly one. */
-        private fun plain(text: String) = text.lowercase().replace('’', '\'')
+        private fun plain(text: String) = text.lowercase().replace('’', '\'').replace('‘', '\'')
 
         /** How many hidden articles the preview lists. */
         const val PREVIEW_LIMIT = 5

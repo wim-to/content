@@ -614,14 +614,14 @@ ${entries.join("\n")}
 
 /**
  * One email as a page: its HTML in a sandbox (no scripts, forms or plugins; pictures over https and
- * inline styles only), so a newsletter can't do anything on this Worker's address.
+ * inline styles only; its links open in a tab of their own), so a newsletter can't do anything on this Worker's address.
  */
 export function emailPage(email: NewsletterEmail): Response {
   const page = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>${escapeXml(email.subject || email.from)}</title></head><body>${email.html}</body></html>`;
   return new Response(page, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "sandbox; default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; font-src https: data:",
+      "Content-Security-Policy": "sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; font-src https: data:",
       "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "private, max-age=300",

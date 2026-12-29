@@ -427,12 +427,19 @@ export function ArticleView({
               className="mt-6"
               action={
                 article.link ? (
-                  <Button variant="outline" size="sm" asChild>
-                    <a href={article.link} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink />
-                      {t("readOnWebsite")}
-                    </a>
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    {loaded.blocked ? null : (
+                      <Button variant="outline" size="sm" onClick={() => setFull(null)}>
+                        {t("retry")}
+                      </Button>
+                    )}
+                    <Button variant="outline" size="sm" asChild>
+                      <a href={article.link} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink />
+                        {t("readOnWebsite")}
+                      </a>
+                    </Button>
+                  </div>
                 ) : null
               }
             >

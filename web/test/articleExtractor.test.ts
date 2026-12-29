@@ -432,6 +432,15 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
     expect(extract(`<article>${lines(1, 3)}<amp-img src="https://s.example/oak.jpg" width="800" height="600" alt="An oak"></amp-img>${lines(4, 5)}</article>`)).toContain("oak.jpg");
   });
 
+  it("keeps a list of reviews after an introduction, a chapter on cookies with code, and the last box of a short article (round 11)", () => {
+    const extract = (body: string) => extractArticle(`<html><body><main>${body}</main></body></html>`, "https://s.example/garden") ?? "";
+    const reviews = [1, 2, 3, 4, 5].map((n) => `<article><h3><a href="/reviews/${n}">Lamp ${n}</a></h3><p>LAMP${n} is the one to buy when you read in bed, as it stays dark for whoever sleeps beside you there.</p></article>`).join("");
+    for (let n = 1; n <= 5; n++) expect(extract(`<article>${lines(1, 3)}</article>${reviews}`)).toContain(`LAMP${n}`);
+    expect(extract(`<article>${lines(1, 4)}</article><article>${lines(5, 6)}<h3><a href="/topics/oak">Oak</a></h3>${lines(7, 7)}</article>`)).toContain("Paragraph 7");
+    expect(extract(`<article>${lines(1, 3)}<section id="setting-cookies"><h2>Setting cookies</h2><p>SETS cookies with one call.</p><pre><code>set("a", 1)</code></pre><button>Copy</button></section>${lines(4, 5)}</article>`)).toContain("SETS cookies");
+    expect(extract(`<article><h1>T</h1>${lines(1, 5)}<h2>The house</h2><p>It was a school first.</p>${lines(6, 6)}<div class="wp-block-group"><h3>Opening hours</h3><p>Every day from ten to five.</p></div></article>`)).toContain("from ten to five");
+  });
+
   it("reads a Hacker News discussion", () => {
     const comment = (n: number) => `<tr class="athing comtr" id="${n}"><td><table><tr><td class="ind" indent="0"></td><td class="votelinks"></td><td class="default"><span class="comhead"><a class="hnuser" href="user?id=u${n}">u${n}</a> <span class="age" title="2024-01-01T00:00:00"><a href="item?id=${n}">1 hour ago</a></span></span><div class="comment"><div class="commtext c00">Comment ${n}: ${lines(n, n).replace(/<\/?p>/g, "")}</div></div></td></tr></table></td></tr>`;
     const html = `<html><head><title>Oak | Hacker News</title></head><body><center><table id="hnmain"><tr><td><table class="fatitem"><tr class="athing submission" id="1"><td class="title"><span class="titleline"><a href="https://s.example/oak">Oak</a></span></td></tr><tr><td class="subtext"><span class="score">5 points</span> <a class="hnuser" href="user?id=a">a</a></td></tr></table><table class="comment-tree">${[2, 3, 4, 5].map(comment).join("")}</table></td></tr></table></center></body></html>`;

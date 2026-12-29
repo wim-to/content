@@ -23,7 +23,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   for YouTube videos i.ytimg.com and for Dailymotion videos dailymotion.com. Those servers see your
   IP address, like any visit. Turn this off in Settings › Article view › Show images. Tracking
   pixels, including the open-tracking pixels of mail platforms in newsletters (Mailchimp, SendGrid,
-  Substack, beehiiv and the like), and pictures or videos of 0 to 2 pixels are never loaded.
+  Substack, beehiiv and the like), and pictures or videos of 0 to 2 pixels are never loaded; only **Show original email** shows a newsletter as it was sent, with them.
 - **Embedded players, as soon as you open the article.** An article's embedded video or audio
   (YouTube, Vimeo, Spotify, SoundCloud, Dailymotion, Apple Music, Apple Podcasts, Bandcamp, TikTok),
   and its embedded posts, maps, code and GIFs (Bluesky, Mastodon servers, Threads, Reddit, Twitch,
@@ -164,7 +164,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   follow); that website sees your IP address, like any visit. Removing the address, or deleting your account, deletes it and its
   emails at once. The text of a newsletter you saved is kept in your account like that of any saved article, until you delete the account. Nothing is sent from these addresses. **Get a new address** (2026-11-15) gives a
   tag a new random code; the feed loader keeps the old code, linked to the same tag's emails, for
-  14 days so mail to it still arrives, and then refuses mail to it and forgets it.
+  14 days so mail to it still arrives, and then refuses mail to it; the code itself goes with the next mail to it, the next new address or your account.
 - **Unsubscribing from a newsletter (2026-11-15, only when you tap Unsubscribe).** The feed loader
   keeps the unsubscribe address a newsletter names in its List-Unsubscribe header, with the email.
   When you tap **Unsubscribe** on a sender's page or in the reader, the app sends the feed loader

@@ -396,7 +396,7 @@ describe("newsletter addresses, from sign-in to feed", () => {
     const link = /rel="alternate" type="text\/html" href="([^"]+)"/.exec(xml)![1];
     const page = await handle(new Request(link), env, async () => new Response("unused", { status: 500 }));
     expect(page.status).toBe(200);
-    expect(page.headers.get("Content-Security-Policy")).toContain("sandbox");
+    expect(page.headers.get("Content-Security-Policy")).toMatch(/^sandbox allow-popups allow-popups-to-escape-sandbox;/);
     expect(await page.text()).toContain("<b>reader</b>");
     // It opens that email only: it doesn't hold the feed's token, and a changed token opens nothing.
     expect(link).toMatch(new RegExp(`^https://worker.example/newsletters/${address.code}/e/[0-9a-f]{16}/[0-9a-f]{32}$`));

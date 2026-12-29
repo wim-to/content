@@ -341,7 +341,7 @@ export default function App() {
         key={dialog === "add" ? "add-open" : "add-closed"}
         open={dialog === "add"}
         onOpenChange={(o) => setDialog(o ? "add" : null)}
-        folderId={selection.kind === "folder" ? selection.folderId : null}
+        folderId={selection.kind === "folder" ? selection.folderId : selection.kind === "tag" ? (library.folders.find((f) => f.title.toLowerCase() === selection.tag.toLowerCase())?.id ?? null) : null}
         onAdded={showAddedFeed}
         onMessage={(text) => setMessage({ text })}
       />

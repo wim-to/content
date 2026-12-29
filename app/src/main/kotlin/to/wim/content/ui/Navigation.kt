@@ -90,6 +90,7 @@ import to.wim.content.data.itemFor
 import to.wim.content.data.savedArticleKeys
 import to.wim.content.data.needsDescription
 import to.wim.content.data.topicNames
+import to.wim.content.data.topicOf
 import to.wim.content.data.up
 import to.wim.content.data.chipTag
 import to.wim.content.data.feedChips
@@ -1174,7 +1175,8 @@ fun RssReaderNavigation(
                         var fullText by remember(screen.articleKey) { mutableStateOf<FullTextState>(FullTextState.Off) }
                         // Signed in to the article's site (#180): its text loads again, with the sign-in.
                         val signedIn = article?.link?.let { SiteSignIns.forUrl(it, siteSignIns) }
-                        LaunchedEffect(screen.articleKey, wantFullText, signedIn?.savedAt) {
+                        var fullTextTries by remember(screen.articleKey) { mutableIntStateOf(0) }
+                        LaunchedEffect(screen.articleKey, wantFullText, signedIn?.savedAt, fullTextTries) {
                             val link = article?.link
                             fullText =
                                 if (!wantFullText || link == null) {
@@ -1266,7 +1268,8 @@ fun RssReaderNavigation(
                                                     }
                                                 },
                                             onOpenLink = { url -> ExternalApps.openInTab(context, url, null) },
-                                            onToggleFullText = { fullTextChoice = !wantFullText },
+                                            onToggleFullText = { if (wantFullText && fullText == FullTextState.Failed) fullTextTries++ else fullTextChoice = !wantFullText },
+                                            onRetryFullText = { fullTextTries++ },
                                             onOpenSender = article?.let { a -> senders.senderOf(library.articles, a) }?.let { s -> { openSenderPage(s) } },
                                             onUnsubscribe =
                                                 article
@@ -1540,7 +1543,7 @@ fun RssReaderNavigation(
                 busy = addBusy,
                 error = addError,
                 topics = library.folders,
-                initialTopic = if (fromTopicPage != null) fromTopicPage.ifEmpty { null } else (library.shown(selection) as? FeedSelection.InFolder)?.folderId,
+                initialTopic = if (fromTopicPage != null) fromTopicPage.ifEmpty { null } else library.topicOf(library.shown(selection)),
                 onAdd = { address, topicId ->
                     val attempt = ++addAttempt
                     addBusy = true
