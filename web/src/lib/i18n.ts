@@ -1921,6 +1921,7 @@ export function formatDateTime(ms: number): string {
 export function formatRelative(ms: number): string {
   const minutes = Math.round((ms - Date.now()) / 60_000);
   const rtf = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
+  if (minutes === 0) return rtf.format(0, "second");
   if (Math.abs(minutes) < 60) return rtf.format(minutes, "minute");
   const hours = Math.round(minutes / 60);
   if (Math.abs(hours) < 24) return rtf.format(hours, "hour");

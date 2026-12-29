@@ -441,6 +441,25 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
     expect(extract(`<article><h1>T</h1>${lines(1, 5)}<h2>The house</h2><p>It was a school first.</p>${lines(6, 7)}<div class="wp-block-group"><h3>Opening hours</h3><p>Every day from ten to five.</p></div></article>`)).toContain("from ten to five");
   });
 
+  it("keeps lists that only look dated, a last section in a box, and the paragraph before the author's box (round 12)", () => {
+    const extract = (body: string) => extractArticle(`<html><body><main>${body}</main></body></html>`, "https://s.example/garden") ?? "";
+    for (const items of [["December 12: carols", "December 19: winter market"], ["March 3 – Ghent, Vooruit", "April 1 – Bruges"], ["Android 6.21.0", "Web 4.8.2"], ["Margarine 50 g", "Flour 500 g"], ["Separate 3 eggs", "Whisk the whites"]]) {
+      const page = extract(`<article>${lines(1, 4)}<ul>${items.map((item) => `<li>${item}</li>`).join("")}</ul></article>`);
+      for (const item of items) expect(page).toContain(item);
+    }
+    for (const count of [5, 8, 12]) {
+      expect(extract(`<article><h1>T</h1>${lines(1, count)}<h2>Conclusion</h2><div class="rich-text"><p>A fine garden that needs one more summer.</p></div></article>`)).toContain("one more summer");
+      const page = extract(`<article><h1>T</h1>${lines(1, count)}<div class="wp-block-group"><h3>About the author</h3><p>Jo writes about towns.</p></div></article>`);
+      expect(page).toContain(`Paragraph ${count}`);
+    }
+    // Under "Latest news" they are other articles, however many.
+    const cards = [1, 2, 3, 4].map((n) => `<article class="card"><h3><a href="/news/${n}">Story ${n}</a></h3><p>TEASER${n} is an excerpt of another story on this site, cut off after a hundred and some letters so that the…</p></article>`).join("");
+    expect(extract(`<article><header><h1>T</h1></header>${lines(1, 3)}</article><section><h2>Latest news</h2>${cards}</section>`)).not.toContain("TEASER");
+    // A recipe for cookies asks nothing; a long question about cookies does.
+    expect(extract(`<div class="recipe cookie-recipe"><h2>Cookies</h2><button>Print</button>${lines(1, 2)}<ul><li>200 g butter</li><li>300 g flour</li></ul><p>Bake the cookies for ten minutes.</p></div>`)).toContain("200 g butter");
+    expect(extract(`<div class="cookie-consent"><h2>Cookies</h2>${[1, 2, 3, 4].map((n) => `<p>CONSENT${n} We and our partners use cookies to keep this site running and to measure how it is used by its visitors.</p>`).join("")}<button>Accept all</button></div>`)).not.toContain("CONSENT");
+  });
+
   it("reads a Hacker News discussion", () => {
     const comment = (n: number) => `<tr class="athing comtr" id="${n}"><td><table><tr><td class="ind" indent="0"></td><td class="votelinks"></td><td class="default"><span class="comhead"><a class="hnuser" href="user?id=u${n}">u${n}</a> <span class="age" title="2024-01-01T00:00:00"><a href="item?id=${n}">1 hour ago</a></span></span><div class="comment"><div class="commtext c00">Comment ${n}: ${lines(n, n).replace(/<\/?p>/g, "")}</div></div></td></tr></table></td></tr>`;
     const html = `<html><head><title>Oak | Hacker News</title></head><body><center><table id="hnmain"><tr><td><table class="fatitem"><tr class="athing submission" id="1"><td class="title"><span class="titleline"><a href="https://s.example/oak">Oak</a></span></td></tr><tr><td class="subtext"><span class="score">5 points</span> <a class="hnuser" href="user?id=a">a</a></td></tr></table><table class="comment-tree">${[2, 3, 4, 5].map(comment).join("")}</table></td></tr></table></center></body></html>`;

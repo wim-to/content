@@ -134,7 +134,8 @@ End-to-end encryption (a passphrase on every device) was considered and not chos
   Signing in to
   another one, while signed in or after signing out, starts empty: the library, what was synced,
   the Instapaper connection (it stays connected in the account it belongs to), the people shared
-  with, hidden words, newsletter names and import records, the articles kept for reading again, and
+  with, hidden words, newsletter names and import records, the articles kept for reading again, the sites you are
+  signed in to (Android, 2026-12-29), and
   this device's notifications. The old device key is signed out. Theme, reader style and list view
   stay. The same account again, a new account with the same address (after Delete synced data), and
   a device that never had an account still combine. Other open tabs load again when the account

@@ -50,6 +50,14 @@
   --unread: oklch(0.72 0.14 240);
 }
 
+/* Until the app has started and set the theme: on a dark device not a light page first. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-themed]) {
+    color-scheme: dark;
+    --background: oklch(0.17 0.01 250);
+  }
+}
+
 /*
  * The reader's sepia page (Settings › Reader › Background), the Android app's sepia colours. Not
  * called .sepia: that is Tailwind's sepia filter, which turned the whole page and its pictures yellow.

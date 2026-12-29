@@ -1,3 +1,28 @@
+# Full audit 27, 2026-12-29 (twelfth of the new series, with a visual round)
+
+One round over the whole app by seven new reviewers, one of them only for the changes waiting to be merged and one only for how Android looks and
+moves (Material 3 Expressive, light and dark, small and wide windows, large text, three languages). **One High**, in the article finder's newest
+rules (never released), so the count of two clean rounds in a row starts again.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | A short list went missing from an article when an item only looked like a date ("March 3 – Ghent", "Android 6.21.0", "Margarine 50 g") (both, in the branch) | High | FIXED: only a whole date with its year counts |
+| Bugs | The last section in a box of its own, and the paragraph before "About the author", went missing in short articles (both) | Medium | FIXED |
+| Bugs | Teasers under "Latest news" and a long cookie question could show in an article; a recipe for cookies was taken for a question (both, in the branch) | Medium | FIXED |
+| Screens | Android: beside a picture "Saved" pushed the feed's name off its line, in French and German | Medium | FIXED: only its icon when there is little room |
+| Screens | Android: a menu was hardly to be told from the list in the dark theme; highlighted text was hard to read there | Medium | FIXED |
+| Screens | Web: on a dark device the app started with a light page | Medium | FIXED |
+| Screens | Android: "Mark all as read" shrank over its message; the reader's toolbar turned see-through; the refresh cookie turned into a dark spot as it left; the title beside a cutout; a check mark missing or too many; "0 min. ago" | Low | FIXED |
+| Privacy | Android: the sites you are signed in to stayed when another account took over the phone | Low | FIXED: they are forgotten |
+| Security | The emulator tests ran an action by a name that can change | Low | FIXED: by commit |
+| Bugs | Web: Escape closed Search only from its field; long German words broke in Settings on a narrow screen | Low | FIXED |
+| Security | An email address added to an account can't be seen or removed later, and still opens it after "Sign out other devices" (both) | Medium | PROPOSAL: tell the first address by email, and let you remove addresses |
+| Bugs | Web: a browser's Back leaves the app instead of closing the article | Medium | PROPOSAL (round 22) |
+| Bugs | Android: a web page opened from Content is gone when you come back through the app's icon | Medium | OPEN: needs other ways to start the app, to be tried on a phone |
+| Bugs | Articles: the newest version on some changelog pages, an introduction beside the title, "Sources" with only links at the end (both, also in the released version) | Medium | OPEN |
+| Screens | Android: "All caught up" comes twice when you scroll past the end; labels of the bottom bar differ in size with very large text | Low | OPEN |
+| Bugs | Web: footnotes open the website; a saved article comes twice in Search (both); tag names with a Turkish İ; a player may go on playing after leaving the app; pages with more than 20,000 elements are slow | Low | OPEN |
+
 # Full audit 26, 2026-12-29 (eleventh of the new series)
 
 One round over the whole app by seven new reviewers, one of them only for the changes waiting to be merged: **nothing Critical or High**, in the app or

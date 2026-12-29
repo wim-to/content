@@ -1,5 +1,6 @@
 package to.wim.content.ui.theme
 
+import androidx.compose.material3.MaterialTheme
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -37,7 +38,8 @@ fun PageMenu(
     items: List<PageMenuItem>,
 ) {
     DropdownMenuPopup(expanded = open, onDismissRequest = onClose) {
-        DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+        // A step above Material's own tone: in the dark theme that one is nearly the list's, and a shadow hardly shows there.
+        DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 items.forEachIndexed { index, item ->
                     DropdownMenuItem(

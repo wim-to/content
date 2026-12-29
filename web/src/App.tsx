@@ -61,7 +61,10 @@ export default function App() {
   // Theme: the device's, or the one chosen.
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const apply = () => document.documentElement.classList.toggle("dark", settings.theme === "dark" || (settings.theme === "system" && media.matches));
+    const apply = () => {
+      document.documentElement.classList.toggle("dark", settings.theme === "dark" || (settings.theme === "system" && media.matches));
+      document.documentElement.dataset.themed = "";
+    };
     apply();
     media.addEventListener("change", apply);
     return () => media.removeEventListener("change", apply);
@@ -207,12 +210,16 @@ export default function App() {
         // Closes the article, as Back does on a phone.
         setOpenArticle(null);
         focusAfterClosing();
+      } else if (e.key === "Escape" && searching) {
+        // From the results too, not only from the field.
+        setSearching(false);
+        focusAfterClosing("[data-opens-search]");
       } else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dialog, manageFeeds, manageTopics, state.sheet, openArticle, visible, library.articles, open, setOpenArticle]);
+  }, [dialog, manageFeeds, manageTopics, state.sheet, openArticle, searching, visible, library.articles, open, setOpenArticle]);
 
   const closeArticle = () => {
     setOpenArticle(null);

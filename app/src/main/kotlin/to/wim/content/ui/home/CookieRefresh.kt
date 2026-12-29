@@ -1,5 +1,8 @@
 package to.wim.content.ui.home
 
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -111,6 +114,11 @@ fun CookieRefreshBox(
                 delay(RefreshCount.SHOWN_MS)
             }
             holding = false
+            // The cookie itself slides away: only then is it a circle again.
+            if (result != null) {
+                withTimeoutOrNull(LEAVING_MS) { snapshotFlow { state.distanceFraction }.first { it <= 0f } }
+                result = null
+            }
         }
     }
     // The indicator stays out (as while refreshing) until the result has been seen.
@@ -125,6 +133,9 @@ fun CookieRefreshBox(
     )
 }
 
+/** At most how long the cookie takes to slide away. */
+private const val LEAVING_MS = 1000L
+
 /** Material 3 Expressive's contained loading indicator: 48dp, with a 38dp shape in it. */
 private val INDICATOR_SIZE = 48.dp
 
@@ -138,7 +149,7 @@ private fun RefreshIndicator(
 ) {
     val colors = MaterialTheme.colorScheme
     // Circle to cookie, smoothly, only once new items came in; back to a circle once gone.
-    val grows = shown && result != null
+    val grows = result != null
     val form by animateFloatAsState(if (grows) 1f else 0f, if (grows) tween(500, easing = FastOutSlowInEasing) else snap(), label = "form")
     val done by animateFloatAsState(if (result != null) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow), label = "done")
     val ink = PullToRefreshDefaults.loadingIndicatorColor
@@ -165,7 +176,7 @@ private fun RefreshIndicator(
     ) {
         when {
             // Pulling: the same shape, morphing with the pull, and turning on past the point where letting go refreshes.
-            !shown ->
+            !shown && result == null ->
                 LoadingIndicator(
                     progress = { state.distanceFraction.coerceIn(0f, 1f) },
                     modifier = Modifier.requiredSize(INDICATOR_SIZE).graphicsLayer { rotationZ = -(state.distanceFraction - 1f).coerceAtLeast(0f) * 180f },

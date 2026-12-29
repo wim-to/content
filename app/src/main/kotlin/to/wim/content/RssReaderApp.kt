@@ -117,6 +117,11 @@ class RssReaderApp :
             services.leave()
             push.leftAccount()
             fullArticles.forgetAll()
+            // Nor the sites the other account read signed in.
+            siteSignIns.loaded().forEach {
+                SiteCookieJar.forget(it)
+                siteSignIns.remove(it.site)
+            }
         }, onSynced = { services.accountSynced() })
     }
 

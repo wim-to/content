@@ -1,5 +1,8 @@
 package to.wim.content.ui.home
 
+import android.icu.text.RelativeDateTimeFormatter
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.rememberTextMeasurer
 import to.wim.content.data.ReadingState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -963,6 +966,10 @@ internal fun ArticleRow(
     val now = LocalNow.current
     val time =
         remember(shown.sortTime, now) {
+            // Not "0 min. ago"; an article that came in since the last minute isn't from the future either.
+            if (shown.sortTime > now - DateUtils.MINUTE_IN_MILLIS && shown.sortTime <= now + DateUtils.MINUTE_IN_MILLIS) {
+                return@remember RelativeDateTimeFormatter.getInstance().format(RelativeDateTimeFormatter.Direction.PLAIN, RelativeDateTimeFormatter.AbsoluteUnit.NOW)
+            }
             DateUtils
                 .getRelativeTimeSpanString(
                     shown.sortTime,
@@ -1031,6 +1038,40 @@ private fun MetaLine(
     source: (@Composable () -> Unit)? = null,
     saved: Boolean = false,
 ) {
+    if (!saved) {
+        MetaLineRow(article, feed, time, showUnreadDot, label, onFeedClick, source, savedWord = null)
+        return
+    }
+    // Only its icon where the word would leave little room for the feed's name: beside a picture, in a long language, with large text.
+    BoxWithConstraints {
+        val measurer = rememberTextMeasurer()
+        val type = MaterialTheme.typography
+        val word = stringResource(R.string.article_saved)
+        val taken = measurer.measure(time, type.labelMedium).size.width + measurer.measure(word, type.labelSmall).size.width
+        val left = maxWidth - with(LocalDensity.current) { taken.toDp() } - MetaLineChrome
+        val name = with(LocalDensity.current) { measurer.measure(feed?.title.orEmpty(), type.labelMedium, maxLines = 1).size.width.toDp() }
+        MetaLineRow(article, feed, time, showUnreadDot, label, onFeedClick, source, savedWord = left >= minOf(name, FeedNameRoom))
+    }
+}
+
+/** What the line of an article in Saved has beside its words: the dot, the feed's and Saved's icon, and the space between. */
+private val MetaLineChrome = 84.dp
+
+/** So much of a feed's name shows before Saved gets its word. */
+private val FeedNameRoom = 96.dp
+
+/** [savedWord]: null without the Saved label, else whether it has its word. */
+@Composable
+private fun MetaLineRow(
+    article: Article,
+    feed: Feed?,
+    time: String,
+    showUnreadDot: Boolean,
+    label: String?,
+    onFeedClick: (() -> Unit)?,
+    source: (@Composable () -> Unit)?,
+    savedWord: Boolean?,
+) {
     val unreadLabel = stringResource(R.string.article_unread)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showUnreadDot && !article.read) {
@@ -1075,9 +1116,7 @@ private fun MetaLine(
             maxLines = 1,
         )
         // In Saved (Feeds): a tonal label, the same kind as Search's Feed / Saved one, with Saved's icon.
-        if (saved) {
-            // With very large text only its icon: the word pushed the feed's name off the row.
-            val word = LocalDensity.current.fontScale < 1.5f
+        if (savedWord != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1088,11 +1127,11 @@ private fun MetaLine(
             ) {
                 Icon(
                     painterResource(R.drawable.ic_list),
-                    contentDescription = if (word) null else stringResource(R.string.article_saved),
+                    contentDescription = if (savedWord) null else stringResource(R.string.article_saved),
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(if (word) 12.dp else 20.dp),
+                    modifier = Modifier.size(if (savedWord) 12.dp else if (LocalDensity.current.fontScale < 1.5f) 14.dp else 20.dp),
                 )
-                if (word) {
+                if (savedWord) {
                     Text(
                         text = stringResource(R.string.article_saved),
                         style = MaterialTheme.typography.labelSmall,

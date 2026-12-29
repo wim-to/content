@@ -188,7 +188,7 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   it), Report a problem, Remove from Saved (only once saved).
 - Highlights (#102): **Highlight** and **Note** come first in the menu over selected text, then
   Copy, Share, Select all and the apps that act on text (#251; the web: a small bar above the
-  selection). A highlight is a marker yellow (`#FFD54F` at 45 %)
+  selection). A highlight is a marker yellow (`#FFD54F` at 45 %, 28 % on the dark page, where the light text on it was hard to read)
   behind the text, lighter and underlined when only found roughly; tapping it opens a
   `ModalBottomSheet` with the quote (a `primary` bar at its left, italic), its status, the note
   field, Remove highlight, Cancel and Save. With highlights, the floating toolbar has a quote mark and the

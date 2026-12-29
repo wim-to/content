@@ -278,11 +278,15 @@ function showAnswers(page: Document) {
 }
 const MOST_ANSWERS = 500;
 const LONGEST_CHOICE = 5_000;
-/** Whether a box is a chapter or an article about cookies, and doesn't ask anything. */
+/** Whether a box is a chapter, a recipe or an article about cookies, and doesn't ask anything. */
 const isAboutChoices = (box: Element) =>
   box.querySelector(`article, h1, main, header, nav, pre, ${ENTRIES}`) !== null ||
-  Array.from(box.querySelectorAll("p")).filter((p) => p.textContent!.trim().length > LONG_PARAGRAPH).length >= 3 ||
-  (HEADING.test(box.firstElementChild?.localName ?? "") && box.id.length > 0 && plainName(box.firstElementChild!.textContent!.slice(0, 200)).includes(plainName(box.id)));
+  (!Array.from(box.querySelectorAll("button, input")).some((button) => ANSWER.test(`${button.textContent} ${button.getAttribute("value") ?? ""} ${button.getAttribute("aria-label") ?? ""}`)) &&
+    (box.querySelector("ul, ol") !== null ||
+      Array.from(box.querySelectorAll("p")).filter((p) => p.textContent!.trim().length > LONG_PARAGRAPH).length >= 3 ||
+      (HEADING.test(box.firstElementChild?.localName ?? "") && box.id.length > 0 && plainName(box.firstElementChild!.textContent!.slice(0, 200)).includes(plainName(box.id)))));
+/** What a button says that answers the question. */
+const ANSWER = /ac+ept|akzept|accett|acept|agree|allow|reject|refus|decline|deny|consent|akkoord|toestaan|toestemm|weiger|zustimm|ablehn|erlaub|autoris|rechaz|permitir|rifiut|consenti|got it|necessary|(?:save|confirm|manage) (?:my |your )?(?:choices?|preferences?|settings?|selection)|voorkeuren|einstellungen|préférences|preferencias|preferenze/i;
 /** Boxes that ask about cookies; never a heading or a paragraph with the word in its name. */
 const CHOICES = ["cookie", "consent", "gdpr"].map((name) => `:is(div, section, aside, dialog, form):is([class*="${name}" i], [id*="${name}" i])`).join(", ");
 
@@ -388,13 +392,24 @@ function keepOneArticle(page: Document, prose: Prose, pageUrl: string) {
   };
   const others = articles.slice(articles.indexOf(main) + 1).filter(isOther);
   // With as much to say as the main one it is the main one that is an introduction: to a list of reviews, profiles, answers.
-  if (others.reduce((sum, other) => sum + (prose.counts.get(other) ?? 0), 0) > longest) return;
+  if (others.filter((other) => !isAfter(other, main)).reduce((sum, other) => sum + (prose.counts.get(other) ?? 0), 0) > longest) return;
   for (const other of others.reverse()) {
     const part = page.createElement("div");
     for (const { name, value } of Array.from(other.attributes)) part.setAttribute(name, value);
     part.append(...Array.from(other.childNodes));
     other.replaceWith(part);
   }
+}
+
+/** Whether an `<article>` after the `main` one is in a part of the page that says it isn't the article's: "Latest news", comments. */
+function isAfter(article: Element, main: Element): boolean {
+  for (let at: Element | null = article; at && !at.contains(main); at = at.parentElement) {
+    if (OWN_PART.test(namesOf(at))) return true;
+    let beside = at.previousElementSibling;
+    for (let left = MOST_BESIDE; beside && beside !== main && left > 0 && !isHeading(beside); left--) beside = beside.previousElementSibling;
+    if (beside && beside !== main && isHeading(beside) && END_HEADING.test(beside.textContent!.trim())) return true;
+  }
+  return false;
 }
 
 /** Makes what holds all of `elements` the page's one article, for Defuddle to find. */
@@ -595,13 +610,19 @@ function keepLastSection(prose: Prose) {
     let words = heading?.textContent ?? "";
     for (let next = heading?.nextElementSibling; next && !isEnd; next = next.nextElementSibling) {
       words += ` ${next.textContent ?? ""}`;
-      if (/^(?:p|ul|ol|dl|blockquote)$/.test(next.localName) && next.textContent!.trim()) last = next;
+      // Site builders put the text under a heading in a box.
+      let text = next;
+      while (/^(?:div|section)$/.test(text.localName) && text.lastElementChild) text = text.lastElementChild;
+      if (/^(?:p|ul|ol|dl|blockquote)$/.test(text.localName) && text.textContent!.trim()) last = text;
     }
     // Defuddle leaves the end of a short article alone: with our words in it, it would be a long one, and lose a last section we don't keep.
     const isLastKept = !last || words.length > LONGEST_LAST || !INVITES.test(words);
     // A box with a title of its own is one too ("Opening hours"), or the last but one (tags come after it).
-    const isBoxLast = children.slice(-3).some((end) => end.textContent!.length <= LONGEST_LAST && end.querySelector("h2, h3, h4, h5, h6") !== null);
-    const isShort = (!isLastKept || isBoxLast) && parent.textContent!.length < SHORT_ARTICLE;
+    const isBoxLast = children.slice(-3).some((end) => {
+      const title = end.textContent!.length <= LONGEST_LAST ? end.querySelector("h2, h3, h4, h5, h6") : null;
+      return title !== null && !END_HEADING.test(title.textContent!.trim()) && !INVITES.test(end.textContent!);
+    });
+    const isShort = (!isLastKept || isBoxLast) && parent.textContent!.trim().split(/\s+/).length <= SHORT_ARTICLE;
     for (const title of children.filter(isHeading).slice(-MOST_LAST)) {
       // "Read more" with only links under it, after the article.
       const list = title.nextElementSibling;
@@ -632,8 +653,8 @@ function lengthen(last: Element, words: string, titled = false) {
 }
 const MOST_LAST = 10;
 const LONGEST_LAST = 400;
-/** About the 300 words from which Defuddle cuts off the end. */
-const SHORT_ARTICLE = 2_500;
+/** Of more words than this Defuddle cuts off the end. */
+const SHORT_ARTICLE = 300;
 const INVITES = /advertis|\bsign in to\b|privacy (?:policy|statement|notice)|^\s*(?:trending|most (?:read|popular))\b|recommended (?:for you|reading|stories|articles|videos)|\d+ ?% off\b|\bfollow (?:@|me\b|\w+(?: \w+)? on (?:x|twitter|facebook|instagram|threads|mastodon|bluesky|linkedin|tiktok|youtube)\b)|subscri|newsletter|sign[- ]?up|log ?in|follow us|donat|support (?:us|our)|sponsor|download|share this|comment|contact|cookie|copyright|©|all rights|related|read more|more from|about the author|abonne|inschrijv|schrijf je in|nieuwsbrief|volg ons|anmeld|suscr|inscri|iscri|seguici|folge uns|suivez|síguenos|\bjoin\b|\bmember(?:ship)?\b|coffee|\bapp\b|\bdemo\b|\btrial\b|premium|up next|inbox|word lid|mitglied|membre\b/i;
 /** What stands over a list of the site's other articles, and never over the article's own sources. */
 const MORE_HEADING = /^(?:read (?:next|also|more)|(?:related|recent|popular|latest|more|other|similar) (?:posts|articles|stories|news)|lees ook|lees meer|gerelateerde (?:artikel(?:s|en)|berichten)|lire aussi|à lire aussi|lesen sie auch|mehr zum thema|leggi anche|lee también)\s*:?$/i;
@@ -935,7 +956,7 @@ function isShortList(list: Element): boolean {
 /** Defuddle leaves longer lists alone: 8 items, and as many names in a list with them. */
 const MOST_SHORT_ITEMS = 32;
 /** What a page says of the article itself: a date, a time, how long reading takes, who wrote it. */
-const ABOUT_ARTICLE = /^\s*(?:19|20)\d{2}\s*$|\b(?:[Jj]an|[Ff]eb|[Mm]ar|[Aa]pr|[Mm]ay|[Jj]un|[Jj]ul|[Aa]ug|[Ss]ep|[Oo]ct|[Nn]ov|[Dd]ec)[a-z]{0,6}\.? \d|\b\d{1,2}\.? \p{L}{3,10}\.? (?:19|20)\d{2}\b|\b\d{1,4}[./-]\d{1,2}[./-]\d{1,4}\b|\b\d{1,2}:\d{2}\b|\d\s*[Mm]in[a-z]{0,8}\.? (?:read|lees|lecture|Lesezeit|de lectura|di lettura)|^\s*(?:[Bb]y|[Dd]oor|[Vv]on|[Pp]ar|[Pp]or|[Dd]i)\s+\p{Lu}/u;
+const ABOUT_ARTICLE = /^\s*(?:19|20)\d{2}\s*$|(?<!\p{L})(?:[Jj]an|[Ff]eb|[Mm]ar|[Aa]pr|[Mm]ay|[Jj]un|[Jj]ul|[Aa]ug|[Ss]ep|[Oo]ct|[Nn]ov|[Dd]ec)[a-z]{0,6}\.? \d{1,2}(?:st|nd|rd|th)?,? (?:19|20)\d{2}\b|\b\d{1,2}\.? \p{L}{3,10}\.? (?:19|20)\d{2}\b|\b(?:(?:19|20)\d{2}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}[./-]\d{1,2}[./-](?:19|20)\d{2})\b|\b\d{1,2}:\d{2}\b|\d\s*[Mm]in[a-z]{0,8}\.? (?:read|lees|lecture|Lesezeit|de lectura|di lettura)|^\s*(?:[Bb]y|[Dd]oor|[Vv]on|[Pp]ar|[Pp]or|[Dd]i)\s+\p{Lu}/u;
 /** An item that is (almost) only a link: a share button, a tag, another article. */
 const isLink = (item: Element) => Array.from(item.querySelectorAll("a")).reduce((sum, a) => sum + (a.textContent ?? "").trim().length, 0) * 2 > (item.textContent ?? "").trim().length;
 

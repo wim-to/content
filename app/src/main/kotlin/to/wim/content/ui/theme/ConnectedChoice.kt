@@ -65,7 +65,7 @@ fun <T> ConnectedChoice(
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // In a narrow place (a popup, or large text) a share of the width can't hold the check, a word
         // and Material's own padding, so words broke mid-word ("Syst-em"). There the buttons get less
-        // padding and the chosen one shows only its fill, no check.
+        // padding, and the chosen one shows only its fill when the check doesn't fit either.
         val gaps = ButtonGroupDefaults.ConnectedSpaceBetween * (options.size - 1)
         val share = (maxWidth - gaps) / options.size
         val measurer = rememberTextMeasurer()
@@ -85,6 +85,7 @@ fun <T> ConnectedChoice(
         val fits = { padding: Dp, withIcon: Boolean -> with(density) { words.max() <= (share - padding * 2 - if (withIcon) iconSpace else 0.dp).roundToPx() } }
         // Also when a long word with its icon or check needs that padding ("Pequeña").
         val narrow = share < NarrowButtonWidth * density.fontScale || !fits(full.calculateStartPadding(LocalLayoutDirection.current), true)
+        val checkFits = fits(if (narrow) NarrowPadding else full.calculateStartPadding(LocalLayoutDirection.current), true)
         val button: @Composable (T, Modifier, ToggleButtonShapes) -> Unit = { option, place, shapes ->
             val chosen = option == selected
             ToggleButton(
@@ -95,7 +96,7 @@ fun <T> ConnectedChoice(
                 shapes = shapes,
                 contentPadding = if (narrow) PaddingValues(horizontal = NarrowPadding) else full,
             ) {
-                val painter = icon?.invoke(option) ?: if (chosen && !narrow) painterResource(R.drawable.ic_check) else null
+                val painter = icon?.invoke(option) ?: if (chosen && checkFits) painterResource(R.drawable.ic_check) else null
                 if (painter != null) {
                     Icon(painter, contentDescription = null, modifier = Modifier.size(ToggleButtonDefaults.IconSize))
                     Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))

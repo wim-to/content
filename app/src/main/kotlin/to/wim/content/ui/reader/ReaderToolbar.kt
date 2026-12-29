@@ -1,8 +1,6 @@
 package to.wim.content.ui.reader
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
@@ -107,8 +105,9 @@ internal fun ReaderToolbar(
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = slideInVertically { it * 2 } + fadeIn(),
-        exit = slideOutVertically { it * 2 } + fadeOut(),
+        // Only sliding, as Material's own: fading, the page showed through it and its shadow was cut off.
+        enter = slideInVertically { it * 2 },
+        exit = slideOutVertically { it * 2 },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HorizontalFloatingToolbar(
