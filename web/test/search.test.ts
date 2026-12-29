@@ -48,6 +48,10 @@ const names = (hits: SearchHit[]) => hits.map((h) => (h.kind === "feed" ? `feed:
 describe("search", () => {
   it("ignores case and accents", () => {
     expect(normalize("Café CRÈME")).toBe("cafe creme");
+    // What a site prints and what a keyboard has.
+    expect(normalize("Don’t look up")).toBe("don't look up");
+    expect(normalize("L’Europe et la sœur")).toBe("l'europe et la soeur");
+    expect(normalize("COVID\u201119 “so\u00adft”")).toBe('covid-19 "soft"');
   });
 
   it("finds feed articles with every word in their title, feed name or text, title matches first", () => {

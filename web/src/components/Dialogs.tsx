@@ -841,7 +841,7 @@ export function SettingsDialog({
           </nav>
           <p className="px-1 text-xs text-muted-foreground">
             Content ·{" "}
-            <a className="underline" href="https://github.com/wimvdon/content/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">
+            <a className="inline-block py-1 underline" href="https://github.com/wimvdon/content/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">
               {t("privacy")}
             </a>
           </p>

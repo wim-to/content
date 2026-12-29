@@ -1,3 +1,29 @@
+# Full audit 21, 2026-12-29 (sixth of the new series)
+
+One round over all five areas by six new reviewers, and one more who only looked at the fixes of round 20. **Two High**, again the finder of
+full articles leaving out text, so the count of two clean rounds in a row starts again. Data at rest, sync, accounts, security, Instapaper and
+screens: nothing above Medium. This time the cause itself was taken on: everything between the article's paragraphs is now marked as the
+article's at every level of the page, unless it says that it is the page's own. Compared before and after on 23 kinds of sites (Elementor,
+TYPO3, Drupal, BBC, New York Times and others) and about 4,500 made-up pages.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Chapters with a word like "social", "share" or "popular" in their heading were gone from full articles on sites that put each text in several boxes (both) | High | FIXED |
+| Bugs | Short texts and lists were gone from full articles of sites made with older Elementor (both) | High | FIXED |
+| Bugs | Names, products and dates disappeared from the middle of sentences in full articles, by where they link to (both) | Medium | FIXED |
+| Bugs | Widgets and cards of the site showed in full articles (both, in the fixes of round 20) | Medium | FIXED |
+| Bugs | An article saved while its whole text showed went back to the feed's shorter one, without a way back (both) | Medium | FIXED: it stays, and a saved article has the text switch when its feed sent more than an intro |
+| Bugs | Search didn't find "don't", "foto's" or "l'europe" when the site prints a curly apostrophe (both) | Medium | FIXED, also for special hyphens, "œ" and "æ" |
+| Bugs | Articles of YouTube channels, and podcasts with only a summary, opened without a text (both) | Medium | FIXED: the description shows |
+| Data | Android: with a full phone a change is lost without a word, also after "Saved to" | Medium | OPEN |
+| Security | Whoever gets a link to one of your newsletters can work out the address it came in at, and send junk to it | Low | PROPOSAL: a separate code in links; older links stay as they are |
+| Bugs | The extension couldn't follow a site that redirects over `http://` (in the fixes of round 20) | Low | FIXED |
+| Instapaper | A rounded reading place counted as a change here and could undo a newer one from Instapaper (both) | Low | FIXED |
+| Bugs | Web: a feed added to a tag that is removed meanwhile; tag icons missing after one failed download. Android: the order of tags in an exported file; Firebase kept its token when turning on notifications failed | Low | FIXED |
+| Data | Web: Safari may clear a browser without an account after a week | Low | PROPOSAL, with `navigator.storage.persist` of round 19 |
+| Screens | Android: an article's reading place after the system closed the app; web: the French search text at 360 px | Low | OPEN |
+| Bugs | Dates with Dutch or German month names (both) | Low | OPEN |
+
 # Full audit 20, 2026-12-29 (fifth of the new series)
 
 One round over all five areas by six new reviewers, and one more who only looked at the fixes of round 19. **Three High**, all of one

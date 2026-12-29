@@ -504,6 +504,7 @@ object ServiceSync {
 
     /** Progress changes smaller than this aren't worth a call. */
     private const val PROGRESS_STEP = 0.01f
+    private const val ROUNDED = 0.001f
 
     /**
      * The library after taking in what changed at the service; [rows] then holds the service's
@@ -665,7 +666,8 @@ object ServiceSync {
                 when {
                     !progress -> local.progress
                     base == null -> maxOf(local.progress, remote.progress)
-                    else -> pick(base.progress, local.progress, remote.progress)
+                    // What is known of the last sync can be rounded (SharedNotes).
+                    else -> pick(base.progress, if (kotlin.math.abs(local.progress - base.progress) < ROUNDED) base.progress else local.progress, remote.progress)
                 },
         ).let { if (it.archived) it.copy(folder = null) else it }
     }

@@ -123,13 +123,24 @@ function parseRss(channel: Element, root: Element, baseUrl: string): ParsedFeed 
       title: title || snippet(html, 80),
       link,
       author: authorText ? authorName(toPlainText(authorText)) || null : null,
-      html,
+      html: html || otherText(item),
       publishedAt: date,
       imageUrl: itemImage(item, html, link ?? linkBase),
     };
   });
   const feedTitle = childText(channel, "title", own);
   return { title: feedTitle ? toPlainText(feedTitle) : "", siteUrl, items };
+}
+
+/** What an item without a text of its own says elsewhere: a video's description (YouTube), or a podcast's. */
+function otherText(item: Element): string {
+  const text = childText(child(item, "group", [MEDIA_NS]), "description", [MEDIA_NS]) ?? childText(item, "description", [MEDIA_NS]) ?? childText(item, "summary", [ITUNES_NS]) ?? "";
+  if (/<[a-z][^<>]*>/i.test(text)) return text;
+  return text
+    .split(/\n\s*\n/)
+    .filter((part) => part.trim())
+    .map((part) => `<p>${escapeHtml(part.trim()).replace(/\r?\n/g, "<br>")}</p>`)
+    .join("");
 }
 
 function parseAtom(feed: Element, baseUrl: string): ParsedFeed {
@@ -151,7 +162,7 @@ function parseAtom(feed: Element, baseUrl: string): ParsedFeed {
       title: title || snippet(html, 80),
       link,
       author: childText(child(entry, "author", ATOM_NSS), "name", ATOM_NSS) ?? feedAuthor,
-      html,
+      html: html || otherText(entry),
       publishedAt: date,
       imageUrl: itemImage(entry, html, link ?? entryBase),
       authorUrl: childText(child(entry, "author", ATOM_NSS), "uri", ATOM_NSS),

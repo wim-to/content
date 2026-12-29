@@ -629,6 +629,8 @@ export function keyFor(lib: Library, rows: Record<string, RemoteEntry>, loose: M
   return match && !isLinked(rows[match]) ? match : exact;
 }
 
+const ROUNDED = 0.001;
+
 export function merge(base: RemoteEntry | undefined, local: RemoteEntry, remote: RemoteEntry, progress: boolean, remoteLater = false): RemoteEntry {
   const pick = <T>(b: T | undefined, l: T, r: T): T => (l === b ? r : r === b || b === undefined ? l : remoteLater ? r : l);
   const folder = sameName(local.folder, base?.folder ?? null)
@@ -646,7 +648,8 @@ export function merge(base: RemoteEntry | undefined, local: RemoteEntry, remote:
     liked: base ? pick(base.liked, local.liked, remote.liked) : local.liked || remote.liked,
     tags: mergeTags(base?.tags ?? [], local.tags, remote.tags),
     folder,
-    progress: !progress ? local.progress : base ? pick(base.progress, local.progress, remote.progress) : Math.max(local.progress, remote.progress),
+    // What is known of the last sync can be rounded (sharedNotes.ts).
+    progress: !progress ? local.progress : base ? pick(base.progress, Math.abs(local.progress - base.progress) < ROUNDED ? base.progress : local.progress, remote.progress) : Math.max(local.progress, remote.progress),
   };
   return merged.archived ? { ...merged, folder: null } : merged;
 }

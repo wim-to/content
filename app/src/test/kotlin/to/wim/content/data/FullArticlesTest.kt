@@ -134,7 +134,9 @@ class FullArticlesTest {
         assertTrue(wantsFullText(choice = true, setting = false, hasFeedText = true, isSummary = false))
         // Saved: the whole article whenever the text is short, whatever the setting or an old choice.
         assertTrue(wantsFullText(choice = false, setting = false, hasFeedText = true, isSummary = true, saved = true))
-        assertFalse(wantsFullText(choice = true, setting = true, hasFeedText = true, isSummary = false, saved = true))
+        assertFalse(wantsFullText(choice = null, setting = true, hasFeedText = true, isSummary = false, saved = true))
+        // Saved while its whole text shows: that stays.
+        assertTrue(wantsFullText(choice = true, setting = true, hasFeedText = true, isSummary = false, saved = true))
     }
 
     @Test

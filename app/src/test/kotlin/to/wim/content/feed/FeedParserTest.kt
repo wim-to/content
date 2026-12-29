@@ -12,6 +12,17 @@ class FeedParserTest {
     ) = FeedParser.parse(xml.toByteArray(), base)
 
     @Test
+    fun `a video or podcast without a text shows its description`() {
+        val video = parse("""<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/"><title>T</title><entry><id>yt:video:1</id><title>V</title><link rel="alternate" href="https://www.youtube.com/watch?v=1"/><media:group><media:title>V</media:title><media:description>One &lt;3 line.
+Second line.
+
+New part.</media:description></media:group></entry></feed>""")
+        assertEquals("<p>One &lt;3 line.<br>Second line.</p><p>New part.</p>", video.items.single().html)
+        val podcast = parse("""<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>T</title><item><guid>1</guid><title>E</title><itunes:summary>What we talk about.</itunes:summary></item></channel></rss>""")
+        assertEquals("<p>What we talk about.</p>", podcast.items.single().html)
+    }
+
+    @Test
     fun `reads an RSS 2 feed`() {
         val feed =
             parse(

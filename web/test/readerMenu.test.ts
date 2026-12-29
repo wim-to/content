@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { readerMenu } from "../src/lib/readerMenu";
 
 describe("readerMenu", () => {
+  it("a saved article keeps the text switch when its feed sent more than an intro", () => {
+    expect(readerMenu({ feedArticle: false, saved: true, hasLink: true, canLoad: true, longText: true })).toEqual(["toggleText", "openWebsite", "report", "remove"]);
+  });
+
   it("offers a feed article not saved its read state and text switch", () => {
     expect(readerMenu({ feedArticle: true, saved: false, hasLink: true, canLoad: true })).toEqual(["markRead", "toggleText", "openWebsite", "report"]);
   });

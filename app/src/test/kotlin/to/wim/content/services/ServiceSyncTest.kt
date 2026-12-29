@@ -340,6 +340,15 @@ class ServiceSyncTest {
     }
 
     @Test
+    fun `a reading place that was only rounded isn't a change here`() {
+        val base = remote("1", "https://a.example/1").copy(progress = 0.333f)
+        val merged = ServiceSync.merge(base, base.copy(progress = 1 / 3f, liked = true), base.copy(progress = 0.8f), progress = true)
+        assertEquals(0.8f, merged.progress)
+        assertTrue(merged.liked)
+        assertEquals(0.5f, ServiceSync.merge(base, base.copy(progress = 0.5f), base, progress = true).progress)
+    }
+
+    @Test
     fun `two saved links that are one bookmark there, removing one leaves the other's`() {
         sync()
         library = library.addToReadingList("https://t.example/abc", "Story", 1_000).first

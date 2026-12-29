@@ -271,10 +271,10 @@ data class Library(
     }
 
     /**
-     * The feeds as OPML entries, with their folder titles. Without the Newsletters feeds: whoever has
+     * The feeds as OPML entries, with their folder titles, in the order of the folders. Without the Newsletters feeds: whoever has
      * such an address can read the newsletters, and the file is made to be handed on.
      */
-    fun toOpmlEntries(): List<Opml.Entry> = feeds.filterNot { NewsletterAddresses.isNewsletterFeed(it.url) }.map { Opml.Entry(it.url, it.title, it.folderId?.let { id -> folder(id)?.title }) }
+    fun toOpmlEntries(): List<Opml.Entry> = feeds.sortedBy { feed -> folders.indexOfFirst { it.id == feed.folderId }.let { if (it < 0) folders.size else it } }.filterNot { NewsletterAddresses.isNewsletterFeed(it.url) }.map { Opml.Entry(it.url, it.title, it.folderId?.let { id -> folder(id)?.title }) }
 
     /** The feeds of a folder, or the feeds in no folder for null. */
     fun feedsIn(folderId: String?): List<Feed> = feeds.filter { it.folderId == folderId }

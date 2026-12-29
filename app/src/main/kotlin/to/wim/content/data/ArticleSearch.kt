@@ -70,8 +70,28 @@ class ArticleSearch(
 
         private val marks = Regex("""\p{Mn}+""")
 
-        /** Lower case without accents, so "Café" and "cafe" match. */
-        fun normalize(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD).replace(marks, "").lowercase()
+        /**
+         * Lower case without accents, so "Café" and "cafe" match, and with the signs a keyboard has: "don't" finds "Don’t",
+         * "covid-19" a hyphen that doesn't break, "soeur" "sœur". Signs that show nothing (a soft hyphen) are left out.
+         */
+        fun normalize(text: String): String {
+            val plain = Normalizer.normalize(text, Normalizer.Form.NFD).replace(marks, "").lowercase()
+            if (plain.none { it in PRINTED }) return plain
+            return buildString(plain.length) {
+                for (sign in plain) {
+                    when (sign) {
+                        '‘', '’', '‛', 'ʼ' -> append('\'')
+                        '“', '”', '„' -> append('"')
+                        '\u2010', '\u2011' -> append('-')
+                        'œ' -> append("oe")
+                        'æ' -> append("ae")
+                        else -> if (sign !in PRINTED) append(sign)
+                    }
+                }
+            }
+        }
+
+        private const val PRINTED = "‘’‛ʼ“”„\u2010\u2011œæ\u00ad\u200b\u2060\ufeff"
 
         /** The query's words, normalized. */
         fun words(query: String): List<String> = normalize(query).split(Regex("""\s+""")).filter { it.isNotEmpty() }

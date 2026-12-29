@@ -56,6 +56,8 @@ object ReaderMenu {
         /** It is in Saved (to read or archived). */
         saved: Boolean,
         hasLink: Boolean,
+        /** Its feed sent more than a short intro: a saved article then has the text switch too. */
+        longText: Boolean = false,
         canSignIn: Boolean,
         canReport: Boolean,
         /** Already signed in to the article's site: Sign in again replaces that sign-in. */
@@ -69,7 +71,7 @@ object ReaderMenu {
     ): List<Entry> =
         buildList {
             if (feedArticle && !saved) add(Entry.MarkUnread)
-            if (hasLink && !saved && !newsletter) add(Entry.ToggleText)
+            if (hasLink && (!saved || (longText && !private)) && !newsletter) add(Entry.ToggleText)
             // A newsletter's link is the email itself as a page: Show original email.
             if (hasLink) add(if (newsletter) Entry.OriginalEmail else Entry.OpenInBrowser)
             if (newsletter && canUnsubscribe) add(Entry.Unsubscribe)

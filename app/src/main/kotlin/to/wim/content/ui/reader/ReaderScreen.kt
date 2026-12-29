@@ -134,6 +134,8 @@ class ReaderActions(
     val onMarkUnread: (() -> Unit)?,
     /** Switches between the full article and the feed's text. */
     val onToggleFullText: () -> Unit,
+    /** The feed sent more than a short intro. */
+    val longText: Boolean = false,
     val onOpenLink: (String) -> Unit,
     /**
      * Signs in to the article's site (#180), so articles you pay for load in full; again when
@@ -238,6 +240,7 @@ fun ReaderScreen(
                             feedArticle = actions.onMarkUnread != null,
                             saved = item != null && onList,
                             hasLink = hasLink,
+                            longText = actions.longText,
                             canSignIn = actions.onSignIn != null,
                             canReport = actions.onReport != null,
                             signedIn = actions.signedIn,

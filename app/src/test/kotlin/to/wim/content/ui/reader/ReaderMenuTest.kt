@@ -6,6 +6,14 @@ import to.wim.content.ui.reader.ReaderMenu.Entry
 
 class ReaderMenuTest {
     @Test
+    fun `a saved article keeps the text switch when its feed sent more than an intro`() {
+        assertEquals(
+            listOf(Entry.ToggleText, Entry.OpenInBrowser, Entry.Report, Entry.Remove),
+            ReaderMenu.entries(feedArticle = false, saved = true, hasLink = true, longText = true, canSignIn = false, canReport = true),
+        )
+    }
+
+    @Test
     fun `a feed article not saved can be marked unread and switch its text`() {
         assertEquals(
             listOf(Entry.MarkUnread, Entry.ToggleText, Entry.OpenInBrowser, Entry.SignIn, Entry.Report),

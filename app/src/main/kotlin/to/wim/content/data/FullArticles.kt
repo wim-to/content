@@ -79,7 +79,7 @@ private fun linksTo(
  * setting says for a feed's summary. A saved article with no feed text (an added link, or one from
  * a service) has only its description, so it always loads the page (#134). A [saved] article
  * always shows the whole article when its text is short: the feed's short intro is no use there,
- * so the reader offers no switch back to it (#208).
+ * so the reader offers no switch back to it (#208). With a longer text, which may still not be all of it, [choice] counts.
  */
 fun wantsFullText(
     choice: Boolean?,
@@ -87,7 +87,7 @@ fun wantsFullText(
     hasFeedText: Boolean,
     isSummary: Boolean,
     saved: Boolean = false,
-): Boolean = if (saved) isSummary else choice ?: (isSummary && (setting || !hasFeedText))
+): Boolean = if (saved) isSummary || choice == true else choice ?: (isSummary && (setting || !hasFeedText))
 
 /** Feed texts shorter than this (in characters of text) count as summaries. */
 const val FULL_TEXT_THRESHOLD = 1500

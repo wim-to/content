@@ -59,8 +59,11 @@ class PushNotifications(
         start()
         val messaging = FirebaseMessaging.getInstance()
         messaging.isAutoInitEnabled = true
-        val token = token(messaging) ?: return false
-        if (!sync.setPush(token)) return false
+        val token = token(messaging)
+        if (token == null || !sync.setPush(token)) {
+            forgetToken()
+            return false
+        }
         settings.setNotifyShared(true)
         return true
     }

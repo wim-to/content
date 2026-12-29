@@ -33,7 +33,7 @@
     "<all_urls>"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https:"
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https:; upgrade-insecure-requests"
   },
   "content_scripts": [
     {

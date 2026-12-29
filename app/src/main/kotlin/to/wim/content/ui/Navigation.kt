@@ -1244,6 +1244,7 @@ fun RssReaderNavigation(
                                             // the sign-in browser is still signed in, so again is mostly just Done, which
                                             // replaces the stored sign-in.
                                             onSignIn = article?.link?.takeIf { SiteSignIns.siteOf(it) != null }?.let { link -> { push(Screen.SiteSignIn(link)) } },
+                                            longText = !isSummary,
                                             signedIn = signedIn != null,
                                             onReport =
                                                 article?.link?.let { link ->

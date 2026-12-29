@@ -330,4 +330,42 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
       expect(performance.now() - start, name).toBeLessThan(15_000);
     }
   }, 90_000);
+
+  it("keeps every chapter of a site builder, which puts each text in several elements", () => {
+    const wraps: Record<string, (inner: string) => string> = {
+      typo3: (inner) => `<div class="frame frame-default"><div class="frame-container"><div class="frame-inner"><div class="ce-bodytext">${inner}</div></div></div></div>`,
+      elementor: (inner) => `<div class="elementor-element elementor-element-1a2b3c4 elementor-widget elementor-widget-text-editor"><div class="elementor-widget-container">${inner}</div></div>`,
+      bbc: (inner) => `<div data-component="text-block" class="ssrcss-11r1m41"><div class="ssrcss-7uxr49">${inner}</div></div>`,
+    };
+    for (const [name, wrap] of Object.entries(wraps)) {
+      const page = text(
+        [1, 2, 3].map((n) => wrap(line(n))).join("") +
+          wrap("<h2>Social impact</h2><p>The town pays a third.</p>") + wrap("<h3>Can I share a ticket?</h3><p>Yes, with one friend.</p>") + wrap("<ul><li>Oak planks</li><li>Steel piles</li></ul>") +
+          wrap("<div class=\"css-1ab\"><span>Advertisement</span></div>") + wrap('<div class="share-bar"><a href="https://x.com/intent/tweet">Post</a> <a href="https://www.facebook.com/sharer">Facebook</a></div>') +
+          wrap('<div class="popular-posts"><h3>Popular</h3><ul><li><a href="https://s.example/1">A pond</a><p>How we dug it</p></li></ul></div>') +
+          [4, 5].map((n) => wrap(line(n))).join("") + wrap("<p>And so it ends.</p>"),
+      );
+      for (const words of ["Social impact", "pays a third", "share a ticket", "one friend", "Oak planks", "Steel piles", "so it ends"]) expect(page, name).toContain(words);
+      expect(page, name).not.toMatch(/Advertisement|Facebook|dug it/);
+    }
+  });
+
+  it("keeps names, links and dates in a sentence, and leaves out the line about the author", () => {
+    const page = read(
+      `<p class="byline">By <a href="/author/ann" rel="author">Ann Example</a> <time>3 June 2024 at 14:00</time></p><p>The storm of <time>12 February</time> took the last metres of the pier, and a cafe.</p>${lines(1, 2)}` +
+        '<p>As <a href="https://s.example/author/bo/">Bo Example</a> wrote, the <a rel="sponsored" href="https://shop.example/x">wooden ones</a> are the best of <b><a href="/2026/">this year</a></b> so far.</p>' +
+        '<ol><li>Press <span class="btn-inline">File</span> and then <b class="menu-item">Save</b> at the top.</li></ol><table><tr><td class="date">12 March</td><td>First pile</td></tr></table>' + lines(3, 5),
+    );
+    const all = toPlainText(page);
+    for (const words of ["The storm of 12 February took", "As Bo Example wrote, the wooden ones are the best of this year so far", "Press File and then Save", "12 March"]) expect(all).toContain(words);
+    expect(page).toContain('href="https://s.example/author/bo/"');
+    expect(page).toContain('href="https://s.example/2026/"');
+    expect(page).not.toContain("kept.invalid");
+    expect(all).not.toContain("14:00");
+  });
+
+  it("leaves out the page's own parts after the article, whatever they are called", () => {
+    for (const own of ['<div id="related"><h3>Related</h3><ul><li><a href="https://s.example/1">A pond</a></li></ul></div>', '<div id="discussion"><h2>3 comments</h2><div class="reply"><p>A pond is what I would dig there instead, as it needs no water at all once the rain has filled it.</p></div></div>', '<h3>Read more</h3><ul><li><a href="https://s.example/1">A pond</a></li></ul>'])
+      expect(text(`${lines(1, 6)}${own}`), own).not.toMatch(/pond/);
+  });
 });

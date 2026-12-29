@@ -4,7 +4,7 @@ import { InstapaperSync } from "../src/lib/instapaperSync";
 import { addToReadingList, changeItem, itemOf, joinDuplicateItems, looseKeyOfLink, setLiked, setReadingState, setTags, type Item } from "../src/lib/items";
 import { emptyLibrary, type Library } from "../src/lib/library";
 import { markNewsletterRead } from "../src/lib/newsletters";
-import { emptyServiceSyncState, importService, rekeyed, resendText, ServiceSyncError, syncService, type RemoteChanges, type RemoteEntry, type SavedSyncService, type ServiceSyncState } from "../src/lib/serviceSync";
+import { emptyServiceSyncState, importService, merge, rekeyed, resendText, ServiceSyncError, syncService, type RemoteChanges, type RemoteEntry, type SavedSyncService, type ServiceSyncState } from "../src/lib/serviceSync";
 
 /** A service in memory: what it has, a cursor per change, and calls that can fail. */
 class FakeService implements SavedSyncService {
@@ -153,6 +153,12 @@ describe("Saved and a service (serviceSync.ts)", () => {
     box.lib = { ...box.lib, items: [] };
     await sync();
     expect(service.entries.has(id)).toBe(false);
+  });
+
+  it("a reading place that was only rounded isn't a change here", () => {
+    const at = (progress: number, patch: Partial<RemoteEntry> = {}) => remote("1", "https://a.example/1", { progress, ...patch });
+    expect(merge(at(0.333), at(1 / 3, { liked: true }), at(0.8), true)).toMatchObject({ progress: 0.8, liked: true });
+    expect(merge(at(0.333), at(0.5), at(0.333), true).progress).toBe(0.5);
   });
 
   it("stops when the service has errors for every article", async () => {

@@ -250,7 +250,7 @@ object FeedParser {
                             ?.let(Html::toPlainText)
                             ?.let(::authorName)
                             ?.ifEmpty { null },
-                    html = html,
+                    html = html.ifEmpty { otherText(item) },
                     publishedAt = date,
                     imageUrl = itemImage(item, html, link ?: linkBase),
                 )
@@ -261,6 +261,17 @@ object FeedParser {
             items = items,
         )
     }
+
+    /** What an item without a text of its own says elsewhere: a video's description (YouTube), or a podcast's. */
+    private fun otherText(item: Element): String {
+        val media = setOf<String?>(MEDIA_NS)
+        val text = item.child("group", media)?.childText("description", media) ?: item.childText("description", media) ?: item.childText("summary", setOf(ITUNES_NS)) ?: return ""
+        if (anyTag.containsMatchIn(text)) return text
+        return text.split(blankLines).filter { it.isNotBlank() }.joinToString("") { "<p>" + Html.escape(it.trim()).replace("\r", "").replace("\n", "<br>") + "</p>" }
+    }
+
+    private val anyTag = Regex("""<[a-zA-Z][^<>]*>""")
+    private val blankLines = Regex("""\n\s*\n""")
 
     private fun parseAtom(
         feed: Element,
@@ -287,7 +298,7 @@ object FeedParser {
                     title = title.ifEmpty { Html.snippet(html, 80) },
                     link = link,
                     author = entry.child("author", atomNamespaces)?.childText("name", atomNamespaces) ?: feedAuthor,
-                    html = html,
+                    html = html.ifEmpty { otherText(entry) },
                     publishedAt = date,
                     imageUrl = itemImage(entry, html, link ?: entryBase),
                     authorUrl = entry.child("author", atomNamespaces)?.childText("uri", atomNamespaces),

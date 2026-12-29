@@ -12,10 +12,17 @@ import { hostOf } from "./saved";
 
 export const MAX_RESULTS = 200;
 
-/** Lower case without accents, so "Café" and "cafe" match. */
+/**
+ * Lower case without accents, so "Café" and "cafe" match, and with the signs a keyboard has: "don't" finds "Don’t",
+ * "covid-19" a hyphen that doesn't break, "soeur" "sœur". Signs that show nothing (a soft hyphen) are left out.
+ */
 export function normalize(text: string): string {
-  return text.normalize("NFD").replace(/\p{Mn}+/gu, "").toLowerCase();
+  const plain = text.normalize("NFD").replace(/\p{Mn}+/gu, "").toLowerCase();
+  return PRINTED.test(plain) ? plain.replace(PRINTED_SIGNS, (sign) => TYPED[sign] ?? "") : plain;
 }
+const TYPED: Record<string, string> = { "‘": "'", "’": "'", "‛": "'", "ʼ": "'", "“": '"', "”": '"', "„": '"', "\u2010": "-", "\u2011": "-", œ: "oe", æ: "ae" };
+const PRINTED = /[‘’‛ʼ“”„\u2010\u2011œæ\u00ad\u200b\u2060\ufeff]/;
+const PRINTED_SIGNS = new RegExp(PRINTED.source, "g");
 
 /** The query's words, normalized. */
 export function words(query: string): string[] {

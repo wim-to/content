@@ -760,7 +760,7 @@ class AppStore {
     const now = Date.now();
     this.updateLibrary((lib) =>
       L.mergeFeed(
-        L.addFeed(lib, { ...L.newFeed(result.url, result.feed.title), siteUrl: result.feed.siteUrl, folderId }),
+        L.addFeed(lib, { ...L.newFeed(result.url, result.feed.title), siteUrl: result.feed.siteUrl, folderId: lib.folders.some((f) => f.id === folderId) ? folderId : null }),
         result.url,
         result.feed,
         now,
