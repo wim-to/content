@@ -19,7 +19,7 @@ class ArticleFilter private constructor(
     val isEmpty: Boolean get() = words.isEmpty()
 
     /** Each entry's words. */
-    private val terms: List<List<String>> = words.map { it.split(' ').filter(String::isNotEmpty) }
+    private val terms: List<List<String>> = words.map { plain(it).split(' ').filter(String::isNotEmpty) }
 
     /** Whether [article] is hidden; [source] is the name of its feed (the publication). */
     fun hides(
@@ -54,13 +54,16 @@ class ArticleFilter private constructor(
         source: String? = null,
     ): Boolean {
         if (terms.isEmpty()) return false
-        val text = title.lowercase()
-        val from = source?.lowercase().orEmpty()
+        val text = plain(title)
+        val from = plain(source.orEmpty())
         if (text.isEmpty() && from.isEmpty()) return false
         return terms.any { entry -> entry.all { word -> containsWord(text, word) || containsWord(from, word) } }
     }
 
     companion object {
+        /** In lower case, and with the apostrophe a keyboard types: titles mostly have the curly one. */
+        private fun plain(text: String) = text.lowercase().replace('’', '\'')
+
         /** How many hidden articles the preview lists. */
         const val PREVIEW_LIMIT = 5
 

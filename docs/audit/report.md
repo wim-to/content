@@ -1,3 +1,25 @@
+# Full audit 25, 2026-12-29 (tenth of the new series)
+
+One round over the whole app by six new reviewers, divided by what the user does: **nothing Critical or High in the app**. The seventh, who only
+looked at the changes waiting to be merged, found **two High** in the fixes of round 24 (never released), so this round doesn't count as clean.
+The article finder's extra rules were made fewer and more careful for it. On 4,500 made-up pages the new version misses 1,640 pieces of article
+text where the released one misses 4,780; in 17 pages it misses something that the released one had, in 933 it is the other way round.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Chapters, articles and pages with "cookies" in their name were taken for a cookie question (both, in the fixes of round 24) | High | FIXED |
+| Bugs | Later parts of an article in several `<article>`s, updates of a live blog and replies went missing (both, in the fixes of round 24) | High | FIXED: only what is surely a teaser or a comment is left out |
+| Bugs | Teasers under an article; the last section of a short article; sites whose address starts with "login" (both, in the branch) | Medium | FIXED |
+| Data | "Delete synced data" failed with more than about 70 saved newsletters (both, in the fixes of round 24) | Medium | FIXED: it uses the emails first, waits when the account takes no more questions, and goes on where it stopped |
+| Bugs | A forum's quotes and link cards (Discourse) were missing (both) | Medium | FIXED |
+| Security | With the browser extension, a hostile site or feed can have the browser open an address of another site with your sign-in there (it can't read the answer) | Medium | PROPOSAL: feeds and pages from an outside link without sign-ins; a feed or a saved page behind a sign-in would then not load at once |
+| Bugs | A feed without dates that lists its oldest articles first, with more than 200 of them, never shows its new ones (both) | Medium | OPEN: very rare, and needs the order of each feed to be remembered on every device |
+| Bugs | Hidden words with an apostrophe missed titles with a curly one (both); answers hidden under a question and pictures of AMP pages (both) | Low | FIXED |
+| Screens | Web: press and hold failed when the finger moved a little; focus after a long form; a very wide formula | Low | FIXED |
+| Bugs | Android: "Remove" confirmed after another article was opened closed that one; "Sign in with Instapaper" closed the app on a full phone | Low | FIXED |
+| Privacy | PRIVACY.md didn't say that a shared article keeps its sender, what stays after "Delete synced data" and that the extension also loads a page you save | Low | FIXED |
+| Bugs | Footnotes of Python's documentation; `&copy` without a semicolon on Android; two settings on a full phone; the sign-in question at 200% text on a small phone; French button text at 200% | Low | OPEN |
+
 # Full audit 24, 2026-12-29 (ninth of the new series)
 
 One round over all five areas by six new reviewers: **nothing Critical or High in the app**. The seventh, who only looked at the fixes of

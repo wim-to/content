@@ -9,6 +9,7 @@ export interface RowMenuItem {
 }
 
 const LONG_PRESS_MS = 500;
+const MOST_MOVED = 10;
 
 /**
  * A row's menu (#221), as on Android's long press: right-click, or press and hold on a touch
@@ -17,6 +18,7 @@ const LONG_PRESS_MS = 500;
 export function WithRowMenu({ items, children }: { items: RowMenuItem[]; children: React.ReactNode }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const from = useRef({ x: 0, y: 0 });
   const opened = useRef(false);
   useEffect(() => {
     if (!at) return;
@@ -51,13 +53,15 @@ export function WithRowMenu({ items, children }: { items: RowMenuItem[]; childre
         if (e.pointerType !== "touch") return;
         opened.current = false;
         const { clientX: x, clientY: y } = e;
+        from.current = { x, y };
         timer.current = setTimeout(() => {
           opened.current = true;
           setAt({ x, y });
         }, LONG_PRESS_MS);
       }}
       onPointerUp={cancel}
-      onPointerMove={cancel}
+      // A finger never lies quite still.
+      onPointerMove={(e) => Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) > MOST_MOVED && cancel()}
       onPointerCancel={cancel}
       onClickCapture={(e) => {
         // The click that ends a long press doesn't also open the article.

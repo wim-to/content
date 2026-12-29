@@ -88,10 +88,11 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   account derived from a secret that only the feed loader has) in Cloudflare's storage (Durable
   Objects), the records under scrambled names that don't show their addresses. The feed loader can
   decrypt them to send them to your devices; the owner could too, but doesn't look at them. Your account is found by a code derived from your email address; each device gets
-  its own key, of which only a scrambled form (hash) is stored. Nothing is logged. Cloudflare sees
+  its own key, of which only a scrambled form (hash) is stored, with when it was made and last used. Nothing is logged. Cloudflare sees
   your IP address, under Cloudflare's privacy policy. **Sign out** (Settings › Account) forgets this
   device's key, **Sign out other devices** forgets every other device's key; **Delete synced data** deletes the document, the records, the stored article texts and every device's key from the server
-  at once (your devices keep their own copy of the library). After signing out, the web app and the Android app keep
+  at once (your devices keep their own copy of the library, and the one you do it on the text of your saved newsletters); under the scrambled code of your
+  email address only a random account code, used sign-in links and when emails were sent stay. After signing out, the web app and the Android app keep
   on the device (in the browser; on the phone in a file that is never backed up) which account was signed in last (its code and your address), only to tell whether the
   next sign-in is the same account: another account starts empty, so nothing of yours goes along.
 - **Instapaper (off unless you sign in).** Settings › Saved › Instapaper › Sign in opens Instapaper's own
@@ -145,7 +146,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   article's address, title, picture address and short description), your own email address and the name on your
   Gravatar profile, if it has one, go to that person's account, so their inbox shows it came from you. It waits there,
   encrypted like everything in an account, until one of their devices takes it in, and is then
-  deleted from the server. Nothing is shared unless you share it, and nobody can send something from
+  deleted from the server; the article keeps who sent it and when, in that person's own account. Nothing is shared unless you share it, and nobody can send something from
   your address: the feed loader checks the address is yours. The name beside it is what the sender chose.
 - **Newsletter addresses (only with a Content account).** Signed in to a Content account, every
   tag gets an email address, and so does No tag (content+<a random code>@in.wim.to). The feed loader
@@ -299,7 +300,7 @@ Questions: open an issue in this repository.
 ## The browser extension (optional, #168)
 
 The Content browser extension (`extension/`) only works with the Content web app: it runs on the web
-app's own address and nowhere else. When the web app opens an article, or a feed that refuses the feed loader, it asks the extension to load
+app's own address and nowhere else. When the web app opens or saves an article, or loads a feed that refuses the feed loader, it asks the extension to load
 that page from your browser, with your browser's cookies for that site (so sites you're signed in to
 load as you see them); that request goes from your computer straight to the site, not through the
 owner's feed loader. **Save to Content** (the toolbar button, or right-click on a page or a link)

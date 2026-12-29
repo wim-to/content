@@ -60,7 +60,7 @@ export function extractArticle(html: string, pageUrl: string): string | null {
 const LONGEST_FIRST_MS = 4_000;
 
 /** Where a site sends you instead of the article, to choose cookies or sign in. */
-const ASKS_FIRST = /^https?:\/\/(?:consent|myprivacy|login|signin|auth|accounts|sso|idp)\./i;
+const ASKS_FIRST = /^https?:\/\/(?:(?:consent|myprivacy)\.|(?:login|signin|auth|accounts|sso|idp)\.[^?#]*\?(?:[^#]*&)?\w*(?:url|uri|return|redirect|continue|next|dest|target|goto|service|state|client_id)\w*=)/i;
 
 interface Extracted {
   html: string | null;
@@ -120,6 +120,18 @@ function prepared(page: Document, pageUrl: string, links: string[], where: numbe
     field.replaceWith(set);
   }
   showAnswers(page);
+  // A forum's quote of an earlier post, and its card for a link (Discourse): Defuddle removes every <aside>.
+  for (const aside of Array.from(page.querySelectorAll("aside.quote, aside.onebox"))) {
+    const part = page.createElement("div");
+    part.append(...Array.from(aside.childNodes));
+    aside.replaceWith(part);
+  }
+  // Google's own kind of pages has its own kind of picture.
+  for (const picture of Array.from(page.querySelectorAll("amp-img[src]"))) {
+    const img = page.createElement("img");
+    for (const name of ["src", "srcset", "alt", "width", "height"]) if (picture.hasAttribute(name)) img.setAttribute(name, picture.getAttribute(name)!);
+    picture.replaceWith(img);
+  }
   // What Defuddle leaves out with the picture's own words in it: buttons, and a line break between two words.
   for (const button of Array.from(page.querySelectorAll("button"))) {
     if (button.closest("h1, h2, h3, h4, h5, h6")) button.replaceWith(...Array.from(button.childNodes));
@@ -195,7 +207,7 @@ function prepared(page: Document, pageUrl: string, links: string[], where: numbe
   }
   // A question about cookies: on a page with little else it would be the article.
   for (const box of Array.from(page.querySelectorAll(CHOICES))) {
-    if (box.isConnected && box.textContent!.length < LONGEST_CHOICE && /cookies?\b/i.test(box.textContent!) && box.querySelector("button, a, input") && !box.querySelector("article, h1, main")) box.remove();
+    if (box.isConnected && box.textContent!.length < LONGEST_CHOICE && /cookies?\b/i.test(box.textContent!) && box.querySelector("button, input") && !box.querySelector(`article, h1, main, header, nav, ${ENTRIES}`) && !/(?:^|\s)(?:h-?entry|post|(?:category|tag)-)/i.test(box.className)) box.remove();
   }
   keepFigureTexts(page);
   let prose = proseOf(page);
@@ -203,7 +215,7 @@ function prepared(page: Document, pageUrl: string, links: string[], where: numbe
   if (where) {
     markArticle(page, where.flatMap((i) => parts[i]?.element ?? []));
     prose = proseOf(page);
-  } else keepOneArticle(page, prose);
+  } else keepOneArticle(page, prose, pageUrl);
   keepHeaderTitles(page, prose);
   keepParts(page, prose);
   keepInSentences(page, pageUrl, links, prose);
@@ -244,6 +256,12 @@ function showAnswers(page: Document) {
     if (!panel?.matches(HIDDEN) || panel.closest(PAGE_PARTS) || panel.closest(CHOICES) || isLink(panel)) continue;
     for (const name of ["hidden", "aria-hidden", "style"]) panel.removeAttribute(name);
   }
+  // Without such a mark: what is hidden right under a question.
+  for (const heading of Array.from(page.querySelectorAll("h2, h3, h4, h5, h6, dt")).slice(0, MOST_ANSWERS)) {
+    const panel = heading.nextElementSibling;
+    if (!/\?\s*$/.test(heading.textContent!) || !panel?.matches(HIDDEN) || panel.closest(PAGE_PARTS) || panel.closest(CHOICES) || panel.querySelector("form, input") || isLink(panel)) continue;
+    for (const name of ["hidden", "aria-hidden", "style"]) panel.removeAttribute(name);
+  }
   // Webflow's questions, which are made of its menus.
   for (const list of Array.from(page.querySelectorAll("nav.w-dropdown-list"))) {
     if (!list.querySelector("p") || list.parentElement!.closest(PAGE_PARTS)) continue;
@@ -260,8 +278,8 @@ function showAnswers(page: Document) {
 }
 const MOST_ANSWERS = 500;
 const LONGEST_CHOICE = 5_000;
-/** Boxes that ask about cookies. */
-const CHOICES = ["cookie", "consent", "gdpr"].map((name) => `[class*="${name}" i], [id*="${name}" i]`).join(", ");
+/** Boxes that ask about cookies; never a heading or a paragraph with the word in its name. */
+const CHOICES = ["cookie", "consent", "gdpr"].map((name) => `:is(div, section, aside, dialog, form):is([class*="${name}" i], [id*="${name}" i])`).join(", ");
 
 /** Text beside a picture in its figure, which isn't its caption (Nature explains a figure so): Defuddle keeps only the caption. */
 function keepFigureTexts(page: Document) {
@@ -292,7 +310,7 @@ function partsOf(page: Document, prose: Prose, pageUrl: string): Part[] {
     let known = own.get(element);
     if (known === undefined) {
       const isMost = (prose.counts.get(element) ?? 0) * 2 >= prose.paragraphs.size;
-      known = isOwn(element.parentElement) || (!isMost && (OWN_PART.test(namesOf(element)) || element.matches(HIDDEN) || (element.matches(WHOLE_ENTRIES) && isTeaser(element, pageUrl))));
+      known = isOwn(element.parentElement) || (!isMost && (OWN_PART.test(namesOf(element)) || element.matches(HIDDEN) || (element.matches(ENTRIES) && isTeaser(element, pageUrl))));
       own.set(element, known);
     }
     return known;
@@ -350,17 +368,20 @@ function foundParts(parts: Part[], html: string): boolean[] {
 }
 
 /**
- * With one long `<article>` and a few short ones after it (teasers, comments), those are no articles: Defuddle takes several
- * together for a list, and shows it all. Were they the article's after all, missedParts finds them.
+ * Teasers and comments in an `<article>` of their own after the main one are no articles: Defuddle takes several together
+ * for a list, and shows it all. Only what is surely one: the updates of a live blog and the parts of a split article stay.
  */
-function keepOneArticle(page: Document, prose: Prose) {
+function keepOneArticle(page: Document, prose: Prose, pageUrl: string) {
   const articles = Array.from(page.querySelectorAll("article"));
-  const main = articles.find((article) => (prose.counts.get(article) ?? 0) >= 3);
+  const main = articles.find((article) => (prose.counts.get(article) ?? 0) >= 3 && !isTeaser(article, pageUrl));
   if (!main || main.parentElement!.closest("article")) return;
-  const others = articles.slice(articles.indexOf(main) + 1).filter((article) => !main.contains(article));
   const longest = prose.counts.get(main)!;
-  // Not when they have as much to say: updates after the start of a live blog.
-  if (others.reduce((sum, other) => sum + (prose.counts.get(other) ?? 0), 0) > longest) return;
+  const isOther = (article: Element) => {
+    if (main.contains(article) || (prose.counts.get(article) ?? 0) >= longest) return false;
+    for (let at: Element | null = article; at && !at.contains(main); at = at.parentElement) if (OWN_PART.test(namesOf(at))) return true;
+    return isTeaser(article, pageUrl);
+  };
+  const others = articles.slice(articles.indexOf(main) + 1).filter(isOther);
   for (const other of others.reverse()) {
     const part = page.createElement("div");
     for (const { name, value } of Array.from(other.attributes)) part.setAttribute(name, value);
@@ -403,7 +424,16 @@ const LINKED_TITLE = ':is(h1, h2, h3, h4) a[href]:not([href*="#"]), a[href]:not(
 
 /** Whether a block is about something on another page: its title is a link, or it is a few lines with a "Read more". */
 function isTeaser(block: Element, pageUrl: string): boolean {
-  if (block.querySelector(LINKED_TITLE)) return true;
+  const title = block.querySelector(LINKED_TITLE);
+  if (title) {
+    const to = addressOf((title.closest("a[href]") ?? title).getAttribute("href")!, pageUrl);
+    if (to !== null) {
+      const [at, here] = [new URL(to), new URL(pageUrl)];
+      // An update of a live blog has a page of its own under this one's. A list of the best lamps goes to the makers' sites.
+      if (at.host === here.host) return !(here.pathname.length > 1 && at.pathname.startsWith(here.pathname.replace(/\/$/, "")));
+      return block.matches(WHOLE_ENTRIES);
+    }
+  }
   if (block.textContent!.length > LONGEST_TEASER || !block.querySelector("h1, h2, h3, h4")) return false;
   return Array.from(block.querySelectorAll("a[href]")).some((link) => {
     const address = addressOf(link.getAttribute("href")!, pageUrl);
@@ -550,6 +580,17 @@ const MOST_BESIDE = 50;
 function keepLastSection(prose: Prose) {
   for (const parent of prose.holders) {
     const children = Array.from(parent.children);
+    const heading = children.slice(-MOST_LAST).filter(isHeading).at(-1);
+    const isEnd = !heading || END_HEADING.test(heading.textContent!.trim()) || !proseBeside(heading, "previousElementSibling", prose);
+    let last: Element | null = null;
+    let words = heading?.textContent ?? "";
+    for (let next = heading?.nextElementSibling; next && !isEnd; next = next.nextElementSibling) {
+      words += ` ${next.textContent ?? ""}`;
+      if (/^(?:p|ul|ol|dl|blockquote)$/.test(next.localName) && next.textContent!.trim()) last = next;
+    }
+    // Defuddle leaves the end of a short article alone: with our words in it, it would be a long one, and lose a last section we don't keep.
+    const isLastKept = !last || words.length > LONGEST_LAST || !INVITES.test(words);
+    const isShort = !isLastKept && parent.textContent!.length < SHORT_ARTICLE;
     for (const title of children.filter(isHeading).slice(-MOST_LAST)) {
       // "Read more" with only links under it, after the article.
       const list = title.nextElementSibling;
@@ -559,15 +600,7 @@ function keepLastSection(prose: Prose) {
         continue;
       }
       const before = title.previousElementSibling;
-      if (before && /^(?:p|ul|ol|dl|blockquote|table)$/.test(before.localName) && proseBeside(title, "previousElementSibling", prose)) lengthen(before, before.textContent!);
-    }
-    const heading = children.slice(-MOST_LAST).filter(isHeading).at(-1);
-    if (!heading || END_HEADING.test(heading.textContent!.trim()) || !proseBeside(heading, "previousElementSibling", prose)) continue;
-    let last: Element | null = null;
-    let words = heading.textContent ?? "";
-    for (let next = heading.nextElementSibling; next; next = next.nextElementSibling) {
-      words += ` ${next.textContent ?? ""}`;
-      if (/^(?:p|ul|ol|dl|blockquote)$/.test(next.localName) && next.textContent!.trim()) last = next;
+      if (before && !isShort && /^(?:p|ul|ol|dl|blockquote|table)$/.test(before.localName) && proseBeside(title, "previousElementSibling", prose)) lengthen(before, before.textContent!);
     }
     if (last && words.length <= LONGEST_LAST) lengthen(last, words, true);
   }
@@ -588,6 +621,8 @@ function lengthen(last: Element, words: string, titled = false) {
 }
 const MOST_LAST = 10;
 const LONGEST_LAST = 400;
+/** About the 300 words from which Defuddle cuts off the end. */
+const SHORT_ARTICLE = 2_500;
 const INVITES = /advertis|\bsign in to\b|privacy (?:policy|statement|notice)|^\s*(?:trending|most (?:read|popular))\b|recommended (?:for you|reading|stories|articles|videos)|\d+ ?% off\b|\bfollow (?:@|me\b|\w+(?: \w+)? on (?:x|twitter|facebook|instagram|threads|mastodon|bluesky|linkedin|tiktok|youtube)\b)|subscri|newsletter|sign[- ]?up|log ?in|follow us|donat|support (?:us|our)|sponsor|download|share this|comment|contact|cookie|copyright|©|all rights|related|read more|more from|about the author|abonne|inschrijv|schrijf je in|nieuwsbrief|volg ons|anmeld|suscr|inscri|iscri|seguici|folge uns|suivez|síguenos|\bjoin\b|\bmember(?:ship)?\b|coffee|\bapp\b|\bdemo\b|\btrial\b|premium|up next|inbox|word lid|mitglied|membre\b/i;
 /** What stands over a list of the site's other articles, and never over the article's own sources. */
 const MORE_HEADING = /^(?:read (?:next|also|more)|(?:related|recent|popular|latest|more|other|similar) (?:posts|articles|stories|news)|lees ook|lees meer|gerelateerde (?:artikel(?:s|en)|berichten)|lire aussi|à lire aussi|lesen sie auch|mehr zum thema|leggi anche|lee también)\s*:?$/i;

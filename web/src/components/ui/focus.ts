@@ -4,7 +4,7 @@
  * with a trigger of its own, and what opened one may itself be gone by then (a menu's entry).
  */
 const recent: HTMLElement[] = [];
-const KEPT = 12;
+const KEPT = 200;
 
 if (typeof document !== "undefined") {
   document.addEventListener("focusin", (e) => {

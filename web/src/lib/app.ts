@@ -4,7 +4,7 @@ import { codeOfFeed, emailIn, isNewsletterEmail, missingTags, orphans, reconcile
 import { instapaperBookmarkId } from "./instapaperLinks";
 import { forgetRecipient, rememberRecipient } from "./recipients";
 import { notificationsOn, renew as renewNotifications, turnOff as turnOffNotifications, turnOn as turnOnNotifications, type TurnOnResult } from "./notifications";
-import { AccountClient, emailLinkToken, finishEmailLink, belongsToAnother, keyRefused, lastAccountOf, LiveUpdates, sendEmailLink, SIGNIN_PATH, switchesAccount, SyncError, type AccountSession, type LastAccount, type EmailLinkProblem, type SyncProblem } from "./account";
+import { AccountClient, emailLinkToken, finishEmailLink, belongsToAnother, keyRefused, lastAccountOf, LiveUpdates, sendEmailLink, SIGNIN_PATH, switchesAccount, SyncError, type AccountSession, type LastAccount, type EmailLinkProblem, type SyncProblem, whenAllowed } from "./account";
 import { feedKey, findFeed } from "./discovery";
 import { parseFeed } from "./feedParser";
 import {
@@ -883,20 +883,11 @@ class AppStore {
     const client = new AccountClient(account);
     const keep = async ({ key, url, html }: KeptNewsletter): Promise<boolean> => {
       // A long email is here only in part (library.ts); its page has all of it.
-      const whole = html !== null && html.length < L.MAX_HTML_LENGTH ? html : await loadEmail(url);
+      const whole = html !== null && html.length < L.MAX_HTML_LENGTH ? html : await this.loadEmail(url);
       const own = whole ?? html;
       if (!own) return true;
       return (await client.storeEmail(key, own)) !== null;
     };
-    /** Null when it is gone at the feed loader already: what is here is all there is. */
-    const loadEmail = (url: string) =>
-      whenFree(() => fetchViaProxy(url, true), 3).then(
-        (page) => emailIn(page.text),
-        (e) => {
-          if (e instanceof FetchError && e.kind === "notFound") return null;
-          throw e;
-        },
-      );
     const kept = await Promise.all(
       newsletters
         .filter((n) => !this.keptTexts.has(`${account} ${n.key}`))
@@ -908,6 +899,15 @@ class AppStore {
     );
     return kept.every(Boolean);
   };
+  /** A newsletter's email from the feed loader; null when it is gone there already: what is here is all there is. */
+  private loadEmail = (url: string): Promise<string | null> =>
+    whenFree(() => fetchViaProxy(url, true), 3).then(
+      (page) => emailIn(page.text),
+      (e) => {
+        if (e instanceof FetchError && e.kind === "notFound") return null;
+        throw e;
+      },
+    );
   /** The saved newsletters the account didn't take before their feed went, so this browser keeps their text itself. */
   private keptHere = new Set<string>();
   /**
@@ -1533,17 +1533,28 @@ class AppStore {
     void this.store().then(() => this.tell("settings"));
   }
 
-  /** The emails go with the account, and so does the text of the saved newsletters: it is kept here first. False when that didn't work. */
-  private async takeTextsBack(account: string): Promise<boolean> {
-    const here = new Map(savedOf(this.state.library, this.state.library.feeds.map((f) => f.url)).map((n) => [n.key, n]));
-    const saved = this.state.library.items.filter((i) => i.readingList && isNewsletterEmail(i.url)).map((i): KeptNewsletter => here.get(i.key) ?? { key: i.key, url: i.url, html: null });
-    if (!(await this.keepNewsletterTexts(saved))) return false;
+  /** The saved newsletters whose text takeTextsBack kept here on this visit: a second try goes on where the first one stopped. */
+  private takenBack = new Set<string>();
+  /**
+   * The emails go with the account, and so does the text of the saved newsletters: it is kept here first, from
+   * the email, or from the account once that is gone. Fails when that didn't work: then they stay there.
+   */
+  private async takeTextsBack(account: string): Promise<void> {
+    const here = new Map(savedOf(this.state.library, this.state.library.feeds.map((f) => f.url)).map((n) => [n.key, n.html]));
     const client = new AccountClient(account);
-    for (const { key, url } of saved) {
-      const text = await client.text(key);
+    for (const { key, url, readingList } of this.state.library.items) {
+      if (!readingList || !isNewsletterEmail(url) || this.takenBack.has(`${account} ${key}`)) continue;
+      const own = here.get(key) ?? null;
+      let text = own !== null && own.length < L.MAX_HTML_LENGTH ? own : null;
+      if (!text) {
+        const email = await this.loadEmail(url).catch(() => undefined);
+        text = email ?? (await whenAllowed(() => client.text(key))) ?? own;
+        // It is there, and couldn't be loaded just now.
+        if (!text && email === undefined) throw new SyncError("server");
+      }
       if (text) await keepOnlyCopy(url, text);
+      this.takenBack.add(`${account} ${key}`);
     }
-    return true;
   }
 
   /**
@@ -1554,7 +1565,7 @@ class AppStore {
     const key = this.accountKey();
     if (key) {
       try {
-        if (!(await this.takeTextsBack(key))) return false;
+        await this.takeTextsBack(key);
         await new AccountClient(key).deleteAll();
       } catch {
         return false;

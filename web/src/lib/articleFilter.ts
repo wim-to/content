@@ -71,13 +71,16 @@ function containsWord(text: string, word: string): boolean {
   }
 }
 
+/** In lower case, and with the apostrophe a keyboard types: titles mostly have the curly one. */
+const plain = (text: string) => text.toLowerCase().replaceAll("’", "'");
+
 /** Whether a title (of a feed named [source]) matches an entry: every one of its words is in the one or the other. */
 export function hidesTitle(words: string[], title: string, source: string | null = null): boolean {
   if (words.length === 0) return false;
-  const text = title.toLowerCase();
-  const from = (source ?? "").toLowerCase();
+  const text = plain(title);
+  const from = plain(source ?? "");
   if (!text && !from) return false;
-  return words.some((entry) => entry.split(" ").filter(Boolean).every((w) => containsWord(text, w) || containsWord(from, w)));
+  return words.some((entry) => plain(entry).split(" ").filter(Boolean).every((w) => containsWord(text, w) || containsWord(from, w)));
 }
 
 /** The name of each feed by its address: the words are looked for in it too. */

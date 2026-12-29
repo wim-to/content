@@ -810,6 +810,7 @@ fun RssReaderNavigation(
         addChoiceOpen = false
         openSenderPage(null)
         shareUrl = null
+        removingKey = null
         // The notification (#235): the inbox (#246), not an article.
         if (key == MainActivity.OPEN_SHARED) {
             while (backStack.size > 1) pop()
@@ -857,7 +858,7 @@ fun RssReaderNavigation(
             onManageFeeds = { manageFeedsKind = it },
             onManageTopics = { manageTopicsOpen = true },
             onReaderStyleChange = { style -> app.appScope.launch { app.settings.setReaderStyle(style) } },
-            onInstapaperSignIn = { uiScope.launch { ExternalApps.openLink(context, app.instapaper.begin()) } },
+            onInstapaperSignIn = { app.appScope.launch(Dispatchers.Main) { ExternalApps.openLink(context, app.instapaper.begin()) } },
             onInstapaperSync = { app.appScope.launch { app.services.sync() } },
             // Disconnects Instapaper only; the Content account stays signed in (#166).
             onInstapaperSignOut = { app.appScope.launch { app.instapaper.signOut() } },

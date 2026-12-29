@@ -8,6 +8,9 @@ The rules that keep an article's text from being taken for something of the page
 of their own. So the finder now compares what came out with the page's paragraphs. When over a quarter of what should be there is missing, or a
 whole block of the same kind, it runs once more on a page where the smallest element with all of them is the only `<article>`. The second
 result only counts when it has more of them. Not for pages that took over 4 seconds, or sites that Defuddle has its own reader for.
+Where it isn't sure, some of the page's own is shown rather than a part of the article left out: only what is surely a teaser, a comment or a
+question about cookies goes. A change here is compared with the released version on a few thousand made-up pages first.
+- **"Delete synced data"** first keeps the text of saved newsletters on the device it is done on: their emails go with the account.
 - **YouTube feeds** show the player above the description in the reader; the page around the video isn't loaded for it.
 - **Saved newsletters** saved in the last two days have their text stored in the account after a sync, not only once opened.
 

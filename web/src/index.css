@@ -309,6 +309,7 @@ body {
 }
 .article code { font-size: 0.9em; }
 /* Fixed marks: Chromium counts the ones of its own again for every <q>, minutes for thousands. */
+.article math { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle; }
 .article q::before { content: "\201C"; }
 .article q::after { content: "\201D"; }
 /* Whole words in a table: with "anywhere" its columns shrink to a letter each instead of scrolling. */

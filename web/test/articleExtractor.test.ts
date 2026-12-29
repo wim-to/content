@@ -389,7 +389,7 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
     for (const page of [
       `<article class="css-1ab2"><div class="css-9f8">${lines(1, 8)}</div></article><div class="css-77x">${cards("div", ' class="css-5c4"')}</div>`,
       `<article><div>${lines(1, 8)}</div></article><section>${cards("div")}</section>`,
-      `<article>${lines(1, 8)}</article><section>${cards("article")}</section>`,
+      `<article>${lines(1, 8)}</article><section>${[1, 2, 3, 4].map((n) => card(n, "article").replace(/<a (.*?)<\/a>/, "<h3><a $1</a></h3>")).join("")}</section>`,
     ]) {
       expect(extract(page), page.slice(0, 40)).toContain("Paragraph 8");
       expect(extract(page), page.slice(0, 40)).not.toContain("POND");
@@ -409,6 +409,27 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
     const asks = `<div id="cookie-banner"><h2>Cookies</h2><p>${"We and our partners store cookies on your device to show you what you like. ".repeat(6)}</p><button>Accept all</button></div>`;
     expect(extractArticle(`<html><body><div id="root"></div>${asks}</body></html>`, "https://s.example/a")).toBeNull();
     expect(extractArticle(`<html><body><article class="cookie-recipe"><h1>Cookies</h1>${lines(1, 6)}<button>Print</button></article></body></html>`, "https://s.example/a")).toContain("Paragraph 6");
+  });
+
+  it("keeps an article written in several parts, chapters about cookies, and what a forum or a question hides (round 10)", () => {
+    const extract = (body: string, url = "https://s.example/garden", root = "<body>") => extractArticle(`<html>${root}${body}</body></html>`, url) ?? "";
+    // Every update or part, in a box with a name or without.
+    const parts = [6, 7, 8, 9].map((n) => `<article><p>UPDATE${n} came in from the river, where the water has risen by a hand since this morning, said the mayor.</p></article>`).join("");
+    const linked = [6, 7, 8, 9].map((n) => `<article><h3><a href="/garden/update-${n}">At ${n} o'clock</a></h3><p>UPDATE${n} came in from the river, where the water has risen by a hand since this morning, said the mayor.</p></article>`).join("");
+    for (const rest of [parts, linked]) for (let n = 6; n <= 9; n++) expect(extract(`<main><article>${lines(1, 5)}</article>${rest}</main>`)).toContain(`UPDATE${n}`);
+    // Named after cookies, and no question about them.
+    const settings = `<h2 id="setting-cookies"><a href="#setting-cookies">Setting cookies</a></h2>${lines(3, 4)}<div id="gdpr-basics"><p>GDPR: a site asks before it stores cookies, says the <a href="/law">law</a>, and it has to be as easy to say no as yes.</p></div>`;
+    expect(extract(`<article>${lines(1, 2)}${settings}${lines(5, 6)}</article>`)).toMatch(/Setting cookies[^]*GDPR:/);
+    expect(extract(`<h1>Best cookies</h1><div class="post hentry category-cookies">${lines(1, 5)}<p>Bake the cookies for ten minutes.</p><button>Print</button></div>`)).toContain("Bake the cookies");
+    expect(extract(`<div>${lines(1, 5)}<p>Bake the cookies for ten minutes.</p><button>Print</button></div>`, undefined, '<body class="category-cookies">')).toContain("Bake the cookies");
+    expect(extract(`<article>${lines(1, 5)}</article>`, "https://login.example/help/passwords")).toContain("Paragraph 5");
+    expect(extract(`<article>${lines(1, 5)}</article>`, "https://login.example/start?returnUrl=https%3A%2F%2Fs.example%2Fa")).toBe("");
+    // The end of a short article.
+    expect(extract(`<article><h1>T</h1>${lines(1, 3)}<h2>One</h2><p>A short one.</p><h2>Two</h2><p>Another short one.</p><h2>What comes next</h2><p>You can try it in the app from Monday.</p></article>`)).toContain("from Monday");
+    // A forum's quotes, a question's answer, pictures of an AMP page.
+    expect(extract(`<article>${lines(1, 2)}<aside class="quote"><blockquote>Was it last week?</blockquote></aside><p>No, that was years ago.</p>${lines(3, 4)}</article>`)).toContain("Was it last week?");
+    expect(extract(`<article>${lines(1, 3)}<h3>How long does it take?</h3><div style="display:none"><p>Two weeks at most.</p></div>${lines(4, 5)}</article>`)).toContain("Two weeks at most");
+    expect(extract(`<article>${lines(1, 3)}<amp-img src="https://s.example/oak.jpg" width="800" height="600" alt="An oak"></amp-img>${lines(4, 5)}</article>`)).toContain("oak.jpg");
   });
 
   it("reads a Hacker News discussion", () => {

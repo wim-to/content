@@ -30,6 +30,8 @@ describe("Hide articles with words", () => {
     const words = hiddenWords("WIRED coupon code");
     expect(hidesTitle(words, "Best Buy coupon code: 20% off", "WIRED")).toBe(true);
     // WIRED's own titles have the plural; possessives count too; other words that start with it don't.
+    expect(hidesTitle(["valentine's day"], "Valentine’s Day deals")).toBe(true);
+    expect(hidesTitle(["don’t"], "Don't panic")).toBe(true);
     expect(hidesTitle(words, "Kohl's Coupon Codes: 20% Off | November 2026", "WIRED")).toBe(true);
     expect(hidesTitle(hiddenWords("kohl"), "Kohl’s deals")).toBe(true);
     expect(hidesTitle(hiddenWords("box"), "Lunch boxes compared")).toBe(true);

@@ -421,26 +421,63 @@ class SyncManager(
     /** Whether an account is signed in on this device. */
     suspend fun signedIn(): Boolean = accountKey() != null
 
-    /** The emails go with the account, and so does the text of the saved newsletters: it is kept here first. False when that didn't work. */
-    private suspend fun takeTextsBack(account: String): Boolean {
+    /** The saved newsletters whose text [takeTextsBack] kept here: a second try goes on where the first one stopped. */
+    private val takenBack = mutableSetOf<Pair<String, String>>()
+
+    /**
+     * The emails go with the account, and so does the text of the saved newsletters: it is kept here first, from
+     * the email, or from the account once that is gone. Fails when that didn't work: then they stay there.
+     */
+    private suspend fun takeTextsBack(account: String) {
         val now = library.current()
         val here = NewsletterAddresses.savedOf(now, now.feeds.map { it.url }).associateBy { it.key }
-        val saved = now.items.filter { it.readingList != null && NewsletterAddresses.isNewsletterEmail(it.url) }.map { here[it.key] ?: NewsletterAddresses.Kept(it.key, it.url, null) }
-        if (!keepNewsletterTexts(saved)) return false
-        for (one in saved) {
-            val text = AccountClient(http, account).text(one.key) ?: continue
-            if (text.length > library.text(one.key, ReadingLists.EXTRACTED).orEmpty().length) library.putText(one.key, ReadingLists.EXTRACTED, text)
+        for (item in now.items) {
+            if (item.readingList == null || !NewsletterAddresses.isNewsletterEmail(item.url) || account to item.key in takenBack) continue
+            val own = here[item.key]?.html
+            // The email whole, else what the account has, else the part that is here.
+            var failed: IOException? = null
+            val email =
+                try {
+                    NewsletterAddresses.wholeText(NewsletterAddresses.Kept(item.key, item.url, own?.takeIf { it.length < Library.MAX_HTML_LENGTH })) { fetch(item.url).text() }
+                } catch (e: FetchException) {
+                    failed = IOException(e)
+                    null
+                } catch (e: IOException) {
+                    failed = e
+                    null
+                }
+            val text = email ?: whenAllowed { AccountClient(http, account).text(item.key) } ?: own
+            // It is there, and couldn't be loaded just now.
+            if (text == null) failed?.let { throw it }
+            if (text != null && text.length > library.text(item.key, ReadingLists.EXTRACTED).orEmpty().length) library.putText(item.key, ReadingLists.EXTRACTED, text)
+            takenBack += account to item.key
         }
-        return true
+    }
+
+    /** Runs [ask] again after a while when the feed loader says that these are too many questions in a minute. As the web's. */
+    private suspend fun <T> whenAllowed(ask: suspend () -> T): T {
+        repeat(ALLOWED_TRIES - 1) {
+            try {
+                return ask()
+            } catch (e: SyncException) {
+                if (!e.tooSoon) throw e
+            }
+            delay(ALLOWED_WAIT_MS)
+        }
+        return ask()
     }
 
     /** Deletes everything the account keeps, then signs out here. False when the server couldn't be reached. */
     suspend fun deleteAccountData(): Boolean {
         val key = accountKey() ?: return false
         try {
-            if (!takeTextsBack(key)) return false
+            takeTextsBack(key)
             AccountClient(http, key).deleteAll()
         } catch (e: SyncException) {
+            return false
+        } catch (e: FetchException) {
+            return false
+        } catch (e: IOException) {
             return false
         } catch (e: SQLException) {
             // Its texts can't be kept here: then they stay there.
@@ -809,8 +846,11 @@ class SyncManager(
         val email = session.email ?: return ShareResult.SignedOut
         return try {
             if (AccountClient(http, session.key).share(to, SharedBy(email), items)) {
-                // Offered first next time, on every device (#235).
-                settings.rememberRecipient(to)
+                // Offered first next time, on every device (#235). It was sent, also when that can't be stored.
+                try {
+                    settings.rememberRecipient(to)
+                } catch (_: IOException) {
+                }
                 ShareResult.Sent
             } else {
                 ShareResult.NoAccount
@@ -823,6 +863,9 @@ class SyncManager(
     internal companion object {
         /** How many texts of saved newsletters go to the account at the same time. */
         const val TEXTS_AT_ONCE = 4
+
+        const val ALLOWED_TRIES = 6
+        const val ALLOWED_WAIT_MS = 15_000L
 
         /** How long after a failure the newsletter addresses are tried again (unless the tags change). */
         const val NEWSLETTER_RETRY_MS = 10 * 60 * 1000L

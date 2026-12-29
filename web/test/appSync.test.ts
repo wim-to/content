@@ -1552,6 +1552,30 @@ describe("saved newsletters", () => {
     expect(await app.articleText(link)).toBe(text);
   });
 
+  it("don't keep the account's data from being deleted when it takes no more questions for a moment", async () => {
+    signedIn();
+    const app = await withNewsletter();
+    const real = server.fetch;
+    expect(await app.removeFolder("t1")).toBe(true);
+    let [refused, gone] = [0, false];
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+      const path = new URL(input).pathname;
+      if (path === "/account/texts" && refused++ < 2) return new Response(null, { status: 429 });
+      if (init.method === "DELETE" && path === "/account") gone = true;
+      return gone ? new Response(null, { status: init.method === "DELETE" ? 204 : 404 }) : real(input, init);
+    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const deleted = app.deleteAccountData();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await deleted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(refused).toBeGreaterThan(2);
+    expect(await app.articleText(link)).toBe(text);
+  });
+
   it("replace a shorter text stored before their tag goes", async () => {
     signedIn();
     const app = await withNewsletter();
