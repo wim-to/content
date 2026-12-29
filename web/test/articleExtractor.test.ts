@@ -154,3 +154,44 @@ describe("what stays of a page", () => {
     expect(html).toContain("a.jpg");
   });
 });
+
+describe("what the finder would lose or take very long over (2026-12-29)", () => {
+  const text = "<p>The gardener waters the late tomatoes before the sun is up, and nobody in the village thinks that this is strange, as it has always been done this way.</p>".repeat(4);
+  const page = (inner: string) => extractArticle(`<html><head><title>T</title></head><body><article><h1>Garden</h1>${text}${inner}${text}</article></body></html>`, "https://s.example/post")!;
+
+  it("a list or table with a date in every row, and thousands of digits in a row, stay quick and whole", () => {
+    const rows = Array.from({ length: 5000 }, (_, i) => i);
+    const lists = {
+      times: `<ul>${rows.map((i) => `<li><time datetime="2020-03-01">March ${1 + (i % 28)}, 2020</time> <a href="/p/${i}">Notes on the tomatoes</a></li>`).join("")}</ul>`,
+      cells: `<table><tbody><tr><th>No</th><th>Date</th></tr>${rows.map((i) => `<tr><td>${i}</td><td><span>${1 + (i % 28)} March 2001</span></td></tr>`).join("")}</tbody></table>`,
+      iso: `<ul>${rows.map((i) => `<li><span>2020-03-1${i % 9}</span> Notes on tomato ${i}</li>`).join("")}</ul>`,
+      digits: `<p>3.${"1415926535".repeat(12_000)}</p>`,
+    };
+    const slow: string[] = [];
+    for (const [name, inner] of Object.entries(lists)) {
+      const start = performance.now();
+      const article = page(inner);
+      const took = performance.now() - start;
+      if (took > 15_000) slow.push(`${name}: ${Math.round(took)} ms`);
+      expect(article).not.toMatch(/[\uE000\uE001]/);
+      const last = { times: "March 16, 2020", cells: "16 March 2001", iso: "2020-03-14", digits: "1415926535".repeat(12_000) }[name]!;
+      expect(article.split(last).length, name).toBeGreaterThan(1);
+    }
+    expect(slow).toEqual([]);
+  }, 90_000);
+
+  it("a picture and its copy for browsers without scripts come once", () => {
+    const full = "https://s.example/up/one-1024x683.jpg";
+    const spare = `<noscript><img src="${full}" srcset="${full} 1024w, https://s.example/up/one-1536x1024.jpg 1536w" alt=""></noscript>`;
+    const lazy = `<img src="data:image/svg+xml;base64,PHN2Zz4=" data-src="${full}" alt="">`;
+    for (const inner of [`<p>${lazy}${spare}</p>`, `<p>${spare}${lazy}</p>`, `<div>${spare} ${lazy}</div>`]) expect(page(inner).match(/<img/g), inner).toHaveLength(1);
+    // Another picture stays.
+    expect(page(`<p><img src="https://s.example/up/two.jpg" alt="">${lazy}${spare}</p>`).match(/<img/g)).toHaveLength(2);
+  });
+
+  it("keeps the question on a button, and the words of a heading apart", () => {
+    expect(page("<h3><button aria-expanded=false>How much water?</button></h3><div><p>Two cans for every plant, in the morning.</p></div>")).toContain("<h3>How much water?</h3>");
+    expect(page('<div class="faq"><button aria-expanded="false">How much water?</button><div><p>Two cans for every plant, in the morning.</p></div></div>')).toContain("How much water?");
+    expect(page("<h2>Two<br>lines</h2><p>And a paragraph below it, about the tomatoes.</p>")).toMatch(/Two\s+(<br>)?lines/);
+  });
+});

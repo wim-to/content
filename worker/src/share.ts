@@ -235,6 +235,8 @@ export async function gravatarName(email: string, fetcher: Fetcher): Promise<str
  */
 export function senderName(value: unknown): string {
   const name = clip(value).replace(/[\p{Cc}\s\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/gu, " ").trim();
+  // Only what shows nothing (a Hangul filler, an empty braille sign) is no name.
+  if (!name.replace(/[\p{Default_Ignorable_Code_Point}\u2800\s]+/gu, "")) return "";
   return /[@\uFF20\uFE6B]/.test(name) ? "" : cut(name, 100);
 }
 

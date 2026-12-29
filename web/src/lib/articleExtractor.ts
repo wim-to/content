@@ -8,11 +8,11 @@
  * checked here.
  */
 
-import { parseSrcset, shortSrcset } from "./srcset";
+import { chosenSource, largestFromSrcset, parseSrcset, shortSrcset } from "./srcset";
 import Defuddle from "defuddle";
 import { embedFor, frameAddress } from "./embeds";
 import { escapeHtml, toPlainText } from "./html";
-import { isEmoji } from "./pixels";
+import { isEmoji, isSameImage } from "./pixels";
 import { FIELDSET, shallow } from "./shallow";
 
 /** Below this many characters of text the page is not treated as an article. */
@@ -57,7 +57,7 @@ export function extractArticle(html: string, pageUrl: string): string | null {
     return null;
   }
   if (!content) return null;
-  const result = introsAsParagraphs(serialize(new DOMParser().parseFromString(`<body>${shallow(content, DEEPEST)}</body>`, "text/html").body, pageUrl).trim()).replaceAll(KEEP, "");
+  const result = introsAsParagraphs(serialize(new DOMParser().parseFromString(`<body>${shallow(content, DEEPEST)}</body>`, "text/html").body, pageUrl).trim()).replaceAll(KEEP, "").replaceAll(SPLIT, "");
   return toPlainText(result).length < MIN_TEXT_LENGTH ? null : result;
 }
 
@@ -84,6 +84,20 @@ function prepared(page: Document): Document {
     set.append(...Array.from(field.childNodes));
     field.replaceWith(set);
   }
+  // What Defuddle leaves out with the picture's own words in it: buttons, and a line break between two words.
+  for (const button of Array.from(page.querySelectorAll("button"))) {
+    if (button.closest("h1, h2, h3, h4, h5, h6")) button.replaceWith(...Array.from(button.childNodes));
+    else if (isQuestion(button)) {
+      const title = page.createElement("p");
+      const strong = page.createElement("strong");
+      strong.append(...Array.from(button.childNodes));
+      title.append(strong);
+      button.replaceWith(title);
+    }
+  }
+  for (const line of Array.from(page.querySelectorAll("h1 br, h2 br, h3 br, h4 br, h5 br, h6 br"))) line.before(" ");
+  for (const spare of Array.from(page.querySelectorAll("noscript"))) withoutSpare(spare);
+  splitSlowText(page);
   for (const img of Array.from(page.querySelectorAll("img"))) if (isEmoji(img)) img.replaceWith(img.getAttribute("alt") ?? "");
   for (const img of Array.from(page.querySelectorAll("img")).slice(MOST_PICTURES)) img.remove();
   // Hundreds of fields take Defuddle long, and none is part of an article (forms and buttons: shallow.ts).
@@ -137,6 +151,64 @@ function prepared(page: Document): Document {
   }
   return page;
 }
+
+/** A button that opens an answer or a part of the article: its words are that part's title. */
+const isQuestion = (button: Element) =>
+  button.hasAttribute("aria-expanded") &&
+  !button.closest(`form, ${PAGE_PARTS}`) &&
+  (/\?\s*$/.test(button.textContent ?? "") || /accordion|faq/i.test(`${button.getAttribute("class") ?? ""} ${button.parentElement?.getAttribute("class") ?? ""}`));
+
+/**
+ * A picture that a `<noscript>` right after or before it has again, for browsers without scripts, comes once: that
+ * one, as the other may be a tiny blurred version until the page's script puts the real one there. As Android's
+ * ArticleBlocks.withoutSpares.
+ */
+function withoutSpare(spare: Element) {
+  const pictures = spare.querySelectorAll("img");
+  if (pictures.length !== 1 || spare.querySelector("iframe, video") || spare.textContent!.trim()) return;
+  const own = pictureOf(pictures[0]!);
+  if (!own) return;
+  for (const side of ["previousSibling", "nextSibling"] as const) {
+    let beside = spare[side];
+    while (beside && (beside.nodeType === Node.COMMENT_NODE || (beside.nodeType === Node.TEXT_NODE && !beside.textContent!.trim()))) beside = beside[side];
+    if (!(beside instanceof Element) || !/^(?:img|picture)$/.test(beside.localName)) continue;
+    const shown = beside.localName === "img" ? beside : beside.querySelector("img");
+    const address = shown && pictureOf(shown);
+    if (!address || !isSameImage(address, own)) continue;
+    const versions = ["srcset", "data-srcset"].some((name) => usable(largestFromSrcset(shown.getAttribute(name)) ?? ""));
+    if (!versions) beside.replaceWith(pictures[0]!);
+    spare.remove();
+    return;
+  }
+}
+
+const usable = (address: string) => (address && !/^\s*data:/i.test(address) ? address : null);
+const pictureOf = (img: Element) => chosenSource(img, usable);
+
+/**
+ * Text that Defuddle takes quadratic time over gets a sign in it, taken out again after it: a number of thousands
+ * of digits, and dates past the first hundreds (it looks up each in the whole text, to see whether it stands before
+ * the article: a list or table with a date in every row).
+ */
+function splitSlowText(page: Document) {
+  const walker = page.createTreeWalker(page.body, NodeFilter.SHOW_TEXT);
+  let dates = 0;
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    if (/^(?:script|style)$/.test(node.parentElement!.localName)) continue;
+    const before = node.data;
+    let text = before.length > LONGEST_NUMBER ? before.replace(LONG_NUMBER, `$&${SPLIT}`) : before;
+    if (DATED.test(text) && ++dates > MOST_DATES) text = text.replace(MONTH, `$1${SPLIT}`).replace(YEAR_FIRST, `$1${SPLIT}`);
+    if (text !== before) node.data = text;
+  }
+}
+
+const SPLIT = "\uE001";
+const LONGEST_NUMBER = 200;
+const LONG_NUMBER = /\d{200}/g;
+const MOST_DATES = 300;
+const DATED = /(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,10}\s+\d|\d(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\d{4}[-/]\d/i;
+const MONTH = /(j(?=an|un|ul)|f(?=eb)|m(?=ar|ay)|a(?=pr|ug)|s(?=ep)|o(?=ct)|n(?=ov)|d(?=ec))/gi;
+const YEAR_FIRST = /(\d{3})(?=\d[-/]\d)/g;
 
 /** Defuddle removes a short list as the page's own (date, author, share buttons) unless an item ends a sentence. Taken out again after it. */
 const KEEP = "\uE000.";

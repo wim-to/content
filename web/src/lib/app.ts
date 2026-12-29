@@ -739,7 +739,7 @@ class AppStore {
     }
   }
 
-  async addFeed(input: string, folderId: string | null): Promise<"added" | "already" | "invalid" | "none" | FetchError["kind"]> {
+  async addFeed(input: string, folderId: string | null): Promise<{ added: string; title: string } | "already" | "invalid" | "none" | FetchError["kind"]> {
     const result = await findFeed(input, this.fetch);
     if (result.kind === "invalid" || result.kind === "none") return result.kind;
     if (result.kind === "failed") return result.error.kind;
@@ -755,7 +755,7 @@ class AppStore {
       ),
     );
     void this.findIcons();
-    return "added";
+    return { added: result.url, title: this.state.library.feeds.find((f) => f.url === result.url)?.title || result.feed.title };
   }
 
   removeFeed = (url: string) => this.updateLibrary((lib) => L.removeFeed(lib, url));

@@ -86,7 +86,7 @@ object ArticleBlocks {
         depth: Int,
     ): List<ArticleBlock> {
         // Posts written for a service's script (Bluesky, Mastodon, Threads, Reddit) become their iframes.
-        val html = withoutSpares(HtmlScan.replaceElements(Embeds.postQuotesToFrames(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(TextLayout.withoutPlaces(html)))), withoutText, ""), baseUrl)
+        val html = withoutSpares(HtmlScan.replaceElements(Embeds.postQuotesToFrames(Html.withoutFormButtons(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(TextLayout.withoutPlaces(html))))), withoutText, ""), baseUrl)
         // The article's text with the places of what is not text, and that itself.
         val flow = StringBuilder()
         val own = ArrayList<ArticleBlock>()
@@ -263,8 +263,8 @@ object ArticleBlocks {
     }
 
     /**
-     * [html] with a picture once where a `<noscript>` right after it has it again, for browsers without scripts:
-     * that one, as the first may be a tiny blurred version until the page's script puts the real one there.
+     * [html] with a picture once where a `<noscript>` right after or before it has it again, for browsers without
+     * scripts: that one, as the other may be a tiny blurred version until the page's script puts the real one there.
      */
     private fun withoutSpares(
         html: String,
@@ -273,22 +273,41 @@ object ArticleBlocks {
         val out = StringBuilder()
         var last = 0
         for (element in HtmlScan.elements(html, noscript)) {
-            val before = html.substring(maxOf(last, element.start - MOST_BETWEEN), element.start)
-            val shown = img.hits(HtmlScan.upToLastTag(before)).lastOrNull() ?: continue
+            if (element.start < last) continue
             val inner = HtmlScan.upToLastTag(element.inner.orEmpty())
             if (players.containsMatchIn(inner)) continue
             val spare = img.hits(inner).singleOrNull() ?: continue
-            if (Html.toPlainText(before.substring(shown.range.last + 1)).isNotBlank() || Html.toPlainText(element.inner.orEmpty()).isNotBlank()) continue
-            val name = imageFor(shown.value, baseUrl)?.let { pictureName(it) ?: it } ?: continue
-            if (name != imageFor(spare.value, baseUrl)?.let { pictureName(it) ?: it }) continue
-            val from = element.start - before.length
-            val own = attributes(shown.value)
-            val better = if (listOf("srcset", "data-srcset").any { loadable(largestFromSrcset(own[it]), baseUrl) != null }) shown.value else spare.value
-            out.append(html, last, from + shown.range.first).append(better).append(html, from + shown.range.last + 1, element.start)
-            last = element.end
+            if (Html.toPlainText(element.inner.orEmpty()).isNotBlank()) continue
+            val name = nameOfImage(spare.value, baseUrl) ?: continue
+            val before = html.substring(maxOf(last, element.start - MOST_BETWEEN), element.start)
+            val shown = img.hits(HtmlScan.upToLastTag(before)).lastOrNull()
+            if (shown != null && nameOfImage(shown.value, baseUrl) == name && Html.toPlainText(before.substring(shown.range.last + 1)).isBlank()) {
+                val from = element.start - before.length
+                out.append(html, last, from + shown.range.first).append(if (hasVersions(shown.value, baseUrl)) shown.value else spare.value)
+                out.append(html, from + shown.range.last + 1, element.start)
+                last = element.end
+                continue
+            }
+            val after = HtmlScan.upToLastTag(html.substring(element.end, minOf(html.length, element.end + MOST_BETWEEN)))
+            val next = img.hits(after).firstOrNull() ?: continue
+            if (nameOfImage(next.value, baseUrl) != name || Html.toPlainText(after.substring(0, next.range.first)).isNotBlank()) continue
+            out.append(html, last, element.start).append(html, element.end, element.end + next.range.first)
+            out.append(if (hasVersions(next.value, baseUrl)) next.value else spare.value)
+            last = element.end + next.range.last + 1
         }
         return if (last == 0) html else out.append(html, last, html.length).toString()
     }
+
+    private fun nameOfImage(
+        tag: String,
+        baseUrl: String,
+    ): String? = imageFor(tag, baseUrl)?.let { pictureName(it) ?: it }
+
+    /** Whether a picture has versions of its own to choose from. */
+    private fun hasVersions(
+        tag: String,
+        baseUrl: String,
+    ): Boolean = attributes(tag).let { own -> listOf("srcset", "data-srcset").any { loadable(largestFromSrcset(own[it]), baseUrl) != null } }
 
     /** A lazy picture's own tags and spaces before its spare one. */
     private const val MOST_BETWEEN = 4_000
