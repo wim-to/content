@@ -52,7 +52,7 @@ export function Dialog(props: Props) {
   return host && !props.popup ? <DialogPage host={host} {...props} /> : <RootDialog {...props} />;
 }
 
-function RootDialog({ open, onOpenChange, title, description, children, footer, closeLabel, wide, cancel, done, onBack, headerAction }: Props) {
+function RootDialog({ open, onOpenChange, title, description, children, footer, closeLabel, wide, cancel, done, onBack, headerAction, popup }: Props) {
   const [pages, setPages] = useState<Page[]>([]);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const top = pages.at(-1) ?? null;
@@ -86,7 +86,8 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px]" />
+        {/* A confirmation dims the dialog it is asked from too. */}
+        <D.Overlay className={cn("fixed inset-0 bg-black/40 backdrop-blur-[1px]", popup ? "z-50" : "z-40")} />
         <D.Content
           ref={content}
           className={cn(

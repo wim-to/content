@@ -82,6 +82,7 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
   }
   for (const drawing of Array.from(clean.querySelectorAll("svg"))) if (!drawing.parentElement?.closest("svg")) fixDrawing(drawing);
   if (newsletter) withoutLayoutTables(clean);
+  limitSpans(clean);
   separateParagraphs(clean);
   setDirections(clean);
   const holder = document.createElement("div");
@@ -101,6 +102,25 @@ function withoutHiddenAddresses(root: DocumentFragment) {
       const link = name === "xlink:href" || (name === "href" && element.localName !== "a");
       const loads = /\\|\b(url|src|image|image-set)\s*\(/i.test(value) && !/^\s*url\(\s*["']?#[^()\\]*\)\s*(?:\w+\s*)?$/i.test(value);
       if (loads || (link && (element.localName === "a" || !value.trim().startsWith("#")))) element.removeAttribute(name);
+    }
+  }
+}
+
+/** Rows and columns that an article's cells may take besides their own: more than any real table, and a browser lays it out at once. */
+const MOST_SPANNED = 10_000;
+
+/** A page of a few kilobytes with cells over a thousand rows and columns each keeps a browser busy for minutes, or closes the tab. */
+function limitSpans(root: DocumentFragment) {
+  let left = MOST_SPANNED;
+  for (const element of Array.from(root.querySelectorAll("[colspan], [rowspan], col[span], colgroup[span]"))) {
+    for (const name of ["colspan", "rowspan", "span"]) {
+      const written = element.getAttribute(name);
+      if (written === null) continue;
+      // As a browser reads it: the number it starts with, at most 1000 columns; 0 rows is the rest of the table.
+      const number = Number.parseInt(written, 10);
+      const more = number > 0 ? Math.min(number, 65_534) - 1 : number === 0 && name === "rowspan" ? 100 : 0;
+      if (more > left) element.removeAttribute(name);
+      else left -= more;
     }
   }
 }
@@ -180,7 +200,7 @@ function fixDrawing(drawing: Element) {
 function fixImage(img: Element, baseUrl: string) {
   const width = pixels(img.getAttribute("width"));
   const height = isShare(img.getAttribute("width")) ? null : pixels(img.getAttribute("height"));
-  const url = loadable(chosenSource(img), baseUrl);
+  const url = chosenSource(img, (address) => loadable(address, baseUrl));
   if (!url || isPixel(img)) {
     img.remove();
     return;

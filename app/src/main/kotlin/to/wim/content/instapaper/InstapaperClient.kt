@@ -39,7 +39,9 @@ class InstapaperClient(
             if (!content.isNullOrBlank()) put("content", content)
             if (archived != null) put("archived", archived)
         }
-        return parseBookmark(runCatching { Json.parse(call("POST", "/bookmarks", Json.write(body))) }.getOrNull())
+        // Only an answer that can't be read is let go: a call that failed must not pass for one that got through.
+        val text = call("POST", "/bookmarks", Json.write(body))
+        return parseBookmark(runCatching { Json.parse(text) }.getOrNull())
     }
 
     suspend fun move(
@@ -79,7 +81,8 @@ class InstapaperClient(
                 if (title != null) put("title", title)
                 if (progress != null) put("progress", mapOf("percentage" to progress.toDouble(), "timestamp" to progressAt))
             }
-        return parseBookmark(runCatching { Json.parse(call("POST", "/bookmarks/$id", Json.write(body))) }.getOrNull())
+        val text = call("POST", "/bookmarks/$id", Json.write(body))
+        return parseBookmark(runCatching { Json.parse(text) }.getOrNull())
     }
 
     /** A bookmark's highlights (#164). */

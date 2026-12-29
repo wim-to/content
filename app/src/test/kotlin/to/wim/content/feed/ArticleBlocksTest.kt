@@ -34,7 +34,7 @@ class ArticleBlocksTest {
             ),
             blocks.map { it::class },
         )
-        assertEquals(ArticleBlock.Image("https://example.com/a.jpg", "The caption"), blocks[1])
+        assertEquals(ArticleBlock.Image("https://example.com/a.jpg", "The caption", "A"), blocks[1])
         assertEquals(ArticleBlock.Image("https://example.com/posts/b.png", null), blocks[3])
         assertEquals(
             ArticleBlock.Embed(
@@ -497,5 +497,16 @@ class ArticleBlocksTest {
         fun layer(k: Int) = if (k == 0) "" else "<tem".repeat(k - 1) + "<template></template>" + "plate></template>".repeat(k - 1)
         val html = "<figure>".repeat(30) + "x" + (29 downTo 0).joinToString("") { "</fig" + layer(it) + "ure>" }
         assertTrue(ArticleBlocks.split(html, base).isNotEmpty())
+    }
+
+    @Test
+    fun `a placeholder doesn't hide the picture's real address, and its description is kept`() {
+        val shown = { tag: String -> ArticleBlocks.split(tag, base).filterIsInstance<ArticleBlock.Image>().singleOrNull()?.url }
+        val real = "https://c.example/real.jpg"
+        assertEquals(real, shown("""<img src="data:image/gif;base64,R0" data-src="$real" srcset="data:image/gif;base64,R0" data-srcset="$real 800w">"""))
+        assertEquals(real, shown("""<img src="$real" srcset="data:image/gif;base64,R0">"""))
+        assertEquals(real, shown("""<img src="$real" data-src="">"""))
+        assertEquals(ArticleBlock.Image(real, null, "A chart of \"x > y\""), ArticleBlocks.split("""<img src="$real" alt=" A chart of &quot;x > y&quot; ">""", base).single())
+        assertEquals(ArticleBlock.Image(real, "Caption", "A chart"), ArticleBlocks.split("""<figure><img src="$real" alt="A chart"><figcaption>Caption</figcaption></figure>""", base).single())
     }
 }

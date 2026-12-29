@@ -352,7 +352,7 @@ export async function pruneInbox(storage: Storage, now: number): Promise<[string
 /** What is kept of an email: its HTML (or its text as HTML), cut at MAX_HTML_CHARS; no attachments. */
 export async function emailOf(raw: ArrayBuffer | Uint8Array, now: number): Promise<NewsletterEmail> {
   const parsed = await PostalMime.parse(raw, { attachmentEncoding: "base64" });
-  const from = (parsed.from?.name?.trim() || parsed.from?.address?.trim() || "").slice(0, MAX_LINE_CHARS);
+  const from = (shownText(parsed.from?.name) || shownText(parsed.from?.address)).slice(0, MAX_LINE_CHARS);
   const site = senderSite(parsed.from?.address);
   // Without characters no page shows: written out as JSON each takes six places, and a kept email must fit in 2 MB.
   const html = (parsed.html?.trim() ? parsed.html : textAsHtml(parsed.text ?? "")).slice(0, MAX_HTML_CHARS).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/\p{Surrogate}/gu, "");
@@ -575,6 +575,9 @@ export function textAsHtml(text: string): string {
 /** What XML can't hold, not even as an entity: control characters and half characters (a cut emoji). One of them makes the whole feed unreadable. */
 const NOT_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|\p{Surrogate}/gu;
 
+/** [text] without what a feed can't hold: a name of only control characters is no name. */
+const shownText = (text: string | undefined) => (text ?? "").replace(NOT_XML, "").trim();
+
 export function escapeXml(text: string): string {
   return text.replace(NOT_XML, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
@@ -584,11 +587,11 @@ export function atomEntry(code: string, e: NewsletterEmail, link: string): strin
   const at = new Date(e.at).toISOString();
   return `  <entry>
     <id>urn:content:newsletter:${code}:${e.id}</id>
-    <title>${escapeXml(e.subject || e.from || "Newsletter")}</title>
+    <title>${escapeXml([e.subject, e.from].find(shownText) ?? "Newsletter")}</title>
     <link rel="alternate" type="text/html" href="${escapeXml(link)}"/>
     <published>${at}</published>
     <updated>${at}</updated>
-    <author><name>${escapeXml(e.from || "Newsletter")}</name>${e.site ? `<uri>${escapeXml(e.site)}</uri>` : ""}</author>
+    <author><name>${escapeXml(shownText(e.from) || "Newsletter")}</name>${e.site ? `<uri>${escapeXml(e.site)}</uri>` : ""}</author>
     <content type="html">${escapeXml(e.html)}</content>
   </entry>`;
 }

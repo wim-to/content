@@ -607,7 +607,7 @@ private fun ArticleBody(
                             val place = paragraph(block.items.size)
                             InTextDirection(block.items.first().html) { ListBlockView(block, bodyStyle, links, place) { link -> openLink(link) } }
                         }
-                        is ArticleBlock.Image -> InlineImage(block.url, block.caption, if (block.caption == null) null else paragraph())
+                        is ArticleBlock.Image -> InlineImage(block.url, block.caption, block.alt, if (block.caption == null) null else paragraph())
                         is ArticleBlock.Embed -> EmbedBlock(block, showThumbnail = showImages, onOpen = openLink)
                     }
                 }

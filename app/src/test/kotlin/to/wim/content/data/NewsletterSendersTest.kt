@@ -158,4 +158,10 @@ class NewsletterSendersTest {
     private val feedNoTagUrl = "https://w.example/newsletters/yyyyyyyyyyyy/00112233445566778899aabbccddeeff"
     private val feedNoTag = Feed(url = feedNoTagUrl, title = "Newsletters", folderId = null)
     private val twoTags = Library(feeds = listOf(feed, feed2, feedNoTag, rss), folders = listOf(Folder("1", "News"), Folder("2", "Work")))
+
+    @Test
+    fun `an email sent without a name shows its website, and doesn't close the app`() {
+        val list = NewsletterSenders().list(listOf(issue("1", null, "https://evil.example"), issue("2", "  ", "https://b.example")), feedUrl)
+        assertEquals(listOf("b.example", "evil.example"), list.map { it.name })
+    }
 }

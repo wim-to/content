@@ -112,3 +112,23 @@ it("a title or address of megabytes is cut or left out: the phone couldn't read 
   expect(info.imageUrl).toBeNull();
   expect(keyOfLink(`https://a.example/${long}`)).toBeNull();
 });
+
+it("a placeholder doesn't hide the picture's real address", () => {
+  const real = "https://c.example/real.jpg";
+  for (const tag of [
+    `<img src="data:image/gif;base64,R0" data-src="${real}" srcset="data:image/gif;base64,R0" data-srcset="${real} 800w">`,
+    `<img src="${real}" srcset="data:image/gif;base64,R0">`,
+    `<img src="${real}" data-src="">`,
+  ]) {
+    expect(sanitizeArticle(tag, BASE)).toContain(`src="${real}"`);
+    expect(parseFeed(`<rss><channel><title>F</title><item><guid>1</guid><title>T</title><description>${escapeHtml(tag)}</description></item></channel></rss>`, BASE).items[0]!.imageUrl).toBe(real);
+  }
+});
+
+it("cells over a thousand rows and columns don't pile up", () => {
+  const spans = (html: string) => Array.from(html.matchAll(/(?:col|row)?span="(\d+)"/g), (m) => Number(m[1])).reduce((a, b) => a + b, 0);
+  expect(spans(sanitizeArticle(`<table>${'<tr><td rowspan="1000" colspan="1000">a</td><td>b</td></tr>'.repeat(200)}</table>`, BASE))).toBeLessThan(11_000);
+  expect(spans(sanitizeArticle(`<table>${'<colgroup><col span="1000"></colgroup>'.repeat(200)}<tr><td>a</td></tr></table>`, BASE))).toBeLessThan(11_000);
+  const real = `<table><tbody>${'<tr><td rowspan="2" colspan="3">a</td></tr><tr><td>b</td></tr>'.repeat(500)}</tbody></table>`;
+  expect(sanitizeArticle(real, BASE)).toBe(real);
+});

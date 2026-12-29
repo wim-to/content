@@ -78,6 +78,9 @@ class NewsletterSenders(
         return sender.copy(title = byKey[own]?.name ?: sender.title)
     }
 
+    /** The name [article] was sent with; null when there is nothing in it to show (anyone can send an email without one). */
+    private fun nameOf(article: Article): String? = article.author?.trim()?.ifEmpty { null }
+
     /** Every newsletter feed's senders in [library]. */
     fun all(library: Library): List<NewsletterSender> =
         library.feeds.filter { NewsletterAddresses.isNewsletterFeed(it.url) }.map { it.url }.toSet().let { urls ->
@@ -106,7 +109,7 @@ class NewsletterSenders(
                 val members =
                     newest
                         .distinctBy { it.first }
-                        .map { (key, a) -> SenderMember(key, a.author!!.trim()) }
+                        .map { (key, a) -> SenderMember(key, nameOf(a) ?: siteOf(key) ?: key) }
                         .sortedBy { if (it.key == group) 0 else 1 }
                 NewsletterSender(
                     feedUrl = feedUrl,

@@ -30,6 +30,8 @@ sealed interface ArticleBlock {
     data class Image(
         val url: String,
         val caption: String?,
+        /** What the site says is on it (`alt`), read out by TalkBack. */
+        val alt: String? = null,
     ) : ArticleBlock
 
     /**
@@ -59,6 +61,7 @@ object ArticleBlocks {
     private val special = HtmlScan.openingOf("figure", "iframe", "video", "img")
     private val specialInFigures = HtmlScan.openingOf("iframe", "video", "img")
     private const val DEEPEST_FIGURE = 3
+    private const val LONGEST_ALT = 1_000
     private val alone = setOf("iframe", "img")
     private val players = Regex("""<(?:iframe|video)\b""", RegexOption.IGNORE_CASE)
     private val withoutText = HtmlScan.openingOf("script", "style", "template")
@@ -111,7 +114,7 @@ object ArticleBlocks {
                         isEmoji(attrs) -> addText(Html.escape(attrs["alt"].orEmpty()))
                         // An icon in a sentence, or a formula: as a picture of its own it would be as wide as the page.
                         isSmall(attrs) -> if (isFormula(attrs)) addText(Html.escape(attrs["alt"].orEmpty()))
-                        else -> imageFor(element.tag, baseUrl)?.let { add(ArticleBlock.Image(it, null)) }
+                        else -> imageFor(element.tag, baseUrl)?.let { add(ArticleBlock.Image(it, null, attrs["alt"]?.trim()?.take(LONGEST_ALT)?.ifEmpty { null })) }
                     }
                 }
             }
@@ -345,12 +348,9 @@ object ArticleBlocks {
     ): String? {
         val attrs = attributes(tag)
         if (isPixel(attrs)) return null
-        val candidate =
-            largestFromSrcset(attrs["srcset"] ?: attrs["data-srcset"])
-                ?: attrs["data-src"]
-                ?: attrs["data-lazy-src"]
-                ?: attrs["src"]
-        return loadable(candidate, baseUrl)
+        // The first that can load: a page that loads its pictures late writes a placeholder in the others.
+        return sequenceOf({ largestFromSrcset(attrs["srcset"]) }, { largestFromSrcset(attrs["data-srcset"]) }, { attrs["data-src"] }, { attrs["data-lazy-src"] }, { attrs["src"] })
+            .firstNotNullOfOrNull { source -> source()?.takeUnless { it.isBlank() }?.let { loadable(it, baseUrl) } }
     }
 
     private fun largestFromSrcset(srcset: String?): String? =

@@ -91,16 +91,19 @@ export async function findFeed(input: string, fetcher: (url: string) => Promise<
   const direct = tryParse(page);
   if (direct) return { kind: "found", url: page.url, feed: direct };
   const candidates = [...feedLinks(page.text, page.url), ...COMMON_PATHS.map((p) => new URL(p, page.url).toString())];
+  // The connection dropped or the feed loader is busy: that says nothing about whether the site has a feed.
+  let failed: FetchError | null = null;
   for (const url of [...new Set(candidates)]) {
     try {
       const fetched = await fetcher(url);
       const feed = tryParse(fetched);
       if (feed) return { kind: "found", url: fetched.url, feed };
-    } catch {
+    } catch (e) {
       // Try the next one.
+      if (e instanceof FetchError && (e.kind === "busy" || e.kind === "offline")) failed = e;
     }
   }
-  return { kind: "none" };
+  return failed ? { kind: "failed", error: failed } : { kind: "none" };
 }
 
 function tryParse(fetched: Fetched): ParsedFeed | null {

@@ -25,7 +25,9 @@ export function parseSrcset(srcset: string | null | undefined): SrcsetCandidate[
     i = end;
     let descriptor = "";
     if (url.endsWith(",")) {
-      url = url.replace(/,+$/, "");
+      let last = url.length;
+      while (last > 0 && url[last - 1] === ",") last--;
+      url = url.slice(0, last);
     } else {
       // The descriptors, up to the comma that ends the candidate (none inside parentheses).
       let depth = 0;
@@ -54,9 +56,39 @@ function largestFromSrcset(srcset: string | null): string | null {
   return best?.url ?? null;
 }
 
-/** The address of an `<img>`'s picture as written: the largest version, also where a page only loads it once you scroll to it. */
-export const chosenSource = (img: Element): string | null =>
-  largestFromSrcset(img.getAttribute("srcset") ?? img.getAttribute("data-srcset")) ??
-  img.getAttribute("data-src") ??
-  img.getAttribute("data-lazy-src") ??
-  img.getAttribute("src");
+/**
+ * An `<img>`'s picture: the largest version, also where a page only loads it once you scroll to it. The first
+ * of its addresses that [usable] makes something of: such a page writes a placeholder in the others.
+ */
+export function chosenSource(img: Element, usable: (address: string) => string | null): string | null {
+  const addresses = [
+    () => largestFromSrcset(img.getAttribute("srcset")),
+    () => largestFromSrcset(img.getAttribute("data-srcset")),
+    () => img.getAttribute("data-src"),
+    () => img.getAttribute("data-lazy-src"),
+    () => img.getAttribute("src"),
+  ];
+  for (const address of addresses) {
+    const written = address();
+    const url = written?.trim() ? usable(written) : null;
+    if (url) return url;
+  }
+  return null;
+}
+
+/** A `srcset` up to this long is as the page wrote it; that of an article with twenty versions is about half of this. */
+const LONGEST_SRCSET = 10_000;
+
+/**
+ * A `srcset` for the article finder, which takes quadratic time on an address without a size after it: half a
+ * minute for a picture of 200 KB written into the page itself (`data:`). Without those, and of a very long one only
+ * the largest version. Null when nothing is left.
+ */
+export function shortSrcset(srcset: string): string | null {
+  if (srcset.length <= LONGEST_SRCSET && !/data:/i.test(srcset)) return srcset;
+  const kept = parseSrcset(srcset).filter((c) => !/^data:/i.test(c.url) && c.url.length <= LONGEST_SRCSET && c.descriptor.length <= 20);
+  const written = kept.map((c) => `${c.url} ${c.descriptor || "1x"}`).join(", ");
+  if (written.length <= LONGEST_SRCSET) return written || null;
+  const best = kept.reduce((a, b) => (candidateSize(b) > candidateSize(a) ? b : a));
+  return `${best.url} ${best.descriptor || "1x"}`;
+}

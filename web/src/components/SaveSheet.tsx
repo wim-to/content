@@ -1,5 +1,5 @@
 import { Archive, BookOpen, Heart } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { app, useApp } from "@/lib/app";
 import { normalizeUrl } from "@/lib/discovery";
 import { t } from "@/lib/i18n";
@@ -31,7 +31,12 @@ type Message = (text: string, openKey?: string) => void;
 export function SaveSheet({ onMessage }: { onMessage: Message }) {
   const { sheet, library } = useApp();
   const item = sheet && sheet.kind !== "new" ? library.items.find((i) => i.key === sheet.key) : undefined;
-  if (!sheet || (sheet.kind !== "new" && !item)) return null;
+  // Removed on another device meanwhile: a sheet that only stopped showing would keep the keyboard's shortcuts off.
+  const gone = !!sheet && sheet.kind !== "new" && !item;
+  useEffect(() => {
+    if (gone) app.closeSheet();
+  }, [gone]);
+  if (!sheet || gone) return null;
   // A fresh state for every article the sheet opens on.
   return <Sheet key={sheet.kind === "new" ? "new" : `${sheet.kind}:${sheet.key}`} kind={sheet.kind} initial={item ? choiceOf(item) : emptyChoice} itemKey={item?.key ?? null} onMessage={onMessage} />;
 }
@@ -184,7 +189,7 @@ function Topics({ choice, setChoice, withLike }: ChoiceProps & { withLike: boole
 function NoteField({ choice, setChoice, autoFocus }: ChoiceProps & { autoFocus?: boolean }) {
   return (
     <label className="block space-y-2 text-sm">
-      <span className="font-semibold">{t("note")}</span>
+      <span className="block font-semibold">{t("note")}</span>
       <textarea
         autoFocus={autoFocus}
         data-autofocus={autoFocus || undefined}

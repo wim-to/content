@@ -75,7 +75,7 @@ export function senderList(rules: SenderRule[], articles: Article[], feedUrl: st
       const seen = new Set<string>();
       const members = newest
         .filter(([key]) => !seen.has(key) && !!seen.add(key))
-        .map(([key, a]) => ({ key, name: a.author!.trim() }))
+        .map(([key, a]) => ({ key, name: a.author?.trim() || siteOfSender(key) || key }))
         .sort((x, y) => (x.key === group ? 0 : 1) - (y.key === group ? 0 : 1));
       const rule = ruleOf(rules, group);
       return {

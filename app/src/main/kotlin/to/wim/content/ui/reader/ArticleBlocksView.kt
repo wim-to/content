@@ -80,6 +80,7 @@ import to.wim.content.R
 import to.wim.content.data.Mark
 import to.wim.content.feed.ArticleBlock
 import to.wim.content.feed.EmbedKind
+import to.wim.content.feed.TextLayout
 import to.wim.content.feed.hits
 import to.wim.content.ui.ExternalApps
 
@@ -152,7 +153,7 @@ fun TextBlock(
     val base =
         remember(html, links) {
             AnnotatedString
-                .fromHtml(html, linkStyles = links) { link -> (link as? LinkAnnotation.Url)?.let { open(it.url) } }
+                .fromHtml(TextLayout.withCodeStyle(html), linkStyles = links) { link -> (link as? LinkAnnotation.Url)?.let { open(it.url) } }
                 .trimmed()
         }
     MarkedText(base, style, modifier, paragraph)
@@ -416,6 +417,7 @@ fun ListBlockView(
 fun InlineImage(
     url: String,
     caption: String?,
+    alt: String?,
     /** The caption's place. */
     paragraph: Paragraph? = null,
 ) {
@@ -430,7 +432,7 @@ fun InlineImage(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         AsyncImage(
             model = url,
-            contentDescription = caption,
+            contentDescription = alt ?: caption,
             contentScale = ContentScale.FillWidth,
             onError = { failed = true },
             modifier =

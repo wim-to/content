@@ -1,3 +1,32 @@
+# Full audit 16, 2026-12-29 (first of a new series)
+
+One round over all five areas by seven new reviewers. **Two High**, so the count of two clean rounds in a row starts again. 6 Medium and
+about 20 Low.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | One newsletter email whose sender's name holds nothing but a control character made both apps crash in Feeds, at every start | High | FIXED in both apps and on the server, also for emails kept before |
+| Performance | Web: a full article with a large picture written into the page itself, as one of a picture's versions, froze the page: 200 KB took half a minute | High | FIXED |
+| Sync | Android: reading further in an article, when just that one call to Instapaper failed, counted as sent: the article could go back to the old place on every device | Medium | FIXED |
+| Bugs | Pictures of feeds that load late were gone when a placeholder stood in the first of their addresses (both) | Medium | FIXED |
+| Screens | Android: TalkBack didn't read the description that sites give their pictures | Medium | FIXED |
+| Performance | Web: table cells over a thousand rows and columns, in an article made for it, froze or closed the tab | Medium | FIXED |
+| Performance | Web: long articles of nothing but numbers took up to 20 seconds to open | Medium | FIXED |
+| Screens | Web: the question Remove …? didn't dim the dialog under it, so the two ran together | Medium | FIXED |
+| Sync | Web: with two tabs, an article read on another device could turn unread everywhere | Low | FIXED |
+| Bugs | Web: Add feed said there is no feed when the connection dropped or the feed loader was busy | Low | FIXED |
+| Bugs | Web: a sheet whose article was removed on another device kept the keyboard's shortcuts off | Low | FIXED |
+| Bugs | Web: a connection that died without a word held up all later refreshes | Low | FIXED |
+| Screens | Android: code in a line of text looked like the rest | Low | FIXED |
+| Screens | Web: no space between sections of some feeds; long lines of code cut off on paper; labels against their field; a menu wider than a narrow window at large text | Low | FIXED |
+| Bugs | A tag made while a sync runs, and removed before the next one, can come back empty; four rounds of changes during one sync show "server error" until the next (Android) | Low | OPEN |
+| Bugs | Unread, then its feed removed before the sync: that one mark isn't sent | Low | OPEN |
+| Bugs | Quotation marks of `<q>` are gone in full articles; feeds without ids or links with an apostrophe in their text get another id per app; web previews with a ">" in an attribute; emails that say ASCII but aren't | Low | OPEN |
+| Screens | Web: chosen tags look fainter than other chosen filters, and the chosen half of a switch hardly shows in dark; the text moves when the large picture loads; Settings' focus after Back; the icons of Edit tag at 200% text | Low | OPEN |
+| Security | An added email address still opens the account after Sign out other devices; sign-in emails have no limit for all together; the release builds with npm packages while the signing key is there | Low | PROPOSAL (known, see before) |
+
+**Not checked:** a real phone, a real Instapaper or email account, Semgrep's own rule sets (their repository's were used).
+
 # Full audit 15, 2026-12-28 (second of the new series)
 
 One round over all five areas by new reviewers. **Nothing Critical or High, as in the round before: two clean rounds in a row, so the

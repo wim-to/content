@@ -248,4 +248,15 @@ class InstapaperReadingListTest {
             assertEquals(ServiceProblem.SignedOut, assertThrows(ServiceException::class.java) { runBlocking { service.remove("5") } }.problem)
             assertEquals(mapOf("percentage" to 0.5, "timestamp" to 1L), (Json.parse("""{"percentage":0.5,"timestamp":1}""")))
         }
+
+    @Test
+    fun `a change that didn't get through isn't taken for one that did`() =
+        runBlocking {
+            answer = { _, _, _ -> 503 to "later" }
+            val have = RemoteEntry("5", "https://a.example/5", "T", addedAt = 1, archived = false, liked = false, tags = emptyList(), folder = null, progress = 0.2f)
+            val update = assertThrows(ServiceException::class.java) { runBlocking { service.update(have, have.copy(progress = 0.8f)) } }
+            assertEquals(ServiceProblem.Refused, update.problem)
+            val save = assertThrows(InstapaperException::class.java) { runBlocking { InstapaperClient(http, "token").save("https://a.example/6", "T") } }
+            assertEquals(InstapaperProblem.ServerError, save.problem)
+        }
 }
