@@ -1,5 +1,6 @@
 package to.wim.content.ui.reader
 
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -14,8 +15,14 @@ import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 /**
@@ -26,12 +33,15 @@ import androidx.compose.ui.unit.dp
 object ReaderToolbarVisibility {
     /**
      * [collapsedFraction]: how far the top bar has slid away (0 shown, 1 gone; it follows the
-     * scrolling); [atEnd]: the article is scrolled to its end, or too short to scroll.
+     * scrolling); [atEnd]: the article is scrolled to its end, or too short to scroll;
+     * [touchExploration]: a screen reader is on, which scrolls by itself and only finds what is on
+     * screen, so the toolbar stays.
      */
     fun shown(
         collapsedFraction: Float,
         atEnd: Boolean,
-    ): Boolean = atEnd || collapsedFraction < 0.5f
+        touchExploration: Boolean = false,
+    ): Boolean = touchExploration || atEnd || collapsedFraction < 0.5f
 }
 
 /**
@@ -126,3 +136,16 @@ internal fun ReaderToolbar(
 /** A text button in the toolbar takes the toolbar's neutral colour, like its icon buttons. */
 @Composable
 internal fun toolbarTextButtonColors(): ButtonColors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)
+
+/** Whether a screen reader (TalkBack) is on, also when that changes. */
+@Composable
+internal fun rememberTouchExploration(): Boolean {
+    val manager = LocalContext.current.getSystemService(AccessibilityManager::class.java)
+    var on by remember { mutableStateOf(manager?.isTouchExplorationEnabled == true) }
+    DisposableEffect(manager) {
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { on = it }
+        manager?.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager?.removeTouchExplorationStateChangeListener(listener) }
+    }
+    return on
+}

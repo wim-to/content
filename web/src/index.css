@@ -165,6 +165,10 @@ body {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
+  button.bg-primary,
+  a.bg-primary {
+    border: 1px solid ButtonText;
+  }
   .bg-unread {
     background: Highlight;
   }

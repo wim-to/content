@@ -1,3 +1,27 @@
+# Full audit 28, 2026-12-29 (thirteenth of the new series, with a visual round)
+
+One round over the whole app by new reviewers, among them one only for the changes waiting to be merged and one only for how Android looks and
+moves. **Nothing Critical or High in the app**, but **one High** in the article finder's newest rules (never released), so the count of two clean
+rounds in a row starts again. The finder now tries a second time with fewer rules of its own when it finds much less text than the page has. On
+9,064 made-up pages in the style of about 90 kinds of sites, 522 miss a piece of the article, where the released version misses one on 1,253. One page is worse
+than before.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | A topic of a forum (phpBB) showed one post out of several; so did a GitHub issue that ends in code (both, in the branch) | High | FIXED |
+| Bugs | A short last section went missing when it had an everyday word in it ("comments", "download") or share buttons after it (both) | Medium | FIXED |
+| Bugs | A YouTube video without a description showed no player (Android) | Medium | FIXED |
+| Screens | Android: a tap on the top of a title could open the feed instead of the article | Medium | FIXED |
+| Screens | Android: with TalkBack on, the reader's toolbar was gone after scrolling | Medium | FIXED: it stays |
+| Screens | Android: TalkBack called one of several choices a checkbox | Low | FIXED: a radio button |
+| Screens | Web: the focus got lost after Back in Settings, Retry in an article and a dialog on a dialog; main buttons had no edge in Windows' high contrast | Low | FIXED |
+| Security | An email address added to an account still opens it after "Sign out other devices" (both) | Medium | PROPOSAL (round 27) |
+| Security | Someone you share with can fill your library by sharing 500 articles over and over (both) | Low | PROPOSAL: a limit per sender and day |
+| Security | The release build runs npm while the signing key is on the build machine; no limit per day on sign-in emails | Low | OPEN |
+| Bugs | A XenForo topic with 2 to 5 posts misses some (both, also in the released version) | Medium | OPEN |
+| Screens | Android: tag, note and share sheets from the reader follow the app's colours, not the reader's; dragging in Manage feeds doesn't scroll at the edge; long feed names there at 200% text | Low | OPEN |
+| Screens | Web: a browser that refuses notifications is told as a problem of the server; three messages go away while the pointer is on them | Low | OPEN |
+
 # Full audit 27, 2026-12-29 (twelfth of the new series, with a visual round)
 
 One round over the whole app by seven new reviewers, one of them only for the changes waiting to be merged and one only for how Android looks and

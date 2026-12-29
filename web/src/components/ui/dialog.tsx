@@ -202,7 +202,7 @@ function DialogPage({ host, open, onOpenChange, title, description, children, fo
   }, [shown]);
   if (!open || !host.slot) return null;
   return createPortal(
-    <div ref={box} onFocus={(e) => (focused.current = e.target)} className={cn("flex min-h-0 flex-1 flex-col", !shown && "hidden")} role="group" aria-label={title}>
+    <div ref={box} onFocus={(e) => void (box.current?.contains(e.target) && (focused.current = e.target))} className={cn("flex min-h-0 flex-1 flex-col", !shown && "hidden")} role="group" aria-label={title}>
       <div className="flex items-start gap-1 py-3 pr-6 pl-3">
         <button type="button" onClick={() => back.current()} className="mt-0.5 shrink-0 cursor-pointer rounded-md p-2 hover:bg-accent" aria-label={backLabel ?? t("back")}>
           <ArrowLeft className="size-4" />

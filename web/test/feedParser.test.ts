@@ -49,6 +49,9 @@ Second line.
 
 New part.</media:description></media:group></entry></feed>`;
     expect(parseFeed(video, "https://s.example/feed").items[0].html).toBe('<iframe src="https://www.youtube.com/embed/abcdefg_-12"></iframe><p>One &lt;3 line.<br>Second line.</p><p>New part.</p>');
+    // One without a description is still the player.
+    const bare = video.replace(/<media:description>[^]*<\/media:description>/, "");
+    expect(parseFeed(bare, "https://s.example/feed").items[0].html).toBe('<iframe src="https://www.youtube.com/embed/abcdefg_-12"></iframe>');
     const podcast = `<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>T</title><item><guid>1</guid><title>E</title><itunes:summary>What we talk about.</itunes:summary></item></channel></rss>`;
     expect(parseFeed(podcast, "https://s.example/feed").items[0].html).toBe("<p>What we talk about.</p>");
   });

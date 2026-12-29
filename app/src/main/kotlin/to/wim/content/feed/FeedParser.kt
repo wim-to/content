@@ -274,7 +274,7 @@ object FeedParser {
     /** What an item without a text of its own says elsewhere: a video's description (YouTube), or a podcast's. */
     private fun otherText(item: Element): String {
         val media = setOf<String?>(MEDIA_NS)
-        val text = item.child("group", media)?.childText("description", media) ?: item.childText("description", media) ?: item.childText("summary", setOf(ITUNES_NS)) ?: return ""
+        val text = item.child("group", media)?.childText("description", media) ?: item.childText("description", media) ?: item.childText("summary", setOf(ITUNES_NS)).orEmpty()
         // The player above its description.
         val video = item.childText("videoId", setOf(YOUTUBE_NS))?.takeIf { youTubeId.matches(it) }
         val player = video?.let { """<iframe src="https://www.youtube.com/embed/$it"></iframe>""" }.orEmpty()

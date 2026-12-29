@@ -499,4 +499,31 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
     expect(page).toMatch(/May 4, 2024: registration[^]*June 1, 2024: the first/);
     expect(text(`<base href="https://"><p>As <a href="http://exa.example:port/author/x">Bo</a> wrote in the paper, wood is best.</p>${lines(1, 4)}`)).toContain("As Bo wrote");
   });
+
+  it("keeps every post of a forum's topic, with loose text, lists and code", () => {
+    const post = (n: number, more = "") =>
+      `<div id="p${n}" class="post has-profile bg1"><div class="inner"><dl class="postprofile"><dt>jane</dt><dd>Posts: 12</dd></dl><div class="postbody"><div id="post_content${n}"><h3><a href="#p${n}">Re: Bridge</a></h3><div class="content">Post ${n} says the bridge has moved again this winter, by more than the width of a hand.<br><br>Nobody who lives beside it was surprised, says post ${n}, after all these years.${more}</div></div></div></div></div>`;
+    const topic = (count: number) => `<html><head><title>Bridge</title></head><body><div id="wrap"><div id="page-body" role="main"><h2 class="topic-title">Bridge</h2>${Array.from({ length: count }, (_, i) => post(i, i % 2 ? "<ul><li>One pile</li><li>Two piles</li></ul>" : "<pre><code>pile(1);</code></pre>")).join("")}</div></div></body></html>`;
+    for (const count of [2, 4, 8]) {
+      const page = toPlainText(extractArticle(topic(count), "https://s.example/viewtopic.php?t=1")!);
+      for (let n = 0; n < count; n++) expect(page).toContain(`says post ${n}`);
+    }
+  });
+
+  it("keeps every comment of a GitHub issue", () => {
+    const comment = (n: number, end = "") => `<div class="react-issue-comment" data-testid="comment-viewer-outer-box"><div data-testid="comment-header"><a href="/u">user${n}</a></div><div data-testid="markdown-body" class="IssueCommentBody"><div class="markdown-body">${lines(n * 3 + 1, n * 3 + 3)}${end}</div></div></div>`;
+    const page = toPlainText(extractArticle(`<html><head><title>Bridge</title></head><body><main><div data-testid="issue-viewer-container"><h1>Bridge</h1><div>${comment(0)}${comment(1)}${comment(2, "<h2>Why it matters</h2><pre><code>pile(1);\nreturn 2;</code></pre>")}</div></div></main></body></html>`, "https://github.com/s/example/issues/1")!);
+    for (let n = 1; n <= 9; n++) expect(page).toContain(`Paragraph ${n}`);
+    expect(page).toContain("pile(1);");
+  });
+
+  it("keeps a short last section, also in boxes of its own and with everyday words", () => {
+    const box = (inner: string) => `<div data-component="text-block"><div class="sc-1">${inner}</div></div>`;
+    for (const heading of ["What about the comments?", "A download for everyone", "The app"]) {
+      const end = `<h2>${heading}</h2>`;
+      expect(text(`${lines(1, 8)}${end}<p>Then the mayor left.</p>`)).toMatch(/Then the mayor left/);
+      expect(text(`${lines(1, 8)}${end}<p>Then the mayor left.</p><div class="sharedaddy sd-sharing"><h3>Share this:</h3><ul><li><a href="/x">X</a></li></ul></div>`)).toMatch(/Then the mayor left/);
+    }
+    expect(text(`${Array.from({ length: 8 }, (_, i) => box(lines(i + 1, i + 1))).join("")}${box("<h2>Popular choices</h2>")}${box("<p>Then the mayor left.</p>")}`)).toMatch(/Popular choices[^]*Then the mayor left/);
+  });
 });

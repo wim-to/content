@@ -27,8 +27,10 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -91,7 +93,8 @@ fun <T> ConnectedChoice(
             ToggleButton(
                 checked = chosen,
                 onCheckedChange = { if (!chosen) onSelect(option) },
-                modifier = place,
+                // One of several, to a screen reader; a toggle button calls itself a checkbox.
+                modifier = place.semantics { role = Role.RadioButton },
                 colors = connectedChoiceColors(),
                 shapes = shapes,
                 contentPadding = if (narrow) PaddingValues(horizontal = NarrowPadding) else full,

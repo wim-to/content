@@ -2,7 +2,11 @@ package to.wim.content.ui.home
 
 import android.icu.text.RelativeDateTimeFormatter
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.DpSize
 import to.wim.content.data.ReadingState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -1057,6 +1061,13 @@ private fun MetaLine(
 /** What the line of an article in Saved has beside its words: the dot, the feed's and Saved's icon, and the space between. */
 private val MetaLineChrome = 84.dp
 
+/** The feed's name can be tapped a little around it, but not on the title right under it, which opens the article. */
+private class NameTouch(
+    view: ViewConfiguration,
+) : ViewConfiguration by view {
+    override val minimumTouchTargetSize = DpSize(48.dp, 28.dp)
+}
+
 /** So much of a feed's name shows before Saved gets its word. */
 private val FeedNameRoom = 96.dp
 
@@ -1072,6 +1083,7 @@ private fun MetaLineRow(
     source: (@Composable () -> Unit)?,
     savedWord: Boolean?,
 ) {
+    val view = LocalViewConfiguration.current
     val unreadLabel = stringResource(R.string.article_unread)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showUnreadDot && !article.read) {
@@ -1089,24 +1101,26 @@ private fun MetaLineRow(
                 modifier = Modifier.weight(1f, fill = false),
             ) { source() }
         } else if (feed != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier =
-                    Modifier
-                        .weight(1f, fill = false)
-                        .then(if (onFeedClick != null) Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onFeedClick) else Modifier),
-            ) {
-                // A newsletter shows who sent it, with their website's icon.
-                val shown = LocalNewsletterSenders.current.shown(feed, article) ?: feed
-                FeedIcon(shown, FeedIconSize.Small, envelopeBadge = NewsletterAddresses.hasEnvelopeBadge(feed, shown))
-                Text(
-                    text = shown.title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            CompositionLocalProvider(LocalViewConfiguration provides remember(view) { NameTouch(view) }) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier =
+                        Modifier
+                            .weight(1f, fill = false)
+                            .then(if (onFeedClick != null) Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onFeedClick) else Modifier),
+                ) {
+                    // A newsletter shows who sent it, with their website's icon.
+                    val shown = LocalNewsletterSenders.current.shown(feed, article) ?: feed
+                    FeedIcon(shown, FeedIconSize.Small, envelopeBadge = NewsletterAddresses.hasEnvelopeBadge(feed, shown))
+                    Text(
+                        text = shown.title,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         Text(

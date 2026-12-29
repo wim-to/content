@@ -783,6 +783,12 @@ export function SettingsDialog({
   const { settings, library, account, instapaper } = useApp();
   // App opens it with a new key each time, so it starts on the main page.
   const [page, setPage] = useState<SettingsPage | null>(null);
+  // Back from a page, the focus is on the row that opened it.
+  const [left, setLeft] = useState<SettingsPage | null>(null);
+  const goBack = () => {
+    setLeft(page);
+    setPage(null);
+  };
   const titles: Record<SettingsPage, string> = {
     account: t("account"),
     feed: t("feedTab"),
@@ -816,7 +822,7 @@ export function SettingsDialog({
     </button>
   );
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={page ? titles[page] : t("settings")} closeLabel={t("close")} onBack={page ? () => setPage(null) : undefined} wide>
+    <Dialog open={open} onOpenChange={onOpenChange} title={page ? titles[page] : t("settings")} closeLabel={t("close")} onBack={page ? goBack : undefined} wide>
       {page === null ? (
         <div key="settings" ref={fromTop} className="space-y-4">
           {/* Side by side, or under each other when large text leaves no room for that. */}
@@ -827,11 +833,12 @@ export function SettingsDialog({
           {big(TagIcon, t("manageTitle"), plural("topicsCount", library.folders.length), onManageTopics, true)}
           <nav aria-label={t("settings")}>
             <Group>
-              <GroupLink icon={UserRound} title={titles.account} summary={account?.email ?? t("accountSignedOut")} onClick={() => setPage("account")} />
-              <GroupLink icon={ListChecks} title={titles.feed} onClick={() => setPage("feed")} />
-              <GroupLink icon={BookOpen} title={titles.saved} summary={instapaper ? t("savedSettingsConnected") : undefined} onClick={() => setPage("saved")} />
-              <GroupLink icon={BookOpenText} title={titles.reader} onClick={() => setPage("reader")} />
+              <GroupLink autoFocus={left === "account"} icon={UserRound} title={titles.account} summary={account?.email ?? t("accountSignedOut")} onClick={() => setPage("account")} />
+              <GroupLink autoFocus={left === "feed"} icon={ListChecks} title={titles.feed} onClick={() => setPage("feed")} />
+              <GroupLink autoFocus={left === "saved"} icon={BookOpen} title={titles.saved} summary={instapaper ? t("savedSettingsConnected") : undefined} onClick={() => setPage("saved")} />
+              <GroupLink autoFocus={left === "reader"} icon={BookOpenText} title={titles.reader} onClick={() => setPage("reader")} />
               <GroupLink
+                autoFocus={left === "appearance"}
                 icon={Palette}
                 title={titles.appearance}
                 summary={t("appearanceSummary").replace("{theme}", () => themeNames[settings.theme]).replace("{view}", () => viewNames[settings.listView])}
@@ -848,7 +855,7 @@ export function SettingsDialog({
         </div>
       ) : (
         <div key={page} ref={fromTop} className="space-y-5">
-          <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setPage(null)}>
+          <Button variant="ghost" size="sm" className="-ml-3" onClick={goBack}>
             <ArrowLeft />
             {t("settings")}
           </Button>

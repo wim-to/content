@@ -21,4 +21,9 @@ class ReaderToolbarVisibilityTest {
     fun comesBackAtTheEndOfTheArticle() {
         assertTrue(ReaderToolbarVisibility.shown(collapsedFraction = 1f, atEnd = true))
     }
+
+    @Test
+    fun `stays for a screen reader, which can only find what is on screen`() {
+        assertTrue(ReaderToolbarVisibility.shown(collapsedFraction = 1f, atEnd = false, touchExploration = true))
+    }
 }

@@ -429,7 +429,15 @@ export function ArticleView({
                 article.link ? (
                   <div className="flex flex-wrap gap-2">
                     {loaded.blocked ? null : (
-                      <Button variant="outline" size="sm" onClick={() => setFull(null)}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          // The button goes: the page keeps the focus.
+                          page.current?.focus({ preventScroll: true });
+                          setFull(null);
+                        }}
+                      >
                         {t("retry")}
                       </Button>
                     )}

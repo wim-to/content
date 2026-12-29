@@ -49,7 +49,13 @@ const KNOWN_EMBEDS =
 export function extractArticle(html: string, pageUrl: string): string | null {
   if (!html.trim() || ASKS_FIRST.test(pageUrl)) return null;
   const started = Date.now();
-  const first = extracted(html, pageUrl, null);
+  let first = extracted(html, pageUrl, null);
+  // Defuddle tries again by itself when it finds little; what was added for its sake can hide that from it.
+  const found = wordsOf(first.html);
+  if (!first.isKnownSite && found < SHORT_ARTICLE && first.words > 1.5 * found && Date.now() - started <= LONGEST_FIRST_MS) {
+    const plain = extracted(html, pageUrl, null, true);
+    if (wordsOf(plain.html) > 1.5 * found) first = plain;
+  }
   // The second time it is shown where the article is; not for a page that took long, or one that Defuddle knows.
   const missed = Date.now() - started > LONGEST_FIRST_MS || (first.html !== null && first.isKnownSite) ? null : missedParts(first.parts, first.html);
   if (!missed) return first.html;
@@ -58,6 +64,7 @@ export function extractArticle(html: string, pageUrl: string): string | null {
   return count(second.html) > count(first.html) ? second.html : first.html;
 }
 const LONGEST_FIRST_MS = 4_000;
+const wordsOf = (article: string | null) => (article === null ? 0 : countWords(toPlainText(article)));
 
 /** Where a site sends you instead of the article, to choose cookies or sign in. */
 const ASKS_FIRST = /^https?:\/\/(?:(?:consent|myprivacy)\.|(?:login|signin|auth|accounts|sso|idp)\.[^?#]*\?(?:[^#]*&)?\w*(?:url|uri|return|redirect|continue|next|dest|target|goto|service|state|client_id)\w*=)/i;
@@ -65,20 +72,23 @@ const ASKS_FIRST = /^https?:\/\/(?:(?:consent|myprivacy)\.|(?:login|signin|auth|
 interface Extracted {
   html: string | null;
   parts: Part[];
+  /** How many words the long paragraphs of the page have. */
+  words: number;
   isKnownSite: boolean;
 }
 
-/** One go at it. `where`: which parts of the page (partsOf) are the article's, when that is known. */
-function extracted(html: string, pageUrl: string, where: number[] | null): Extracted {
+/** One go at it. `where`: which parts of the page (partsOf) are the article's, when that is known. `plain`: leave more of it to Defuddle. */
+function extracted(html: string, pageUrl: string, where: number[] | null, plain = false): Extracted {
   let content: string | undefined;
   const links: string[] = [];
   let parts: Part[] = [];
+  let words = 0;
   let isKnownSite = false;
-  const none = () => ({ html: null, parts, isKnownSite });
+  const none = () => ({ html: null, parts, words, isKnownSite });
   try {
     // Only the page itself: no site-specific lookups on other servers.
     const page = new DOMParser().parseFromString(shallow(html, DEEPEST), "text/html");
-    parts = prepared(page, pageUrl, links, where);
+    ({ parts, words } = prepared(page, pageUrl, links, where, plain));
     const result = new Defuddle(page, { url: pageUrl, useAsync: false }).parse();
     content = result.content;
     isKnownSite = result.extractorType !== undefined;
@@ -91,13 +101,13 @@ function extracted(html: string, pageUrl: string, where: number[] | null): Extra
   const result = introsAsParagraphs(serialize(new DOMParser().parseFromString(`<body>${shallow(content, DEEPEST)}</body>`, "text/html").body, pageUrl).trim()).replace(MARKS, "").replaceAll(JOINER, "\u200D");
   const text = toPlainText(result);
   // A sign of Chinese or Japanese says about as much as three letters.
-  return text.length + 2 * (text.match(SIGNS)?.length ?? 0) < MIN_TEXT_LENGTH ? none() : { html: result, parts, isKnownSite };
+  return text.length + 2 * (text.match(SIGNS)?.length ?? 0) < MIN_TEXT_LENGTH ? none() : { html: result, parts, words, isKnownSite };
 }
 
 const SIGNS = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g;
 
 /** Takes out of the page what Defuddle takes very long over or throws away with a word in it; the parts its article may have. */
-function prepared(page: Document, pageUrl: string, links: string[], where: number[] | null): Part[] {
+function prepared(page: Document, pageUrl: string, links: string[], where: number[] | null, plain: boolean): { parts: Part[]; words: number } {
   for (const audio of Array.from(page.querySelectorAll("audio"))) audio.remove();
   for (const name of ["srcset", "data-srcset", "data-lazy-srcset"]) {
     for (const element of Array.from(page.querySelectorAll(`[${name}]`))) {
@@ -212,15 +222,16 @@ function prepared(page: Document, pageUrl: string, links: string[], where: numbe
   keepFigureTexts(page);
   let prose = proseOf(page);
   const parts = partsOf(page, prose, pageUrl);
+  const words = Array.from(prose.paragraphs).reduce((sum, p) => sum + countWords(p.textContent!), 0);
   if (where) {
     markArticle(page, where.flatMap((i) => parts[i]?.element ?? []));
     prose = proseOf(page);
   } else keepOneArticle(page, prose, pageUrl);
   keepHeaderTitles(page, prose);
-  keepParts(page, prose);
+  if (!plain) keepParts(page, prose);
   keepInSentences(page, pageUrl, links, prose);
   keepAfterBoilerplate(page, prose);
-  keepLastSection(prose);
+  if (!plain) keepLastSection(prose);
   keepSpaces(page);
   // What comes before the first of the text (author, date, share buttons) is the page's own.
   // In the order of the page: asking of every list whether it comes after a paragraph takes seconds with thousands of them.
@@ -230,7 +241,7 @@ function prepared(page: Document, pageUrl: string, links: string[], where: numbe
       if (inText && isShortList(part)) itemsOf(part).at(-1)!.append(KEEP);
     } else if (!inText) inText = (part.textContent ?? "").trim().length > SHORT_LINE && !part.closest(PAGE_PARTS);
   }
-  return parts;
+  return { parts, words };
 }
 
 /** The label with words that belongs to a box in a list: beside it, or in `byName`, the labels in lists by what they are for. */
@@ -278,15 +289,19 @@ function showAnswers(page: Document) {
 }
 const MOST_ANSWERS = 500;
 const LONGEST_CHOICE = 5_000;
-/** Whether a box is a chapter, a recipe or an article about cookies, and doesn't ask anything. */
-const isAboutChoices = (box: Element) =>
-  box.querySelector(`article, h1, main, header, nav, pre, ${ENTRIES}`) !== null ||
-  (!Array.from(box.querySelectorAll("button, input")).some((button) => ANSWER.test(`${button.textContent} ${button.getAttribute("value") ?? ""} ${button.getAttribute("aria-label") ?? ""}`)) &&
-    (box.querySelector("ul, ol") !== null ||
-      Array.from(box.querySelectorAll("p")).filter((p) => p.textContent!.trim().length > LONG_PARAGRAPH).length >= 3 ||
-      (HEADING.test(box.firstElementChild?.localName ?? "") && box.id.length > 0 && plainName(box.firstElementChild!.textContent!.slice(0, 200)).includes(plainName(box.id)))));
+/** Whether a box is a chapter, a recipe or an article, also one about cookies, and not only a question about them. */
+function isAboutChoices(box: Element): boolean {
+  if (box.querySelector(`article, h1, main, header, nav, pre, ${ENTRIES}`)) return true;
+  const texts = Array.from(box.querySelectorAll("p"), (p) => p.textContent!.trim()).filter((text) => text.length > LONG_PARAGRAPH);
+  // A policy or a video that waits for a yes has a button too, but more to say, or something else.
+  if (texts.length >= 6 || texts.filter((text) => !ON_CHOICES.test(text)).length >= 3) return true;
+  if (Array.from(box.querySelectorAll("button, input")).some((button) => [button.textContent!, button.getAttribute("value") ?? "", button.getAttribute("aria-label") ?? ""].some((words) => ANSWER.test(words.trim())))) return false;
+  const title = box.firstElementChild;
+  return box.querySelector("ul, ol") !== null || texts.length >= 3 || (HEADING.test(title?.localName ?? "") && box.id.length > 0 && plainName(title!.textContent!.slice(0, 200)).includes(plainName(box.id)));
+}
+const ON_CHOICES = /cookies?\b|consent|\bdata\b|privacy|partners|gegevens|daten|données|datos|\bdati\b/i;
 /** What a button says that answers the question. */
-const ANSWER = /ac+ept|akzept|accett|acept|agree|allow|reject|refus|decline|deny|consent|akkoord|toestaan|toestemm|weiger|zustimm|ablehn|erlaub|autoris|rechaz|permitir|rifiut|consenti|got it|necessary|(?:save|confirm|manage) (?:my |your )?(?:choices?|preferences?|settings?|selection)|voorkeuren|einstellungen|préférences|preferencias|preferenze/i;
+const ANSWER = /ac+ept|akzept|accett|acept|agree|allow|reject|refus|decline|deny|consent|akkoord|toestaan|toestemm|weiger|zustimm|ablehn|erlaub|autoris|rechaz|permitir|rifiut|consenti|got it|necessary|(?:save|confirm|manage) (?:my |your )?(?:choices?|preferences?|settings?|selection)|voorkeuren|einstellungen|préférences|preferencias|preferenze|^(?:ok(?:ay|é)?|close|continue|i understand|sluiten|begrepen|doorgaan|schließen|verstanden|weiter|fermer|j.ai compris|continuer|cerrar|entendido|continuar|chiudi|ho capito|continua)[.!]?$/i;
 /** Boxes that ask about cookies; never a heading or a paragraph with the word in its name. */
 const CHOICES = ["cookie", "consent", "gdpr"].map((name) => `:is(div, section, aside, dialog, form):is([class*="${name}" i], [id*="${name}" i])`).join(", ");
 
@@ -404,7 +419,8 @@ function keepOneArticle(page: Document, prose: Prose, pageUrl: string) {
 /** Whether an `<article>` after the `main` one is in a part of the page that says it isn't the article's: "Latest news", comments. */
 function isAfter(article: Element, main: Element): boolean {
   for (let at: Element | null = article; at && !at.contains(main); at = at.parentElement) {
-    if (OWN_PART.test(namesOf(at))) return true;
+    // Its own name says little: "author-profile", "article-card" in a list of them.
+    if (at !== article && OWN_PART.test(namesOf(at))) return true;
     let beside = at.previousElementSibling;
     for (let left = MOST_BESIDE; beside && beside !== main && left > 0 && !isHeading(beside); left--) beside = beside.previousElementSibling;
     if (beside && beside !== main && isHeading(beside) && END_HEADING.test(beside.textContent!.trim())) return true;
@@ -447,7 +463,7 @@ const LINK_AWAY = 'a[href]:not([href*="#"])';
 /** Whether a block is about something on another page: its title is a link, or it is a few lines with a "Read more". */
 function isTeaser(block: Element, pageUrl: string): boolean {
   // What it begins with; a link in a chapter's title further on is only that.
-  const first = Array.from(block.querySelectorAll("h1, h2, h3, h4, p")).find((element) => element.localName !== "p" || element.textContent!.trim().length > LONG_PARAGRAPH);
+  const first = Array.from(block.querySelectorAll("h1, h2, h3, h4, p")).find((element) => !(HEADING.test(element.localName) && NAMED_AFTER.test(`${namesOf(element)} ${element.querySelector("a")?.className ?? ""}`)) && ( element.localName !== "p" || element.textContent!.trim().length > LONG_PARAGRAPH));
   const title = first && first.localName !== "p" ? (first.querySelector(LINK_AWAY) ?? first.closest(LINK_AWAY)) : null;
   if (title && block.contains(title)) {
     const to = addressOf(title.getAttribute("href")!, pageUrl);
@@ -466,6 +482,8 @@ function isTeaser(block: Element, pageUrl: string): boolean {
   });
 }
 const LONGEST_TEASER = 500;
+/** A heading that says who wrote a post on a forum (XenForo). */
+const NAMED_AFTER = /(?:^|[\s_-])(?:user-?(?:name)?|message-name|poster|member)(?:$|[\s_-])/i;
 
 /** Titles of parts in a `<header>` of their own, as in a live blog: Defuddle removes each header. */
 function keepHeaderTitles(page: Document, prose: Prose) {
@@ -540,7 +558,11 @@ function proseOf(page: Document): Prose {
   return { ...prose, counts: countProse(prose.paragraphs) };
 }
 /** Whether a `<div>` is a paragraph (Blogger writes them so). */
-const isLine = (div: Element) => Array.from(div.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim()) && !Array.from(div.children).some((child) => BLOCKS.test(child.localName));
+function isLine(div: Element): boolean {
+  const texts = Array.from(div.childNodes).filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent!.trim());
+  // Also with a list or code after a long text, as a post on a forum (phpBB) has it.
+  return texts.some((text) => text.length > LONG_PARAGRAPH) || (texts.some(Boolean) && !Array.from(div.children).some((child) => BLOCKS.test(child.localName)));
+}
 interface Prose {
   paragraphs: Set<Element>;
   holders: Set<Element>;
@@ -602,13 +624,23 @@ const MOST_BESIDE = 50;
  * "Related posts" for one too: words to be taken out again make them long enough.
  */
 function keepLastSection(prose: Prose) {
-  for (const parent of prose.holders) {
+  // Some sites give every paragraph an element of its own (the BBC): then what holds those.
+  const holders = new Set(
+    Array.from(prose.holders, (holder) => {
+      let at = holder;
+      for (let up = 0; up < 3 && isWrapper(at) && at.parentElement; up++) at = at.parentElement;
+      return at;
+    }),
+  );
+  for (const parent of holders) {
     const children = Array.from(parent.children);
     const heading = children.slice(-MOST_LAST).filter(isHeading).at(-1);
     const isEnd = !heading || END_HEADING.test(heading.textContent!.trim()) || !proseBeside(heading, "previousElementSibling", prose);
     let last: Element | null = null;
     let words = heading?.textContent ?? "";
     for (let next = heading?.nextElementSibling; next && !isEnd; next = next.nextElementSibling) {
+      // The writer, the tags or a form after the article aren't its last section.
+      if (OWN_PART.test(namesOf(next)) || next.matches(HIDDEN)) continue;
       words += ` ${next.textContent ?? ""}`;
       // Site builders put the text under a heading in a box.
       let text = next;
@@ -622,7 +654,7 @@ function keepLastSection(prose: Prose) {
       const title = end.textContent!.length <= LONGEST_LAST ? end.querySelector("h2, h3, h4, h5, h6") : null;
       return title !== null && !END_HEADING.test(title.textContent!.trim()) && !INVITES.test(end.textContent!);
     });
-    const isShort = (!isLastKept || isBoxLast) && parent.textContent!.trim().split(/\s+/).length <= SHORT_ARTICLE;
+    const isShort = (!isLastKept || isBoxLast) && countWords(parent.textContent!) <= SHORT_ARTICLE;
     for (const title of children.filter(isHeading).slice(-MOST_LAST)) {
       // "Read more" with only links under it, after the article.
       const list = title.nextElementSibling;
@@ -631,12 +663,16 @@ function keepLastSection(prose: Prose) {
         title.remove();
         continue;
       }
-      const before = title.previousElementSibling;
+      let before = title.previousElementSibling;
+      while (before && isWrapper(before)) before = before.firstElementChild;
       if (before && !isShort && /^(?:p|ul|ol|dl|blockquote|table)$/.test(before.localName) && proseBeside(title, "previousElementSibling", prose)) lengthen(before, before.textContent!);
     }
     if (last && !(isShort && isBoxLast) && words.length <= LONGEST_LAST) lengthen(last, words, true);
   }
 }
+
+/** A box around one thing. */
+const isWrapper = (element: Element) => /^(?:div|section)$/.test(element.localName) && element.children.length === 1 && !Array.from(element.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
 
 /** A heading, or one with its "edit" link in an element of their own (Wikipedia). */
 const isHeading = (element: Element) => HEADING.test(element.localName) || (element.localName === "div" && element.children.length <= 2 && HEADING.test(element.firstElementChild?.localName ?? ""));
@@ -655,7 +691,11 @@ const MOST_LAST = 10;
 const LONGEST_LAST = 400;
 /** Of more words than this Defuddle cuts off the end. */
 const SHORT_ARTICLE = 300;
-const INVITES = /advertis|\bsign in to\b|privacy (?:policy|statement|notice)|^\s*(?:trending|most (?:read|popular))\b|recommended (?:for you|reading|stories|articles|videos)|\d+ ?% off\b|\bfollow (?:@|me\b|\w+(?: \w+)? on (?:x|twitter|facebook|instagram|threads|mastodon|bluesky|linkedin|tiktok|youtube)\b)|subscri|newsletter|sign[- ]?up|log ?in|follow us|donat|support (?:us|our)|sponsor|download|share this|comment|contact|cookie|copyright|©|all rights|related|read more|more from|about the author|abonne|inschrijv|schrijf je in|nieuwsbrief|volg ons|anmeld|suscr|inscri|iscri|seguici|folge uns|suivez|síguenos|\bjoin\b|\bmember(?:ship)?\b|coffee|\bapp\b|\bdemo\b|\btrial\b|premium|up next|inbox|word lid|mitglied|membre\b/i;
+/** As Defuddle does: each sign of a language without spaces is one. */
+const countWords = (text: string) => text.trim().split(/\s+/).length + (text.match(SIGNS)?.length ?? 0);
+const INVITES = /advertis|\bsign in to\b|privacy (?:policy|statement|notice)|^\s*(?:trending|most (?:read|popular))\b|recommended (?:for you|reading|stories|articles|videos)|\d+ ?% off\b|\bfollow (?:@|me\b|\w+(?: \w+)? on (?:x|twitter|facebook|instagram|threads|mastodon|bluesky|linkedin|tiktok|youtube)\b)|subscri|newsletter|sign[- ]?up|log ?in|follow us|donat|support (?:us|our)|sponsor|share this|cookie|copyright|©|all rights|related|read more|more from|about the author|abonne|inschrijv|schrijf je in|nieuwsbrief|volg ons|anmeld|suscr|inscri|iscri|seguici|folge uns|suivez|síguenos|up next|inbox|word lid|mitglied|membre\b|buy (?:me|us) a|(?:download|get|try) (?:our|the) (?:free )?app|\bjoin (?:us|our|the (?:discussion|conversation))\b|leave (?:a|your) comment|become a member|(?:free|start your) trial|(?:request|book) a demo/i;
+/** And what does so in a box between or after the paragraphs, but is an everyday word under the article's own last heading. */
+const INVITES_IN_BOX = /download|comment|contact|\bjoin\b|\bmember(?:ship)?\b|coffee|\bapp\b|\bdemo\b|\btrial\b|premium/i;
 /** What stands over a list of the site's other articles, and never over the article's own sources. */
 const MORE_HEADING = /^(?:read (?:next|also|more)|(?:related|recent|popular|latest|more|other|similar) (?:posts|articles|stories|news)|lees ook|lees meer|gerelateerde (?:artikel(?:s|en)|berichten)|lire aussi|à lire aussi|lesen sie auch|mehr zum thema|leggi anche|lee también)\s*:?$/i;
 /** What stands over the page's own parts after the article. */
@@ -740,7 +780,7 @@ function isPagesOwn(child: Element): boolean {
   const text = child.textContent!.trim();
   // A product, a player or a choice to make; not a picture to enlarge, or code to copy.
   if (/^(?:div|section)$/.test(child.localName) && text.length <= LONGEST_LAST && child.querySelector("button") && (child.querySelector("a[href]") || /[€$£]\s?\d|\d\s?[€$£]/.test(text)) && !child.querySelector("pre, figure, table, iframe, video, details, h2, h3")) return true;
-  return text.length <= LONGEST_LAST && (INVITES.test(text) || (child.querySelector(PROFILES) !== null && !/[.!?…]["”»)]*$/.test(text))) && !/^(?:p|h[1-6]|ul|ol)$/.test(child.localName) && child.querySelectorAll("li").length < 2;
+  return text.length <= LONGEST_LAST && (INVITES.test(text) || INVITES_IN_BOX.test(text) || (child.querySelector(PROFILES) !== null && !/[.!?…]["”»)]*$/.test(text))) && !/^(?:p|h[1-6]|ul|ol)$/.test(child.localName) && child.querySelectorAll("li").length < 2;
 }
 /** Someone's page on a social network: a short text with one is about the author. */
 const PROFILES = ["linkedin.com/in/", "twitter.com/", "/x.com/", "facebook.com/", "instagram.com/", "threads.net/"].map((site) => `a[href*="${site}"]`).join(", ");
@@ -801,10 +841,16 @@ function keepInSentences(page: Document, pageUrl: string, links: string[], prose
       links.push(address);
     }
   }
+  // Of its own: a table around a post (GitHub) can have one with columns in it.
+  const columns = new Map<HTMLTableElement, boolean>();
+  const hasColumns = (table: HTMLTableElement) => {
+    if (!columns.has(table)) columns.set(table, Array.from(table.rows).some((row) => row.cells.length > 1));
+    return columns.get(table)!;
+  };
   // A column of dates or names. Defuddle knows Hacker News by the names of its rows.
   if (page.querySelector("tr.athing")) return;
   for (const cell of Array.from(page.querySelectorAll("td[class], td[id], th[class], th[id], tr[class], tr[id]"))) {
-    if (!cell.matches(HIDDEN) && !/hidden|gutter|line-?num|blob|code|\bno-?print/i.test(namesOf(cell)) && cell.closest("table")!.querySelector("td:not(:only-child)")) for (const name of NAMES) cell.removeAttribute(name);
+    if (!cell.matches(HIDDEN) && !/hidden|gutter|line-?num|blob|code|\bno-?print/i.test(namesOf(cell)) && hasColumns(cell.closest("table")!)) for (const name of NAMES) cell.removeAttribute(name);
   }
 }
 /** The whole address, or null when it isn't one. */
@@ -838,7 +884,7 @@ const PAGES_OWN_ID = /^(?:related|popular|most-(?:read|popular)|recommended|tren
 const plainName = (text: string) => text.normalize("NFD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 /** Names of what isn't the article, also between its paragraphs. */
 const OWN_PART =
-  /(?:^|[\s_-])(?:shar(?:e|ing)|social|newsletter|subscri\w*|sign-?up|promo\w*|advert\w*|ads?|sponsor\w*|comments?|respond|related|recommend\w*|recirc\w*|trending|author|byline|meta|metadata|cookies?|paywall|toc|table-of-contents|nav\w*|menu|breadcrumbs?|sidebar|hidden|sr-only|visually-hidden|screen-reader\w*|modal|popup|pull-?quote|pull|cta|log-?in|register|donat\w*|ratings?|tags?|likes?|reactions?|poll|teasers?|outbrain|taboola|print-only|lees-?ook|read-?(?:also|next)|prev\w*|pagination|more-(?:stories|articles|posts|news|from|on|like\w*)|most-\w+|next-(?:article|story|post)|article-card|error-message|loader|spinner|loading-(?:spinner|indicator|message|text)|no-?print|adslot|ad-?box)(?:$|[\s_-])/i;
+  /(?:^|[\s_-])(?:shar(?:e|ing)|sharedaddy|jp-relatedposts|social|newsletter|subscri\w*|sign-?up|promo\w*|advert\w*|ads?|sponsor\w*|comments?|respond|related|recommend\w*|recirc\w*|trending|author|byline|meta|metadata|cookies?|paywall|toc|table-of-contents|nav\w*|menu|breadcrumbs?|sidebar|hidden|sr-only|visually-hidden|screen-reader\w*|modal|popup|pull-?quote|pull|cta|log-?in|register|donat\w*|ratings?|tags?|likes?|reactions?|poll|teasers?|outbrain|taboola|print-only|lees-?ook|read-?(?:also|next)|prev\w*|pagination|more-(?:stories|articles|posts|news|from|on|like\w*)|most-\w+|next-(?:article|story|post)|article-card|error-message|loader|spinner|loading-(?:spinner|indicator|message|text)|no-?print|adslot|ad-?box)(?:$|[\s_-])/i;
 /** And these, unless they have a paragraph of the article in them. */
 const LIKELY_OWN_PART = /(?:^|[\s_-])(?:popular|read-?more\w*|feedback|stories)(?:$|[\s_-])/i;
 /** Names Defuddle removes that are often the article's own. */

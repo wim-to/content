@@ -28,6 +28,8 @@ Second line.
 
 New part.</media:description></media:group></entry></feed>""")
         assertEquals("""<iframe src="https://www.youtube.com/embed/abcdefg_-12"></iframe><p>One &lt;3 line.<br>Second line.</p><p>New part.</p>""", video.items.single().html)
+        val bare = parse("""<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xmlns:yt="http://www.youtube.com/xml/schemas/2015"><title>T</title><entry><id>1</id><yt:videoId>abcdefg_-12</yt:videoId><title>V</title><media:group><media:title>V</media:title></media:group></entry></feed>""")
+        assertEquals("""<iframe src="https://www.youtube.com/embed/abcdefg_-12"></iframe>""", bare.items.single().html)
         val podcast = parse("""<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>T</title><item><guid>1</guid><title>E</title><itunes:summary>What we talk about.</itunes:summary></item></channel></rss>""")
         assertEquals("<p>What we talk about.</p>", podcast.items.single().html)
     }

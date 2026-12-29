@@ -208,8 +208,9 @@ fun ReaderScreen(
     val scrollState = rememberScrollState()
     // The library actions float over the article (#139, #156, #305), stepping aside while you read down.
     val hasToolbar = article != null && (hasLink || onList)
-    val toolbarShown by remember {
-        derivedStateOf { ReaderToolbarVisibility.shown(scrollBehavior.state.collapsedFraction, atEnd = !scrollState.canScrollForward) }
+    val touchExploration = rememberTouchExploration()
+    val toolbarShown by remember(touchExploration) {
+        derivedStateOf { ReaderToolbarVisibility.shown(scrollBehavior.state.collapsedFraction, atEnd = !scrollState.canScrollForward, touchExploration) }
     }
     // Whether the text on screen is the one to show: a long one is made ready in the background first.
     var textShown by remember(article?.key) { mutableStateOf(false) }
