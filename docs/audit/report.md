@@ -1,3 +1,28 @@
+# Full audit 24, 2026-12-29 (ninth of the new series)
+
+One round over all five areas by six new reviewers: **nothing Critical or High in the app**. The seventh, who only looked at the fixes of
+round 23, found **three High** in them (never released), so this round doesn't count as clean. About 14,000 random sync runs and 42,000 cases
+compared between Android and the web gave no difference and no loss.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | The second look for a missing part took in teasers and comments on sites whose boxes have no name (both, in the fixes of round 23) | High | FIXED |
+| Bugs | A list with a linked title per block ("Best lamps") showed only its start (both, in the fixes of round 23) | High | FIXED |
+| Bugs | Android: a saved article lost its reading place when the system had closed the app (in the fixes of round 23) | High | FIXED |
+| Bugs | A paragraph beside a picture without a caption came twice, or the whole article did (both; WordPress blogs with centered text) | Medium | FIXED |
+| Bugs | A page that asks about cookies or to sign in showed as the article, instead of the feed's summary (both) | Medium | FIXED for a separate address (consent., myprivacy., login.) and for cookie boxes; a paywall's or "not found" page with a lot of text can still show |
+| Data | "Delete synced data" took the text of saved newsletters along (both) | Medium | FIXED: kept on this device first |
+| Data | Android said "Saved to" when the phone was too full to save | Medium | FIXED: a message says so, for every change |
+| Security | Android: a site's sign-in went to a subdomain that the browser keeps it from (someone else's blog there) | Medium | FIXED |
+| Bugs | BBC News: an updated article comes back as a new one, as its id in the feed changes | Medium | PROPOSAL: leave the changing part out of the id; articles from before would come back unread once |
+| Bugs | Web: a browser's Back leaves the app instead of closing the article | Medium | PROPOSAL (round 22) |
+| Data | Two pages of a site with addresses like `/#/post/1` count as one saved article (both) | Medium | PROPOSAL: it changes how saved articles are recognised on every device |
+| Data | An article with very long highlights (over 64 KB) doesn't sync, without a word (both) | Low | OPEN: chosen on 2026-12-04 |
+| Bugs | Android: no message after adding a feed from Settings; links with "\|" missed the site's sign-in; a crash on a player when Android's WebView is turned off | Low | FIXED |
+| Screens | Web: Undo went away while it had the focus; focus after editing a feed; "To read" and "Archive" at 200% text; the extension's description was too long for Chrome's store | Low | FIXED |
+| Bugs | Feeds: not found under `/blog/`, the sound of a podcast, more than one picture of a Mastodon post, "Read also" links between paragraphs, footnote links in feed texts, a short note that is part of the one there | Low | OPEN |
+| Bugs | Web: "Mark all as read" is far down in a very long list; the same error twice in Account | Low | OPEN |
+
 # Full audit 23, 2026-12-29 (eighth of the new series)
 
 One round over all five areas by six new reviewers, and one more who only looked at the fixes of round 22. **Two High**, both in full articles and

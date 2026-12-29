@@ -67,11 +67,14 @@ export default function App() {
     return () => media.removeEventListener("change", apply);
   }, [settings.theme]);
 
+  // Not while the pointer or the focus is on it (its Undo).
+  const [held, setHeld] = useState<Message | null>(null);
+  const isHeld = message !== null && held === message;
   useEffect(() => {
-    if (!message) return;
+    if (!message || isHeld) return;
     const timer = setTimeout(() => setMessage(null), 6000);
     return () => clearTimeout(timer);
-  }, [message]);
+  }, [message, isHeld]);
 
   // Coming back from Instapaper's sign-in page: say how it went, then let it fade like the other messages.
   useEffect(() => {
@@ -382,7 +385,14 @@ export default function App() {
       <div aria-live="polite" data-toast className="print:hidden">
         {shown ? (
           // A toast (shadcn/ui's Sonner look): bottom right on a wide window, above the bottom bars on a phone. Over an open dialog too.
-          <div ref={toast} className="pointer-events-auto fixed inset-x-4 bottom-20 z-60 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg border bg-card px-4 py-3 text-sm text-foreground shadow-lg sm:left-auto sm:w-[22rem] lg:right-6 lg:bottom-6">
+          <div
+            ref={toast}
+            onPointerEnter={(e) => e.pointerType === "mouse" && setHeld(message)}
+            onPointerLeave={() => setHeld(null)}
+            onFocus={() => setHeld(message)}
+            onBlur={() => setHeld(null)}
+            className="pointer-events-auto fixed inset-x-4 bottom-20 z-60 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg border bg-card px-4 py-3 text-sm text-foreground shadow-lg sm:left-auto sm:w-[22rem] lg:right-6 lg:bottom-6"
+          >
             <span className="min-w-0 grow basis-48 wrap-anywhere">{shown.text}</span>
             {shown.action ? (
               <Button

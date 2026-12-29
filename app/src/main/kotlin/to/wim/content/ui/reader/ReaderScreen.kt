@@ -213,7 +213,8 @@ fun ReaderScreen(
     // The position is worked out on the text that stays: not while the full text is still loading (#270).
     // One that isn't saved keeps its place too when the phone turns; only a saved one's is stored.
     val stored = item?.takeIf { onList }
-    ReadingProgress(scrollState, stored?.item?.progress ?: 0f, ready = textShown && fullText !is FullTextState.Loading, stored?.onProgress)
+    // Not before the library is read: whether it is saved, and its place, isn't known yet.
+    if (!loading) ReadingProgress(scrollState, stored?.item?.progress ?: 0f, ready = textShown && fullText !is FullTextState.Loading, stored?.onProgress)
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),

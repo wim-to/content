@@ -9,8 +9,8 @@ import android.webkit.CookieManager
  * [SiteSignIns]. A device without a WebView has none: the copy taken at Done is used then.
  */
 object SiteCookieJar {
-    /** What the store sends to [url] now, or null. */
-    fun cookie(url: String): String? = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
+    /** What the store sends to [url] now: "" when nothing, null without a store (no WebView). */
+    fun cookie(url: String): String? = runCatching { CookieManager.getInstance().getCookie(url).orEmpty() }.getOrNull()
 
     /** Keeps the cookies [url] set ([setCookies], its Set-Cookie headers), with their own expiry. */
     fun keep(

@@ -3,7 +3,7 @@
     "message": "Content"
   },
   "extDescription": {
-    "message": "Charge les pages de l’app web Content depuis votre propre navigateur, avec vos propres connexions, et enregistre la page que vous consultez, ou un lien, dans Content."
+    "message": "Charge les pages de l’app web Content depuis votre navigateur, avec vos connexions, et enregistre pages et liens dans Content."
   },
   "saveToContent": {
     "message": "Enregistrer dans Content",

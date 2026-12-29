@@ -215,6 +215,6 @@ class FullArticles(
          * Starts the names of cached articles. Raise the number when [ArticleExtractor] finds
          * articles differently, so articles kept from before are extracted again.
          */
-        const val PREFIX = "v7-"
+        const val PREFIX = "v8-"
     }
 }

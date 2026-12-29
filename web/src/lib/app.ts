@@ -1533,6 +1533,19 @@ class AppStore {
     void this.store().then(() => this.tell("settings"));
   }
 
+  /** The emails go with the account, and so does the text of the saved newsletters: it is kept here first. False when that didn't work. */
+  private async takeTextsBack(account: string): Promise<boolean> {
+    const here = new Map(savedOf(this.state.library, this.state.library.feeds.map((f) => f.url)).map((n) => [n.key, n]));
+    const saved = this.state.library.items.filter((i) => i.readingList && isNewsletterEmail(i.url)).map((i): KeptNewsletter => here.get(i.key) ?? { key: i.key, url: i.url, html: null });
+    if (!(await this.keepNewsletterTexts(saved))) return false;
+    const client = new AccountClient(account);
+    for (const { key, url } of saved) {
+      const text = await client.text(key);
+      if (text) await keepOnlyCopy(url, text);
+    }
+    return true;
+  }
+
   /**
    * Deletes everything the account keeps (for every device) and signs out. The library stays in
    * this browser. Returns false when the server couldn't be reached.
@@ -1541,6 +1554,7 @@ class AppStore {
     const key = this.accountKey();
     if (key) {
       try {
+        if (!(await this.takeTextsBack(key))) return false;
         await new AccountClient(key).deleteAll();
       } catch {
         return false;

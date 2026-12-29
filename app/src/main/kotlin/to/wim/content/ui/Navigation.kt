@@ -1555,7 +1555,8 @@ fun RssReaderNavigation(
                         val error = result.errorRes()
                         if (error != null) {
                             // Closed while it looked: the problem comes as a message instead.
-                            if (waiting) addError = resources.getString(error) else showMessage(resources.getString(error))
+                            val text = resources.getString(error)
+                            if (waiting) addError = text else if (fromTopicPage != null) withContext(Dispatchers.Main) { showOverSheet(text) } else showMessage(text)
                         } else if (result is AddFeedResult.Added) {
                             if (waiting) {
                                 addDialogOpen = false
@@ -1568,7 +1569,7 @@ fun RssReaderNavigation(
                             }
                             val added = resources.getString(R.string.add_feed_added, result.feed.title)
                             // Manage feeds is still open over the lists.
-                            if (fromTopicPage != null) showOverSheet(added) else showMessage(added)
+                            if (fromTopicPage != null) withContext(Dispatchers.Main) { showOverSheet(added) } else showMessage(added)
                         }
                     }
                 },

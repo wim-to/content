@@ -51,6 +51,11 @@ class SiteSignInsTest {
         assertEquals("sid=renewed; plan=pro", SiteSignIns.cookieFor("https://www.standaard.be/cnt/1", all) { browser[it] })
         assertEquals("sid=1; plan=pro", SiteSignIns.cookieFor("https://www.standaard.be/cnt/2", all) { browser[it] })
         assertEquals("sid=1; plan=pro", SiteSignIns.cookieFor("https://www.standaard.be/cnt/2", all) { "" })
+        // The browser keeps them from a subdomain that they aren't for.
+        assertNull(SiteSignIns.cookieFor("https://someone.standaard.be/1", all) { "" })
+        assertEquals("a=1", SiteSignIns.cookieFor("https://someone.standaard.be/1", all) { "a=1" })
+        // Characters that java.net.URI refuses, as some sites' links have them.
+        assertEquals("sid=1; plan=pro", SiteSignIns.cookieFor("https://www.standaard.be/cnt?a=1|2&b=50%", all))
         // Never for a site not signed in to, whatever the browser has.
         assertNull(SiteSignIns.cookieFor("https://example.com/1", all) { "a=1" })
     }

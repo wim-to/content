@@ -1538,6 +1538,20 @@ describe("saved newsletters", () => {
     expect(await app.storedText(key)).toBe(text);
   });
 
+  it("stay readable here when the account's data are deleted, also once their tag is gone", async () => {
+    signedIn();
+    const app = await withNewsletter();
+    const real = server.fetch;
+    expect(await app.removeFolder("t1")).toBe(true);
+    let gone = false;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+      if (init.method === "DELETE" && new URL(input).pathname === "/account") gone = true;
+      return gone ? new Response(null, { status: init.method === "DELETE" ? 204 : 404 }) : real(input, init);
+    });
+    expect(await app.deleteAccountData()).toBe(true);
+    expect(await app.articleText(link)).toBe(text);
+  });
+
   it("replace a shorter text stored before their tag goes", async () => {
     signedIn();
     const app = await withNewsletter();

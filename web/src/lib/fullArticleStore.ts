@@ -6,8 +6,11 @@ import { load, remove, removeAll, save } from "./storage";
  * reload. Only a cache: anything that fails just means the article loads again. The version in
  * the keys lets a better extractor load articles again.
  */
-const INDEX = "fullArticles-v4";
-const PREFIX = "fullArticle-v5:";
+const INDEX = "fullArticles-v5";
+const PREFIX = "fullArticle-v6:";
+/** What the version before kept. */
+const OLD_INDEX = "fullArticles-v4";
+const OLD_PREFIX = "fullArticle-v5:";
 /** The last copy of a text: never removed to make room, as articles that load again are. */
 const ONLY_COPY = "onlyCopy:";
 
@@ -15,7 +18,13 @@ const memory = new Map<string, string>();
 let index: Promise<CacheIndex> | null = null;
 
 function loadIndex(): Promise<CacheIndex> {
-  index ??= load<CacheIndex>(INDEX).then((i) => i ?? {}, () => ({}));
+  index ??= load<CacheIndex>(INDEX).then(
+    (i) => {
+      if (!i) void Promise.all([removeAll(OLD_PREFIX), remove(OLD_INDEX)]).catch(() => undefined);
+      return i ?? {};
+    },
+    () => ({}),
+  );
   return index;
 }
 

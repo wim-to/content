@@ -3,7 +3,7 @@
     "message": "Content"
   },
   "extDescription": {
-    "message": "Carga páginas para la app web de Content desde tu propio navegador, con tus propios inicios de sesión, y guarda en Content la página en la que estás o un enlace."
+    "message": "Carga páginas para la app web de Content desde tu navegador, con tus sesiones, y guarda páginas y enlaces en Content."
   },
   "saveToContent": {
     "message": "Guardar en Content",

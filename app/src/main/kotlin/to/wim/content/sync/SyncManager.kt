@@ -421,12 +421,29 @@ class SyncManager(
     /** Whether an account is signed in on this device. */
     suspend fun signedIn(): Boolean = accountKey() != null
 
+    /** The emails go with the account, and so does the text of the saved newsletters: it is kept here first. False when that didn't work. */
+    private suspend fun takeTextsBack(account: String): Boolean {
+        val now = library.current()
+        val here = NewsletterAddresses.savedOf(now, now.feeds.map { it.url }).associateBy { it.key }
+        val saved = now.items.filter { it.readingList != null && NewsletterAddresses.isNewsletterEmail(it.url) }.map { here[it.key] ?: NewsletterAddresses.Kept(it.key, it.url, null) }
+        if (!keepNewsletterTexts(saved)) return false
+        for (one in saved) {
+            val text = AccountClient(http, account).text(one.key) ?: continue
+            if (text.length > library.text(one.key, ReadingLists.EXTRACTED).orEmpty().length) library.putText(one.key, ReadingLists.EXTRACTED, text)
+        }
+        return true
+    }
+
     /** Deletes everything the account keeps, then signs out here. False when the server couldn't be reached. */
     suspend fun deleteAccountData(): Boolean {
         val key = accountKey() ?: return false
         try {
+            if (!takeTextsBack(key)) return false
             AccountClient(http, key).deleteAll()
         } catch (e: SyncException) {
+            return false
+        } catch (e: SQLException) {
+            // Its texts can't be kept here: then they stay there.
             return false
         }
         account.forget()

@@ -66,7 +66,8 @@ fun EmbedPlayer(
             }
         }
     }
-    var gone by remember(embed) { mutableStateOf(false) }
+    // Without Android's WebView (turned off) making one would close the app: then only its box shows.
+    var gone by remember(embed) { mutableStateOf(WebView.getCurrentWebViewPackage() == null) }
     // An audio player (Spotify, SoundCloud, …) draws its own card, on a see-through view.
     val seeThrough = remember(embed) { Embeds.seeThrough(embed) }
     Box(

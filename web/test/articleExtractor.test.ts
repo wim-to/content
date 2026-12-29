@@ -382,6 +382,35 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
     for (const [name, html] of Object.entries(shapes)) expect(text(html), name).toMatch(name === "discourse" ? /So it starts[^]*So it ends/ : /So it ends/);
   });
 
+  it("takes in no cards, comments or messages of the site when it looks a second time (round 9)", () => {
+    const card = (n: number, tag: string, name = "") => `<${tag}${name}><a href="/n/${n}"><span>Other ${n}</span></a><p>POND${n} is what they would dig there, said the neighbours, who have wanted one for as long as they live here.</p></${tag}>`;
+    const cards = (tag: string, name = "") => [1, 2, 3, 4].map((n) => card(n, tag, name)).join("");
+    const extract = (body: string, title = "") => extractArticle(`<html><body><main>${title}${body}</main></body></html>`, "https://s.example/garden");
+    for (const page of [
+      `<article class="css-1ab2"><div class="css-9f8">${lines(1, 8)}</div></article><div class="css-77x">${cards("div", ' class="css-5c4"')}</div>`,
+      `<article><div>${lines(1, 8)}</div></article><section>${cards("div")}</section>`,
+      `<article>${lines(1, 8)}</article><section>${cards("article")}</section>`,
+    ]) {
+      expect(extract(page), page.slice(0, 40)).toContain("Paragraph 8");
+      expect(extract(page), page.slice(0, 40)).not.toContain("POND");
+    }
+    expect(extract(`<h1>Page not found</h1><p>The page that you were looking for isn't here any more, or it has never been here at all.</p><div class="about"><p>This is the website of the town, where you find all that you need to know about living here.</p></div>`)).toBeNull();
+    // A list of things that are elsewhere is the article, when each is in the kind of box its text is in.
+    const list = [1, 2, 3, 4, 5, 6].map((n) => `<div class="post-content"><h3><a href="https://shop.example/${n}">Lamp ${n}</a></h3><p>LAMP${n} is the one to buy when you read in bed, as it stays dark for whoever sleeps beside you there.</p></div>`).join("");
+    const lamps = extract(`<article><div class="post-content">${lines(1, 2)}</div>${list}</article>`);
+    for (let n = 1; n <= 6; n++) expect(lamps).toContain(`LAMP${n}`);
+  });
+
+  it("shows a text beside a picture once, and nothing of a page that asks about cookies (round 9)", () => {
+    const html = extractArticle(`<html><body><article><h1>T</h1>${lines(1, 3)}<figure><img src="https://s.example/a.jpg" alt=""></figure><p class="has-text-align-center">Centered words that stand on their own.</p>${lines(4, 6)}</article></body></html>`, "https://s.example/a")!;
+    expect(html.match(/Centered words/g)).toHaveLength(1);
+    expect(html).not.toContain("<figcaption");
+    expect(extractArticle(`<html><body><main>${lines(1, 6)}</main></body></html>`, "https://consent.s.example/collect?id=1")).toBeNull();
+    const asks = `<div id="cookie-banner"><h2>Cookies</h2><p>${"We and our partners store cookies on your device to show you what you like. ".repeat(6)}</p><button>Accept all</button></div>`;
+    expect(extractArticle(`<html><body><div id="root"></div>${asks}</body></html>`, "https://s.example/a")).toBeNull();
+    expect(extractArticle(`<html><body><article class="cookie-recipe"><h1>Cookies</h1>${lines(1, 6)}<button>Print</button></article></body></html>`, "https://s.example/a")).toContain("Paragraph 6");
+  });
+
   it("reads a Hacker News discussion", () => {
     const comment = (n: number) => `<tr class="athing comtr" id="${n}"><td><table><tr><td class="ind" indent="0"></td><td class="votelinks"></td><td class="default"><span class="comhead"><a class="hnuser" href="user?id=u${n}">u${n}</a> <span class="age" title="2024-01-01T00:00:00"><a href="item?id=${n}">1 hour ago</a></span></span><div class="comment"><div class="commtext c00">Comment ${n}: ${lines(n, n).replace(/<\/?p>/g, "")}</div></div></td></tr></table></td></tr>`;
     const html = `<html><head><title>Oak | Hacker News</title></head><body><center><table id="hnmain"><tr><td><table class="fatitem"><tr class="athing submission" id="1"><td class="title"><span class="titleline"><a href="https://s.example/oak">Oak</a></span></td></tr><tr><td class="subtext"><span class="score">5 points</span> <a class="hnuser" href="user?id=a">a</a></td></tr></table><table class="comment-tree">${[2, 3, 4, 5].map(comment).join("")}</table></td></tr></table></center></body></html>`;

@@ -47,7 +47,7 @@ const KNOWN_EMBEDS =
 
 /** The article of `html` (downloaded from `pageUrl`) as simple HTML, or null when none is found. */
 export function extractArticle(html: string, pageUrl: string): string | null {
-  if (!html.trim()) return null;
+  if (!html.trim() || ASKS_FIRST.test(pageUrl)) return null;
   const started = Date.now();
   const first = extracted(html, pageUrl, null);
   // The second time it is shown where the article is; not for a page that took long, or one that Defuddle knows.
@@ -58,6 +58,9 @@ export function extractArticle(html: string, pageUrl: string): string | null {
   return count(second.html) > count(first.html) ? second.html : first.html;
 }
 const LONGEST_FIRST_MS = 4_000;
+
+/** Where a site sends you instead of the article, to choose cookies or sign in. */
+const ASKS_FIRST = /^https?:\/\/(?:consent|myprivacy|login|signin|auth|accounts|sso|idp)\./i;
 
 interface Extracted {
   html: string | null;
@@ -183,13 +186,24 @@ function prepared(page: Document, pageUrl: string, links: string[], where: numbe
     const versions = img.parentElement!.querySelector("source[srcset], source[data-srcset]");
     if (versions) img.setAttribute("srcset", versions.getAttribute("srcset") || versions.getAttribute("data-srcset")!);
   }
+  // A picture without words gets the text beside it as its caption when that has "text" in its name: the text then comes twice.
+  for (const figure of Array.from(page.querySelectorAll("figure"))) {
+    if (figure.querySelector("img") && !figure.querySelector("figcaption") && !figure.textContent!.trim()) figure.append(page.createElement("figcaption"));
+  }
+  for (const span of Array.from(page.querySelectorAll("span"))) {
+    if (span.children.length === 1 && /^(?:img|picture)$/.test(span.children[0]!.localName) && !span.textContent!.trim()) span.replaceWith(...Array.from(span.childNodes));
+  }
+  // A question about cookies: on a page with little else it would be the article.
+  for (const box of Array.from(page.querySelectorAll(CHOICES))) {
+    if (box.isConnected && box.textContent!.length < LONGEST_CHOICE && /cookies?\b/i.test(box.textContent!) && box.querySelector("button, a, input") && !box.querySelector("article, h1, main")) box.remove();
+  }
   keepFigureTexts(page);
   let prose = proseOf(page);
   const parts = partsOf(page, prose, pageUrl);
   if (where) {
     markArticle(page, where.flatMap((i) => parts[i]?.element ?? []));
     prose = proseOf(page);
-  }
+  } else keepOneArticle(page, prose);
   keepHeaderTitles(page, prose);
   keepParts(page, prose);
   keepInSentences(page, pageUrl, links, prose);
@@ -245,6 +259,7 @@ function showAnswers(page: Document) {
   }
 }
 const MOST_ANSWERS = 500;
+const LONGEST_CHOICE = 5_000;
 /** Boxes that ask about cookies. */
 const CHOICES = ["cookie", "consent", "gdpr"].map((name) => `[class*="${name}" i], [id*="${name}" i]`).join(", ");
 
@@ -277,7 +292,7 @@ function partsOf(page: Document, prose: Prose, pageUrl: string): Part[] {
     let known = own.get(element);
     if (known === undefined) {
       const isMost = (prose.counts.get(element) ?? 0) * 2 >= prose.paragraphs.size;
-      known = isOwn(element.parentElement) || (!isMost && (OWN_PART.test(namesOf(element)) || element.matches(HIDDEN) || (element.matches(ENTRIES) && isTeaser(element, pageUrl))));
+      known = isOwn(element.parentElement) || (!isMost && (OWN_PART.test(namesOf(element)) || element.matches(HIDDEN) || (element.matches(WHOLE_ENTRIES) && isTeaser(element, pageUrl))));
       own.set(element, known);
     }
     return known;
@@ -306,14 +321,16 @@ function missedParts(parts: Part[], html: string | null): number[] | null {
   const isIn = html === null ? parts.map(() => false) : foundParts(parts, html);
   const paragraphs = parts.flatMap((part, i) => (part.isBlock ? [] : [i]));
   const found = paragraphs.filter((i) => isIn[i]);
-  const kinds = new Set(found.map((i) => parts[i]!.kind));
+  // A box without a name of its own can be anything's: a card, a comment.
+  const kinds = new Set(found.map((i) => parts[i]!.kind).filter((kind) => !kind.endsWith(" ")));
   const wanted = found.length === 0 ? paragraphs : paragraphs.filter((i) => isIn[i] || kinds.has(parts[i]!.kind) || (i > found[0]! && i < found.at(-1)!));
   const blocks = parts.flatMap((part, i) => (part.isBlock ? [i] : []));
   const missing = wanted.length - found.length;
   // A whole block is missing, however short, beside others that aren't.
   const shown = new Set(found.map((i) => parts[i]!.entry));
   const isBlockMissing = found.length > 0 && [...wanted, ...blocks].some((i) => !isIn[i] && parts[i]!.entry !== null && !shown.has(parts[i]!.entry));
-  if (wanted.length < 2 || (missing * 4 <= wanted.length && !isBlockMissing)) return null;
+  // Without an article the page has to have a good deal of text: else it is a message ("Page not found").
+  if ((found.length === 0 ? wanted.length + blocks.length < 4 : wanted.length < 2) || (missing * 4 <= wanted.length && !isBlockMissing)) return null;
   return [...wanted, ...blocks];
 }
 
@@ -330,6 +347,26 @@ function foundParts(parts: Part[], html: string): boolean[] {
       return true;
     }),
   );
+}
+
+/**
+ * With one long `<article>` and a few short ones after it (teasers, comments), those are no articles: Defuddle takes several
+ * together for a list, and shows it all. Were they the article's after all, missedParts finds them.
+ */
+function keepOneArticle(page: Document, prose: Prose) {
+  const articles = Array.from(page.querySelectorAll("article"));
+  const main = articles.find((article) => (prose.counts.get(article) ?? 0) >= 3);
+  if (!main || main.parentElement!.closest("article")) return;
+  const others = articles.slice(articles.indexOf(main) + 1).filter((article) => !main.contains(article));
+  const longest = prose.counts.get(main)!;
+  // Not when they have as much to say: updates after the start of a live blog.
+  if (others.reduce((sum, other) => sum + (prose.counts.get(other) ?? 0), 0) > longest) return;
+  for (const other of others.reverse()) {
+    const part = page.createElement("div");
+    for (const { name, value } of Array.from(other.attributes)) part.setAttribute(name, value);
+    part.append(...Array.from(other.childNodes));
+    other.replaceWith(part);
+  }
 }
 
 /** Makes what holds all of `elements` the page's one article, for Defuddle to find. */
@@ -359,6 +396,8 @@ function markArticle(page: Document, elements: Element[]) {
 /** Names Defuddle looks for before an `<article>`. */
 const ENTRY_NAMES = ["post-content", "post-body", "article-content", "js-article-content", "article_post", "article-wrapper", "entry-content", "content-article", "instapaper_body", "post", "markdown-body"];
 const ENTRIES = [...ENTRY_NAMES.map((name) => `.${name}`), "article"].join(", ");
+/** Those for a whole article with its title, as the teaser of another one has it; the others hold the text of one. */
+const WHOLE_ENTRIES = ".post, .article_post, .article-wrapper, article";
 /** The title of something that is on another page. */
 const LINKED_TITLE = ':is(h1, h2, h3, h4) a[href]:not([href*="#"]), a[href]:not([href*="#"]) > :is(h1, h2, h3, h4)';
 
