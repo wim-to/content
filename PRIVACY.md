@@ -180,7 +180,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   loader this browser's push address (made by your browser's push service: Google's for Chrome and
   Edge, Mozilla's for Firefox, Apple's for Safari). It is kept encrypted in your account and forgotten
   when you turn notifications off or sign out, or when the same browser registers with another account
-  (the feed loader keeps, under a scrambled form of the address, which account and device has it). When someone shares with you, the feed loader sends an
+  (the feed loader keeps, under a scrambled form of the address, which account and device has it or had it last, also after you turn notifications off). When someone shares with you, the feed loader sends an
   empty message to that address; the push service sees that a message went to your browser, not what
   was shared or by whom, and your browser shows "Something was shared with you".
   On Android, Settings › Account › Notify me when something is shared with me asks Android's

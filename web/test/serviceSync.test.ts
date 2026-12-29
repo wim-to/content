@@ -137,6 +137,24 @@ describe("Saved and a service (serviceSync.ts)", () => {
     expect(service.entries.get("1")!.tags).toEqual(["x"]);
   });
 
+  it("two saved links that are one bookmark there: removing one leaves the other's", async () => {
+    const { box, service, sync } = setup();
+    await sync();
+    box.lib = addToReadingList(addToReadingList(box.lib, "https://t.example/abc", "Story", 1_000)[0], "https://a.example/story", "Story", 2_000)[0];
+    await sync();
+    // The service follows the short link: both are the bookmark of the article.
+    const id = box.state.rows["a.example/story"].remoteId;
+    box.state = { ...box.state, rows: { ...box.state.rows, "t.example/abc": { ...box.state.rows["t.example/abc"], remoteId: id } } };
+    box.lib = { ...box.lib, items: box.lib.items.filter((i) => i.key !== "t.example/abc") };
+    expect(await sync()).toBeNull();
+    expect(await sync()).toBeNull();
+    expect(service.entries.has(id)).toBe(true);
+    expect(box.lib.items.map((i) => i.key)).toEqual(["a.example/story"]);
+    box.lib = { ...box.lib, items: [] };
+    await sync();
+    expect(service.entries.has(id)).toBe(false);
+  });
+
   it("stops when the service has errors for every article", async () => {
     const { box, service, sync } = setup();
     await sync();

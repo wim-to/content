@@ -340,6 +340,25 @@ class ServiceSyncTest {
     }
 
     @Test
+    fun `two saved links that are one bookmark there, removing one leaves the other's`() {
+        sync()
+        library = library.addToReadingList("https://t.example/abc", "Story", 1_000).first
+        library = library.addToReadingList("https://a.example/story", "Story", 2_000).first
+        sync()
+        // The service follows the short link: both are the bookmark of the article.
+        val id = state.rows.getValue("a.example/story").remoteId
+        state = state.copy(rows = state.rows + ("t.example/abc" to state.rows.getValue("t.example/abc").copy(remoteId = id)))
+        library = Saved.remove(library, "t.example/abc")
+        sync()
+        sync()
+        assertTrue(id in service.entries)
+        assertEquals(listOf("a.example/story"), library.items.map { it.key })
+        library = Saved.remove(library, "a.example/story")
+        sync()
+        assertFalse(id in service.entries)
+    }
+
+    @Test
     fun `a change at the service and one here to other fields both stay`() {
         service.put(remote("1", "https://a.example/1", tags = listOf("a")))
         sync()

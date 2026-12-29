@@ -279,4 +279,55 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
     const card = '<figure class="kg-card kg-bookmark-card"><a class="kg-bookmark-container" href="https://o.example/x"><div class="kg-bookmark-content"><div class="kg-bookmark-title">A bookmark</div></div></a></figure>';
     expect(text(`${lines(1, 3)}${card}${lines(4, 6)}`)).toContain("A bookmark");
   });
+
+  it("keeps chapters and lines with words that a page's own parts have too", () => {
+    const chapter = (id: string, title: string, n: number) => `<section id="${id}"><h2>${title}<a href="#${id}">¶</a></h2>${line(n)}</section>`;
+    const docs = text(`${lines(1, 2)}${chapter("error-handling", "Error handling", 3)}${chapter("related-work", "Related work", 4)}${chapter("next-steps", "Next steps", 5)}`);
+    for (const words of ["Error handling", "Paragraph 3 of", "Related work", "Paragraph 4 of", "Next steps", "Paragraph 5 of"]) expect(docs).toContain(words);
+    const wrapped = (inner: string) => `<div data-component="text-block">${inner}</div>`;
+    const news = text(`${[1, 2, 3].map((n) => wrapped(line(n))).join("")}${wrapped("<p>The mayor agreed to share the bill.</p>")}${wrapped("<h2>Social media storm</h2>")}${wrapped(line(4))}`);
+    expect(news).toContain("agreed to share the bill");
+    expect(news).toContain("Social media storm");
+    const blogger = text(`${lines(1, 4).replaceAll("<p>", "<div>").replaceAll("</p>", "</div>")}<div>On what terms?</div>${line(5).replaceAll("p>", "div>")}`);
+    expect(blogger).toContain("On what terms?");
+    for (const box of ['<div class="key-takeaways">#</div>', '<aside class="note">#</aside>', '<div class="card"><p class="card-text">#</p></div>']) expect(text(`${lines(1, 3)}${box.replace("#", "Water twice a day in a dry spell.")}${lines(4, 5)}`), box).toContain("Water twice a day");
+    // The page's own things between the paragraphs stay out.
+    for (const own of ['<div class="share-bar">Share this story</div>', '<div class="newsletter-signup"><p>Get the garden in your inbox.</p></div>', '<div class="related-posts"><a href="https://s.example/x">Another garden story</a></div>', '<aside><a href="https://s.example/x">Another garden story</a></aside>'])
+      expect(text(`${lines(1, 3)}${own}${lines(4, 5)}`), own).not.toMatch(/Share this|inbox|Another garden/);
+  });
+
+  it("keeps the closing paragraph before related posts, and a gallery without captions", () => {
+    for (const title of ["Related posts", "Lees ook", "See also"]) {
+      const end = text(`${lines(1, 14)}<p>And so the garden made it to September.</p><h3>${title}</h3><ul><li><a href="https://s.example/a">A pond in winter</a></li><li><a href="https://s.example/b">Ten herbs</a></li></ul>`);
+      expect(end, title).toContain("made it to September");
+      expect(end, title).not.toContain("Ten herbs");
+    }
+    const gallery = read(`${lines(1, 3)}<ul class="blocks-gallery-grid">${[1, 2, 3].map((n) => `<li><figure><img src="https://s.example/g${n}.jpg" width="800" height="600" alt=""></figure></li>`).join("")}</ul>${lines(4, 6)}`);
+    expect(gallery.match(/<img/g)).toHaveLength(3);
+  });
+
+  it("leaves words alone that a widget uses too, and what stands apart with styles only", () => {
+    const html = read(`${lines(1, 3)}<h2>Comments</h2>${line(4)}<p>Click the <b>Comments</b> tab, then <a href="https://s.example/r">Leave a reply</a> below it.</p><ul><li><strong>Weight</strong>12 kg</li><li><strong>Loading...</strong> is what it says at first, and then nothing at all.</li></ul><p>这是一个<strong>重要</strong>的花园，在干旱的夏天里需要很多水。</p>${lines(5, 7)}`);
+    const all = toPlainText(html);
+    expect(html).toContain("<h2>Comments</h2>");
+    expect(all).toContain("Click the Comments tab, then Leave a reply below it.");
+    expect(all).toContain("Weight 12 kg");
+    expect(all).toContain("Loading... is what");
+    expect(all).toContain("这是一个重要的花园");
+  });
+
+  it("a page of thousands of posts, boxes or headings stays quick", () => {
+    const pages = {
+      posts: `<div>${'<blockquote class="twitter-tweet"></blockquote>'.repeat(8000)}</div>`,
+      icons: `<div>${"<i></i>".repeat(32_000)}${'<blockquote class="twitter-tweet"></blockquote>'.repeat(2000)}</div>`,
+      boxes: `<ul><li>${'<input type="checkbox"><label>x</label>'.repeat(16_000)}</li></ul>`,
+      headings: `${line(1)}<h2>Title</h2><p>Short one.</p>`.repeat(3000),
+      parts: `<div class="card">${line(1)}<div class="card">x</div></div>`.repeat(4000),
+    };
+    for (const [name, inner] of Object.entries(pages)) {
+      const start = performance.now();
+      extractArticle(`<html><body><article>${lines(1, 4)}${inner}${lines(5, 8)}</article></body></html>`, "https://s.example/garden");
+      expect(performance.now() - start, name).toBeLessThan(15_000);
+    }
+  }, 90_000);
 });

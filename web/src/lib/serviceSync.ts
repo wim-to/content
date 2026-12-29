@@ -386,8 +386,10 @@ async function send(service: SavedSyncService, library: Library, keeper: Keeper,
       continue;
     }
     await keeper.tick();
+    // Two links that the service keeps as one article (a short link and where it goes): the other one is still in Saved.
+    const shared = Object.entries(keeper.notes.rows).some(([other, row]) => other !== key && isLinked(row) && row.remoteId === keeper.notes.rows[key].remoteId && saved(other));
     const removed = await refusals.around(async () => {
-      await service.remove(keeper.notes.rows[key].remoteId);
+      if (!shared) await service.remove(keeper.notes.rows[key].remoteId);
       return true;
     });
     if (removed) keeper.note((notes) => void delete notes.rows[key]);

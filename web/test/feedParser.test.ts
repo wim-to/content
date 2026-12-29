@@ -173,6 +173,10 @@ describe("dates", () => {
     expect(parseFeedDate("")).toBeNull();
     expect(parseFeedDate("2008-02-30T00:00:00Z")).toBeNull();
     expect(parseFeedDate("0001-01-01T00:00:00Z")).toBeNull();
+    // An empty date in a site's database.
+    expect(parseFeedDate("Thu, 01 Jan 1970 00:00:00 +0000")).toBeNull();
+    expect(parseFeedDate("1970-01-01T00:00:00+01:00")).toBeNull();
+    expect(parseFeedDate("1969-07-20T20:17:00Z")).toBe(Date.UTC(1969, 6, 20, 20, 17));
   });
 
   it("reads a date with an unknown zone, without a time or with the month first", () => {

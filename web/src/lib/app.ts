@@ -1647,7 +1647,7 @@ class AppStore {
    * Fills in what a saved link lacks, as on Android: the page's title, description and picture, read
    * from the page itself. Leaves the item alone when the page can't be read.
    */
-  private async describe(key: string) {
+  async describe(key: string) {
     const item = itemOf(this.state.library, key);
     // Instapaper's page for an email needs its sign-in: nothing to read there.
     if (!item || !needsDescription(item) || instapaperBookmarkId(item.url) !== null) return;

@@ -23,6 +23,7 @@ it("a tel: or sms: link keeps its words, without a link to the app itself", () =
 it("a formula without its size stays in its sentence, and an embed's words for old browsers stay out of a preview", () => {
   const tex = '<img src="https://s0.test/latex.php?latex=n" alt="{n}" class="latex" />';
   expect(sanitizeArticle(`<p>Let ${tex} be a prime</p>`, BASE)).toBe("<p>Let {n} be a prime</p>");
+  expect(sanitizeArticle('<p><img src="https://x.test/eq.png" alt="\\displaystyle x^2" class="latex"></p>', BASE)).toContain("<img");
   expect(sanitizeArticle('<p><img src="https://x.test/latex-tips.png" alt="Tips" class="wp-image-1"></p>', BASE)).toContain("<img");
   expect(sanitizeArticle('<p><img src="https://x.test/n.jpg" alt="Lesson" class="math-lesson"></p>', BASE)).toContain("<img");
   expect(sanitizeArticle('<figure><img src="https://x.test/n.jpg" alt="x" class="latex"></figure>', BASE)).toContain("<img");

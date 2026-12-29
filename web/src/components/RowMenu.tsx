@@ -76,7 +76,7 @@ export function WithRowMenu({ items, children }: { items: RowMenuItem[]; childre
             role="menu"
             ref={menu}
             onKeyDown={menuKeys}
-            className="fixed z-50 max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] min-w-[min(12rem,calc(100vw-1rem))] overflow-y-auto rounded-md border bg-card p-1 shadow-md"
+            className="fixed z-70 max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] min-w-[min(12rem,calc(100vw-1rem))] overflow-y-auto rounded-md border bg-card p-1 shadow-md"
           >
             {items.map((item) => (
               <button

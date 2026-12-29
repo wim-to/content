@@ -721,7 +721,7 @@ export function FolderDialog({
         <div className="space-y-1.5">
           <Label htmlFor="icon-search">{t("icon")}</Label>
           <Input id="icon-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchIcons")} />
-          <div className="grid grid-cols-8 gap-1 pt-2" role="radiogroup" onKeyDown={radioKeys} aria-label={t("icon")}>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(max(2.25rem,10%),1fr))] gap-1 pt-2" role="radiogroup" onKeyDown={radioKeys} aria-label={t("icon")}>
             {found.map((i, at) => (
               <button
                 key={i.name}

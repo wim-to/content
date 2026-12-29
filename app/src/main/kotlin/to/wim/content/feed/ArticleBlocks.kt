@@ -113,7 +113,7 @@ object ArticleBlocks {
                     when {
                         isEmoji(attrs) -> addText(Html.escape(attrs["alt"].orEmpty()))
                         // An icon in a sentence, or a formula: as a picture of its own it would be as wide as the page.
-                        (isFormula(attrs) && isSmall(attrs)) || (isUnsizedFormula(attrs) && depth == 0) ->
+                        (isFormula(attrs) && isSmall(attrs)) || (isUnsizedFormula(attrs) && depth == 0 && !displayed.containsMatchIn(attrs["alt"].orEmpty())) ->
                             addText(Html.escape(attrs["alt"].orEmpty()))
                         isSmall(attrs) -> Unit
                         else -> imageFor(element.tag, baseUrl)?.let { add(ArticleBlock.Image(it, null, attrs["alt"]?.trim()?.take(LONGEST_ALT)?.ifEmpty { null })) }
@@ -231,6 +231,9 @@ object ArticleBlocks {
     private fun isUnsizedFormula(attrs: Map<String, String>): Boolean =
         attrs["width"] == null && attrs["height"] == null && !attrs["alt"].isNullOrBlank() &&
             attrs["class"].orEmpty().lowercase().split(' ', '\n', '\t').any(formulaClass::matches)
+
+    /** A formula on a line of its own reads better as its picture. */
+    private val displayed = Regex("""^\s*\\displaystyle\b""")
 
     private val formulaClass = Regex("latex|tex|math|mathjax|mathml|(?:wp-)?katex(?:-[a-z-]+)?|wp-latex|mwe-math-[a-z-]+")
 

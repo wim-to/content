@@ -135,7 +135,10 @@ internal fun SenderPage(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(senderFacts(sender), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 sender.newestKey?.let { key ->
-                    TextButton(onClick = { actions.onOpenNewest(key) }) { Text(stringResource(R.string.newsletter_sender_open_newest)) }
+                    TextButton(onClick = {
+                        save()
+                        actions.onOpenNewest(key)
+                    }) { Text(stringResource(R.string.newsletter_sender_open_newest)) }
                 }
             }
             OutlinedTextField(

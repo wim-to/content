@@ -183,6 +183,8 @@ export function ArticleView({
   const stored = useRef(startAt);
   useEffect(() => void (stored.current = startAt), [startAt]);
   const textReady = !useFull || !!loaded;
+  // What a saved article lacks (its picture, a title from another device), once it is opened, as on Android.
+  useEffect(() => void (progressKey && app.describe(progressKey)), [progressKey]);
   // So that space, Page Down and the arrow keys read on at once.
   useEffect(() => page.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
@@ -213,7 +215,8 @@ export function ArticleView({
     const onMoved = () => void (settling.current = null);
     const onPicture = () => {
       if (!settling.current) return;
-      const top = Date.now() < settling.current.until ? scrollFor(settling.current.progress, el.scrollHeight, el.clientHeight) : null;
+      if (Date.now() > settling.current.until) return void (settling.current = null);
+      const top = scrollFor(settling.current.progress, el.scrollHeight, el.clientHeight);
       if (top !== null) el.scrollTop = top;
       // The page got longer, the reader stayed: nothing to store.
       known.current = position.current = positionOf(el.scrollTop, el.scrollHeight, el.clientHeight);

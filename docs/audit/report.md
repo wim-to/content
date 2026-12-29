@@ -1,3 +1,29 @@
+# Full audit 20, 2026-12-29 (fifth of the new series)
+
+One round over all five areas by six new reviewers, and one more who only looked at the fixes of round 19. **Three High**, all of one
+kind: the finder of full articles leaves out text by the words in it. The count of two clean rounds in a row starts again. The fixes of
+round 19 had a serious fault of their own ("Comments" and "Loading..." were taken out of sentences, headings and tables), found and fixed
+before the merge. Accounts, sync, Instapaper and security: nothing above Low.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Paragraphs and headings in an element of their own were gone from full articles when they had a word like "share" or "social" in them, or were short (BBC, sites made of blocks) (both) | High | FIXED |
+| Bugs | Whole chapters were gone from full articles when named "Error handling", "Related work", "Next steps" and the like (both) | High | FIXED |
+| Bugs | The closing paragraph before "Related posts" or "Lees ook", key takeaways, notes and galleries without captions were gone (both) | High | FIXED |
+| Bugs | Words that only styles hold apart ran together ("Weight12 kg") (both, in the fixes of round 19) | Medium | FIXED |
+| Performance | A page with thousands of posts of X took 10 seconds (both, in the fixes of round 19) | Medium | FIXED |
+| Instapaper | Two saved links that Instapaper keeps as one: removing one took the bookmark of the other along (both) | Medium | FIXED |
+| Bugs | A large formula on a line of its own showed as code (both) | Low | FIXED: it stays a picture |
+| Bugs | Articles without a date showed 1 January 1970 (both). Android: importing a file without feeds said "0 feeds added" | Low | FIXED |
+| Screens | Web: the row menu under a message, the icon chooser on narrow screens, the place in a saved article after a slow picture | Low | FIXED |
+| Security | The browser extension could follow a redirect to an address in your own network | Low | FIXED |
+| Privacy | Which account and device last had a push address stays on the server after turning notifications off | Low | FIXED in the text: `PRIVACY.md` says so |
+| Release | Actions are pinned by version, not by commit, and packages may run scripts while installing | Low | OPEN: hardening |
+| Bugs | Saving an article again replaces a good title by a worse one; pages that differ only after `#/` count as one (both) | Low | OPEN |
+| Bugs | Android: files in UTF-8 that say they are UTF-16; the site's name for odd addresses. Web: words of buttons in feed articles; accented letters in very old RSS | Low | OPEN |
+| Screens | Android: a sender's new name is lost when the sheet is swiped away. Web: keyboard focus after a page of a dialog, some labels at 200% text | Low | OPEN |
+| Bugs | Full articles: text folded in until you tap it, a list of only links at the end, a small recipe card | Low | OPEN: it looks the same as what a website adds itself |
+
 # Full audit 19, 2026-12-29 (fourth of the new series)
 
 One round over all five areas by five new reviewers, and one more who only looked at the fixes of round 18. **One High**, so the count

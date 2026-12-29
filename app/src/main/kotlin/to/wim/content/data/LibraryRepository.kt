@@ -487,9 +487,9 @@ class LibraryRepository(
         edit { it.setRead(key, read) }
     }
 
-    /** Adds the feeds of an OPML file, with their folders. Returns how many were new. */
-    suspend fun importOpml(bytes: ByteArray): Int {
-        val entries = Opml.parse(bytes)
+    /** Adds the feeds of an OPML file, with their folders. Returns how many were new; null when there are none in it. */
+    suspend fun importOpml(bytes: ByteArray): Int? {
+        val entries = Opml.parse(bytes).ifEmpty { return null }
         var added = 0
         edit { library ->
             val (updated, count) = library.import(entries) { newFolderId() }

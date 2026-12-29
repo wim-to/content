@@ -37,7 +37,7 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
   }) ?? document.createDocumentFragment();
   for (const img of Array.from(clean.querySelectorAll("img"))) if (isEmoji(img)) img.replaceWith(img.getAttribute("alt")!.trim());
   // Without its size it would stand on a line of its own, as wide as the text.
-  for (const img of Array.from(clean.querySelectorAll("img:not([width], [height])"))) if (isFormula(img) && !img.closest("figure")) img.replaceWith(img.getAttribute("alt")!.trim());
+  for (const img of Array.from(clean.querySelectorAll("img:not([width], [height])"))) if (isFormula(img) && !img.closest("figure") && !DISPLAYED.test(img.getAttribute("alt")!)) img.replaceWith(img.getAttribute("alt")!.trim());
   // KaTeX draws a formula twice, and hides one of the two with its own styles.
   for (const drawn of drawnFormulas(clean)) drawn.remove();
   // Only for that: a site's classes would get this app's own styles.
@@ -127,6 +127,9 @@ function limitSpans(root: DocumentFragment) {
     else for (const name of ["colspan", "rowspan", "span"]) element.removeAttribute(name);
   }
 }
+
+/** A formula on a line of its own reads better as its picture. */
+const DISPLAYED = /^\s*\\displaystyle\b/;
 
 const SVG = "http://www.w3.org/2000/svg";
 

@@ -262,7 +262,9 @@ object ServiceSync {
                 continue
             }
             keeper.tick()
-            refusals.around { service.remove(row.remoteId) } ?: continue
+            // Two links that the service keeps as one article (a short link and where it goes): the other one is still in Saved.
+            val shared = keeper.notes.rows.filter { (other, it) -> other != key && it.linked && it.remoteId == row.remoteId }.keys.any { saved(it) }
+            if (!shared) refusals.around { service.remove(row.remoteId) } ?: continue
             keeper.note { it.rows.remove(key) }
         }
         return if (tooMany) ServiceProblem.Refused else null
