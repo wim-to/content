@@ -9,6 +9,7 @@ const MONTH_FIRST = /^(?:[A-Za-z]+,\s*)?([A-Za-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|
 /** "GMT+0200", "+0200 (CEST)": what says the same as the offset. */
 const AROUND_OFFSET = /^\s*(?:GMT|UTC|UT)(?=[+-])|(?<=\S)\s*\([^()]*\)\s*$/gi;
 const OLDEST_YEAR = 1900;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?)?\s*(Z|z|UTC|GMT|[+-]\d{2}(?::?\d{2})?)?$/;
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const ZONES: Record<string, number> = {
@@ -40,7 +41,9 @@ function toMillis(y: number, mo: number, d: number, h: number, mi: number, s: nu
   if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || s > 60) return null;
   const date = new Date(Date.UTC(y, mo - 1, d, h, mi, Math.min(s, 59), ms));
   if (date.getUTCDate() !== d) return null;
-  return date.getTime() - offset * 1000;
+  const time = date.getTime() - offset * 1000;
+  // 1 January 1970: a site that couldn't read its own date.
+  return Math.abs(time) <= DAY_MS ? null : time;
 }
 
 function parseRfc822(text: string): number | null {

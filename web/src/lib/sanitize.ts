@@ -3,7 +3,7 @@ import { EMBED_SERVICES, embedFor, frameAddress, postQuotesToFrames, statedHeigh
 import { drawnFormulas } from "./html";
 import { cleanEmail, isPixelStyle, withoutLayoutTables } from "./emailCleanup";
 import { t, type Key } from "./i18n";
-import { isEmoji, isPixel, isSameImage, isTracker, pixels, SMALL_IMAGE } from "./pixels";
+import { isEmoji, isFormula, isPixel, isSameImage, isTracker, pixels, SMALL_IMAGE } from "./pixels";
 import { shallow, tagsIn } from "./shallow";
 import { chosenSource, parseSrcset } from "./srcset";
 
@@ -25,17 +25,19 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
   // The height a site gives an iframe in its style is kept as data-stated-height (styles are removed).
   const clean = DOMPurify.sanitize(withoutForms(shallow(withEmptyFrames(postQuotesToFrames(html)))), {
     // An SVG's pictures (image, feImage) would load past the rules for pictures below.
-    FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "object", "embed", "image", "feimage", "map", "area"],
+    FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "object", "embed", "image", "feimage", "map", "area", "dialog"],
     // width and height stay for now: they say how big a picture is meant to be (see below).
     // background: a table's picture, which would load past those rules too.
-    FORBID_ATTR: ["style", "id", "background", "usemap"],
+    FORBID_ATTR: ["style", "id", "background", "usemap", "crossorigin"],
     // A formula's source, which would stand beside the formula as text.
-    ADD_FORBID_CONTENTS: ["annotation"],
+    ADD_FORBID_CONTENTS: ["annotation", "dialog"],
     ADD_TAGS: ["iframe"],
     RETURN_DOM_FRAGMENT: true,
     // DOMPurify 3.5 types the fragment as possibly null (no DOM to build it in): an empty one then.
   }) ?? document.createDocumentFragment();
   for (const img of Array.from(clean.querySelectorAll("img"))) if (isEmoji(img)) img.replaceWith(img.getAttribute("alt")!.trim());
+  // Without its size it would stand on a line of its own, as wide as the text.
+  for (const img of Array.from(clean.querySelectorAll("img:not([width], [height])"))) if (isFormula(img) && !img.closest("figure") && !DISPLAYED.test(img.getAttribute("alt")!)) img.replaceWith(img.getAttribute("alt")!.trim());
   // KaTeX draws a formula twice, and hides one of the two with its own styles.
   for (const drawn of drawnFormulas(clean)) drawn.remove();
   // Only for that: a site's classes would get this app's own styles.
@@ -126,6 +128,9 @@ function limitSpans(root: DocumentFragment) {
   }
 }
 
+/** A formula on a line of its own reads better as its picture. */
+const DISPLAYED = /^\s*\\displaystyle\b/;
+
 const SVG = "http://www.w3.org/2000/svg";
 
 /**
@@ -207,9 +212,12 @@ function fixImage(img: Element, baseUrl: string) {
     return;
   }
   img.setAttribute("src", url);
-  for (const name of ["srcset", "data-srcset", "data-src", "data-lazy-src", "sizes", "height"]) img.removeAttribute(name);
+  for (const name of ["srcset", "data-srcset", "data-src", "data-lazy-src", "sizes"]) img.removeAttribute(name);
   if (width !== null) img.setAttribute("width", String(width));
   else img.removeAttribute("width");
+  // With both the page keeps room for it before it is there (its height on the page follows from its width).
+  if (width !== null && width > SMALL_IMAGE && height !== null) img.setAttribute("height", String(height));
+  else img.removeAttribute("height");
   if ((width !== null && width <= SMALL_IMAGE) || (width === null && height !== null && height <= SMALL_IMAGE) || /\/emoji\//i.test(url)) {
     img.setAttribute("class", "small");
     if (width === null) img.setAttribute("width", String(Math.min(height ?? 20, SMALL_IMAGE)));

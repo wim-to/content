@@ -1,13 +1,17 @@
 package to.wim.content.ui.theme
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Badge
@@ -26,8 +30,10 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -64,35 +70,42 @@ fun <T> ConnectedChoice(
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // In a narrow place (a popup, or large text) a share of the width can't hold the check, a word
         // and Material's own padding, so words broke mid-word ("Syst-em"). There the buttons get less
-        // padding and the chosen one shows only its fill, no check.
+        // padding, and the chosen one shows only its fill when the check doesn't fit either.
         val gaps = ButtonGroupDefaults.ConnectedSpaceBetween * (options.size - 1)
         val share = (maxWidth - gaps) / options.size
         val measurer = rememberTextMeasurer()
         val badgeStyle = MaterialTheme.typography.labelSmall
         val density = LocalDensity.current
+        // At least as wide as it is high, so one digit in large text stays in a circle.
+        val badgeWidth = with(density) { badgeStyle.lineHeight.toDp() }
         // The longest word of each option, with its badge after it.
-        val words =
-            options.map { option ->
-                val word = label(option).split(' ', '-').maxOf { measurer.measure(it, labelStyle(option)).size.width }
-                val count = badge(option)?.let { measurer.measure(it, badgeStyle).size.width + with(density) { (BadgeSpacing + BadgePadding * 2).roundToPx() } }
-                word + (count ?: 0)
-            }
+        val counts = options.map { option -> badge(option)?.let { with(density) { BadgeSpacing.roundToPx() + maxOf(measurer.measure(it, badgeStyle).size.width + (BadgePadding * 2).roundToPx(), badgeWidth.roundToPx()) } } ?: 0 }
+        val words = options.mapIndexed { i, option -> label(option).split(' ', '-').maxOf { measurer.measure(it, labelStyle(option)).size.width } + counts[i] }
         val iconSpace = ToggleButtonDefaults.IconSize + ToggleButtonDefaults.IconSpacing
         val full = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight)
-        val fits = { padding: Dp, withIcon: Boolean -> with(density) { words.max() <= (share - padding * 2 - if (withIcon) iconSpace else 0.dp).roundToPx() } }
-        // Also when a long word with its icon or check needs that padding ("Pequeña").
-        val narrow = share < NarrowButtonWidth * density.fontScale || !fits(full.calculateStartPadding(LocalLayoutDirection.current), true)
+        val fits = { padding: Dp, withIcon: Boolean -> with(density) { words.max() + RoundingSlack <= (share - padding * 2 - if (withIcon) iconSpace else 0.dp).roundToPx() } }
+        val fullPadding = full.calculateStartPadding(LocalLayoutDirection.current)
+        // Nor may the check break a label of several words over two lines ("Non letti").
+        val whole = options.mapIndexed { i, option -> measurer.measure(label(option), labelStyle(option)).size.width + counts[i] }.max()
+        val onOneLine = { padding: Dp, withIcon: Boolean -> with(density) { whole + RoundingSlack <= (share - padding * 2 - if (withIcon) iconSpace else 0.dp).roundToPx() } }
+        // Also when a long word with its icon or check needs that padding ("Pequeña"), or a label to stay on one line.
+        val narrow = share < NarrowButtonWidth * density.fontScale || !fits(fullPadding, true) || (!onOneLine(fullPadding, true) && onOneLine(NarrowPadding, false))
+        val padding = if (narrow) NarrowPadding else fullPadding
+        val checkFits = fits(padding, true) && (onOneLine(padding, true) || !onOneLine(padding, false))
+        // A label over two lines makes its button higher: then the others are as high.
+        val wrapped = !onOneLine(padding, if (icon != null) true else checkFits)
         val button: @Composable (T, Modifier, ToggleButtonShapes) -> Unit = { option, place, shapes ->
             val chosen = option == selected
             ToggleButton(
                 checked = chosen,
                 onCheckedChange = { if (!chosen) onSelect(option) },
-                modifier = place,
+                // One of several, to a screen reader; a toggle button calls itself a checkbox.
+                modifier = place.semantics { role = Role.RadioButton },
                 colors = connectedChoiceColors(),
                 shapes = shapes,
                 contentPadding = if (narrow) PaddingValues(horizontal = NarrowPadding) else full,
             ) {
-                val painter = icon?.invoke(option) ?: if (chosen && !narrow) painterResource(R.drawable.ic_check) else null
+                val painter = icon?.invoke(option) ?: if (chosen && checkFits) painterResource(R.drawable.ic_check) else null
                 if (painter != null) {
                     Icon(painter, contentDescription = null, modifier = Modifier.size(ToggleButtonDefaults.IconSize))
                     Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
@@ -113,7 +126,7 @@ fun <T> ConnectedChoice(
                     Spacer(Modifier.size(BadgeSpacing))
                     val colors = MaterialTheme.colorScheme
                     Badge(
-                        Modifier.clearAndSetSemantics {},
+                        Modifier.widthIn(min = badgeWidth).clearAndSetSemantics {},
                         containerColor = if (chosen) colors.onPrimary else colors.primary,
                         contentColor = if (chosen) colors.primary else colors.onPrimary,
                     ) { Text(count, maxLines = 1) }
@@ -123,11 +136,11 @@ fun <T> ConnectedChoice(
         // With very large text not even less padding makes the longest word fit: then the buttons go under each other.
         if (!fits(NarrowPadding, icon != null)) {
             Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                options.forEach { button(it, Modifier.fillMaxWidth(), ToggleButtonDefaults.shapesFor(ButtonDefaults.MinHeight)) }
+                options.forEach { button(it, Modifier.fillMaxWidth(), ButtonGroupDefaults.connectedMiddleButtonShapes()) }
             }
         } else {
-            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                options.forEachIndexed { index, option -> button(option, Modifier.weight(1f), connectedShapes(index, options.size)) }
+            Row((if (wrapped) Modifier.height(IntrinsicSize.Max) else Modifier).fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                options.forEachIndexed { index, option -> button(option, if (wrapped) Modifier.weight(1f).fillMaxHeight() else Modifier.weight(1f), connectedShapes(index, options.size)) }
             }
         }
     }
@@ -136,6 +149,9 @@ fun <T> ConnectedChoice(
 /** Between a label and its badge, and the badge's own side padding (Material's). */
 private val BadgeSpacing = 6.dp
 private val BadgePadding = 4.dp
+
+/** Pixels: widths are rounded up on their way to the label. */
+private const val RoundingSlack = 2
 
 /** The padding of a button in a narrow place. */
 private val NarrowPadding = 8.dp

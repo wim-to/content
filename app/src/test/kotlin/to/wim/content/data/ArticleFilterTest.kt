@@ -79,6 +79,8 @@ class ArticleFilterTest {
         val filter = ArticleFilter.parse("WIRED coupon code")
         assertTrue(filter.hidesTitle("Best Buy coupon code: 20% off", source = "WIRED"))
         // WIRED's own titles have the plural: "code" finds "Codes", and possessives count too.
+        assertTrue(ArticleFilter.parse("valentine's day").hidesTitle("Valentine’s Day deals"))
+        assertTrue(ArticleFilter.parse("don’t").hidesTitle("Don't panic"))
         assertTrue(filter.hidesTitle("Kohl's Coupon Codes: 20% Off | November 2026", source = "WIRED"))
         assertTrue(ArticleFilter.parse("kohl").hidesTitle("Kohl’s deals"))
         assertTrue(ArticleFilter.parse("box").hidesTitle("Lunch boxes compared"))

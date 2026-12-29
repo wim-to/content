@@ -70,7 +70,7 @@ object FeedParser {
         baseUrl: String,
         served: String? = null,
     ): ParsedFeed {
-        val root = parseXml(bytes, served) ?: throw NotAFeedException("Not XML")
+        val root = parseXml(withoutFalseUtf16(bytes), served) ?: throw NotAFeedException("Not XML")
         return try {
             when (root.localName ?: root.nodeName) {
                 "rss", "RDF" -> parseRss(root.child("channel", rssNamespacesOf(root)) ?: root, root, baseUrl)
@@ -101,6 +101,15 @@ object FeedParser {
     }
 
     private fun parseText(text: String): Element? = parseXml(InputSource(StringReader(text)))
+
+    /** A declaration that can be read as it is and still says UTF-16: it was saved as something else than it says, mostly UTF-8. */
+    internal fun withoutFalseUtf16(bytes: ByteArray): ByteArray {
+        val head = String(bytes, 0, minOf(bytes.size, 200), Charsets.ISO_8859_1)
+        val said = FALSE_UTF16.find(head)?.groups?.get(1)?.range ?: return bytes
+        return bytes.copyOfRange(0, said.first) + "utf-8".toByteArray() + bytes.copyOfRange(said.last + 1, bytes.size)
+    }
+
+    private val FALSE_UTF16 = Regex("""^[^<]*<\?xml[^>]*encoding\s*=\s*["'](utf-16(?:le|be)?)["']""", RegexOption.IGNORE_CASE)
 
     /** The charset the server names, when Java has it; the mark a UTF-8 or UTF-16 text begins with says more. */
     private fun servedCharset(
@@ -250,7 +259,7 @@ object FeedParser {
                             ?.let(Html::toPlainText)
                             ?.let(::authorName)
                             ?.ifEmpty { null },
-                    html = html,
+                    html = if (html.isEmpty()) otherText(item) else asHtml(html),
                     publishedAt = date,
                     imageUrl = itemImage(item, html, link ?: linkBase),
                 )
@@ -261,6 +270,31 @@ object FeedParser {
             items = items,
         )
     }
+
+    /** What an item without a text of its own says elsewhere: a video's description (YouTube), or a podcast's. */
+    private fun otherText(item: Element): String {
+        val media = setOf<String?>(MEDIA_NS)
+        val text = item.child("group", media)?.childText("description", media) ?: item.childText("description", media) ?: item.childText("summary", setOf(ITUNES_NS)).orEmpty()
+        // The player above its description.
+        val video = item.childText("videoId", setOf(YOUTUBE_NS))?.takeIf { youTubeId.matches(it) }
+        val player = video?.let { """<iframe src="https://www.youtube.com/embed/$it"></iframe>""" }.orEmpty()
+        return player + if (anyTag.containsMatchIn(text)) text else paragraphs(text)
+    }
+
+    private const val YOUTUBE_NS = "http://www.youtube.com/xml/schemas/2015"
+    private val youTubeId = Regex("""[\w-]{5,20}""")
+
+    /** A text written without HTML, with blank lines between its paragraphs. */
+    private fun asHtml(text: String): String =
+        if (blankLines.containsMatchIn(text.trim()) && !anyTag.containsMatchIn(text) && !anyEntity.containsMatchIn(text)) paragraphs(text) else text
+
+    private fun paragraphs(text: String): String =
+        text.split(blankLines).filter { it.isNotBlank() }.joinToString("") { "<p>" + Html.escape(it.trim()).replace("\r", "").replace("\n", "<br>") + "</p>" }
+
+    /** A real tag: an address between < and > isn't one. */
+    private val anyTag = Regex("""<!--|</?(?:p|br|a|div|span|ul|ol|li|dl|dt|dd|b|i|u|s|strong|em|small|big|sub|sup|del|ins|strike|mark|cite|q|abbr|time|kbd|var|tt|img|picture|h[1-6]|hr|pre|code|table|tr|td|blockquote|figure|figcaption|details|summary|iframe|embed|object|video|audio|font|center|section|article|main|aside|header|footer|style|script)(?:\s[^<>]*)?/?>""", RegexOption.IGNORE_CASE)
+    private val anyEntity = Regex("""&(?:#\w+|\w+);""")
+    private val blankLines = Regex("""\n\s*\n""")
 
     private fun parseAtom(
         feed: Element,
@@ -287,7 +321,7 @@ object FeedParser {
                     title = title.ifEmpty { Html.snippet(html, 80) },
                     link = link,
                     author = entry.child("author", atomNamespaces)?.childText("name", atomNamespaces) ?: feedAuthor,
-                    html = html,
+                    html = if (html.isEmpty()) otherText(entry) else asHtml(html),
                     publishedAt = date,
                     imageUrl = itemImage(entry, html, link ?: entryBase),
                     authorUrl = entry.child("author", atomNamespaces)?.childText("uri", atomNamespaces),
@@ -328,6 +362,8 @@ object FeedParser {
                 .sortedByDescending { it.getAttribute("width").toIntOrNull() ?: 0 }
                 // Blogger's 72 pixels, GitHub's portrait of who released it: only when there is nothing else. 0 says nothing.
                 .partition { (it.getAttribute("width").toIntOrNull() ?: 0) in 1 until SMALLEST_PICTURE }
+                // One of a pixel or two only counts who opened it.
+                .let { (small, large) -> small.filter { it.getAttribute("width").toInt() > 2 } to large }
                 .let { (small, large) -> small.map { it.getAttribute("url") } to large.map { it.getAttribute("url") } }
         val others =
                 item.childElements()
@@ -335,9 +371,9 @@ object FeedParser {
                     .filter { it.getAttribute("type").startsWith("image/") || IMAGE_FILE.containsMatchIn(it.getAttribute("url") + it.getAttribute("href")) }
                     .map { it.getAttribute("url").ifEmpty { it.getAttribute("href") } } +
                 item.children("image", setOf(ITUNES_NS)).map { it.getAttribute("href") }
-        return (candidates + others).firstNotNullOfOrNull { ArticleBlocks.imageUrl(it, base) }
+        return (candidates + others).firstNotNullOfOrNull { ArticleBlocks.loadable(it, base) }
             ?: ArticleBlocks.firstImage(html, base)
-            ?: small.firstNotNullOfOrNull { ArticleBlocks.imageUrl(it, base) }
+            ?: small.firstNotNullOfOrNull { ArticleBlocks.loadable(it, base) }
     }
 
     /** A picture that says it is less wide than this is an article's own only when it has no other. */

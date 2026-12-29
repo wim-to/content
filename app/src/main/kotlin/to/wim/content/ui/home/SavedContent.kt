@@ -1,5 +1,7 @@
 package to.wim.content.ui.home
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -152,7 +154,7 @@ private fun NotesGrid(
     val gridState = rememberSaveable(home.filter, saver = LazyStaggeredGridState.Saver) { LazyStaggeredGridState() }
     LazyVerticalStaggeredGrid(
         state = gridState,
-        columns = StaggeredGridCells.Adaptive(160.dp),
+        columns = StaggeredGridCells.Adaptive(cardWidth()),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 88.dp),
         verticalItemSpacing = 8.dp,
@@ -338,4 +340,11 @@ internal fun NoteCard(
             }
         }
     }
+}
+
+/** The narrowest card: two columns on a phone, but one with very large text, where words would break. */
+@Composable
+internal fun cardWidth(): Dp {
+    val scale = LocalDensity.current.fontScale
+    return if (scale < 1.5f) 160.dp else 160.dp * scale
 }

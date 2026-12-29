@@ -95,7 +95,7 @@ function Sheet({
       footer={
         <>
           {/* Just the word: To read or Archive is the choice above, with its own icons. */}
-          <Button onClick={() => save(choice)} disabled={!canConfirm(choice, saved || link !== null)}>
+          <Button data-autofocus={kind === "justSaved" ? "" : undefined} onClick={() => save(choice)} disabled={!canConfirm(choice, saved || link !== null)}>
             {t("saveArticle")}
           </Button>
         </>
@@ -114,7 +114,7 @@ function Sheet({
         {kind !== "topics" && kind !== "note" && choice.keep ? (
           <>
         {/* To read or Archive, above the topics: a tabs list, the web's look. */}
-        <div role="radiogroup" onKeyDown={radioKeys} aria-label={t("saveArticle")} className="grid h-9 grid-cols-2 rounded-lg pointer-coarse:h-auto bg-muted p-[3px] text-muted-foreground">
+        <div role="radiogroup" onKeyDown={radioKeys} aria-label={t("saveArticle")} className="flex min-h-9 flex-wrap rounded-lg bg-muted p-[3px] text-muted-foreground">
           {[false, true].map((archive) => {
             const on = isArchived(choice) === archive;
             return (
@@ -125,7 +125,7 @@ function Sheet({
                 aria-checked={on}
                 tabIndex={on ? 0 : -1}
                 onClick={() => setChoice((c) => withArchived(c, archive))}
-                className={cn("inline-flex h-full cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors", on ? "bg-card text-foreground shadow-sm" : "hover:text-foreground")}
+                className={cn("inline-flex min-h-7.5 min-w-max flex-1 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors", on ? "bg-card text-foreground shadow-sm" : "hover:text-foreground")}
               >
                 {archive ? <Archive className="size-4 shrink-0" aria-hidden="true" /> : <BookOpen className="size-4 shrink-0" aria-hidden="true" />}
                 {archive ? t("archiveTab") : t("toRead")}

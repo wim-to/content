@@ -4,7 +4,7 @@ import { InstapaperSync } from "../src/lib/instapaperSync";
 import { addToReadingList, changeItem, itemOf, joinDuplicateItems, looseKeyOfLink, setLiked, setReadingState, setTags, type Item } from "../src/lib/items";
 import { emptyLibrary, type Library } from "../src/lib/library";
 import { markNewsletterRead } from "../src/lib/newsletters";
-import { emptyServiceSyncState, importService, rekeyed, resendText, ServiceSyncError, syncService, type RemoteChanges, type RemoteEntry, type SavedSyncService, type ServiceSyncState } from "../src/lib/serviceSync";
+import { emptyServiceSyncState, importService, merge, rekeyed, resendText, ServiceSyncError, syncService, type RemoteChanges, type RemoteEntry, type SavedSyncService, type ServiceSyncState } from "../src/lib/serviceSync";
 
 /** A service in memory: what it has, a cursor per change, and calls that can fail. */
 class FakeService implements SavedSyncService {
@@ -135,6 +135,48 @@ describe("Saved and a service (serviceSync.ts)", () => {
     expect(await sync()).toBeNull();
     expect([...service.entries.values()].map((e) => e.url).sort()).toEqual(["https://a.example/1", "https://b.example/bad", "https://b.example/good"]);
     expect(service.entries.get("1")!.tags).toEqual(["x"]);
+  });
+
+  it("two saved links that are one bookmark there: removing one leaves the other's", async () => {
+    const { box, service, sync } = setup();
+    await sync();
+    box.lib = addToReadingList(addToReadingList(box.lib, "https://t.example/abc", "Story", 1_000)[0], "https://a.example/story", "Story", 2_000)[0];
+    await sync();
+    // The service follows the short link: both are the bookmark of the article.
+    const id = box.state.rows["a.example/story"].remoteId;
+    box.state = { ...box.state, rows: { ...box.state.rows, "t.example/abc": { ...box.state.rows["t.example/abc"], remoteId: id } } };
+    box.lib = { ...box.lib, items: box.lib.items.filter((i) => i.key !== "t.example/abc") };
+    expect(await sync()).toBeNull();
+    expect(await sync()).toBeNull();
+    expect(service.entries.has(id)).toBe(true);
+    expect(box.lib.items.map((i) => i.key)).toEqual(["a.example/story"]);
+    box.lib = { ...box.lib, items: [] };
+    await sync();
+    expect(service.entries.has(id)).toBe(false);
+  });
+
+  it("a second link to an article already there leaves its tags, like and place as they are, and gets them", async () => {
+    const { box, service, sync } = setup();
+    await sync();
+    box.lib = addToReadingList(box.lib, "https://a.example/story", "Story", 1_000)[0];
+    box.lib = changeItem(setTags(setLiked(box.lib, "a.example/story", true), "a.example/story", ["work"]), "a.example/story", (i) => ({ ...i, progress: 0.6 }));
+    await sync();
+    const id = box.state.rows["a.example/story"].remoteId;
+    // The service follows the short link to the article it has.
+    service.add = async (_url, title) => ({ ...service.entries.get(id)!, title });
+    box.lib = setTags(addToReadingList(box.lib, "https://t.example/abc", "From a friend", 2_000)[0], "t.example/abc", ["friend"]);
+    for (let i = 0; i < 3; i++) expect(await sync()).toBeNull();
+    expect([...service.entries.values()]).toMatchObject([{ remoteId: id, title: "Story", liked: true, progress: 0.6 }]);
+    expect(service.entries.get(id)!.tags.toSorted()).toEqual(["friend", "work"]);
+    expect(itemOf(box.lib, "a.example/story")).toMatchObject({ liked: true, progress: 0.6, title: "Story" });
+    expect(itemOf(box.lib, "a.example/story")!.tags).toContain("work");
+    expect(itemOf(box.lib, "t.example/abc")).toMatchObject({ liked: true, progress: 0.6, title: "Story" });
+  });
+
+  it("a reading place that was only rounded isn't a change here", () => {
+    const at = (progress: number, patch: Partial<RemoteEntry> = {}) => remote("1", "https://a.example/1", { progress, ...patch });
+    expect(merge(at(0.333), at(1 / 3, { liked: true }), at(0.8), true)).toMatchObject({ progress: 0.8, liked: true });
+    expect(merge(at(0.333), at(0.5), at(0.333), true).progress).toBe(0.5);
   });
 
   it("stops when the service has errors for every article", async () => {

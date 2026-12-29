@@ -233,7 +233,7 @@ export class AccountClient {
       throw new SyncError("offline");
     }
     if (response.ok || response.status === 304 || alsoOk.includes(response.status)) return response;
-    throw new SyncError(response.status === 401 ? "signedOut" : response.status === 503 ? "notSetUp" : "server");
+    throw new SyncError(response.status === 401 ? "signedOut" : response.status === 503 ? "notSetUp" : response.status === 429 ? "tooSoon" : "server");
   }
 }
 
@@ -500,3 +500,15 @@ export async function gravatarUrl(email: string, size = 96): Promise<string> {
   return `https://gravatar.com/avatar/${hash}?s=${size}&d=404`;
 }
 
+
+/** Runs `ask` again after a while when the feed loader says that these are too many questions in a minute. */
+export async function whenAllowed<T>(ask: () => Promise<T>, tries = 6, wait = 15_000): Promise<T> {
+  for (let left = tries; ; left--) {
+    try {
+      return await ask();
+    } catch (e) {
+      if (left <= 1 || !(e instanceof SyncError) || e.problem !== "tooSoon") throw e;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+}

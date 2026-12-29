@@ -1,8 +1,13 @@
 package to.wim.content.ui.home
 
+import android.icu.text.RelativeDateTimeFormatter
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.DpSize
 import to.wim.content.data.ReadingState
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import android.text.format.DateUtils
@@ -138,6 +143,8 @@ import to.wim.content.data.ShownList
 import to.wim.content.data.feedTagsInOrder
 import kotlinx.coroutines.flow.distinctUntilChanged
 import to.wim.content.feed.Html
+import to.wim.content.ui.theme.PageMenu
+import to.wim.content.ui.theme.PageMenuItem
 import to.wim.content.ui.theme.InTextDirection
 import to.wim.content.ui.theme.AppShapes
 import to.wim.content.ui.theme.EmptyState
@@ -934,18 +941,7 @@ internal fun RowMenu(
     open: Boolean,
     onClose: () -> Unit,
 ) {
-    DropdownMenu(expanded = open, onDismissRequest = onClose) {
-        for (action in menu) {
-            DropdownMenuItem(
-                text = { Text(action.label) },
-                leadingIcon = { Icon(painterResource(action.icon), contentDescription = null) },
-                onClick = {
-                    onClose()
-                    action.onClick()
-                },
-            )
-        }
-    }
+    PageMenu(open, onClose, menu.map { PageMenuItem(it.label, it.icon, it.onClick) })
 }
 
 @Composable
@@ -974,6 +970,10 @@ internal fun ArticleRow(
     val now = LocalNow.current
     val time =
         remember(shown.sortTime, now) {
+            // Not "0 min. ago"; an article that came in since the last minute isn't from the future either.
+            if (shown.sortTime > now - DateUtils.MINUTE_IN_MILLIS && shown.sortTime <= now + DateUtils.MINUTE_IN_MILLIS) {
+                return@remember RelativeDateTimeFormatter.getInstance().format(RelativeDateTimeFormatter.Direction.PLAIN, RelativeDateTimeFormatter.AbsoluteUnit.NOW)
+            }
             DateUtils
                 .getRelativeTimeSpanString(
                     shown.sortTime,
@@ -1042,6 +1042,48 @@ private fun MetaLine(
     source: (@Composable () -> Unit)? = null,
     saved: Boolean = false,
 ) {
+    if (!saved) {
+        MetaLineRow(article, feed, time, showUnreadDot, label, onFeedClick, source, savedWord = null)
+        return
+    }
+    // Only its icon where the word would leave little room for the feed's name: beside a picture, in a long language, with large text.
+    BoxWithConstraints {
+        val measurer = rememberTextMeasurer()
+        val type = MaterialTheme.typography
+        val word = stringResource(R.string.article_saved)
+        val taken = measurer.measure(time, type.labelMedium).size.width + measurer.measure(word, type.labelSmall).size.width
+        val left = maxWidth - with(LocalDensity.current) { taken.toDp() } - MetaLineChrome
+        val name = with(LocalDensity.current) { measurer.measure(feed?.title.orEmpty(), type.labelMedium, maxLines = 1).size.width.toDp() }
+        MetaLineRow(article, feed, time, showUnreadDot, label, onFeedClick, source, savedWord = left >= minOf(name, FeedNameRoom))
+    }
+}
+
+/** What the line of an article in Saved has beside its words: the dot, the feed's and Saved's icon, and the space between. */
+private val MetaLineChrome = 84.dp
+
+/** The feed's name can be tapped a little around it, but not on the title right under it, which opens the article. */
+private class NameTouch(
+    view: ViewConfiguration,
+) : ViewConfiguration by view {
+    override val minimumTouchTargetSize = DpSize(48.dp, 28.dp)
+}
+
+/** So much of a feed's name shows before Saved gets its word. */
+private val FeedNameRoom = 96.dp
+
+/** [savedWord]: null without the Saved label, else whether it has its word. */
+@Composable
+private fun MetaLineRow(
+    article: Article,
+    feed: Feed?,
+    time: String,
+    showUnreadDot: Boolean,
+    label: String?,
+    onFeedClick: (() -> Unit)?,
+    source: (@Composable () -> Unit)?,
+    savedWord: Boolean?,
+) {
+    val view = LocalViewConfiguration.current
     val unreadLabel = stringResource(R.string.article_unread)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showUnreadDot && !article.read) {
@@ -1059,24 +1101,26 @@ private fun MetaLine(
                 modifier = Modifier.weight(1f, fill = false),
             ) { source() }
         } else if (feed != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier =
-                    Modifier
-                        .weight(1f, fill = false)
-                        .then(if (onFeedClick != null) Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onFeedClick) else Modifier),
-            ) {
-                // A newsletter shows who sent it, with their website's icon.
-                val shown = LocalNewsletterSenders.current.shown(feed, article) ?: feed
-                FeedIcon(shown, FeedIconSize.Small, envelopeBadge = NewsletterAddresses.hasEnvelopeBadge(feed, shown))
-                Text(
-                    text = shown.title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            CompositionLocalProvider(LocalViewConfiguration provides remember(view) { NameTouch(view) }) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier =
+                        Modifier
+                            .weight(1f, fill = false)
+                            .then(if (onFeedClick != null) Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onFeedClick) else Modifier),
+                ) {
+                    // A newsletter shows who sent it, with their website's icon.
+                    val shown = LocalNewsletterSenders.current.shown(feed, article) ?: feed
+                    FeedIcon(shown, FeedIconSize.Small, envelopeBadge = NewsletterAddresses.hasEnvelopeBadge(feed, shown))
+                    Text(
+                        text = shown.title,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         Text(
@@ -1086,9 +1130,7 @@ private fun MetaLine(
             maxLines = 1,
         )
         // In Saved (Feeds): a tonal label, the same kind as Search's Feed / Saved one, with Saved's icon.
-        if (saved) {
-            // With very large text only its icon: the word pushed the feed's name off the row.
-            val word = LocalDensity.current.fontScale < 1.5f
+        if (savedWord != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1099,11 +1141,11 @@ private fun MetaLine(
             ) {
                 Icon(
                     painterResource(R.drawable.ic_list),
-                    contentDescription = if (word) null else stringResource(R.string.article_saved),
+                    contentDescription = if (savedWord) null else stringResource(R.string.article_saved),
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(if (word) 12.dp else 20.dp),
+                    modifier = Modifier.size(if (savedWord) 12.dp else if (LocalDensity.current.fontScale < 1.5f) 14.dp else 20.dp),
                 )
-                if (word) {
+                if (savedWord) {
                     Text(
                         text = stringResource(R.string.article_saved),
                         style = MaterialTheme.typography.labelSmall,
@@ -1269,18 +1311,19 @@ private fun Welcome(
         modifier = Modifier.imePadding(),
         body = stringResource(R.string.welcome_body),
     ) {
-        EmailLinkFields(R.string.account_email_send, onSendLink, Modifier.widthIn(max = 400.dp))
+        EmailLinkFields(R.string.account_email_send, onSendLink, Modifier.widthIn(max = 400.dp), wideButton = true)
         Text(
             stringResource(R.string.welcome_without_account),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 16.dp),
         )
         OutlinedButton(onClick = onAddFeed, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
             Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Text(stringResource(R.string.feeds_add), modifier = Modifier.padding(start = 8.dp))
         }
-        TextButton(onClick = onImportOpml) { Text(stringResource(R.string.welcome_import)) }
+        TextButton(onClick = onImportOpml) { Text(stringResource(R.string.welcome_import), textAlign = TextAlign.Center) }
     }
 }
 

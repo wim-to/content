@@ -246,6 +246,8 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
   // Back from Saved, the Inbox or Search: the list where it was, as on Android.
   useListPlace(listRef, "feeds", JSON.stringify(selection));
   const noteOnScreen = (list: HTMLElement) => {
+    // Under an article opened meanwhile nothing is on screen: what was still counts.
+    if (list.clientHeight === 0) return;
     const { rows, first, after } = onScreen(list);
     feedListOnScreen.current = rows.slice(first, after).map((row) => row.dataset.key!);
   };
@@ -644,7 +646,7 @@ function SavedArticles({
                       <li key={item.key} className="mb-2 break-inside-avoid">
                         {/* Right-click or press and hold (#221, #263): Organise, Share and Remove. */}
                         <WithRowMenu items={menuOf(item)}>
-                          <NoteCard note={noteOf(item)} feed={sourceOf(item, library)} open={openKey === articleKey(article)} onOpen={() => onOpen(article)} link={item.url} />
+                          <NoteCard rowKey={articleKey(article)} note={noteOf(item)} feed={sourceOf(item, library)} open={openKey === articleKey(article)} onOpen={() => onOpen(article)} link={item.url} />
                         </WithRowMenu>
                       </li>
                     );
@@ -1032,7 +1034,7 @@ function TagChips({
  * the site, tags, highlights and a heart when liked. `label` says what kind it is in Search.
  */
 /** A card, with a button on hover that opens `link` in a new tab. */
-export function NoteCard(props: { note: NoteContent; feed: Feed | undefined; open: boolean; onOpen: () => void; label?: string; link?: string | null }) {
+export function NoteCard(props: { /** For j and k, which bring it into view. */ rowKey: string; note: NoteContent; feed: Feed | undefined; open: boolean; onOpen: () => void; label?: string; link?: string | null }) {
   const card = <NoteCardButton {...props} />;
   if (!props.link) return card;
   return (
@@ -1044,7 +1046,7 @@ export function NoteCard(props: { note: NoteContent; feed: Feed | undefined; ope
         rel="noopener noreferrer"
         aria-label={t("openInNewTab")}
         title={t("openInNewTab")}
-        className="absolute top-1.5 right-1.5 flex size-8 cursor-pointer items-center justify-center rounded-md border bg-background text-muted-foreground opacity-0 shadow-xs transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [&_svg]:size-4"
+        className="absolute top-0.5 right-1.5 flex size-8 cursor-pointer items-center justify-center rounded-md border bg-background text-muted-foreground opacity-0 shadow-xs transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [&_svg]:size-4"
       >
         <ExternalLink />
       </a>
@@ -1052,23 +1054,26 @@ export function NoteCard(props: { note: NoteContent; feed: Feed | undefined; ope
   );
 }
 
-function NoteCardButton({ note, feed, open, onOpen, label }: { note: NoteContent; feed: Feed | undefined; open: boolean; onOpen: () => void; label?: string }) {
+function NoteCardButton({ rowKey, note, feed, open, onOpen, label }: { rowKey: string; note: NoteContent; feed: Feed | undefined; open: boolean; onOpen: () => void; label?: string }) {
   const settings = useSettings();
   const body = note.body;
-  const image = settings.showImages ? note.imageUrl : null;
+  // One that doesn't load leaves no gap, and the card's button gets its room again.
+  const [broken, setBroken] = useState<string | null>(null);
+  const image = settings.showImages && note.imageUrl !== broken ? note.imageUrl : null;
   const highlights = note.highlights;
   return (
     <button
       type="button"
+      data-key={rowKey}
       onClick={onOpen}
       aria-current={open ? "true" : undefined}
       className={cn("flex w-full cursor-pointer flex-col overflow-hidden rounded-lg border text-left", open ? "bg-accent" : "bg-background hover:bg-muted")}
     >
-      {image ? <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-24 w-full bg-muted object-cover" onError={(e) => (e.currentTarget.style.display = "none")} /> : null}
+      {image ? <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-24 w-full bg-muted object-cover" onError={() => setBroken(image)} /> : null}
       <div className="flex flex-col gap-2 px-4 py-3">
         {label ? <span className="text-xs font-medium text-muted-foreground">{label}</span> : null}
         {/* An unread newsletter: bold, with a dot, as unread articles in Feeds and the Inbox. */}
-        <h3 dir="auto" className={cn("line-clamp-3 font-serif leading-snug break-words", note.unread ? "font-bold" : "font-medium", !image && "[@media(hover:none)]:pr-9")}>
+        <h3 dir="auto" className={cn("line-clamp-3 font-serif leading-snug break-words", note.unread ? "font-bold" : "font-medium", !image && "[@media(hover:none)]:pr-12")}>
           {note.unread ? <span role="img" className="mr-2 mb-0.5 inline-block size-2 rounded-full bg-unread align-middle" aria-label={t("unread")} /> : null}
           {note.title}
         </h3>
@@ -1156,7 +1161,7 @@ export function Row({
   return (
     <div className="group relative">
       {row}
-      <div className="absolute top-1.5 right-1.5 flex gap-1">
+      <div className="absolute top-0.5 right-1.5 flex gap-1">
         {article.link ? (
           // The article's own page in a new tab, without opening it in the reader.
           <a href={article.link} target="_blank" rel="noopener noreferrer" aria-label={t("openInNewTab")} title={t("openInNewTab")} className={hoverButton}>
@@ -1202,8 +1207,10 @@ function RowButton({
   const view = settings.listView;
   const unread = !article.read && !noReadState;
   const text = useMemo(() => snippet(article.html, 160), [article.html]);
-  const image = settings.showImages && view !== "small" ? article.imageUrl : null;
-  const hide = (e: React.SyntheticEvent<HTMLImageElement>) => (e.currentTarget.style.display = "none");
+  // One that doesn't load leaves no gap, and the row's buttons get their room again.
+  const [broken, setBroken] = useState<string | null>(null);
+  const image = settings.showImages && view !== "small" && article.imageUrl !== broken ? article.imageUrl : null;
+  const hide = () => setBroken(image);
   // A newsletter shows who sent it, with their website's icon.
   const shown = shownSender(rules, feed, article) ?? feed;
   return (
@@ -1213,7 +1220,8 @@ function RowButton({
       data-key={articleKey(article)}
       aria-current={open ? "true" : undefined}
       className={cn(
-        "flex w-full cursor-pointer gap-3 rounded-lg text-left transition-colors",
+        // Not under the day's heading when j and k scroll to it.
+        "flex w-full scroll-mt-9 cursor-pointer gap-3 rounded-lg text-left transition-colors",
         view === "large" ? "flex-col overflow-hidden" : "p-3",
         open ? "bg-accent" : unread || noReadState ? "bg-card hover:bg-muted" : "hover:bg-muted",
       )}
@@ -1262,7 +1270,8 @@ function RowButton({
             {label ? <span className="ml-auto shrink-0 rounded-md bg-accent px-1.5 py-0.5 text-[0.7rem] text-accent-foreground">{label}</span> : null}
           </div>
         ) : null}
-        <div className="flex items-start gap-2">
+        {/* Without that line the title is what stops before the buttons. */}
+        <div className={cn("flex items-start gap-2", buttons && !image && !(feed || label || source || saved) && "[@media(hover:none)]:min-h-9.5 [@media(hover:none)]:pr-24")}>
           {unread ? <span className="mt-2 size-2 shrink-0 rounded-full bg-unread" aria-label={t("unread")} /> : null}
           <h3
             dir="auto"
@@ -1275,7 +1284,7 @@ function RowButton({
             {article.title}
           </h3>
         </div>
-        {text && view !== "small" ? <p className={cn("mt-1 text-sm wrap-anywhere text-muted-foreground", view === "large" ? "line-clamp-3" : "line-clamp-2")}>{text}</p> : null}
+        {text && view !== "small" ? <p dir="auto" className={cn("mt-1 text-sm wrap-anywhere text-muted-foreground", view === "large" ? "line-clamp-3" : "line-clamp-2")}>{text}</p> : null}
       </div>
       {view === "medium" && image ? (
         <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-18 shrink-0 rounded-lg bg-muted object-cover [@media(hover:none)]:mt-10" onError={hide} />

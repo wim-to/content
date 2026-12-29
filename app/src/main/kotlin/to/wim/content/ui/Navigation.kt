@@ -90,6 +90,7 @@ import to.wim.content.data.itemFor
 import to.wim.content.data.savedArticleKeys
 import to.wim.content.data.needsDescription
 import to.wim.content.data.topicNames
+import to.wim.content.data.topicOf
 import to.wim.content.data.up
 import to.wim.content.data.chipTag
 import to.wim.content.data.feedChips
@@ -810,6 +811,7 @@ fun RssReaderNavigation(
         addChoiceOpen = false
         openSenderPage(null)
         shareUrl = null
+        removingKey = null
         // The notification (#235): the inbox (#246), not an article.
         if (key == MainActivity.OPEN_SHARED) {
             while (backStack.size > 1) pop()
@@ -857,7 +859,7 @@ fun RssReaderNavigation(
             onManageFeeds = { manageFeedsKind = it },
             onManageTopics = { manageTopicsOpen = true },
             onReaderStyleChange = { style -> app.appScope.launch { app.settings.setReaderStyle(style) } },
-            onInstapaperSignIn = { uiScope.launch { ExternalApps.openLink(context, app.instapaper.begin()) } },
+            onInstapaperSignIn = { app.appScope.launch(Dispatchers.Main) { ExternalApps.openLink(context, app.instapaper.begin()) } },
             onInstapaperSync = { app.appScope.launch { app.services.sync() } },
             // Disconnects Instapaper only; the Content account stays signed in (#166).
             onInstapaperSignOut = { app.appScope.launch { app.instapaper.signOut() } },
@@ -893,11 +895,13 @@ fun RssReaderNavigation(
             onNotifyShared = { on, result ->
                 uiScope.launch {
                     if (on) {
-                        val ok = app.push.turnOn()
-                        if (!ok) showMessage(resources.getString(R.string.sync_failed_offline))
-                        result(ok)
+                        // Null: it couldn't be stored, which is said already.
+                        var ok: Boolean? = null
+                        app.saving { ok = push.turnOn() }
+                        if (ok == false) showMessage(resources.getString(R.string.sync_failed_offline))
+                        result(ok == true)
                     } else {
-                        app.push.turnOff()
+                        app.saving { push.turnOff() }
                         result(true)
                     }
                 }
@@ -1173,7 +1177,8 @@ fun RssReaderNavigation(
                         var fullText by remember(screen.articleKey) { mutableStateOf<FullTextState>(FullTextState.Off) }
                         // Signed in to the article's site (#180): its text loads again, with the sign-in.
                         val signedIn = article?.link?.let { SiteSignIns.forUrl(it, siteSignIns) }
-                        LaunchedEffect(screen.articleKey, wantFullText, signedIn?.savedAt) {
+                        var fullTextTries by remember(screen.articleKey) { mutableIntStateOf(0) }
+                        LaunchedEffect(screen.articleKey, wantFullText, signedIn?.savedAt, fullTextTries) {
                             val link = article?.link
                             fullText =
                                 if (!wantFullText || link == null) {
@@ -1244,6 +1249,7 @@ fun RssReaderNavigation(
                                             // the sign-in browser is still signed in, so again is mostly just Done, which
                                             // replaces the stored sign-in.
                                             onSignIn = article?.link?.takeIf { SiteSignIns.siteOf(it) != null }?.let { link -> { push(Screen.SiteSignIn(link)) } },
+                                            longText = !isSummary,
                                             signedIn = signedIn != null,
                                             onReport =
                                                 article?.link?.let { link ->
@@ -1264,7 +1270,8 @@ fun RssReaderNavigation(
                                                     }
                                                 },
                                             onOpenLink = { url -> ExternalApps.openInTab(context, url, null) },
-                                            onToggleFullText = { fullTextChoice = !wantFullText },
+                                            onToggleFullText = { if (wantFullText && fullText == FullTextState.Failed) fullTextTries++ else fullTextChoice = !wantFullText },
+                                            onRetryFullText = { fullTextTries++ },
                                             onOpenSender = article?.let { a -> senders.senderOf(library.articles, a) }?.let { s -> { openSenderPage(s) } },
                                             onUnsubscribe =
                                                 article
@@ -1348,19 +1355,20 @@ fun RssReaderNavigation(
                         val search by produceState<ArticleSearch?>(null, library) { value = withContext(Dispatchers.Default) { ArticleSearch(library) } }
                         // Without words typed, the list is everything the filters let through (#171).
                         // So is searching itself, or typing stutters; the results before stay until the new ones are there.
-                        val results by produceState<List<SearchHit>?>(null, search, library, searchQuery, searchFilters) {
+                        val found by produceState<Pair<Pair<String, SearchFilters>, List<SearchHit>?>?>(null, search, library, searchQuery, searchFilters) {
                             value =
                                 withContext(Dispatchers.Default) {
                                     val feedMatches = if (searchQuery.isBlank()) emptyList() else search?.search(searchQuery) { ensureActive() }
                                     val itemMatches = ItemSearch.search(library.items.filter { it.readingList != null }, searchQuery)
-                                    feedMatches?.let { SearchResults.of(searchQuery, library, it, itemMatches, searchFilters) }
+                                    (searchQuery to searchFilters) to feedMatches?.let { SearchResults.of(searchQuery, library, it, itemMatches, searchFilters) }
                                 }
                         }
                         SearchScreen(
                             state =
                                 SearchState(
                                     query = searchQuery,
-                                    results = results,
+                                    results = found?.second,
+                                    resultsFor = found?.first,
                                     feeds = library.feeds,
                                     listView = current.listView,
                                     showImages = current.showImages,
@@ -1537,7 +1545,7 @@ fun RssReaderNavigation(
                 busy = addBusy,
                 error = addError,
                 topics = library.folders,
-                initialTopic = if (fromTopicPage != null) fromTopicPage.ifEmpty { null } else (library.shown(selection) as? FeedSelection.InFolder)?.folderId,
+                initialTopic = if (fromTopicPage != null) fromTopicPage.ifEmpty { null } else library.topicOf(library.shown(selection)),
                 onAdd = { address, topicId ->
                     val attempt = ++addAttempt
                     addBusy = true
@@ -1553,7 +1561,8 @@ fun RssReaderNavigation(
                         val error = result.errorRes()
                         if (error != null) {
                             // Closed while it looked: the problem comes as a message instead.
-                            if (waiting) addError = resources.getString(error) else showMessage(resources.getString(error))
+                            val text = resources.getString(error)
+                            if (waiting) addError = text else if (fromTopicPage != null) withContext(Dispatchers.Main) { showOverSheet(text) } else showMessage(text)
                         } else if (result is AddFeedResult.Added) {
                             if (waiting) {
                                 addDialogOpen = false
@@ -1566,7 +1575,7 @@ fun RssReaderNavigation(
                             }
                             val added = resources.getString(R.string.add_feed_added, result.feed.title)
                             // Manage feeds is still open over the lists.
-                            if (fromTopicPage != null) showOverSheet(added) else showMessage(added)
+                            if (fromTopicPage != null) withContext(Dispatchers.Main) { showOverSheet(added) } else showMessage(added)
                         }
                     }
                 },

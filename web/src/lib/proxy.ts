@@ -102,7 +102,7 @@ function mostlyUtf8(bytes: Uint8Array): boolean {
 
 /** Decodes with the charset from the header, the XML declaration or the HTML meta tag, else UTF-8. */
 export function decodeText(bytes: Uint8Array, contentType: string): string {
-  const head = new TextDecoder("latin1").decode(bytes.slice(0, 1024));
+  const head = new TextDecoder("latin1").decode(bytes.slice(0, 4096));
   const declared =
     // Readable here and still saying UTF-16: it was saved as something else than it says.
     /<\?xml[^>]*encoding=["']((?!utf-16)[\w-]+)["']/i.exec(head)?.[1] ?? /<meta[^>]+charset=["']?((?!utf-16)[\w-]+)/i.exec(head)?.[1];

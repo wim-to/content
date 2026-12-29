@@ -30,20 +30,42 @@ function allowed(url) {
   return true;
 }
 
+/** What was sent, or null once it is more than `most` bytes: the rest of a huge file isn't fetched. */
+async function upTo(most, response) {
+  if (!response.body) return new Uint8Array();
+  const reader = response.body.getReader();
+  const parts = [];
+  let size = 0;
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    size += part.value.length;
+    if (size > most) {
+      await reader.cancel();
+      return null;
+    }
+    parts.push(part.value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) {
+    bytes.set(part, at);
+    at += part.length;
+  }
+  return bytes;
+}
+
 async function load(url) {
   if (!allowed(url)) return { ok: false, problem: "notAllowed" };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const response = await fetch(url, { credentials: "include", redirect: "follow", signal: controller.signal });
-    // A redirect that left the public web: what came back is not passed on.
+    // A redirect that left the public web was followed (a script can't see where one goes), but what came back is not passed on.
     if (response.url && !allowed(response.url)) return { ok: false, problem: "notAllowed" };
     if (!response.ok) return { ok: false, problem: response.status === 404 || response.status === 410 ? "notFound" : "server" };
-    const buffer = await response.arrayBuffer();
-    if (buffer.byteLength > MAX_BYTES) return { ok: false, problem: "tooLarge" };
+    const bytes = await upTo(MAX_BYTES, response);
+    if (!bytes) return { ok: false, problem: "tooLarge" };
     // Bytes as base64, so the web app decodes the text with the page's own charset.
     let binary = "";
-    const bytes = new Uint8Array(buffer);
     for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     return { ok: true, url: response.url || url, contentType: response.headers.get("Content-Type") || "", body: btoa(binary) };
   } catch {

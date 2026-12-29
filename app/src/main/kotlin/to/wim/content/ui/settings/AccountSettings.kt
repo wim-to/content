@@ -1,5 +1,8 @@
 package to.wim.content.ui.settings
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import android.Manifest
 import android.content.pm.PackageManager
 import android.text.format.DateUtils
@@ -38,8 +41,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil3.compose.SubcomposeAsyncImage
@@ -261,6 +268,8 @@ fun EmailLinkFields(
     @StringRes button: Int,
     onSendLink: (email: String, result: (LinkSent) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
+    /** As wide as the field: on a centred page, where a button at the left looks lost. */
+    wideButton: Boolean = false,
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     // Not kept: the answer goes to the screen that asked, so a new one would wait forever.
@@ -278,6 +287,9 @@ fun EmailLinkFields(
             if (result == LinkSent.Sent) sentTo = to else failed = result
         }
     }
+    // On a low screen the answer would be under the edge.
+    val answer = remember { BringIntoViewRequester() }
+    LaunchedEffect(sentTo, failed) { if (sentTo != null || failed != null) answer.bringIntoView() }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = email,
@@ -291,11 +303,16 @@ fun EmailLinkFields(
             keyboardActions = KeyboardActions(onSend = { if (valid && !sending) send() }),
             modifier = Modifier.fillMaxWidth(),
         )
-        Button(enabled = valid && !sending, onClick = send) { Text(stringResource(button)) }
-        sentTo?.let { Text(stringResource(R.string.account_email_sent, it), style = MaterialTheme.typography.bodyMedium) }
+        Button(enabled = valid && !sending, onClick = send, modifier = if (wideButton) Modifier.fillMaxWidth() else Modifier) { Text(stringResource(button), textAlign = TextAlign.Center) }
+        sentTo?.let { Text(stringResource(R.string.account_email_sent, it), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.bringIntoViewRequester(answer).semantics { liveRegion = LiveRegionMode.Polite }) }
         failed?.let {
             val text = if (it == LinkSent.TooSoon) R.string.account_email_too_soon else R.string.account_email_failed
-            Text(stringResource(text), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(text),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.bringIntoViewRequester(answer).semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
     }
 }

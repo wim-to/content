@@ -1,5 +1,6 @@
 package to.wim.content.feed
 
+import to.wim.content.data.ItemKeys
 import to.wim.content.sync.Json
 import java.net.URI
 
@@ -33,9 +34,8 @@ data class SignInRenewal(
 object SiteSignIns {
     /** The site of an address, without "www.", or null when it isn't an https address. */
     fun siteOf(url: String): String? {
-        val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return null
-        if (!uri.scheme.equals("https", ignoreCase = true)) return null
-        return uri.host?.lowercase()?.removePrefix("www.")?.takeIf { it.contains('.') }
+        if (!url.trim().startsWith("https://", ignoreCase = true)) return null
+        return ItemKeys.siteHost(url)?.lowercase()?.removePrefix("www.")?.takeIf { it.contains('.') }
     }
 
     /** The sign-in for [url]: its own site's, or a parent site's ("www.standaard.be" uses "standaard.be"). */
@@ -65,7 +65,7 @@ object SiteSignIns {
         signIns: Collection<SiteSignIn>,
     ): SiteSignIn? {
         forUrl(url, signIns)?.let { return it }
-        val host = runCatching { URI(url.trim()) }.getOrNull()?.takeIf { it.scheme.equals("https", ignoreCase = true) }?.host?.lowercase() ?: return null
+        val host = ItemKeys.siteHost(url)?.lowercase()?.takeIf { url.trim().startsWith("https://", ignoreCase = true) } ?: return null
         return signIns.firstOrNull { host in it.hosts }
     }
 
@@ -86,7 +86,7 @@ object SiteSignIns {
                 var j = i + 1
                 val hosts = mutableListOf<String>()
                 while (j < pages.size && !isOn(pages[j], site)) {
-                    URI(pages[j].trim()).host?.lowercase()?.let { if (it !in hosts) hosts += it }
+                    ItemKeys.siteHost(pages[j])?.lowercase()?.let { if (it !in hosts) hosts += it }
                     j++
                 }
                 if (j < pages.size) result = SignInRenewal(pages[i], hosts)
@@ -103,6 +103,8 @@ object SiteSignIns {
      * sign-in browser's own cookies ([live], what it has for [url] now), the one place a site's
      * sign-in is kept and renewed, as in a browser; the copy taken at Done only when it has none.
      * A copy alone runs out while the site still knows you (2026-11-03: De Standaard).
+     * [live] gives "" when the browser has nothing for [url]: then the copy goes to the site itself only, as the
+     * browser keeps cookies from a subdomain that the site didn't mean them for (someone else's blog there).
      */
     fun cookieFor(
         url: String,
@@ -112,9 +114,14 @@ object SiteSignIns {
         live: (String) -> String? = { null },
     ): String? {
         val signIn = (if (renewing) withServiceFor(url, signIns) else forUrl(url, signIns)) ?: return null
-        val own = live(url)?.takeIf { it.isNotBlank() }
+        val inBrowser = live(url)
+        val own = inBrowser?.takeIf { it.isNotBlank() }
         // The sign-in service only gets its own cookies, never the site's copy.
-        return if (forUrl(url, signIns) == null) own else own ?: signIn.cookie.takeIf { it.isNotBlank() }
+        return when {
+            own != null || forUrl(url, signIns) == null -> own
+            inBrowser != null && siteOf(url) != signIn.site -> null
+            else -> signIn.cookie.takeIf { it.isNotBlank() }
+        }
     }
 
     /** A Set-Cookie header for [url] that takes a cookie away. */

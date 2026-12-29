@@ -1,3 +1,354 @@
+# Full audit 32, 2026-12-29 (seventeenth of the new series, with a visual round)
+
+One round over the whole app by seven new reviewers. **Nothing Critical or High: the second clean round in a row**, which was the goal. The
+fixes below were made after it, small and each with a test or a comparison on the 1,568 real pages (no page came out differently).
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | On some layouts a long discussion could still come instead of the article (both, in the branch) | Medium | FIXED |
+| Screens | Web on a phone, with many chips: after a tap on a feed's name the chosen chip can be out of sight, so nothing says which feed it is | Medium | OPEN |
+| Data | Web: a setting changed right after a sync with full storage was put back | Low | FIXED |
+| Privacy | Newsletters: a picture hidden by its own style was still loaded (both) | Low | FIXED |
+| Bugs | Android: text in lists more than 15 deep had no room left | Low | FIXED |
+| Bugs | Web: the Inbox stayed after signing out, and didn't look for new shares when opened; new articles stayed out of sight above the list after a tap while scrolling | Low | FIXED |
+| Docs | Sentences in the user guide about settings that are gone; the date in PRIVACY.md | Low | FIXED |
+| Screens | Android: with very large text on a small phone the Undo message breaks words; newsletters in Search show "Newsletters" instead of the sender; web: a message over the Done button after Unsubscribe | Low | OPEN |
+| Data | Android: one article with more than 2 MB of notes makes the library unreadable; far beyond normal use | Low | OPEN |
+
+# Full audit 31, 2026-12-29 (sixteenth of the new series, with a visual round)
+
+One round over the whole app by seven new reviewers. **Nothing Critical or High**: the first clean round of the two in a row. On the 1,568 real
+pages the article finder does as well as in round 30.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | The readers' comments could come instead of the article, on a paid article with far more comments than text (both, in the branch) | Medium | FIXED |
+| Bugs | Android: an article that isn't saved opens at the top again after Android closed the app halfway (also in the released version) | Medium | OPEN |
+| Data | A long saved newsletter comes back cut after Delete synced data and signing in again (both); before, it was lost altogether | Low | OPEN: very rare |
+| Data | Android: a newsletter emptied to fit in a backup counted as a text | Low | FIXED (web too) |
+| Security | Web: a drawing in an article could lay an invisible link over the article | Low | FIXED |
+| Screens | Android: the answer after sending the sign-in link was under the edge of a phone on its side; words broken in Saved with very large text; "Address for No tag … under No tag" (web too); "Neueste Gestern"; the article's picture had no name for TalkBack; tab names against the edge; a button's text to the left | Low | FIXED |
+| Screens | Web: focus after going back in Settings; buttons over a title's last letters; Retry opened a half-read article at the top | Low | FIXED |
+| Bugs | Android: a picture between comment signs became the thumbnail; two messages when notifications can't be stored | Low | FIXED |
+| Screens | Android: on a very small phone a row can lack the feed's name; web: the list moves when a feed turns out to be broken; the Newsletters page says "check your connection" when signed out elsewhere | Low | OPEN |
+| Bugs | Feeds: words a feed declares itself (Android), a title that names an HTML tag (web), wrong encoding names (Android), slight differences in finding a feed | Low | OPEN: very rare |
+| Speed | Web: hundreds of feeds without a tag; thousands of tables in each other | Low | OPEN |
+
+# Full audit 30, 2026-12-29 (fifteenth of the new series, with a visual round)
+
+One round over the whole app by seven new reviewers. **Two High, both in the article finder** and none elsewhere. The finder was compared on 1,568
+saved pages of real websites this time, which showed what made-up pages hadn't. After the fixes it finds 2,893 of the sentences that must be
+there on those pages (the released version: 2,830), gives no article on 54 (released: 65), and shows somewhat more that isn't the article
+(635 against 616). The count of two clean rounds in a row starts again.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | On 8 of the 1,568 pages the teasers beside the article came instead of the article: WordPress' own `tag-…` names and Drupal's `label-hidden` were read as the site's names for tags and hidden things (both, in the branch) | High | FIXED |
+| Bugs | No article at all where a picture has its spare copy inside `<picture>` (both, also in the released version) | High | FIXED |
+| Bugs | The readers' comments of taz.de came along, or its box halfway cut the article (both) | Medium | FIXED |
+| Data | Web: after settings couldn't be stored (a full disk), the next try can put back what another tab changed meanwhile | Medium | OPEN: needs a full disk and two changes at once |
+| Data | Android: a phone restored from an old backup combines its library with the account's, so what was removed since comes back | Medium | OPEN: chosen so nothing gets lost; needs a look at how old the backup is |
+| Screens | Android: buttons of unequal height when a label takes two lines; no reason beside an address that isn't one; tab names against the edge on wide screens; "Newest Today" | Low | FIXED |
+| Bugs | Android: a setting changed on a full phone could close the app | Low | FIXED: it says so |
+| Screens | Web: Escape in a row's menu closed the article too; dots in high contrast; focus after Undo; long words on the Add tiles; right-click on a sender in the side menu | Low | FIXED |
+| Bugs | Web: "Install the extension" where it is installed | Low | FIXED |
+| Bugs | Signing in to a site on a phone without Android's WebView; a very long article is laid out in one go (Android); a feed's own name comes back only at the next refresh (both); a page's language isn't part of the feed loader's cache | Low | OPEN |
+
+# Full audit 29, 2026-12-29 (fourteenth of the new series, with a visual round)
+
+One round over the whole app by seven new reviewers: articles, how Android looks and moves, how the web app looks and works with a keyboard, lost
+data and sync, security and privacy, feeds from adding to reading, and everything that changed since 6.21.2. **Nothing Critical or High**, in the
+app or in the changes. The first clean round since the fixes of rounds 12 and 13.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Answers hidden under a title without a question mark stayed away when others had one (both, in the branch) | Medium | FIXED |
+| Screens | Web, touch: a picture that doesn't load left the row's buttons over the text | Medium | FIXED |
+| Bugs | A table at the very end of an article went missing (both) | Medium | FIXED |
+| Bugs | Teasers with a picture and a summary in a box without a telling name can show under an article (both; most also in the released version) | Medium | OPEN: guessing harder would lose articles |
+| Bugs | An introduction in the article's header, the newest version on some changelogs, very short posts beside teasers (both, also in the released version) | Medium | OPEN |
+| Bugs | A YouTube video showed its picture above the title and again as the player (both) | Low | FIXED |
+| Screens | Android: text in the search field jumped to a title's size; "Unread" broke over two lines in Italian and French with large text; the wrong button was the round one when they stand under each other; the icon beside a feed's name; menu icons a size too large | Low | FIXED |
+| Screens | Android: TalkBack called tags checkboxes where only one can be chosen | Low | FIXED |
+| Screens | A newsletter address that couldn't be loaded had no Retry (both) | Low | FIXED |
+| Screens | Web: focus after closing a page in a dialog, focus marks in high contrast, a long email address, Save on a line of its own in the highlight dialog | Low | FIXED |
+| Security | Web: `<dialog>` in a feed's text; PRIVACY.md didn't name one thing the extension loads | Low | FIXED |
+| Security | The web app's deploy may fetch the newest Wrangler instead of a fixed version | Low | PROPOSAL: a new package in `web/` |
+| Data | Two links that are one article at Instapaper: deleted there, one stays here and can't be sent anymore (both) | Low | OPEN: very rare |
+| Bugs | Accents in feeds of 1999 with a DOCTYPE, `http://` links and pictures only in `<noscript>` (web); links in captions, rare signs, "No feed found" when a feed can't be reached (Android) | Low | OPEN |
+| Screens | Android: French with very large text on a small phone: the feed's name beside Saved, "Boîte de réception" | Low | OPEN |
+
+# Full audit 28, 2026-12-29 (thirteenth of the new series, with a visual round)
+
+One round over the whole app by new reviewers, among them one only for the changes waiting to be merged and one only for how Android looks and
+moves. **Nothing Critical or High in the app**, but **one High** in the article finder's newest rules (never released), so the count of two clean
+rounds in a row starts again. The finder now tries a second time with fewer rules of its own when it finds much less text than the page has. On
+9,064 made-up pages in the style of about 90 kinds of sites, 522 miss a piece of the article, where the released version misses one on 1,253. One page is worse
+than before.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | A topic of a forum (phpBB) showed one post out of several; so did a GitHub issue that ends in code (both, in the branch) | High | FIXED |
+| Bugs | A short last section went missing when it had an everyday word in it ("comments", "download") or share buttons after it (both) | Medium | FIXED |
+| Bugs | A YouTube video without a description showed no player (Android) | Medium | FIXED |
+| Screens | Android: a tap on the top of a title could open the feed instead of the article | Medium | FIXED |
+| Screens | Android: with TalkBack on, the reader's toolbar was gone after scrolling | Medium | FIXED: it stays |
+| Screens | Android: TalkBack called one of several choices a checkbox | Low | FIXED: a radio button |
+| Screens | Web: the focus got lost after Back in Settings, Retry in an article and a dialog on a dialog; main buttons had no edge in Windows' high contrast | Low | FIXED |
+| Security | An email address added to an account still opens it after "Sign out other devices" (both) | Medium | PROPOSAL (round 27) |
+| Security | Someone you share with can fill your library by sharing 500 articles over and over (both) | Low | PROPOSAL: a limit per sender and day |
+| Security | The release build runs npm while the signing key is on the build machine; no limit per day on sign-in emails | Low | OPEN |
+| Bugs | A XenForo topic with 2 to 5 posts misses some (both, also in the released version) | Medium | OPEN |
+| Screens | Android: tag, note and share sheets from the reader follow the app's colours, not the reader's; dragging in Manage feeds doesn't scroll at the edge; long feed names there at 200% text | Low | OPEN |
+| Screens | Web: a browser that refuses notifications is told as a problem of the server; three messages go away while the pointer is on them | Low | OPEN |
+
+# Full audit 27, 2026-12-29 (twelfth of the new series, with a visual round)
+
+One round over the whole app by seven new reviewers, one of them only for the changes waiting to be merged and one only for how Android looks and
+moves (Material 3 Expressive, light and dark, small and wide windows, large text, three languages). **One High**, in the article finder's newest
+rules (never released), so the count of two clean rounds in a row starts again.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | A short list went missing from an article when an item only looked like a date ("March 3 – Ghent", "Android 6.21.0", "Margarine 50 g") (both, in the branch) | High | FIXED: only a whole date with its year counts |
+| Bugs | The last section in a box of its own, and the paragraph before "About the author", went missing in short articles (both) | Medium | FIXED |
+| Bugs | Teasers under "Latest news" and a long cookie question could show in an article; a recipe for cookies was taken for a question (both, in the branch) | Medium | FIXED |
+| Screens | Android: beside a picture "Saved" pushed the feed's name off its line, in French and German | Medium | FIXED: only its icon when there is little room |
+| Screens | Android: a menu was hardly to be told from the list in the dark theme; highlighted text was hard to read there | Medium | FIXED |
+| Screens | Web: on a dark device the app started with a light page | Medium | FIXED |
+| Screens | Android: "Mark all as read" shrank over its message; the reader's toolbar turned see-through; the refresh cookie turned into a dark spot as it left; the title beside a cutout; a check mark missing or too many; "0 min. ago" | Low | FIXED |
+| Privacy | Android: the sites you are signed in to stayed when another account took over the phone | Low | FIXED: they are forgotten |
+| Security | The emulator tests ran an action by a name that can change | Low | FIXED: by commit |
+| Bugs | Web: Escape closed Search only from its field; long German words broke in Settings on a narrow screen | Low | FIXED |
+| Security | An email address added to an account can't be seen or removed later, and still opens it after "Sign out other devices" (both) | Medium | PROPOSAL: tell the first address by email, and let you remove addresses |
+| Bugs | Web: a browser's Back leaves the app instead of closing the article | Medium | PROPOSAL (round 22) |
+| Bugs | Android: a web page opened from Content is gone when you come back through the app's icon | Medium | OPEN: needs other ways to start the app, to be tried on a phone |
+| Bugs | Articles: the newest version on some changelog pages, an introduction beside the title, "Sources" with only links at the end (both, also in the released version) | Medium | OPEN |
+| Screens | Android: "All caught up" comes twice when you scroll past the end; labels of the bottom bar differ in size with very large text | Low | OPEN |
+| Bugs | Web: footnotes open the website; a saved article comes twice in Search (both); tag names with a Turkish İ; a player may go on playing after leaving the app; pages with more than 20,000 elements are slow | Low | OPEN |
+
+# Full audit 26, 2026-12-29 (eleventh of the new series)
+
+One round over the whole app by seven new reviewers, one of them only for the changes waiting to be merged: **nothing Critical or High**, in the app or
+in the fixes. The first clean round of this series.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Add feed didn't start on the tag whose chip is chosen, as the guide says (both) | Medium | FIXED |
+| Bugs | A full article that didn't load had no way to try again (both) | Medium | FIXED: Retry |
+| Bugs | Most links in "Show original email" did nothing | Medium | FIXED |
+| Bugs | The article finder left out a list of linked reviews after a short introduction, a chapter about cookies with a button in it, and a last box of a short article; formulas in feeds fell apart on the web (in the branch) | Medium | FIXED |
+| Data | "Delete synced data" could keep only the first part of a very long newsletter when loading it failed (both, in the branch) | Medium | FIXED: nothing is deleted then |
+| Bugs | Android: a feed or OPML file that says UTF-16 and isn't couldn't be read | Medium | FIXED |
+| Bugs | BBC News: an updated article comes back as a new one (both) | Medium | PROPOSAL (round 24) |
+| Bugs | Web: a browser's Back leaves the app instead of closing the article | Medium | PROPOSAL (round 22) |
+| Screens | A browser that was signed out from another device only says so in Settings, Account | Medium | PROPOSAL: a line above the list, in both apps |
+| Bugs | A feed's hidden pictures (tall ones for Pinterest) and hidden text are shown (both) | Medium | OPEN: not seen on a real feed; what is hidden can also be meant to open with a click |
+| Data | Web: a setting changed while the browser's storage is full was lost without a word | Low | FIXED: a message says so |
+| Bugs | Web: a feed picture that asks for special permission (`crossorigin`) didn't show; hidden words with an opening curly quote (both) | Low | FIXED |
+| Data | Android: a note typed in the sheet over another app is lost when Android closes Content meanwhile; two links that are one article at Instapaper; tens of thousands of highlights in Instapaper | Low | OPEN |
+| Bugs | Formulas written as scripts, tag names in titles, very old feeds with a DOCTYPE, pictures in `media:content`, posts with only a video | Low | OPEN |
+| Server | An address for newsletters cut off half-way while it is renewed; old random codes stay longer than 14 days | Low | OPEN |
+
+# Full audit 25, 2026-12-29 (tenth of the new series)
+
+One round over the whole app by six new reviewers, divided by what the user does: **nothing Critical or High in the app**. The seventh, who only
+looked at the changes waiting to be merged, found **two High** in the fixes of round 24 (never released), so this round doesn't count as clean.
+The article finder's extra rules were made fewer and more careful for it. On 4,500 made-up pages the new version misses 1,640 pieces of article
+text where the released one misses 4,780; in 17 pages it misses something that the released one had, in 933 it is the other way round.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Chapters, articles and pages with "cookies" in their name were taken for a cookie question (both, in the fixes of round 24) | High | FIXED |
+| Bugs | Later parts of an article in several `<article>`s, updates of a live blog and replies went missing (both, in the fixes of round 24) | High | FIXED: only what is surely a teaser or a comment is left out |
+| Bugs | Teasers under an article; the last section of a short article; sites whose address starts with "login" (both, in the branch) | Medium | FIXED |
+| Data | "Delete synced data" failed with more than about 70 saved newsletters (both, in the fixes of round 24) | Medium | FIXED: it uses the emails first, waits when the account takes no more questions, and goes on where it stopped |
+| Bugs | A forum's quotes and link cards (Discourse) were missing (both) | Medium | FIXED |
+| Security | With the browser extension, a hostile site or feed can have the browser open an address of another site with your sign-in there (it can't read the answer) | Medium | PROPOSAL: feeds and pages from an outside link without sign-ins; a feed or a saved page behind a sign-in would then not load at once |
+| Bugs | A feed without dates that lists its oldest articles first, with more than 200 of them, never shows its new ones (both) | Medium | OPEN: very rare, and needs the order of each feed to be remembered on every device |
+| Bugs | Hidden words with an apostrophe missed titles with a curly one (both); answers hidden under a question and pictures of AMP pages (both) | Low | FIXED |
+| Screens | Web: press and hold failed when the finger moved a little; focus after a long form; a very wide formula | Low | FIXED |
+| Bugs | Android: "Remove" confirmed after another article was opened closed that one; "Sign in with Instapaper" closed the app on a full phone | Low | FIXED |
+| Privacy | PRIVACY.md didn't say that a shared article keeps its sender, what stays after "Delete synced data" and that the extension also loads a page you save | Low | FIXED |
+| Bugs | Footnotes of Python's documentation; `&copy` without a semicolon on Android; two settings on a full phone; the sign-in question at 200% text on a small phone; French button text at 200% | Low | OPEN |
+
+# Full audit 24, 2026-12-29 (ninth of the new series)
+
+One round over all five areas by six new reviewers: **nothing Critical or High in the app**. The seventh, who only looked at the fixes of
+round 23, found **three High** in them (never released), so this round doesn't count as clean. About 14,000 random sync runs and 42,000 cases
+compared between Android and the web gave no difference and no loss.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | The second look for a missing part took in teasers and comments on sites whose boxes have no name (both, in the fixes of round 23) | High | FIXED |
+| Bugs | A list with a linked title per block ("Best lamps") showed only its start (both, in the fixes of round 23) | High | FIXED |
+| Bugs | Android: a saved article lost its reading place when the system had closed the app (in the fixes of round 23) | High | FIXED |
+| Bugs | A paragraph beside a picture without a caption came twice, or the whole article did (both; WordPress blogs with centered text) | Medium | FIXED |
+| Bugs | A page that asks about cookies or to sign in showed as the article, instead of the feed's summary (both) | Medium | FIXED for a separate address (consent., myprivacy., login.) and for cookie boxes; a paywall's or "not found" page with a lot of text can still show |
+| Data | "Delete synced data" took the text of saved newsletters along (both) | Medium | FIXED: kept on this device first |
+| Data | Android said "Saved to" when the phone was too full to save | Medium | FIXED: a message says so, for every change |
+| Security | Android: a site's sign-in went to a subdomain that the browser keeps it from (someone else's blog there) | Medium | FIXED |
+| Bugs | BBC News: an updated article comes back as a new one, as its id in the feed changes | Medium | PROPOSAL: leave the changing part out of the id; articles from before would come back unread once |
+| Bugs | Web: a browser's Back leaves the app instead of closing the article | Medium | PROPOSAL (round 22) |
+| Data | Two pages of a site with addresses like `/#/post/1` count as one saved article (both) | Medium | PROPOSAL: it changes how saved articles are recognised on every device |
+| Data | An article with very long highlights (over 64 KB) doesn't sync, without a word (both) | Low | OPEN: chosen on 2026-12-04 |
+| Bugs | Android: no message after adding a feed from Settings; links with "\|" missed the site's sign-in; a crash on a player when Android's WebView is turned off | Low | FIXED |
+| Screens | Web: Undo went away while it had the focus; focus after editing a feed; "To read" and "Archive" at 200% text; the extension's description was too long for Chrome's store | Low | FIXED |
+| Bugs | Feeds: not found under `/blog/`, the sound of a podcast, more than one picture of a Mastodon post, "Read also" links between paragraphs, footnote links in feed texts, a short note that is part of the one there | Low | OPEN |
+| Bugs | Web: "Mark all as read" is far down in a very long list; the same error twice in Account | Low | OPEN |
+
+# Full audit 23, 2026-12-29 (eighth of the new series)
+
+One round over all five areas by six new reviewers, and one more who only looked at the fixes of round 22. **Two High**, both in full articles and
+both made by the same fix of round 22, so the count of two clean rounds in a row starts again. The other areas (lost data, security and privacy,
+the screens of both apps, sync with Instapaper, Android): nothing above Medium. That fix is gone. Instead the finder now looks at its own
+result: when a good part of the paragraphs, or a whole block, is missing, it tries a second time with those marked as the article, and takes that
+only when it has more of them. Compared before and after on 90 kinds of pages, 800 made-up combinations of blocks and the pages of the reviewers.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | An article in blocks of which one has no long paragraph ("The good, the bad") showed only that block (both, in the fixes of round 22) | High | FIXED |
+| Bugs | GitHub issues and pull requests gave no article (both, in the fixes of round 22) | High | FIXED |
+| Bugs | Full articles took in cookie notices, closing headings and picture credits, or lost dates in lists and a link with a mistake in its address (both, in the fixes of round 22) | Medium | FIXED |
+| Bugs | A video from a YouTube feed opened as the page around it, without the player (both, in the fixes of round 21) | Medium | FIXED: the player with the description under it |
+| Data | A newsletter that was saved without being opened had no text on a device that didn't have the email (both) | Medium | FIXED: its text goes to the account after it is saved |
+| Instapaper | Saving a second link (a short one) to an article that Instapaper has took away its tags, like, title and place there (both) | Medium | FIXED: the two join |
+| Bugs | Android: turning the phone lost the place in an article that isn't saved | Medium | FIXED |
+| Screens | Web, touch: the title of a note's card ran under its button | Medium | FIXED |
+| Security | Someone who shares an article chooses the name you see, and only the name shows | Medium | PROPOSAL: show the address beside the name of someone new. The privacy page now says that the name is the sender's choice |
+| Bugs | Android: a sender's new name was lost when the sheet was swiped away; links with "\|" or "{" had no site name | Low | FIXED |
+| Screens | Tables broke words, long words stuck out of the guide's steps (web); a feed with a problem, and "Link sent", weren't told by a screen reader (Android) | Low | FIXED |
+| Screens | Web: at 200% text on a small phone little of a dialog's middle is left to scroll; the Saved grid runs down the columns | Low | OPEN |
+| Release | The signing key is on the build machine while npm packages build | Low | PROPOSAL: build those first |
+| Security | No maximum for how many accounts share one mailbox, or for sign-in emails a day in all | Low | PROPOSAL, with the daily maxima of round 22 |
+| Bugs | LWN's comments show under its articles; dates with Dutch, German or French month names; a Chinese "turn on JavaScript" page counts as an article (both) | Low | OPEN |
+
+# Full audit 22, 2026-12-29 (seventh of the new series)
+
+One round over all five areas by six new reviewers, and one more who only looked at the fixes of round 21. **Two High**, both in full articles,
+so the count of two clean rounds in a row starts again. The other five areas (the web app in use, Android, the worker and sync, security and
+privacy, Saved with Instapaper and the texts): nothing above Medium.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | An article that a site cuts in blocks around an ad (Ars Technica), or a discussion with one long post (Discourse, XenForo, phpBB), kept only the longest one (both) | High | FIXED |
+| Bugs | Hacker News discussions gave no article or no comments (both, in the fixes of round 21) | High | FIXED |
+| Bugs | Full articles left out: answers that open with a click, titles of a live blog's updates, words beside a picture, a word like "publicité" in a sentence, tips with a button, last chapters called "Further reading" (both) | Medium | FIXED |
+| Bugs | Full articles showed some lines about the author and hidden words (both, in the fixes of round 21) | Medium | FIXED |
+| Bugs | Web: Enter right after "Save to Content" (extension) closed the sheet and threw the article away | Medium | FIXED: Enter saves |
+| Bugs | Web: a double click on Save also liked the article, or opened Tags on a phone | Medium | FIXED |
+| Screens | Web: in the list of highlights a screen reader only said "button" | Medium | FIXED, and the reader's ⋮ menu has a name |
+| Bugs | A saved video with a long description showed only that, without the player (both, in the fixes of round 21) | Medium | FIXED |
+| Bugs | A short Chinese or Japanese article counted as none; a text without tags lost its paragraphs (both) | Low | FIXED |
+| Privacy | A player from SoundCloud, Apple or Bandcamp could start by itself when the site asked for it; a tracking picture that a feed names as the article's picture was loaded (both) | Low | FIXED |
+| Performance | Web: an article with tens of players loaded all of them at once; the extension took in all of a huge file before refusing it | Low | FIXED |
+| Bugs | Web: "Couldn't reach Content's server" stayed after the connection was back; tag icons weren't tried again | Low | FIXED |
+| Texts | The messages for a site that blocks the web app name the extension, as the one for feeds did; "Ann, Ben deelde"; Android's search says that it also looks in Saved | Low | FIXED |
+| Bugs | Web: a browser's Back leaves the app instead of closing the article | Low | PROPOSAL: Back closes an article on a phone |
+| Security | One account can use up the month's texts from Instaparser, or have many sign-in emails sent; newsletter inboxes don't count for an account's 500 MB | Low | PROPOSAL: a daily maximum for each |
+| Bugs | "Delete synced data" says it failed when only its answer got lost | Low | OPEN: taking "signed out" for success would say so too when another device signed this one out and nothing was deleted |
+| Bugs | Cancelling a sign-in for another address leaves an empty account that keeps that address | Low | OPEN |
+| Instapaper | A highlight made at Instapaper on a second copy of the same article doesn't arrive (both) | Low | OPEN |
+| Bugs | Android: "&copy" without a semicolon in a title stays as it is | Low | OPEN |
+| Screens | Web: "Newsletter feed" sticks out of its card at 200% text on a phone | Low | OPEN |
+
+# Full audit 21, 2026-12-29 (sixth of the new series)
+
+One round over all five areas by six new reviewers, and one more who only looked at the fixes of round 20. **Two High**, again the finder of
+full articles leaving out text, so the count of two clean rounds in a row starts again. Data at rest, sync, accounts, security, Instapaper and
+screens: nothing above Medium. This time the cause itself was taken on: everything between the article's paragraphs is now marked as the
+article's at every level of the page, unless it says that it is the page's own. Compared before and after on 23 kinds of sites (Elementor,
+TYPO3, Drupal, BBC, New York Times and others) and about 4,500 made-up pages.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Chapters with a word like "social", "share" or "popular" in their heading were gone from full articles on sites that put each text in several boxes (both) | High | FIXED |
+| Bugs | Short texts and lists were gone from full articles of sites made with older Elementor (both) | High | FIXED |
+| Bugs | Names, products and dates disappeared from the middle of sentences in full articles, by where they link to (both) | Medium | FIXED |
+| Bugs | Widgets and cards of the site showed in full articles (both, in the fixes of round 20) | Medium | FIXED |
+| Bugs | An article saved while its whole text showed went back to the feed's shorter one, without a way back (both) | Medium | FIXED: it stays, and a saved article has the text switch when its feed sent more than an intro |
+| Bugs | Search didn't find "don't", "foto's" or "l'europe" when the site prints a curly apostrophe (both) | Medium | FIXED, also for special hyphens, "œ" and "æ" |
+| Bugs | Articles of YouTube channels, and podcasts with only a summary, opened without a text (both) | Medium | FIXED: the description shows |
+| Data | Android: with a full phone a change is lost without a word, also after "Saved to" | Medium | OPEN |
+| Security | Whoever gets a link to one of your newsletters can work out the address it came in at, and send junk to it | Low | PROPOSAL: a separate code in links; older links stay as they are |
+| Bugs | The extension couldn't follow a site that redirects over `http://` (in the fixes of round 20) | Low | FIXED |
+| Instapaper | A rounded reading place counted as a change here and could undo a newer one from Instapaper (both) | Low | FIXED |
+| Bugs | Web: a feed added to a tag that is removed meanwhile; tag icons missing after one failed download. Android: the order of tags in an exported file; Firebase kept its token when turning on notifications failed | Low | FIXED |
+| Data | Web: Safari may clear a browser without an account after a week | Low | PROPOSAL, with `navigator.storage.persist` of round 19 |
+| Screens | Android: an article's reading place after the system closed the app; web: the French search text at 360 px | Low | OPEN |
+| Bugs | Dates with Dutch or German month names (both) | Low | OPEN |
+
+# Full audit 20, 2026-12-29 (fifth of the new series)
+
+One round over all five areas by six new reviewers, and one more who only looked at the fixes of round 19. **Three High**, all of one
+kind: the finder of full articles leaves out text by the words in it. The count of two clean rounds in a row starts again. The fixes of
+round 19 had a serious fault of their own ("Comments" and "Loading..." were taken out of sentences, headings and tables), found and fixed
+before the merge. Accounts, sync, Instapaper and security: nothing above Low.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Paragraphs and headings in an element of their own were gone from full articles when they had a word like "share" or "social" in them, or were short (BBC, sites made of blocks) (both) | High | FIXED |
+| Bugs | Whole chapters were gone from full articles when named "Error handling", "Related work", "Next steps" and the like (both) | High | FIXED |
+| Bugs | The closing paragraph before "Related posts" or "Lees ook", key takeaways, notes and galleries without captions were gone (both) | High | FIXED |
+| Bugs | Words that only styles hold apart ran together ("Weight12 kg") (both, in the fixes of round 19) | Medium | FIXED |
+| Performance | A page with thousands of posts of X took 10 seconds (both, in the fixes of round 19) | Medium | FIXED |
+| Instapaper | Two saved links that Instapaper keeps as one: removing one took the bookmark of the other along (both) | Medium | FIXED |
+| Bugs | A large formula on a line of its own showed as code (both) | Low | FIXED: it stays a picture |
+| Bugs | Articles without a date showed 1 January 1970 (both). Android: importing a file without feeds said "0 feeds added" | Low | FIXED |
+| Screens | Web: the row menu under a message, the icon chooser on narrow screens, the place in a saved article after a slow picture | Low | FIXED |
+| Security | The browser extension could follow a redirect to an address in your own network | Low | FIXED |
+| Privacy | Which account and device last had a push address stays on the server after turning notifications off | Low | FIXED in the text: `PRIVACY.md` says so |
+| Release | Actions are pinned by version, not by commit, and packages may run scripts while installing | Low | OPEN: hardening |
+| Bugs | Saving an article again replaces a good title by a worse one; pages that differ only after `#/` count as one (both) | Low | OPEN |
+| Bugs | Android: files in UTF-8 that say they are UTF-16; the site's name for odd addresses. Web: words of buttons in feed articles; accented letters in very old RSS | Low | OPEN |
+| Screens | Android: a sender's new name is lost when the sheet is swiped away. Web: keyboard focus after a page of a dialog, some labels at 200% text | Low | OPEN |
+| Bugs | Full articles: text folded in until you tap it, a list of only links at the end, a small recipe card | Low | OPEN: it looks the same as what a website adds itself |
+
+# Full audit 19, 2026-12-29 (fourth of the new series)
+
+One round over all five areas by five new reviewers, and one more who only looked at the fixes of round 18. **One High**, so the count
+of two clean rounds in a row starts again. The fixes of round 18 had five smaller faults of their own, all fixed.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Full articles stopped at a line like "© 2024 …" under a photo or "Originally published in 1962, the novel …": the rest of the article was gone (both) | High | FIXED |
+| Security | One share of up to 500 articles counted as one, so someone could fill your inbox past the 50 articles per sender | Medium | FIXED: articles are counted; a larger tag only with nothing else waiting |
+| Bugs | Posts of X, Instagram and Bluesky, and Ghost's link cards, were gone from full articles when in an element of their own (both) | Medium | FIXED |
+| Bugs | Full articles had spaces within words with formatting in them, "the.NET" and joined emoji taken apart (both) | Medium | FIXED |
+| Bugs | A short last part ("Verdict", two lines) was gone from long full articles (both) | Medium | FIXED |
+| Screens | Web: a saved article with pictures opened at another place than where it was left | Medium | FIXED |
+| Sync | Web: with two windows open, a sync in one could undo a setting changed in the other | Medium | FIXED |
+| Bugs | A feed that doesn't answer holds up the new articles of all others for up to 30 seconds (both) | Medium | OPEN |
+| Data | Web: a browser short of room may clear Content's storage; without an account that is everything | Medium | PROPOSAL: ask the browser to keep it (`navigator.storage.persist`); Firefox shows a question for it |
+| Bugs | Android: a tap that has to store something when the phone is full closes the app | Low | OPEN |
+| Screens | Struck out words and quotes in full articles; texts from right to left in the list; web: Settings pages opened halfway, a long hidden word, the icon chooser with the keyboard, icons of feeds without a website | Low | FIXED |
+| Performance | Web: texts of full articles pile up when two tabs are open | Low | OPEN |
+
+# Full audit 18, 2026-12-29 (third of the new series)
+
+One round over all five areas by six new reviewers, and one more who only looked at the fixes of round 17. **Nothing Critical or High:
+the first clean round of two.** 9 Medium and about 20 Low.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Screens | Web on a phone: the buttons of a row covered its title in the list of one feed or sender | Medium | FIXED |
+| Screens | Web: with j and k in Saved and Search the list didn't follow; in Feeds a row could end under the day's heading | Medium | FIXED |
+| Bugs | Formulas of WordPress sites tore sentences apart (both) | Medium | FIXED: they show as their text |
+| Bugs | Ingredients were gone from full articles when the checkbox stands beside its words (both) | Medium | FIXED |
+| Bugs | Android: sharing a link that ends in a bracket (many Wikipedia pages) lost the bracket | Medium | FIXED |
+| Screens | Android: while typing in Search, the best matches could be hidden above the list | Medium | FIXED |
+| Screens | Android: very tall pictures (comics, infographics) are too blurred to read | Medium | OPEN: needs a try on a phone, as larger pictures can fail to draw |
+| Sync | Removing more than 20 saved articles, and more than half, between two syncs with Instapaper holds back every later removal there | Medium | PROPOSAL: ask once and then let them through; the brake itself is there on purpose |
+| Security | Someone with an account who knows your address can keep filling your inbox | Medium | PROPOSAL: a limit per sender per day, or blocking a sender |
+| Screens | Web: a long word on a tile of Settings and "Ongelezen" in the sidebar didn't fit | Low | FIXED |
+| Bugs | Web: previews showed the code of embeds. Android: attributes without a space between them broke a link or paragraph | Low | FIXED |
+| Privacy | Android's web views could send usage statistics to Google, for who allows that on the phone; five outdated lines in `PRIVACY.md` | Low | FIXED |
+| Sync | An article that two devices saved in the same seconds can come back once after removing it | Low | OPEN |
+| Bugs | Titles that name an HTML tag (`<template>`) lose that word; a video before the first paragraph of a full article; hidden words in Chinese or Japanese | Low | OPEN |
+| Screens | Android: new items in Inbox and Saved can arrive above the list; status bar icons when the phone goes dark with an article open; Search doesn't open the keyboard. Web: some controls at 200% text on a phone | Low | OPEN |
+
+The review of round 17's fixes found 1 Medium and 3 Low, fixed before the merge.
+
 # Full audit 17, 2026-12-29 (second of the new series)
 
 One round over all five areas by six new reviewers, with the fixes of round 16 in. **Three High** (two of them very rare), so the count

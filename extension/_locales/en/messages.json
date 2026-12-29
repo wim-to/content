@@ -3,7 +3,7 @@
     "message": "Content"
   },
   "extDescription": {
-    "message": "Loads pages for the Content web app from your own browser, with your own sign-ins, and saves the page you're on, or a link, to Content."
+    "message": "Loads pages for the Content web app from your browser, with your sign-ins, and saves the page you're on, or a link, to Content."
   },
   "saveToContent": {
     "message": "Save to Content",

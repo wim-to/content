@@ -80,7 +80,7 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
   // A page that closed took the focus with it: back to what opened it.
   const hadPages = useRef(0);
   useEffect(() => {
-    if (pages.length < hadPages.current && (!document.activeElement || document.activeElement === document.body)) giveFocusBack(null);
+    if (pages.length < hadPages.current && (!document.activeElement || document.activeElement === document.body || document.activeElement === content.current)) giveFocusBack(null);
     hadPages.current = pages.length;
   }, [pages.length]);
   return (
@@ -190,16 +190,19 @@ function DialogPage({ host, open, onOpenChange, title, description, children, fo
     return () => remove(id);
   }, [open, id, add, remove]);
   const shown = open && host.top === id;
-  // A page coming into view takes the focus (its first field, or the back arrow).
+  // A page coming into view takes the focus (its first field, or the back arrow); one that comes back, where it was.
+  const focused = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!shown) return;
+    const was = focused.current;
+    if (was?.isConnected && box.current?.contains(was)) return was.focus({ preventScroll: true });
     const first = box.current?.querySelector<HTMLElement>("input, textarea, select") ?? box.current?.querySelector<HTMLElement>("button");
     // From its top: the first field can be far down the page.
     first?.focus({ preventScroll: true });
   }, [shown]);
   if (!open || !host.slot) return null;
   return createPortal(
-    <div ref={box} className={cn("flex min-h-0 flex-1 flex-col", !shown && "hidden")} role="group" aria-label={title}>
+    <div ref={box} onFocus={(e) => void (box.current?.contains(e.target) && (focused.current = e.target))} className={cn("flex min-h-0 flex-1 flex-col", !shown && "hidden")} role="group" aria-label={title}>
       <div className="flex items-start gap-1 py-3 pr-6 pl-3">
         <button type="button" onClick={() => back.current()} className="mt-0.5 shrink-0 cursor-pointer rounded-md p-2 hover:bg-accent" aria-label={backLabel ?? t("back")}>
           <ArrowLeft className="size-4" />

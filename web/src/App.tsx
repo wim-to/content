@@ -61,17 +61,23 @@ export default function App() {
   // Theme: the device's, or the one chosen.
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const apply = () => document.documentElement.classList.toggle("dark", settings.theme === "dark" || (settings.theme === "system" && media.matches));
+    const apply = () => {
+      document.documentElement.classList.toggle("dark", settings.theme === "dark" || (settings.theme === "system" && media.matches));
+      document.documentElement.dataset.themed = "";
+    };
     apply();
     media.addEventListener("change", apply);
     return () => media.removeEventListener("change", apply);
   }, [settings.theme]);
 
+  // Not while the pointer or the focus is on it (its Undo).
+  const [held, setHeld] = useState<Message | null>(null);
+  const isHeld = message !== null && held === message;
   useEffect(() => {
-    if (!message) return;
+    if (!message || isHeld) return;
     const timer = setTimeout(() => setMessage(null), 6000);
     return () => clearTimeout(timer);
-  }, [message]);
+  }, [message, isHeld]);
 
   // Coming back from Instapaper's sign-in page: say how it went, then let it fade like the other messages.
   useEffect(() => {
@@ -204,12 +210,16 @@ export default function App() {
         // Closes the article, as Back does on a phone.
         setOpenArticle(null);
         focusAfterClosing();
+      } else if (e.key === "Escape" && searching) {
+        // From the results too, not only from the field.
+        setSearching(false);
+        focusAfterClosing("[data-opens-search]");
       } else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dialog, manageFeeds, manageTopics, state.sheet, openArticle, visible, library.articles, open, setOpenArticle]);
+  }, [dialog, manageFeeds, manageTopics, state.sheet, openArticle, searching, visible, library.articles, open, setOpenArticle]);
 
   const closeArticle = () => {
     setOpenArticle(null);
@@ -338,7 +348,7 @@ export default function App() {
         key={dialog === "add" ? "add-open" : "add-closed"}
         open={dialog === "add"}
         onOpenChange={(o) => setDialog(o ? "add" : null)}
-        folderId={selection.kind === "folder" ? selection.folderId : null}
+        folderId={selection.kind === "folder" ? selection.folderId : selection.kind === "tag" ? (library.folders.find((f) => f.title.toLowerCase() === selection.tag.toLowerCase())?.id ?? null) : null}
         onAdded={showAddedFeed}
         onMessage={(text) => setMessage({ text })}
       />
@@ -382,7 +392,14 @@ export default function App() {
       <div aria-live="polite" data-toast className="print:hidden">
         {shown ? (
           // A toast (shadcn/ui's Sonner look): bottom right on a wide window, above the bottom bars on a phone. Over an open dialog too.
-          <div ref={toast} className="pointer-events-auto fixed inset-x-4 bottom-20 z-60 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg border bg-card px-4 py-3 text-sm text-foreground shadow-lg sm:left-auto sm:w-[22rem] lg:right-6 lg:bottom-6">
+          <div
+            ref={toast}
+            onPointerEnter={(e) => e.pointerType === "mouse" && setHeld(message)}
+            onPointerLeave={() => setHeld(null)}
+            onFocus={() => setHeld(message)}
+            onBlur={() => setHeld(null)}
+            className="pointer-events-auto fixed inset-x-4 bottom-20 z-60 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg border bg-card px-4 py-3 text-sm text-foreground shadow-lg sm:left-auto sm:w-[22rem] lg:right-6 lg:bottom-6"
+          >
             <span className="min-w-0 grow basis-48 wrap-anywhere">{shown.text}</span>
             {shown.action ? (
               <Button
@@ -391,6 +408,8 @@ export default function App() {
                 onClick={() => {
                   shown.action?.run();
                   setMessage(null);
+                  // The button that had the focus is gone.
+                  focusAfterClosing();
                 }}
               >
                 {shown.action.label}

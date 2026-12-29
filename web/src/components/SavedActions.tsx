@@ -82,10 +82,10 @@ export function LibraryBar({
           <span className="hidden truncate sm:inline">{t("archive")}</span>
         </Button>
       )}
-      <Button variant="ghost" size="icon" aria-pressed={item.liked} aria-label={t("like")} title={t("like")} onClick={() => app.likeItem(item.key, !item.liked)}>
+      <Button variant="ghost" size="icon" aria-pressed={item.liked} aria-label={t("like")} title={t("like")} onClick={(e) => e.detail > 1 || app.likeItem(item.key, !item.liked)}>
         <Heart className={cn(item.liked && "fill-current")} />
       </Button>
-      <Button variant="ghost" size="icon" aria-label={t("tags")} title={t("tags")} onClick={() => app.openTopics(item.key)} className={NARROW_HIDDEN}>
+      <Button variant="ghost" size="icon" aria-label={t("tags")} title={t("tags")} onClick={(e) => e.detail > 1 || app.openTopics(item.key)} className={NARROW_HIDDEN}>
         <Tag />
       </Button>
       {highlights}

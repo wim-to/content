@@ -29,7 +29,13 @@ sealed interface FullArticle {
 fun needsFullText(
     feedHtml: String,
     link: String? = null,
-): Boolean = Html.toPlainText(feedHtml).length < FULL_TEXT_THRESHOLD || link != null && linksTo(feedHtml, link)
+): Boolean {
+    // A video with its player and description: its page has nothing more to read.
+    if (link != null && videoPage.containsMatchIn(link) && "youtube.com/embed/" in feedHtml) return false
+    return Html.toPlainText(feedHtml).length < FULL_TEXT_THRESHOLD || link != null && linksTo(feedHtml, link)
+}
+
+private val videoPage = Regex("""^https?://(?:(?:www\.|m\.)?youtube\.com/(?:watch|shorts/|live/)|youtu\.be/)""", RegexOption.IGNORE_CASE)
 
 // A link, or where a paragraph starts or ends. Every character is read about once, whatever is in the text.
 private val linksAndParagraphs = Regex("""<(/?p|a)\b[^>]*>""", RegexOption.IGNORE_CASE)
@@ -79,7 +85,7 @@ private fun linksTo(
  * setting says for a feed's summary. A saved article with no feed text (an added link, or one from
  * a service) has only its description, so it always loads the page (#134). A [saved] article
  * always shows the whole article when its text is short: the feed's short intro is no use there,
- * so the reader offers no switch back to it (#208).
+ * so the reader offers no switch back to it (#208). With a longer text, which may still not be all of it, [choice] counts.
  */
 fun wantsFullText(
     choice: Boolean?,
@@ -87,7 +93,7 @@ fun wantsFullText(
     hasFeedText: Boolean,
     isSummary: Boolean,
     saved: Boolean = false,
-): Boolean = if (saved) isSummary else choice ?: (isSummary && (setting || !hasFeedText))
+): Boolean = if (saved) isSummary || choice == true else choice ?: (isSummary && (setting || !hasFeedText))
 
 /** Feed texts shorter than this (in characters of text) count as summaries. */
 const val FULL_TEXT_THRESHOLD = 1500
@@ -209,6 +215,6 @@ class FullArticles(
          * Starts the names of cached articles. Raise the number when [ArticleExtractor] finds
          * articles differently, so articles kept from before are extracted again.
          */
-        const val PREFIX = "v7-"
+        const val PREFIX = "v8-"
     }
 }

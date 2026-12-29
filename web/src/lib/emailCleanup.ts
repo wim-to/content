@@ -129,6 +129,13 @@ export function removeHidden(html: string): string {
   while (i < tokens.length) {
     const open = tokens[i];
     const name = open[2].toLowerCase();
+    // A picture hidden by itself: only there to be loaded.
+    if (open[1] === "" && name === "img" && styleOf(open[3])?.includes("display:none")) {
+      out += html.substring(copied, open.index!);
+      copied = open.index! + open[0].length;
+      i++;
+      continue;
+    }
     const style = open[1] === "" && HIDEABLE.has(name) && !open[0].endsWith("/>") ? styleOf(open[3]) : null;
     const strong = style !== null && style.includes("display:none");
     const weak = style !== null && WEAK_HIDDEN.test(style);

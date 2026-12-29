@@ -81,7 +81,7 @@ export function ShareWithUserDialog({
       }
     >
       {sent ? (
-        <p role="status" className="text-sm">{sent}</p>
+        <p role="status" className="text-sm wrap-anywhere">{sent}</p>
       ) : (
         <div className="space-y-2">
           <SendToSection

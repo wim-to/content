@@ -3,7 +3,7 @@
     "message": "Content"
   },
   "extDescription": {
-    "message": "Laadt pagina's voor de Content-webapp vanuit je eigen browser, met je eigen aanmeldingen, en bewaart de pagina waarop je bent, of een link, in Content."
+    "message": "Laadt pagina's voor de Content-webapp vanuit je browser, met je aanmeldingen, en bewaart een pagina of link in Content."
   },
   "saveToContent": {
     "message": "Bewaren in Content",

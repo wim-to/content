@@ -14,3 +14,9 @@ it("playlists and unlisted videos keep what they need to play", () => {
   expect(embedOf("https://vimeo.com/12345/abcdef12").url).toBe("https://vimeo.com/12345/abcdef12");
   expect(embedOf("https://vimeo.com/12345").player).toBe("https://player.vimeo.com/video/12345");
 });
+
+it("starts no player by itself, whatever the site asks for", () => {
+  expect(embedOf("https://w.soundcloud.com/player/?url=x&auto_play=true&color=y").player).toBe("https://w.soundcloud.com/player/?url=x&color=y");
+  expect(embedOf("https://bandcamp.com/EmbeddedPlayer/album=1/autoplay=true/size=large/").player).toBe("https://bandcamp.com/EmbeddedPlayer/album=1/size=large/");
+  expect(embedOf("https://embed.music.apple.com/us/album/x/1?autoplay=true").player).toBe("https://embed.music.apple.com/us/album/x/1");
+});

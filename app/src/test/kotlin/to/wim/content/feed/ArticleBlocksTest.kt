@@ -82,6 +82,9 @@ class ArticleBlocksTest {
         assertEquals(EmbedKind.SoundCloud, cloud.kind)
         assertEquals("https://soundcloud.com/artist/song", cloud.url)
         assertEquals("https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/artist/song&color=%23ff5500", cloud.player)
+        // Nothing starts by itself, whatever the site asks for.
+        assertEquals("https://w.soundcloud.com/player/?url=x&color=y", embed("https://w.soundcloud.com/player/?url=x&auto_play=true&color=y").player)
+        assertEquals("https://bandcamp.com/EmbeddedPlayer/album=1/size=large/", embed("https://bandcamp.com/EmbeddedPlayer/album=1/autoplay=true/size=large/").player)
         assertEquals(EmbedSize.fixed(166), cloud.size)
 
         val daily = embed("https://www.dailymotion.com/embed/video/x8abc12")
@@ -227,6 +230,8 @@ class ArticleBlocksTest {
     fun `the same picture in another size counts as the same`() {
         assertTrue(ArticleBlocks.isSameImage("https://a.com/wp/photo-1024x768.jpg", "https://a.com/wp/photo.jpg?w=2000"))
         assertTrue(ArticleBlocks.isSameImage("https://a.com/x/photo@2x.png", "https://cdn.a.com/photo.png"))
+        assertTrue(ArticleBlocks.isSameImage("https://i3.ytimg.com/vi/abc/hqdefault.jpg", "https://i.ytimg.com/vi/abc/hqdefault.jpg"))
+        assertFalse(ArticleBlocks.isSameImage("https://i3.ytimg.com/vi/abc/hqdefault.jpg", "https://i.ytimg.com/vi/xyz/hqdefault.jpg"))
         assertFalse(ArticleBlocks.isSameImage("https://a.com/one.jpg", "https://a.com/two.jpg"))
         assertFalse(ArticleBlocks.isSameImage(null, "https://a.com/one.jpg"))
         // Names that many sites give every picture.

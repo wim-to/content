@@ -300,6 +300,12 @@ class LibraryTest {
     }
 
     @Test
+    fun `export keeps the order of the folders`() {
+        val library = Library(feeds = listOf(Feed(a, "A", folderId = "2"), Feed(b, "B", folderId = "1")), folders = listOf(Folder("1", "One"), Folder("2", "Two")))
+        assertEquals(listOf("One", "Two"), library.toOpmlEntries().map { it.folder })
+    }
+
+    @Test
     fun `export names each feed's folder`() {
         assertEquals(
             listOf(Opml.Entry(a, "Feed", "Tech"), Opml.Entry(b, "Feed", null)),

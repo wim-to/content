@@ -1,6 +1,6 @@
 # Privacy policy
 
-_Last updated: 2026-12-23 (the text of saved newsletters)_
+_Last updated: 2026-12-29 (what stays after Delete synced data, and what the extension loads)_
 
 Reader has no analytics, advertising or crash reporting. It works without an account. If you sign
 in with your email address, Reader keeps your feed list,
@@ -23,7 +23,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   for YouTube videos i.ytimg.com and for Dailymotion videos dailymotion.com. Those servers see your
   IP address, like any visit. Turn this off in Settings › Article view › Show images. Tracking
   pixels, including the open-tracking pixels of mail platforms in newsletters (Mailchimp, SendGrid,
-  Substack, beehiiv and the like), and pictures or videos of 0 to 2 pixels are never loaded.
+  Substack, beehiiv and the like), and pictures or videos of 0 to 2 pixels are never loaded; only **Show original email** shows a newsletter as it was sent, with them.
 - **Embedded players, as soon as you open the article.** An article's embedded video or audio
   (YouTube, Vimeo, Spotify, SoundCloud, Dailymotion, Apple Music, Apple Podcasts, Bandcamp, TikTok),
   and its embedded posts, maps, code and GIFs (Bluesky, Mastodon servers, Threads, Reddit, Twitch,
@@ -87,11 +87,12 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   changed. The document and each record are stored encrypted (AES-256-GCM, with a key for your
   account derived from a secret that only the feed loader has) in Cloudflare's storage (Durable
   Objects), the records under scrambled names that don't show their addresses. The feed loader can
-  decrypt them to send them to your devices; the owner could too, but doesn't look at them. Your account is found by a code derived from your email address or your Instapaper user number; each device gets
-  its own key, of which only a scrambled form (hash) is stored. Nothing is logged. Cloudflare sees
+  decrypt them to send them to your devices; the owner could too, but doesn't look at them. Your account is found by a code derived from your email address; each device gets
+  its own key, of which only a scrambled form (hash) is stored, with when it was made and last used. Nothing is logged. Cloudflare sees
   your IP address, under Cloudflare's privacy policy. **Sign out** (Settings › Account) forgets this
   device's key, **Sign out other devices** forgets every other device's key; **Delete synced data** deletes the document, the records, the stored article texts and every device's key from the server
-  at once (your devices keep their own copy of the library). After signing out, the web app and the Android app keep
+  at once (your devices keep their own copy of the library, and the one you do it on the text of your saved newsletters); under the scrambled code of your
+  email address only a random account code, used sign-in links and when emails were sent stay. After signing out, the web app and the Android app keep
   on the device (in the browser; on the phone in a file that is never backed up) which account was signed in last (its code and your address), only to tell whether the
   next sign-in is the same account: another account starts empty, so nothing of yours goes along.
 - **Instapaper (off unless you sign in).** Settings › Saved › Instapaper › Sign in opens Instapaper's own
@@ -145,8 +146,8 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   article's address, title, picture address and short description), your own email address and the name on your
   Gravatar profile, if it has one, go to that person's account, so their inbox shows it came from you. It waits there,
   encrypted like everything in an account, until one of their devices takes it in, and is then
-  deleted from the server. Nothing is shared unless you share it, and nobody can send something in
-  your name: the feed loader checks the address is yours.
+  deleted from the server; the article keeps who sent it and when, in that person's own account. Nothing is shared unless you share it, and nobody can send something from
+  your address: the feed loader checks the address is yours. The name beside it is what the sender chose.
 - **Newsletter addresses (only with a Content account).** Signed in to a Content account, every
   tag gets an email address, and so does No tag (content+<a random code>@in.wim.to). The feed loader
   knows a tag only by a hash of its id, never by its name. Newsletters sent to it are received by the owner's feed loader (a Cloudflare
@@ -163,7 +164,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   follow); that website sees your IP address, like any visit. Removing the address, or deleting your account, deletes it and its
   emails at once. The text of a newsletter you saved is kept in your account like that of any saved article, until you delete the account. Nothing is sent from these addresses. **Get a new address** (2026-11-15) gives a
   tag a new random code; the feed loader keeps the old code, linked to the same tag's emails, for
-  14 days so mail to it still arrives, and then refuses mail to it and forgets it.
+  14 days so mail to it still arrives, and then refuses mail to it; the code itself goes with the next mail to it, the next new address or your account.
 - **Unsubscribing from a newsletter (2026-11-15, only when you tap Unsubscribe).** The feed loader
   keeps the unsubscribe address a newsletter names in its List-Unsubscribe header, with the email.
   When you tap **Unsubscribe** on a sender's page or in the reader, the app sends the feed loader
@@ -180,7 +181,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   loader this browser's push address (made by your browser's push service: Google's for Chrome and
   Edge, Mozilla's for Firefox, Apple's for Safari). It is kept encrypted in your account and forgotten
   when you turn notifications off or sign out, or when the same browser registers with another account
-  (the feed loader keeps, under a scrambled form of the address, which account and device has it). When someone shares with you, the feed loader sends an
+  (the feed loader keeps, under a scrambled form of the address, which account and device has it or had it last, also after you turn notifications off). When someone shares with you, the feed loader sends an
   empty message to that address; the push service sees that a message went to your browser, not what
   was shared or by whom, and your browser shows "Something was shared with you".
   On Android, Settings › Account › Notify me when something is shared with me asks Android's
@@ -268,11 +269,12 @@ Content account you sign in to with your email address.
   from `worker/`), because browsers don't let a web page load most feeds directly. It loads
   only the address the web app asks for and passes it back; it stores none of it and logs
   nothing, and only the web app loads feeds through it. Cloudflare runs it, so Cloudflare sees which feed or page is
-  loaded and your IP address, under Cloudflare's privacy policy. It keeps a copy of a feed for at
-  most five minutes in Cloudflare's cache, shared by everyone reading that feed. For an article
+  loaded and your IP address, under Cloudflare's privacy policy. It keeps a copy of a feed or page for at
+  most five minutes in Cloudflare's cache, shared by everyone reading the same one. For an article
   page it passes on your browser's preferred languages (as your browser would), so the site
   answers in your language; the site never sees your IP address, only Cloudflare's. The Android app
-  uses it only to finish signing in to Instapaper and for sync (see above).
+  loads feeds and pages itself, and uses the feed loader only for what is described above (your account and
+  sync, sharing, names from Gravatar, notifications, newsletters and Instapaper).
 - **Pictures and website icons** load directly from the websites, without telling them which
   page you came from.
 - **Embedded players** (the services named above) show inside the article as soon as you open
@@ -283,8 +285,8 @@ Content account you sign in to with your email address.
   visible. Whether a sidebar section is folded shut is remembered in the browser's local storage.
 - **Instapaper** (off unless you sign in, in Settings › Saved): the page's sign-in leaves for
   Instapaper's own website and returns to the web app, which swaps the one-time code for an access
-  token (and this browser's Reader account key) through the feed loader. Both are kept in the
-  browser's storage (IndexedDB) only. While the page is open, Saved is kept the same as your
+  token through the feed loader. It is kept in the browser's storage (IndexedDB) and, when you are signed in
+  to your Content account, in that account (see Sync above). While the page is open, Saved is kept the same as your
   Instapaper account through the feed loader to www.instapaper.com: it reads what changed there and
   sends the title, link, tags, like, archive, folder and reading progress of your saved articles,
   and removes there what you remove from Saved. The loader passes
@@ -298,7 +300,7 @@ Questions: open an issue in this repository.
 ## The browser extension (optional, #168)
 
 The Content browser extension (`extension/`) only works with the Content web app: it runs on the web
-app's own address and nowhere else. When the web app opens an article, it asks the extension to load
+app's own address and nowhere else. When the web app opens or saves an article, loads a feed that refuses the feed loader, or looks up the feed or icon of a site that does, it asks the extension to load
 that page from your browser, with your browser's cookies for that site (so sites you're signed in to
 load as you see them); that request goes from your computer straight to the site, not through the
 owner's feed loader. **Save to Content** (the toolbar button, or right-click on a page or a link)

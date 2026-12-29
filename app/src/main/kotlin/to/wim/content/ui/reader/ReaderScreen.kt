@@ -22,10 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,6 +83,8 @@ import to.wim.content.data.Highlight
 import to.wim.content.data.ArticleText
 import to.wim.content.data.Anchors
 import to.wim.content.data.Anchor
+import to.wim.content.ui.theme.PageMenu
+import to.wim.content.ui.theme.PageMenuItem
 import to.wim.content.ui.theme.EmptyState
 import to.wim.content.ui.theme.InTextDirection
 import androidx.compose.foundation.layout.size
@@ -134,6 +135,10 @@ class ReaderActions(
     val onMarkUnread: (() -> Unit)?,
     /** Switches between the full article and the feed's text. */
     val onToggleFullText: () -> Unit,
+    /** Loads the full article again after it failed. */
+    val onRetryFullText: () -> Unit = {},
+    /** The feed sent more than a short intro. */
+    val longText: Boolean = false,
     val onOpenLink: (String) -> Unit,
     /**
      * Signs in to the article's site (#180), so articles you pay for load in full; again when
@@ -203,13 +208,17 @@ fun ReaderScreen(
     val scrollState = rememberScrollState()
     // The library actions float over the article (#139, #156, #305), stepping aside while you read down.
     val hasToolbar = article != null && (hasLink || onList)
-    val toolbarShown by remember {
-        derivedStateOf { ReaderToolbarVisibility.shown(scrollBehavior.state.collapsedFraction, atEnd = !scrollState.canScrollForward) }
+    val touchExploration = rememberTouchExploration()
+    val toolbarShown by remember(touchExploration) {
+        derivedStateOf { ReaderToolbarVisibility.shown(scrollBehavior.state.collapsedFraction, atEnd = !scrollState.canScrollForward, touchExploration) }
     }
     // Whether the text on screen is the one to show: a long one is made ready in the background first.
     var textShown by remember(article?.key) { mutableStateOf(false) }
     // The position is worked out on the text that stays: not while the full text is still loading (#270).
-    if (item != null && onList) ReadingProgress(scrollState, item.item.progress, ready = textShown && fullText !is FullTextState.Loading, item.onProgress)
+    // One that isn't saved keeps its place too when the phone turns; only a saved one's is stored.
+    val stored = item?.takeIf { onList }
+    // Not before the library is read: whether it is saved, and its place, isn't known yet.
+    if (!loading) ReadingProgress(scrollState, stored?.item?.progress ?: 0f, ready = textShown && fullText !is FullTextState.Loading, stored?.onProgress)
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -238,6 +247,7 @@ fun ReaderScreen(
                             feedArticle = actions.onMarkUnread != null,
                             saved = item != null && onList,
                             hasLink = hasLink,
+                            longText = actions.longText,
                             canSignIn = actions.onSignIn != null,
                             canReport = actions.onReport != null,
                             signedIn = actions.signedIn,
@@ -245,8 +255,10 @@ fun ReaderScreen(
                             canUnsubscribe = actions.onUnsubscribe != null,
                             private = InstapaperLinks.bookmarkId(article?.link) != null,
                         )
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        entries.forEach { entry ->
+                    PageMenu(
+                        menuOpen,
+                        onClose = { menuOpen = false },
+                        entries.map { entry ->
                             val (label, icon) =
                                 when (entry) {
                                     ReaderMenu.Entry.MarkUnread -> R.string.action_mark_unread to R.drawable.ic_mark_unread
@@ -262,24 +274,19 @@ fun ReaderScreen(
                                     ReaderMenu.Entry.Report -> R.string.report_menu to R.drawable.ic_flag
                                     ReaderMenu.Entry.Remove -> R.string.saved_remove to R.drawable.ic_delete
                                 }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(label)) },
-                                leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    when (entry) {
-                                        ReaderMenu.Entry.MarkUnread -> actions.onMarkUnread?.invoke()
-                                        ReaderMenu.Entry.ToggleText -> actions.onToggleFullText()
-                                        ReaderMenu.Entry.OpenInBrowser, ReaderMenu.Entry.OriginalEmail -> actions.onOpenInBrowser()
-                                        ReaderMenu.Entry.Unsubscribe -> actions.onUnsubscribe?.invoke()
-                                        ReaderMenu.Entry.SignIn, ReaderMenu.Entry.SignInAgain -> actions.onSignIn?.invoke()
-                                        ReaderMenu.Entry.Report -> reportOpen = true
-                                        ReaderMenu.Entry.Remove -> item?.onRemove?.invoke()
-                                    }
-                                },
-                            )
-                        }
-                    }
+                            PageMenuItem(stringResource(label), icon) {
+                                when (entry) {
+                                    ReaderMenu.Entry.MarkUnread -> actions.onMarkUnread?.invoke()
+                                    ReaderMenu.Entry.ToggleText -> actions.onToggleFullText()
+                                    ReaderMenu.Entry.OpenInBrowser, ReaderMenu.Entry.OriginalEmail -> actions.onOpenInBrowser()
+                                    ReaderMenu.Entry.Unsubscribe -> actions.onUnsubscribe?.invoke()
+                                    ReaderMenu.Entry.SignIn, ReaderMenu.Entry.SignInAgain -> actions.onSignIn?.invoke()
+                                    ReaderMenu.Entry.Report -> reportOpen = true
+                                    ReaderMenu.Entry.Remove -> item?.onRemove?.invoke()
+                                }
+                            }
+                        },
+                    )
                 },
                 scrollBehavior = scrollBehavior,
                 colors =
@@ -314,6 +321,7 @@ fun ReaderScreen(
                 onOpenLink = actions.onOpenLink,
                 onOpenInBrowser = actions.onOpenInBrowser,
                 onSignInAgain = actions.onSignIn?.takeIf { actions.signedIn },
+                onRetryFullText = actions.onRetryFullText,
                 onOpenSender = actions.onOpenSender,
                 scrollState = scrollState,
                 onTextShown = { textShown = it },
@@ -337,7 +345,7 @@ fun ReaderScreen(
                         if (hasLink) {
                             {
                                 Tipped(shareLabel) {
-                                    FloatingActionButton(onClick = actions.onShare) {
+                                    FloatingActionButton(onClick = actions.onShare, elevation = FloatingActionButtonDefaults.elevation(ReaderToolbarElevation, ReaderToolbarElevation, ReaderToolbarElevation)) {
                                         Icon(painterResource(R.drawable.ic_share), contentDescription = shareLabel)
                                     }
                                 }
@@ -430,6 +438,7 @@ private fun ArticleBody(
     onOpenInBrowser: () -> Unit,
     /** Signed in to the site: a full article that didn't load offers to sign in again (its sign-in may have run out). */
     onSignInAgain: (() -> Unit)?,
+    onRetryFullText: () -> Unit,
     scrollState: ScrollState,
     onTextShown: (Boolean) -> Unit,
     /** A newsletter: tapping its sender opens the sender's page. */
@@ -580,6 +589,8 @@ private fun ArticleBody(
                             Icon(painterResource(R.drawable.ic_login), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                             Text(stringResource(R.string.site_sign_in_again), modifier = Modifier.padding(start = 8.dp))
                         }
+                    } else {
+                        OutlinedButton(onClick = onRetryFullText) { Text(stringResource(R.string.retry)) }
                     }
                 }
 
@@ -657,7 +668,7 @@ private class PreparedArticle(
             .filterNot { it is ArticleBlock.Image && !source.showImages }
 
     /** The picture above the title: not when the text shows it itself, with its caption and where it belongs. */
-    val hero: String? = source.hero?.takeIf { hero -> blocks.none { it is ArticleBlock.Image && ArticleBlocks.isSameImage(it.url, hero) } }
+    val hero: String? = source.hero?.takeIf { hero -> blocks.none { ArticleBlocks.isSameImage((it as? ArticleBlock.Image)?.url ?: (it as? ArticleBlock.Embed)?.thumbnailUrl, hero) } }
 
     /** The text's paragraphs, in order, as one text that highlights are anchored in (#102). */
     val text =
@@ -760,14 +771,19 @@ private fun ReadingProgress(
     scrollState: ScrollState,
     start: Float,
     ready: Boolean,
-    onProgress: (Float) -> Unit,
+    /** Null: nothing is stored. */
+    onProgress: ((Float) -> Unit)?,
 ) {
     val report by rememberUpdatedState(onProgress)
     // Not kept when Android closes the screen and brings it back: the page is then short again until its
     // text has loaded, and leaving it before the position is found would store the top as the progress.
     val place = remember { ReadingPlace(start, cameBack = scrollState.value > 0) }
     fun position(): Float? = place.progress(scrollState.value, scrollState.maxValue)
-    fun toStore(): Float? = place.toStore(scrollState.value, scrollState.maxValue)
+
+    fun store() {
+        val save = report ?: return
+        place.toStore(scrollState.value, scrollState.maxValue)?.let(save)
+    }
     // Rotated or folded: the same text has another height, so the place is found again from the part read.
     // Noted while composing, when the scroll position still belongs to the page as it was.
     val width = LocalConfiguration.current.screenWidthDp
@@ -787,6 +803,6 @@ private fun ReadingProgress(
         if (!byHand) place.scrollTo(max)?.let { scrollState.scrollTo(it) }
         place.found(ReadingPosition.of(scrollState.value, scrollState.maxValue), byHand)
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { toStore()?.let(report) }
-    DisposableEffect(Unit) { onDispose { toStore()?.let(report) } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { store() }
+    DisposableEffect(Unit) { onDispose { store() } }
 }

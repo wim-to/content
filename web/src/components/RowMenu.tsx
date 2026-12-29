@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { giveFocusBack, menuKeys } from "./ui/focus";
+import { useEscape } from "./ui/useEscape";
 
 /** One entry of a row's menu (#221). */
 export interface RowMenuItem {
@@ -9,6 +10,7 @@ export interface RowMenuItem {
 }
 
 const LONG_PRESS_MS = 500;
+const MOST_MOVED = 10;
 
 /**
  * A row's menu (#221), as on Android's long press: right-click, or press and hold on a touch
@@ -17,11 +19,14 @@ const LONG_PRESS_MS = 500;
 export function WithRowMenu({ items, children }: { items: RowMenuItem[]; children: React.ReactNode }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const from = useRef({ x: 0, y: 0 });
   const opened = useRef(false);
+  // Only the menu: not the article behind it too.
+  useEscape(at !== null, () => setAt(null));
   useEffect(() => {
     if (!at) return;
     // Tab leaves the menu: it closes, as a menu does, and never stays open behind what has focus.
-    const close = (e: KeyboardEvent) => (e.key === "Escape" || e.key === "Tab") && setAt(null);
+    const close = (e: KeyboardEvent) => e.key === "Tab" && setAt(null);
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, [at]);
@@ -51,13 +56,15 @@ export function WithRowMenu({ items, children }: { items: RowMenuItem[]; childre
         if (e.pointerType !== "touch") return;
         opened.current = false;
         const { clientX: x, clientY: y } = e;
+        from.current = { x, y };
         timer.current = setTimeout(() => {
           opened.current = true;
           setAt({ x, y });
         }, LONG_PRESS_MS);
       }}
       onPointerUp={cancel}
-      onPointerMove={cancel}
+      // A finger never lies quite still.
+      onPointerMove={(e) => Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) > MOST_MOVED && cancel()}
       onPointerCancel={cancel}
       onClickCapture={(e) => {
         // The click that ends a long press doesn't also open the article.
@@ -76,7 +83,7 @@ export function WithRowMenu({ items, children }: { items: RowMenuItem[]; childre
             role="menu"
             ref={menu}
             onKeyDown={menuKeys}
-            className="fixed z-50 max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] min-w-[min(12rem,calc(100vw-1rem))] overflow-y-auto rounded-md border bg-card p-1 shadow-md"
+            className="fixed z-70 max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] min-w-[min(12rem,calc(100vw-1rem))] overflow-y-auto rounded-md border bg-card p-1 shadow-md"
           >
             {items.map((item) => (
               <button

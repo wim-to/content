@@ -1,3 +1,4 @@
+import { extensionPresent } from "@/lib/extension";
 import { Smartphone, ArrowLeft, Bell, BookmarkPlus, BookOpenText, Check, CheckCheck, ChevronDown, ChevronRight, Copy, Download, FileText, Globe, Image as ImageIcon, ListChecks, Share2, BookOpen, Mail, Palette, Plus, RefreshCw, Rows3, Rss, SunMoon, Tag as TagIcon, Trash2, Upload, UserRound } from "lucide-react";
 import { ConfirmRemove, RemoveButton } from "./ConfirmRemove";
 import { HiddenWordsRow } from "./HiddenWords";
@@ -60,9 +61,9 @@ export function AddFeedDialog({ open, onOpenChange, folderId, onAdded, onMessage
     const result = await app.addFeed(input, chosen);
     if (typeof result === "string") {
       // Closed while it looked: the problem comes as a message instead, as on Android.
-      if (!alive.current) return onMessage(t(addErrors[result]));
+      if (!alive.current) return onMessage(t(addError(result)));
       setBusy(false);
-      setError(t(addErrors[result]));
+      setError(t(addError(result)));
       return;
     }
     const waiting = alive.current;
@@ -126,6 +127,9 @@ const addErrors: Record<string, Key> = {
   blocked: "errorBlocked",
   busy: "errorServer",
 };
+
+/** What to say; "install the extension" only where it isn't. */
+const addError = (result: string): Key => addErrors[result === "blocked" && extensionPresent() ? "server" : result];
 
 /** Downloads the feed list as an OPML file. */
 function exportOpml() {
@@ -371,6 +375,7 @@ function TagAddresses({ onSignIn, initialTag }: { onSignIn: () => void; initialT
   const { account, library } = useApp();
   // Not loaded yet (undefined); then the addresses, or null when they couldn't be read.
   const [addresses, setAddresses] = useState<NewsletterAddress[] | null | undefined>(undefined);
+  const [tries, setTries] = useState(0);
   const [hashes, setHashes] = useState<Map<string, string>>(new Map());
   // The tag picked (its id, or NO_TAG); null: none yet, so the first tag.
   const [picked, setPicked] = useState<string | null>(initialTag);
@@ -388,7 +393,7 @@ function TagAddresses({ onSignIn, initialTag }: { onSignIn: () => void; initialT
     return () => {
       live = false;
     };
-  }, [signedIn, tagIds]);
+  }, [signedIn, tagIds, tries]);
   if (!signedIn) {
     return (
       <div className="flex flex-col items-center gap-3 py-4 text-center">
@@ -420,11 +425,23 @@ function TagAddresses({ onSignIn, initialTag }: { onSignIn: () => void; initialT
       </section>
       <section className="space-y-3 rounded-lg border p-4" aria-live="polite">
         <p className="text-xs text-muted-foreground">{t("newsletterAddressFor").replace("{name}", () => tagName)}</p>
-        <p className="text-sm text-muted-foreground">{t("newsletterAddressExplained").replace("{name}", () => tagName)}</p>
+        <p className="text-sm text-muted-foreground">{chosen === null ? t("newsletterAddressNoTag") : t("newsletterAddressExplained").replace("{name}", () => tagName)}</p>
         {addresses === undefined ? (
           <p className="text-sm text-muted-foreground">…</p>
         ) : addresses === null ? (
-          <p className="text-sm">{t("newsletterOwnOffline")}</p>
+          <div className="space-y-2">
+            <p className="text-sm">{t("newsletterOwnOffline")}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setAddresses(undefined);
+                setTries(tries + 1);
+              }}
+            >
+              {t("retry")}
+            </Button>
+          </div>
         ) : !address ? (
           <p className="text-sm">{t("newsletterOwnPending")}</p>
         ) : (
@@ -721,13 +738,15 @@ export function FolderDialog({
         <div className="space-y-1.5">
           <Label htmlFor="icon-search">{t("icon")}</Label>
           <Input id="icon-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchIcons")} />
-          <div className="grid grid-cols-8 gap-1 pt-2" role="radiogroup" onKeyDown={radioKeys} aria-label={t("icon")}>
-            {found.map((i) => (
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(max(2.25rem,10%),1fr))] gap-1 pt-2" role="radiogroup" onKeyDown={radioKeys} aria-label={t("icon")}>
+            {found.map((i, at) => (
               <button
                 key={i.name}
                 type="button"
                 role="radio"
                 aria-checked={icon === i.name}
+                // One stop for Tab, the arrows go along them.
+                tabIndex={icon === i.name || (at === 0 && !found.some((f) => f.name === icon)) ? 0 : -1}
                 aria-label={i.name}
                 title={i.name}
                 onClick={() => setIcon(i.name)}
@@ -758,6 +777,11 @@ export function FolderDialog({
 /** Settings' pages, one per part of the app (2026-11-11): Feed, Saved, the article, and how everything looks. */
 type SettingsPage = "account" | "feed" | "saved" | "reader" | "appearance";
 
+/** Another page of the settings starts at its top, not where the one before was scrolled to. */
+function fromTop(page: HTMLElement | null) {
+  if (page?.parentElement) page.parentElement.scrollTop = 0;
+}
+
 /**
  * Settings, as on Android (2026-11-11): two large buttons side by side for the two kinds of feed,
  * RSS feeds and Newsletter feeds (Manage feeds with that kind), and a wide one under them for
@@ -776,6 +800,12 @@ export function SettingsDialog({
   const { settings, library, account, instapaper } = useApp();
   // App opens it with a new key each time, so it starts on the main page.
   const [page, setPage] = useState<SettingsPage | null>(null);
+  // Back from a page, the focus is on the row that opened it.
+  const [left, setLeft] = useState<SettingsPage | null>(null);
+  const goBack = () => {
+    setLeft(page);
+    setPage(null);
+  };
   const titles: Record<SettingsPage, string> = {
     account: t("account"),
     feed: t("feedTab"),
@@ -801,7 +831,7 @@ export function SettingsDialog({
       )}
     >
       <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span className="min-w-0 flex-1">
+      <span className="max-w-full min-w-0 flex-1 wrap-break-word hyphens-auto">
         <span className="block text-sm font-semibold">{title}</span>
         <span className="block text-sm text-muted-foreground">{detail}</span>
       </span>
@@ -809,22 +839,23 @@ export function SettingsDialog({
     </button>
   );
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={page ? titles[page] : t("settings")} closeLabel={t("close")} onBack={page ? () => setPage(null) : undefined} wide>
+    <Dialog open={open} onOpenChange={onOpenChange} title={page ? titles[page] : t("settings")} closeLabel={t("close")} onBack={page ? goBack : undefined} wide>
       {page === null ? (
-        <div className="space-y-4">
+        <div key="settings" ref={fromTop} className="space-y-4">
           {/* Side by side, or under each other when large text leaves no room for that. */}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(7rem,100%),1fr))] gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8.5rem,100%),1fr))] gap-3">
             {big(Rss, t("rssFeeds"), plural("feedsCount", rssCount), () => onManageFeeds("rss"))}
             {big(Mail, t("newsletterFeeds"), plural("newsletterCount", newsletterCount), () => onManageFeeds("newsletter"))}
           </div>
           {big(TagIcon, t("manageTitle"), plural("topicsCount", library.folders.length), onManageTopics, true)}
           <nav aria-label={t("settings")}>
             <Group>
-              <GroupLink icon={UserRound} title={titles.account} summary={account?.email ?? t("accountSignedOut")} onClick={() => setPage("account")} />
-              <GroupLink icon={ListChecks} title={titles.feed} onClick={() => setPage("feed")} />
-              <GroupLink icon={BookOpen} title={titles.saved} summary={instapaper ? t("savedSettingsConnected") : undefined} onClick={() => setPage("saved")} />
-              <GroupLink icon={BookOpenText} title={titles.reader} onClick={() => setPage("reader")} />
+              <GroupLink autoFocus={left === "account"} icon={UserRound} title={titles.account} summary={account?.email ?? t("accountSignedOut")} onClick={() => setPage("account")} />
+              <GroupLink autoFocus={left === "feed"} icon={ListChecks} title={titles.feed} onClick={() => setPage("feed")} />
+              <GroupLink autoFocus={left === "saved"} icon={BookOpen} title={titles.saved} summary={instapaper ? t("savedSettingsConnected") : undefined} onClick={() => setPage("saved")} />
+              <GroupLink autoFocus={left === "reader"} icon={BookOpenText} title={titles.reader} onClick={() => setPage("reader")} />
               <GroupLink
+                autoFocus={left === "appearance"}
                 icon={Palette}
                 title={titles.appearance}
                 summary={t("appearanceSummary").replace("{theme}", () => themeNames[settings.theme]).replace("{view}", () => viewNames[settings.listView])}
@@ -834,14 +865,14 @@ export function SettingsDialog({
           </nav>
           <p className="px-1 text-xs text-muted-foreground">
             Content ·{" "}
-            <a className="underline" href="https://github.com/wimvdon/content/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">
+            <a className="inline-block py-1 underline" href="https://github.com/wimvdon/content/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">
               {t("privacy")}
             </a>
           </p>
         </div>
       ) : (
-        <div className="space-y-5">
-          <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setPage(null)}>
+        <div key={page} ref={fromTop} className="space-y-5">
+          <Button variant="ghost" size="sm" className="-ml-3" onClick={goBack}>
             <ArrowLeft />
             {t("settings")}
           </Button>
@@ -1134,7 +1165,7 @@ export function EmailLinkForm({ id = "account-email" }: { id?: string } = {}) {
       <Button type="submit" disabled={!valid || sending}>
         {t("accountEmailSend")}
       </Button>
-      {sentTo ? <p role="status" className="text-sm">{t("accountEmailSent").replace("{email}", () => sentTo)}</p> : null}
+      {sentTo ? <p role="status" className="text-sm wrap-anywhere">{t("accountEmailSent").replace("{email}", () => sentTo)}</p> : null}
       {failed ? (
         <p className="text-sm text-destructive" role="alert">
           {t(failed === "tooSoon" ? "accountEmailTooSoon" : "accountEmailFailed")}
@@ -1215,7 +1246,7 @@ function ImportGuide({ title, steps, note }: { title: string; steps: string[]; n
               <span className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-muted text-xs font-medium text-foreground" aria-hidden="true">
                 {i + 1}
               </span>
-              <span>{step}</span>
+              <span className="min-w-0 wrap-anywhere">{step}</span>
             </li>
           ))}
         </ol>

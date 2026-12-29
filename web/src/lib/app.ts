@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from "react";
 import { t } from "./i18n";
-import { codeOfFeed, emailIn, isNewsletterEmail, missingTags, orphans, reconcile, savedInGone, savedNewsletters, savedOf, tagHashes, type KeptNewsletter, type NewsletterAddress } from "./newsletterAddresses";
+import { codeOfFeed, emailIn, isNewsletterEmail, missingTags, orphans, reconcile, savedInGone, savedLately, savedNewsletters, savedOf, tagHashes, type KeptNewsletter, type NewsletterAddress } from "./newsletterAddresses";
 import { instapaperBookmarkId } from "./instapaperLinks";
 import { forgetRecipient, rememberRecipient } from "./recipients";
 import { notificationsOn, renew as renewNotifications, turnOff as turnOffNotifications, turnOn as turnOnNotifications, type TurnOnResult } from "./notifications";
-import { AccountClient, emailLinkToken, finishEmailLink, belongsToAnother, keyRefused, lastAccountOf, LiveUpdates, sendEmailLink, SIGNIN_PATH, switchesAccount, SyncError, type AccountSession, type LastAccount, type EmailLinkProblem, type SyncProblem } from "./account";
+import { AccountClient, emailLinkToken, finishEmailLink, belongsToAnother, keyRefused, lastAccountOf, LiveUpdates, sendEmailLink, SIGNIN_PATH, switchesAccount, SyncError, type AccountSession, type LastAccount, type EmailLinkProblem, type SyncProblem, whenAllowed } from "./account";
 import { feedKey, findFeed } from "./discovery";
 import { parseFeed } from "./feedParser";
 import {
@@ -261,21 +261,21 @@ class AppStore {
     try {
       // The revision first: a library another tab writes in between is then read again.
       const revision = await libraryRevision();
-      read = { revision, all: await Promise.all([loadLibrary(), load<Partial<Settings>>("settings"), load<InstapaperSession>("instapaper"), load<AccountSession>("account")]) };
+      read = { revision, all: await Promise.all([loadLibrary(), load<Partial<Settings>>("settings"), load<InstapaperSession>("instapaper"), load<AccountSession>("account"), load<number | null>(LAST_SYNCED_KEY)]) };
     } catch {
       // Going on with an empty library would sync as if everything had been removed.
       this.frozen = true;
       this.set({ loaded: true, unreadable: true });
       return;
     }
-    const [library, settings, instapaper, stored] = read.all;
+    const [library, settings, instapaper, stored, lastSyncedAt] = read.all;
     this.stored = library;
     this.revision = read.revision;
     const account = stored?.key ? { key: stored.key, email: stored.email ?? null } : null;
     // Signed in before this browser remembered whose library it holds: remembered now.
     if (account) void save(LAST_ACCOUNT_KEY, lastAccountOf(account)).catch(() => undefined);
     this.followOtherTabs();
-    this.set({ loaded: true, library, settings: settingsOf(settings), instapaper: instapaperOf(instapaper), account });
+    this.set({ loaded: true, library, settings: settingsOf(settings, lastSyncedAt), instapaper: instapaperOf(instapaper), account });
     // Folders became tags (#187): the library read from this browser moves over once.
     this.updateLibrary((lib) => lib);
     this.resolveLibrary();
@@ -321,7 +321,13 @@ class AppStore {
     // The live connection only tells of other devices: a sync that failed is tried again also while it is up.
     const waiting = () => !this.live?.connected || (this.state.syncStatus.kind === "failed" && this.state.syncStatus.problem !== "signedOut");
     setInterval(() => visible() && waiting() && void this.syncIfDue(), S.VISIBLE_INTERVAL_MS);
-    window.addEventListener("online", () => visible() && void this.syncIfDue());
+    window.addEventListener("online", () => {
+      if (!visible()) return;
+      void this.syncIfDue();
+      // What couldn't be reached can be now.
+      const { problems } = this.state;
+      if (problems.size > 0 && Array.from(problems.values()).every((problem) => problem === "offline")) void this.refresh(false);
+    });
     this.updateLive();
   }
 
@@ -439,7 +445,8 @@ class AppStore {
     const library = this.state.library;
     const along = this.along;
     // A base says what the settings were too: stored without them, another device's change would look undone here.
-    if (this.settingsPending && along.bound?.values.has("syncBase")) along.bound.values.set("settings", this.state.settings);
+    // So too when the ones of a refused write still wait here: what was set since is newer.
+    if (along.bound?.values.has("settings") || (this.settingsPending && along.bound?.values.has("syncBase"))) along.bound!.values.set("settings", this.state.settings);
     this.along = { values: new Map(), bound: null };
     const changes = changesBetween(this.stored, library);
     const mine = crypto.randomUUID();
@@ -493,8 +500,20 @@ class AppStore {
     const before = this.state.settings;
     const settings = { ...before, ...patch };
     this.set({ settings });
-    if (!this.frozen) this.storeSettings();
+    if (this.frozen) return;
+    if (Object.keys(patch).every((key) => key === "lastSyncedAt")) this.storeLastSynced();
+    else void this.storeSettings();
     if (syncSoon && !sameValues(SS.syncedSettings(before), SS.syncedSettings(settings))) this.syncSoon();
+  }
+
+  /**
+   * When the last sync was goes apart from the settings: every sync ends with it, and storing them all then
+   * would put back what another tab changed a moment before.
+   */
+  private storeLastSynced() {
+    save(LAST_SYNCED_KEY, this.state.settings.lastSyncedAt).then(() => this.tell("settings"), () => undefined);
+    // Settings on their way to storage count as stored once these are the ones that were.
+    if (this.settingsPending) void this.storeSettings();
   }
 
   private settingsStored: Promise<void> = Promise.resolve();
@@ -508,7 +527,8 @@ class AppStore {
       if (this.state.settings === settings) this.settingsPending = false;
       this.tell("settings");
     });
-    this.settingsStored.catch(() => undefined);
+    // Said as for the library (store); a later change of either tries again.
+    this.settingsStored.catch(() => !this.storageRefuses && this.messageHandler?.(t("storageFailed")));
     return this.settingsStored;
   }
 
@@ -518,10 +538,10 @@ class AppStore {
     await this.settingsStored.catch(() => this.storeSettings()).catch(() => undefined);
     await this.flush();
     const before = this.state;
-    const [settings, instapaper] = await Promise.all([load<Partial<Settings>>("settings"), load<InstapaperSession>("instapaper")]);
+    const [settings, instapaper, lastSyncedAt] = await Promise.all([load<Partial<Settings>>("settings"), load<InstapaperSession>("instapaper"), load<number | null>(LAST_SYNCED_KEY)]);
     // Changed here meanwhile: that change is stored after what was just read.
     if (settings && !this.settingsPending && this.state.settings === before.settings) {
-      const next = { ...settingsOf(settings), unreadOnly: before.settings.unreadOnly };
+      const next = { ...settingsOf(settings, lastSyncedAt), unreadOnly: before.settings.unreadOnly };
       if (JSON.stringify(next) !== JSON.stringify(before.settings)) this.set({ settings: next });
     }
     if (this.state.instapaper === before.instapaper && instapaper?.token !== before.instapaper?.token) this.set({ instapaper: instapaperOf(instapaper) });
@@ -719,9 +739,9 @@ class AppStore {
 
   /** Website icons: the icon the home page names, else /favicon.ico (loaded by the browser). */
   private async findIcons() {
-    for (const feed of this.state.library.feeds.filter((f) => !f.iconUrl && f.siteUrl && !this.iconsTried.has(f.url))) {
+    for (const feed of this.state.library.feeds.filter((f) => !f.iconUrl && siteOfFeed(f) && !this.iconsTried.has(f.url))) {
       try {
-        const page = await this.fetch(feed.siteUrl!);
+        const page = await this.fetch(siteOfFeed(feed)!);
         const doc = new DOMParser().parseFromString(shallow(page.text), "text/html");
         const links = Array.from(doc.querySelectorAll<HTMLLinkElement>("link[rel~='icon'][href], link[rel='apple-touch-icon'][href]"));
         const best = links
@@ -748,7 +768,7 @@ class AppStore {
     const now = Date.now();
     this.updateLibrary((lib) =>
       L.mergeFeed(
-        L.addFeed(lib, { ...L.newFeed(result.url, result.feed.title), siteUrl: result.feed.siteUrl, folderId }),
+        L.addFeed(lib, { ...L.newFeed(result.url, result.feed.title), siteUrl: result.feed.siteUrl, folderId: lib.folders.some((f) => f.id === folderId) ? folderId : null }),
         result.url,
         result.feed,
         now,
@@ -865,20 +885,11 @@ class AppStore {
     const client = new AccountClient(account);
     const keep = async ({ key, url, html }: KeptNewsletter): Promise<boolean> => {
       // A long email is here only in part (library.ts); its page has all of it.
-      const whole = html !== null && html.length < L.MAX_HTML_LENGTH ? html : await loadEmail(url);
+      const whole = html && html.length < L.MAX_HTML_LENGTH ? html : await this.loadEmail(url);
       const own = whole ?? html;
       if (!own) return true;
       return (await client.storeEmail(key, own)) !== null;
     };
-    /** Null when it is gone at the feed loader already: what is here is all there is. */
-    const loadEmail = (url: string) =>
-      whenFree(() => fetchViaProxy(url, true), 3).then(
-        (page) => emailIn(page.text),
-        (e) => {
-          if (e instanceof FetchError && e.kind === "notFound") return null;
-          throw e;
-        },
-      );
     const kept = await Promise.all(
       newsletters
         .filter((n) => !this.keptTexts.has(`${account} ${n.key}`))
@@ -890,6 +901,15 @@ class AppStore {
     );
     return kept.every(Boolean);
   };
+  /** A newsletter's email from the feed loader; null when it is gone there already: what is here is all there is. */
+  private loadEmail = (url: string): Promise<string | null> =>
+    whenFree(() => fetchViaProxy(url, true), 3).then(
+      (page) => emailIn(page.text),
+      (e) => {
+        if (e instanceof FetchError && e.kind === "notFound") return null;
+        throw e;
+      },
+    );
   /** The saved newsletters the account didn't take before their feed went, so this browser keeps their text itself. */
   private keptHere = new Set<string>();
   /**
@@ -1391,7 +1411,8 @@ class AppStore {
     await this.forgetSync();
     this.tell("changed");
     this.updateLive();
-    this.set({ syncStatus: { kind: "idle" } });
+    // Without an account there is no Inbox to be in.
+    this.set({ syncStatus: { kind: "idle" }, inboxOpen: false });
   }
 
   /**
@@ -1515,6 +1536,31 @@ class AppStore {
     void this.store().then(() => this.tell("settings"));
   }
 
+  /** The saved newsletters whose text takeTextsBack kept here on this visit: a second try goes on where the first one stopped. */
+  private takenBack = new Set<string>();
+  /**
+   * The emails go with the account, and so does the text of the saved newsletters: it is kept here first, from
+   * the email, or from the account once that is gone. Fails when that didn't work: then they stay there.
+   */
+  private async takeTextsBack(account: string): Promise<void> {
+    const here = new Map(savedOf(this.state.library, this.state.library.feeds.map((f) => f.url)).map((n) => [n.key, n.html]));
+    const client = new AccountClient(account);
+    for (const { key, url, readingList } of this.state.library.items) {
+      if (!readingList || !isNewsletterEmail(url) || this.takenBack.has(`${account} ${key}`)) continue;
+      const own = here.get(key) ?? null;
+      let text = own !== null && own.length < L.MAX_HTML_LENGTH ? own : null;
+      if (!text) {
+        const email = await this.loadEmail(url).catch(() => undefined);
+        text = email ?? (await whenAllowed(() => client.text(key)));
+        // It is there, and couldn't be loaded just now; what is here is only a part of it.
+        if (!text && email === undefined) throw new SyncError("server");
+        text ??= own;
+      }
+      if (text) await keepOnlyCopy(url, text);
+      this.takenBack.add(`${account} ${key}`);
+    }
+  }
+
   /**
    * Deletes everything the account keeps (for every device) and signs out. The library stays in
    * this browser. Returns false when the server couldn't be reached.
@@ -1523,6 +1569,7 @@ class AppStore {
     const key = this.accountKey();
     if (key) {
       try {
+        await this.takeTextsBack(key);
         await new AccountClient(key).deleteAll();
       } catch {
         return false;
@@ -1635,7 +1682,7 @@ class AppStore {
    * Fills in what a saved link lacks, as on Android: the page's title, description and picture, read
    * from the page itself. Leaves the item alone when the page can't be read.
    */
-  private async describe(key: string) {
+  async describe(key: string) {
     const item = itemOf(this.state.library, key);
     // Instapaper's page for an email needs its sign-in: nothing to read there.
     if (!item || !needsDescription(item) || instapaperBookmarkId(item.url) !== null) return;
@@ -1661,7 +1708,11 @@ class AppStore {
   archiveItem = (key: string, archived: boolean) => this.updateLibrary((lib) => Saved.archiveItem(lib, key, archived));
   /** Into a folder, or To read with null. */
   /** The inbox (#246) in place of the list, or the list again. */
-  showInbox = (open: boolean) => this.set({ inboxOpen: open });
+  showInbox = (open: boolean) => {
+    this.set({ inboxOpen: open });
+    // As on Android: new shares first, also without the live connection.
+    if (open) void this.syncIfDue();
+  };
   markInboxRead = (key: string, read = true) => this.updateLibrary((lib) => markInboxRead(lib, key, read));
   /** Everything in the inbox read; the keys that were unread, for Undo. */
   markInboxAllRead = (): string[] => {
@@ -2089,6 +2140,7 @@ class AppStore {
         await keepItems(items);
       });
       await this.keepNewsletters(client);
+      void this.keepNewsletterTexts(savedLately(this.state.library, Date.now()));
       this.updateSettings({ lastSyncedAt: Date.now() }, false);
       this.refusedKey = null;
       this.set({ syncStatus: { kind: "idle" } });
@@ -2121,10 +2173,20 @@ function tidied(lib: L.Library, tagsToo = true): L.Library {
 }
 
 /** The settings as stored, with the defaults for what an older version didn't have. */
-function settingsOf(stored: Partial<Settings> | undefined): Settings {
+/** The page a feed's icon comes from: its site, else where the feed itself is (as Android's SiteIcon). */
+function siteOfFeed(feed: L.Feed): string | null {
+  if (feed.siteUrl || codeOfFeed(feed.url)) return feed.siteUrl;
+  return /^https?:\/\//.test(feed.url) && URL.canParse(feed.url) ? `${new URL(feed.url).origin}/` : null;
+}
+
+/** When this browser last synced: beside the settings, which held it before (6.21.2 and older). */
+const LAST_SYNCED_KEY = "lastSyncedAt";
+
+function settingsOf(stored: Partial<Settings> | undefined, lastSyncedAt?: number | null): Settings {
   return {
     ...defaultSettings,
     ...stored,
+    lastSyncedAt: lastSyncedAt === undefined ? (stored?.lastSyncedAt ?? null) : lastSyncedAt,
     readerStyle: readerStyleOf(stored?.readerStyle),
     imports: stored?.imports ?? {},
     recipients: Array.isArray(stored?.recipients) ? stored.recipients : [],

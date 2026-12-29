@@ -202,6 +202,20 @@ object NewsletterAddresses {
         stay: Set<String>,
     ): List<Kept> = savedOf(library, library.feeds.map { it.url }.filter { it !in stay }).filter { it.html != null }
 
+    /**
+     * The newsletters saved lately whose email is here. Their text goes to the account after a sync, as another
+     * device may not have the email. As the web's savedLately.
+     */
+    fun savedLately(
+        library: Library,
+        now: Long,
+    ): List<Kept> {
+        val lately = library.items.filter { (it.readingList?.addedAt ?: 0) > now - LATELY_MS }.mapTo(HashSet()) { it.key }
+        return if (lately.isEmpty()) emptyList() else savedOf(library, library.feeds.map { it.url }).filter { it.html != null && it.key in lately }
+    }
+
+    private const val LATELY_MS = 2 * 24 * 60 * 60 * 1000L
+
     /** The code of the address a newsletter email's link ([isNewsletterEmail]) belongs to; null for any other link. */
     fun codeOfEmail(url: String?): String? = url?.trim()?.takeIf { isNewsletterEmail(it) }?.substringAfter("/newsletters/")?.substringBefore("/")
 
@@ -213,7 +227,7 @@ object NewsletterAddresses {
         newsletter: Kept,
         page: suspend () -> String,
     ): String? {
-        val here = newsletter.html
+        val here = newsletter.html?.ifBlank { null }
         if (here != null && here.length < Library.MAX_HTML_LENGTH) return here
         return try {
             emailIn(page())

@@ -47,6 +47,9 @@ class ServiceSyncTest {
             calls += name
         }
 
+        /** Short links it follows to an article it has, by its id. */
+        val follows = HashMap<String, String>()
+
         /** What it answers for one address or id, always. */
         val refuses = HashMap<String, ServiceProblem>()
 
@@ -91,6 +94,7 @@ class ServiceSyncTest {
             call("add $url")
             refuse(url)
             contents[url] = content
+            follows[url]?.let { id -> return entries.getValue(id).copy(title = title) }
             val existing = entries.values.firstOrNull { it.url == url }
             val entry =
                 (existing ?: RemoteEntry("${nextId++}", url, title, addedAt = 5, archived = false, liked = false, tags = emptyList()))
@@ -337,6 +341,59 @@ class ServiceSyncTest {
         sync()
         assertNull(service.entries[id])
         assertFalse(state.rows.containsKey("b.example/x"))
+    }
+
+    @Test
+    fun `a reading place that was only rounded isn't a change here`() {
+        val base = remote("1", "https://a.example/1").copy(progress = 0.333f)
+        val merged = ServiceSync.merge(base, base.copy(progress = 1 / 3f, liked = true), base.copy(progress = 0.8f), progress = true)
+        assertEquals(0.8f, merged.progress)
+        assertTrue(merged.liked)
+        assertEquals(0.5f, ServiceSync.merge(base, base.copy(progress = 0.5f), base, progress = true).progress)
+    }
+
+    @Test
+    fun `a second link to an article already there leaves its tags, like and place as they are, and gets them`() {
+        sync()
+        val story = "a.example/story"
+        library = library.addToReadingList("https://a.example/story", "Story", 1_000).first.setLiked(story, true).setTags(story, listOf("work"))
+        library = library.changeItem(story) { it.copy(progress = 0.6f) }
+        sync()
+        val id = state.rows.getValue(story).remoteId
+        service.follows["https://t.example/abc"] = id
+        library = library.addToReadingList("https://t.example/abc", "From a friend", 2_000).first.setTags("t.example/abc", listOf("friend"))
+        repeat(3) { sync() }
+        val there = service.entries.values.single()
+        assertEquals("Story", there.title)
+        assertTrue(there.liked)
+        assertEquals(0.6f, there.progress)
+        assertEquals(setOf("friend", "work"), there.tags.toSet())
+        for (key in listOf(story, "t.example/abc")) {
+            val item = library.item(key)!!
+            assertTrue(item.liked)
+            assertEquals(0.6f, item.progress)
+            assertEquals("Story", item.title)
+            assertTrue("work" in item.tags)
+        }
+    }
+
+    @Test
+    fun `two saved links that are one bookmark there, removing one leaves the other's`() {
+        sync()
+        library = library.addToReadingList("https://t.example/abc", "Story", 1_000).first
+        library = library.addToReadingList("https://a.example/story", "Story", 2_000).first
+        sync()
+        // The service follows the short link: both are the bookmark of the article.
+        val id = state.rows.getValue("a.example/story").remoteId
+        state = state.copy(rows = state.rows + ("t.example/abc" to state.rows.getValue("t.example/abc").copy(remoteId = id)))
+        library = Saved.remove(library, "t.example/abc")
+        sync()
+        sync()
+        assertTrue(id in service.entries)
+        assertEquals(listOf("a.example/story"), library.items.map { it.key })
+        library = Saved.remove(library, "a.example/story")
+        sync()
+        assertFalse(id in service.entries)
     }
 
     @Test

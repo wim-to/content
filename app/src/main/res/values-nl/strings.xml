@@ -97,8 +97,8 @@
     <string name="share_user_no_account">Er is geen Content-account voor dit adres.</string>
     <string name="share_user_signed_out">Log eerst in bij je Content-account.</string>
     <plurals name="share_user_received">
-        <item quantity="one">%1$s deelde %2$d artikel met jou</item>
-        <item quantity="other">%1$s deelde %2$d artikels met jou</item>
+        <item quantity="one">%2$d artikel met jou gedeeld door %1$s</item>
+        <item quantity="other">%2$d artikels met jou gedeeld door %1$s</item>
     </plurals>
     <string name="site_sign_in_menu">Inloggen bij deze site</string>
     <string name="site_sign_in_again_menu">Opnieuw inloggen bij deze site</string>
@@ -249,8 +249,8 @@
     <string name="action_search">Zoeken</string>
     <string name="search_hint">Artikels zoeken</string>
     <string name="action_clear">Wissen</string>
-    <string name="search_start_title">Zoeken in je feeds</string>
-    <string name="search_start_body">Vind woorden in de titels en de tekst van de artikels uit je feeds.</string>
+    <string name="search_start_title">Zoeken in je feeds en bewaarde items</string>
+    <string name="search_start_body">Vindt woorden in de artikels van je feeds, en in de titels, beschrijvingen, tags, notities en markeringen van wat je bewaard hebt.</string>
     <string name="search_none_title">Niets gevonden</string>
     <string name="search_none_body">Geen artikel bevat al deze woorden.</string>
     <string name="search_label_feed">Feed</string>
@@ -371,6 +371,7 @@
     <string name="newsletter_own_pending">Dit adres is nog niet klaar. Probeer het zo meteen opnieuw.</string>
     <string name="newsletter_own_copy">Adres kopiëren</string>
     <string name="newsletter_address_explained">Gebruik dit adres om je aan te melden voor nieuwsbrieven. Ze komen onder %1$s in Feed binnen.</string>
+    <string name="newsletter_address_no_tag">Gebruik dit adres om je aan te melden voor nieuwsbrieven. Ze komen in Feed binnen.</string>
     <string name="newsletter_help_title">Zo gebruik je het</string>
     <string name="newsletter_help_new_title">Een nieuwe nieuwsbrief</string>
     <string name="newsletter_help_new_body">Vul dit adres in op het aanmeldformulier van de nieuwsbrief.</string>

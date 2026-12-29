@@ -27,6 +27,18 @@ data class SharedLink(
             return SharedLink(url, title)
         }
 
+        /** [link] without the sentence's punctuation after it; a bracket that was opened in the link is its own (`Mercury_(planet)`). */
+        private fun withoutPunctuation(link: String): String {
+            var end = link.length
+            var open = link.count { it == '(' } - link.count { it == ')' }
+            while (end > 0) {
+                val last = link[end - 1]
+                if (last == ')' && open < 0) open++ else if (last !in ".,;:!?'\"") break
+                end--
+            }
+            return link.substring(0, end)
+        }
+
         /**
          * Reads a share (Android's send action with text): the first web link in [text], else in
          * [subject]. Apps send "Title" as the subject and the link as the text, or "Title link" in
@@ -40,7 +52,7 @@ data class SharedLink(
             val body = text.orEmpty().trim()
             val heading = subject.orEmpty().trim()
             val match = LINK.find(body) ?: LINK.find(heading) ?: return null
-            val url = match.value.trimEnd('.', ',', ';', ':', '!', '?', ')', '\'', '"')
+            val url = withoutPunctuation(match.value)
             val inBody = LINK.find(body) != null
             val rest = if (inBody) body.removeRange(match.range).trim() else body
             val title =

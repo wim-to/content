@@ -12,6 +12,7 @@ import { useMemo } from "react";
 import { FeedIcon } from "./FeedIcon";
 import { FolderIcon } from "./FolderIcon";
 import { NewDot } from "./NewDot";
+import { WithRowMenu } from "./RowMenu";
 import { cn } from "./ui/cn";
 import { FeedViewSwitch, SavedViewSwitch } from "./ViewSwitch";
 
@@ -87,7 +88,10 @@ export function Sidebar({ onSettings, searching, onNavigate }: { onSettings: () 
     const senderRows = (feedUrl: string) =>
       sendersIn(feedUrl)
         .map((sender) => (
-          <div key={`${sender.feedUrl} ${sender.key}`}>
+          <WithRowMenu
+            key={`${sender.feedUrl} ${sender.key}`}
+            items={[{ icon: <Mail />, label: t("newsletterSenderAbout").replace("{name}", () => sender.name), onClick: () => app.openSenderPage(sender) }]}
+          >
             <Row
               selected={selection.kind === "sender" && selection.feedUrl === sender.feedUrl && selection.key === sender.key}
               onClick={go(() => app.select(senderSelection(sender)))}
@@ -95,7 +99,7 @@ export function Sidebar({ onSettings, searching, onNavigate }: { onSettings: () 
               label={sender.name}
               count={sender.unread}
             />
-          </div>
+          </WithRowMenu>
         ));
     const feedRow = (feed: (typeof library.feeds)[number]) => (
       <div key={feed.url} className="space-y-0.5">

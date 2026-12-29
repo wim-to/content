@@ -17,6 +17,7 @@ export function readerMenu({
   hasLink,
   canLoad,
   newsletter = false,
+  longText = false,
   canUnsubscribe = false,
   isPrivate = false,
 }: {
@@ -24,6 +25,8 @@ export function readerMenu({
   saved: boolean;
   hasLink: boolean;
   canLoad: boolean;
+  /** Its feed sent more than a short intro: a saved article then has the text switch too. */
+  longText?: boolean;
   /** An article of a newsletter feed (a newsletter address's): its text is the whole newsletter. */
   newsletter?: boolean;
   /** A newsletter feed's email, whose sender the feed loader can unsubscribe from (unsubscribe.ts). */
@@ -33,7 +36,7 @@ export function readerMenu({
 }): ReaderMenuEntry[] {
   const entries: ReaderMenuEntry[] = [];
   if (feedArticle && !saved) entries.push("markRead");
-  if (canLoad && !saved && !newsletter) entries.push("toggleText");
+  if (canLoad && (!saved || (longText && !isPrivate)) && !newsletter) entries.push("toggleText");
   if (hasLink) entries.push(newsletter ? "originalEmail" : "openWebsite");
   if (newsletter && canUnsubscribe) entries.push("unsubscribe");
   if (hasLink && !newsletter && !isPrivate) entries.push("report");

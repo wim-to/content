@@ -43,6 +43,26 @@ describe("parseFeed", () => {
     expect(second.id).toBe("https://example.com/posts/2");
   });
 
+  it("a video or podcast without a text shows its description", () => {
+    const video = `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xmlns:yt="http://www.youtube.com/xml/schemas/2015"><title>T</title><entry><id>yt:video:abcdefg_-12</id><yt:videoId>abcdefg_-12</yt:videoId><title>V</title><link rel="alternate" href="https://www.youtube.com/watch?v=1"/><media:group><media:title>V</media:title><media:description>One &lt;3 line.
+Second line.
+
+New part.</media:description></media:group></entry></feed>`;
+    expect(parseFeed(video, "https://s.example/feed").items[0].html).toBe('<iframe src="https://www.youtube.com/embed/abcdefg_-12"></iframe><p>One &lt;3 line.<br>Second line.</p><p>New part.</p>');
+    // One without a description is still the player.
+    const bare = video.replace(/<media:description>[^]*<\/media:description>/, "");
+    expect(parseFeed(bare, "https://s.example/feed").items[0].html).toBe('<iframe src="https://www.youtube.com/embed/abcdefg_-12"></iframe>');
+    const podcast = `<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>T</title><item><guid>1</guid><title>E</title><itunes:summary>What we talk about.</itunes:summary></item></channel></rss>`;
+    expect(parseFeed(podcast, "https://s.example/feed").items[0].html).toBe("<p>What we talk about.</p>");
+  });
+
+  it("gives a text without tags its paragraphs, and leaves out a picture that only counts", () => {
+    const rss = (item: string) => parseFeed(`<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>T</title><item><guid>1</guid><title>E</title>${item}</item></channel></rss>`, "https://s.example/feed").items[0];
+    expect(rss("<description>One, by &lt;jo@pod.example&gt;.\n\nTwo.</description>").html).toBe("<p>One, by &lt;jo@pod.example&gt;.</p><p>Two.</p>");
+    expect(rss("<description>One.\n\n&lt;b&gt;Two&lt;/b&gt;.</description>").html).toBe("One.\n\n<b>Two</b>.");
+    expect(rss('<media:content medium="image" url="https://pixel.wp.com/g.gif?x=1"/><media:thumbnail url="https://s.example/p.gif" width="1" height="1"/>').imageUrl).toBeNull();
+  });
+
   it("reads Atom with xml:base and xhtml content", () => {
     const feed = parseFeed(
       `<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://blog.example/">
@@ -173,6 +193,10 @@ describe("dates", () => {
     expect(parseFeedDate("")).toBeNull();
     expect(parseFeedDate("2008-02-30T00:00:00Z")).toBeNull();
     expect(parseFeedDate("0001-01-01T00:00:00Z")).toBeNull();
+    // An empty date in a site's database.
+    expect(parseFeedDate("Thu, 01 Jan 1970 00:00:00 +0000")).toBeNull();
+    expect(parseFeedDate("1970-01-01T00:00:00+01:00")).toBeNull();
+    expect(parseFeedDate("1969-07-20T20:17:00Z")).toBe(Date.UTC(1969, 6, 20, 20, 17));
   });
 
   it("reads a date with an unknown zone, without a time or with the month first", () => {

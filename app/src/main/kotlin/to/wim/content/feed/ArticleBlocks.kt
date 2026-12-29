@@ -113,7 +113,9 @@ object ArticleBlocks {
                     when {
                         isEmoji(attrs) -> addText(Html.escape(attrs["alt"].orEmpty()))
                         // An icon in a sentence, or a formula: as a picture of its own it would be as wide as the page.
-                        isSmall(attrs) -> if (isFormula(attrs)) addText(Html.escape(attrs["alt"].orEmpty()))
+                        (isFormula(attrs) && isSmall(attrs)) || (isUnsizedFormula(attrs) && depth == 0 && !displayed.containsMatchIn(attrs["alt"].orEmpty())) ->
+                            addText(Html.escape(attrs["alt"].orEmpty()))
+                        isSmall(attrs) -> Unit
                         else -> imageFor(element.tag, baseUrl)?.let { add(ArticleBlock.Image(it, null, attrs["alt"]?.trim()?.take(LONGEST_ALT)?.ifEmpty { null })) }
                     }
                 }
@@ -146,10 +148,10 @@ object ArticleBlocks {
         html: String,
         baseUrl: String,
     ): String? =
-        img.hits(HtmlScan.upToLastTag(HtmlScan.withPlainAttributes(html))).firstNotNullOfOrNull {
+        img.hits(HtmlScan.upToLastTag(HtmlScan.withPlainAttributes(HtmlScan.withoutComments(html)))).firstNotNullOfOrNull {
             val attrs = attributes(it.value)
             // An icon or the writer's portrait isn't the article's picture.
-            if (isEmoji(attrs) || isSmall(attrs)) null else imageFor(it.value, baseUrl)
+            if (isEmoji(attrs) || isSmall(attrs) || isUnsizedFormula(attrs)) null else imageFor(it.value, baseUrl)
         }
 
     /**
@@ -169,7 +171,7 @@ object ArticleBlocks {
     private fun pictureName(url: String): String? {
         // Next.js and Substack have another picture's address in their own.
         val own = nextPicture.find(url)?.let { it.groupValues[1].replace("%3f", "%3F").substringBefore("%3F") } ?: url
-        val path = own.substringBefore('?').substringBefore('#').replace("%2F", "/", ignoreCase = true).lowercase()
+        val path = own.substringBefore('?').substringBefore('#').replace("%2F", "/", ignoreCase = true).lowercase().replace(youTubeHost, "//i.ytimg.com/")
         val name = path.substringAfterLast('/').replace(pictureSize, "")
         val file = pictureFile.find(name)
         return when {
@@ -180,6 +182,8 @@ object ArticleBlocks {
         }
     }
 
+    /** YouTube's feeds have the same picture on i1 to i4. */
+    private val youTubeHost = Regex("""//i\d\.ytimg\.com/""")
     private val nextPicture = Regex("""/_next/image/?\?(?:[^#]*&)?url=([^&#]+)""")
 
     /** What many sites call every picture: "image.png", the Guardian's "5000.jpg", YouTube's "hqdefault.jpg". */
@@ -200,7 +204,7 @@ object ArticleBlocks {
     }
 
     /** [imageUrl], for a picture or a video: not one that only counts who opened it. */
-    private fun loadable(
+    fun loadable(
         raw: String?,
         baseUrl: String,
     ): String? = imageUrl(raw, baseUrl)?.takeIf { url -> url.lowercase().let { lower -> TRACKERS.none { it in lower } } }
@@ -222,8 +226,18 @@ object ArticleBlocks {
     /** WordPress and wikis write formulas as small pictures, with the formula as alt text. */
     private fun isFormula(attrs: Map<String, String>): Boolean = formula.containsMatchIn(attrs["class"].orEmpty())
 
-    /** "latex", "wp-katex-image", "mathjax", not "img-text". */
-    private val formula = Regex("(?:^|[^a-z])(?:la|ka)?tex(?:[^a-z]|$)|math", RegexOption.IGNORE_CASE)
+    /** "latex", "quicklatex-auto-format", "wp-katex-image", "mathjax", not "img-text". */
+    private val formula = Regex("(?:^|[^a-z])(?:quick)?(?:la|ka)?tex(?:[^a-z]|$)|math", RegexOption.IGNORE_CASE)
+
+    /** Without its size only what surely is one: it would be as wide as the page. As the web app's isFormula. */
+    private fun isUnsizedFormula(attrs: Map<String, String>): Boolean =
+        attrs["width"] == null && attrs["height"] == null && !attrs["alt"].isNullOrBlank() &&
+            attrs["class"].orEmpty().lowercase().split(' ', '\n', '\t').any(formulaClass::matches)
+
+    /** A formula on a line of its own reads better as its picture. */
+    private val displayed = Regex("""^\s*\\displaystyle\b""")
+
+    private val formulaClass = Regex("latex|tex|math|mathjax|mathml|(?:wp-)?katex(?:-[a-z-]+)?|wp-latex|mwe-math-[a-z-]+")
 
     /** ":slightly_smiling_face:" fits; a sentence about a picture doesn't. */
     private const val LONGEST_EMOJI = 24

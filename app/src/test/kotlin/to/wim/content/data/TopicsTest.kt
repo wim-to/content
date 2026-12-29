@@ -28,6 +28,15 @@ class TopicsTest {
         ).feedFoldersToTags()
 
     @Test
+    fun `a new feed starts on the topic that is looked at, also by its chip`() {
+        val library = Library(folders = listOf(Folder("t1", "Tech"), Folder("t2", "News")))
+        assertEquals("t2", library.topicOf(FeedSelection.InFolder("t2")))
+        assertEquals("t1", library.topicOf(FeedSelection.Tagged("tech")))
+        assertEquals(null, library.topicOf(FeedSelection.Tagged("Own")))
+        assertEquals(null, library.topicOf(FeedSelection.All))
+    }
+
+    @Test
     fun `every tag has its topic, made the same on every device`() {
         val settled = library.topicsForTags()
         // Tech and News have one already (case ignored); Recipes gets one at the end, once.

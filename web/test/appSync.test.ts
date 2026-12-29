@@ -200,6 +200,27 @@ describe("storage that fails", () => {
     expect(server.feeds("a")).toEqual([A]);
   });
 
+  it("a setting changed after a sync with full storage isn't put back by the next one", async () => {
+    signedIn();
+    const one = await openTab();
+    one.updateSettings({ hiddenWords: "first" });
+    await one.sync();
+    const account = server.account("a");
+    const data = structuredClone(account.document.data) as { settings: Record<string, string> };
+    data.settings["articles.hiddenWords"] = "football";
+    account.document = { version: account.document.version + 1, data };
+    storage.full = true;
+    await one.sync();
+    await settle();
+    storage.full = false;
+    one.updateSettings({ hiddenWords: "mine" });
+    await settle();
+    await one.sync();
+    await settle();
+    expect(one.get().settings.hiddenWords).toBe("mine");
+    expect(storage.stores.kv.get("settings")).toMatchObject({ hiddenWords: "mine" });
+  });
+
   it("shared articles stay in the account until they are stored here", async () => {
     signedIn();
     const one = await openTab();
@@ -471,6 +492,23 @@ describe("accounts in one browser", () => {
     const tab = await openTab();
     expect(tab.get()).toMatchObject({ account: { key: KEY }, accountNotice: null, signInQuestion: null });
     expect(storage.stores.kv.get("signInWaiting")).toBeUndefined();
+  });
+
+  it("a sync doesn't put back a setting that another tab changed", async () => {
+    signedIn();
+    const one = await openTab();
+    await one.sync();
+    one.updateSettings({ theme: "light" }, false);
+    await settle();
+    // The other tab's change is stored, and this one hasn't read it yet.
+    storage.stores.kv.set("settings", { ...(storage.stores.kv.get("settings") as object), theme: "dark" });
+    await one.sync();
+    await settle();
+    expect(storage.stores.kv.get("settings")).toMatchObject({ theme: "dark" });
+    Channel.open = [];
+    const later = await openTab();
+    expect(later.get().settings.lastSyncedAt).toBeGreaterThan(0);
+    expect(later.get().settings.theme).toBe("dark");
   });
 
   it("two links in two tabs each keep their own question", async () => {
@@ -1487,7 +1525,7 @@ describe("saved newsletters", () => {
   const link = `https://w.example/newsletters/${code}/e/${"1".repeat(16)}/${"2".repeat(32)}`;
   const text = `<p>${"word ".repeat(500)}THE END</p>`;
 
-  async function withNewsletter(html = text) {
+  async function withNewsletter(html = text, savedAt = 20) {
     const { addFeed, addFolder, mergeFeed, newFeed } = await import("../src/lib/library");
     const { saveLink } = await import("../src/lib/saved");
     const app = await openTab();
@@ -1495,7 +1533,7 @@ describe("saved newsletters", () => {
     change((lib) => {
       const tagged = addFeed(addFolder(lib, { id: "t1", title: "News", icon: "folder" }), { ...newFeed(feed, "Newsletters"), folderId: "t1" });
       const filled = mergeFeed(tagged, feed, { title: "Newsletters", siteUrl: null, items: [{ id: "1", title: "Letter", link, author: null, html, publishedAt: 5, imageUrl: null }] }, 10);
-      return saveLink(filled, link, "Letter", 20)[0];
+      return saveLink(filled, link, "Letter", savedAt)[0];
     });
     return app;
   }
@@ -1510,6 +1548,53 @@ describe("saved newsletters", () => {
     expect(await app.storedText(key)).toBe(text);
     await settle();
     expect(server.calls.indexOf("POST /account/texts")).toBeLessThan(server.calls.indexOf("DELETE /account/newsletters"));
+  });
+
+  it("have their text in the account soon after they are saved, for a device without the email", async () => {
+    signedIn();
+    const app = await withNewsletter(text, Date.now());
+    const key = app.get().library.items[0].key;
+    await app.sync();
+    await settle();
+    expect(await app.storedText(key)).toBe(text);
+  });
+
+  it("stay readable here when the account's data are deleted, also once their tag is gone", async () => {
+    signedIn();
+    const app = await withNewsletter();
+    const real = server.fetch;
+    expect(await app.removeFolder("t1")).toBe(true);
+    let gone = false;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+      if (init.method === "DELETE" && new URL(input).pathname === "/account") gone = true;
+      return gone ? new Response(null, { status: init.method === "DELETE" ? 204 : 404 }) : real(input, init);
+    });
+    expect(await app.deleteAccountData()).toBe(true);
+    expect(await app.articleText(link)).toBe(text);
+  });
+
+  it("don't keep the account's data from being deleted when it takes no more questions for a moment", async () => {
+    signedIn();
+    const app = await withNewsletter();
+    const real = server.fetch;
+    expect(await app.removeFolder("t1")).toBe(true);
+    let [refused, gone] = [0, false];
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+      const path = new URL(input).pathname;
+      if (path === "/account/texts" && refused++ < 2) return new Response(null, { status: 429 });
+      if (init.method === "DELETE" && path === "/account") gone = true;
+      return gone ? new Response(null, { status: init.method === "DELETE" ? 204 : 404 }) : real(input, init);
+    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const deleted = app.deleteAccountData();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await deleted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(refused).toBeGreaterThan(2);
+    expect(await app.articleText(link)).toBe(text);
   });
 
   it("replace a shorter text stored before their tag goes", async () => {

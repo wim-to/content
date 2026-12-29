@@ -2,6 +2,27 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-29: Material 3 Expressive, checked part by part
+
+The owner asked whether the Android apps use Expressive's own parts correctly (the refresh animation
+was too small in some). In Content it was: a 32dp shape in the 40dp box of the older spinner, on grey.
+It now has the size, colors, place and pull motion of Material's own `PullToRefreshDefaults.LoadingIndicator`;
+the app still draws it itself only because its circle becomes the cookie with "+3". The two menus
+became Expressive's (`PageMenu`), and the reader's toolbar and Share got one shadow. The web app
+doesn't follow: it is shadcn/ui, and its refresh and menus are its own.
+
+## 2026-12-29: The article finder checks its own result
+
+The rules that keep an article's text from being taken for something of the page (Defuddle goes by class names) kept bringing faults
+of their own. So the finder now compares what came out with the page's paragraphs. When over a quarter of what should be there is missing, or a
+whole block of the same kind, it runs once more on a page where the smallest element with all of them is the only `<article>`. The second
+result only counts when it has more of them. Not for pages that took over 4 seconds, or sites that Defuddle has its own reader for.
+Where it isn't sure, some of the page's own is shown rather than a part of the article left out: only what is surely a teaser, a comment or a
+question about cookies goes. A change here is compared with the released version on a few thousand made-up pages first.
+- **"Delete synced data"** first keeps the text of saved newsletters on the device it is done on: their emails go with the account.
+- **YouTube feeds** show the player above the description in the reader; the page around the video isn't loaded for it.
+- **Saved newsletters** saved in the last two days have their text stored in the account after a sync, not only once opened.
+
 ## 2026-12-24: The numbers on Unread and To read are badges
 
 Owner's question after 6.21.0: a plain number after the word isn't how either design language shows a count.
@@ -420,8 +441,8 @@ Second round of the audit, in both apps and the feed loader:
   email. Rejected: one bigger download, as large emails together pass what an app accepts.
 - **Sign out other devices** (Settings › Account), for a lost phone. Before, only Delete synced data
   could sign out a device you no longer have, and it deleted the account's data as well.
-- An inbox takes at most 4 MB, and 50 articles or 1 MB from one sender, so nobody can fill someone
-  else's account. Sharing more says it couldn't be sent.
+- An inbox takes at most 4 MB, and 50 articles or 1 MB from one sender (a larger tag only on its own),
+  so nobody can fill someone else's account. Sharing more says it couldn't be sent.
 - A share shows up at once on a device that is on screen; before, it waited for the next sync.
 - Emails past 90 days are deleted by a timer, not only when the feed is read.
 - Two devices that take in the same share at the same moment agree on it: the share has the server's

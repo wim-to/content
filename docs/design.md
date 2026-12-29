@@ -21,11 +21,17 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   choice is the **connected button group** (`ConnectedChoice` in `ui/theme/ConnectedChoice.kt`:
   `ToggleButton`s with `ButtonGroupDefaults` connected shapes, the chosen one a full pill with a
   check, or with the option's own icon), not the older segmented button.
-- **Pull to refresh** is Material's standard indicator (there is no pull past the end of a list any
-  more, 2026-11-07), with Expressive's morphing loading indicator while it refreshes; only when new items came in does its circle, once done, smoothly become the cookie
-  in its light tone (`primaryContainer`, never the `primary` fill of actions) with "+3" for a
-  moment. Loading the full article keeps Material's thin progress bar.
+- **Pull to refresh** is Material 3 Expressive's loading indicator in its own size, colors and place
+  (2026-12-29: 48dp, `primaryContainer`, a 38dp shape that morphs with the pull and then by itself, no
+  shadow; before, a 32dp shape stood in the older 40dp spinner's box). There is no pull past the end of
+  a list any more (2026-11-07). Only when new items came in does its circle, once done, smoothly become
+  the cookie with "+3" for a moment. Loading the full article keeps Material's thin progress bar.
   Going somewhere (a next item) would never use the cookie.
+- **Menus** (⋮ in the reader, a row's long press) are Expressive's: a rounded group that springs open,
+  each item with its own corners (`PageMenu` in `ui/theme/Menus.kt`, 2026-12-29), not the older square
+  `DropdownMenu`.
+- **Shadows**: only what floats over content has one. The reader's toolbar and Share beside it share
+  one height (3dp); the Mark all as read button keeps Material's.
 - Signature element: the reader page. Its font (Sans or Serif), text size, spacing, background
   (Theme, Sepia or Dark) and Auto dark (dark page whenever the app is dark) are set in one Text sheet that is also Settings › Article view; the whole
   screen, top bar and system bar icons included, takes the page colour.
@@ -59,7 +65,7 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   titles are Title Medium; a section label is Label Large in `primary`, lined up with the text
   inside the tiles. Screen titles are bold: `titleLarge` is SemiBold in the theme (top bars, sheet
   headings, empty pages), and a settings page has a large bold title that shrinks into the bar on
-  scroll. The Back button of a settings page is an arrow in a round `surfaceContainerHigh`
+  scroll; on a wide window Back and the title start where the page's centered column does. The Back button of a settings page is an arrow in a round `surfaceContainerHigh`
   container; every other top bar icon is a plain icon button. A switch shows a check mark in its
   thumb while it is on. A choice between two or three options is a row of connected buttons
   (Theme, View, the reader's Font, Spacing and Background). A page whose first row already names
@@ -98,7 +104,7 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   an action in the top bar of both destinations (a magnifier) that opens one search page for
   everything: the field in its top bar, filter chips above the results (**Feeds** and **Saved**,
   toggles; a divider; the tag chips; with Feeds on, a second row of every feed as a chip with its
-  icon, several can be picked, 2026-11-02, instead of a menu with check boxes), and the results as one list of article rows ranked by relevance, each with a small label
+  icon, several can be picked, 2026-11-02, instead of a menu with check boxes), and the results ranked by relevance: article rows with Feeds on, else notes as in Saved, each with a small label
   (Feed or Saved). It is not a navigation bar item: it acts on the content of both
   destinations rather than being a place of its own. **Android has no ☰ drawer** (the owner's
   choice): Feeds, Saved and the Inbox are the navigation bar, and every place inside them is a chip.
@@ -147,10 +153,9 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
 - An article in Saved shows a tonal **Saved** label (Saved's list icon and the word, in
   `secondaryContainer`, the same kind of label as Search's Feed / Saved) at the end of its card's
   top line in Feeds.
-- Saved's lists look like what they are for: To read and All are read through, so they use
-  the feed list's rows and its view setting (Small, Medium, Large), with no line above them (their
-  number is on the switch); a folder is a collection to browse, so its items are notes in Noter's style:
-  `OutlinedCard`s on `surface` in a staggered grid (cells at least 160dp: two columns on a phone),
+- Saved's lists (To read, All and a tag) show their items as notes in Noter's style, with no line above
+  them (their number is on the switch):
+  `OutlinedCard`s on `surface` in a staggered grid (cells at least 160dp (wider with very large text): two columns on a phone),
   the picture on top (96dp, cropped), the title (Title Medium, Medium weight, the reader's font, up to
   three lines), the first highlight (a `primary` quote mark and the reader's font in `onSurface`) or
   else the description (Body Medium, `onSurfaceVariant`), up to three lines either way; then your
@@ -182,7 +187,7 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   it), Report a problem, Remove from Saved (only once saved).
 - Highlights (#102): **Highlight** and **Note** come first in the menu over selected text, then
   Copy, Share, Select all and the apps that act on text (#251; the web: a small bar above the
-  selection). A highlight is a marker yellow (`#FFD54F` at 45 %)
+  selection). A highlight is a marker yellow (`#FFD54F` at 45 %, 28 % on the dark page, where the light text on it was hard to read)
   behind the text, lighter and underlined when only found roughly; tapping it opens a
   `ModalBottomSheet` with the quote (a `primary` bar at its left, italic), its status, the note
   field, Remove highlight, Cancel and Save. With highlights, the floating toolbar has a quote mark and the

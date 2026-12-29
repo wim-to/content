@@ -316,6 +316,19 @@ describe("an inbox nobody can fill (2026-12-21)", () => {
     expect(await data.addToInbox(row("more", 1001), "flood")).toBe("added");
   });
 
+  it("counts the articles of a sender, not the shares", async () => {
+    const data = new AccountData(new MemoryStorage(), MASTER, "a".repeat(32));
+    await data.addDevice();
+    const share = (id: string, at: number, articles: number) => ({ ...row(id, at), items: Array.from({ length: articles }, (_, i) => ({ url: `https://x.example/${id}/${i}`, title: "T" })) });
+    expect(await data.addToInbox(share("a", 1, 30), "flood")).toBe("added");
+    expect(await data.addToInbox(share("b", 2, 30), "flood")).toBe("full");
+    expect(await data.addToInbox(share("c", 3, 20), "flood")).toBe("added");
+    expect(await data.addToInbox(share("d", 4, 1), "flood")).toBe("full");
+    // A whole tag at once, with nothing else waiting.
+    expect(await data.addToInbox(share("e", 5, 120), "friend")).toBe("added");
+    expect(await data.addToInbox(share("f", 6, 1), "friend")).toBe("full");
+  });
+
   it("lets go of what the busiest senders shared first", async () => {
     const data = new AccountData(new MemoryStorage(), MASTER, "a".repeat(32));
     await data.addDevice();

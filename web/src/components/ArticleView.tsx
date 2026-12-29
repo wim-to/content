@@ -10,6 +10,7 @@ import { formatDateTime, plural, t, type Key } from "@/lib/i18n";
 import { itemForArticle, type Highlight } from "@/lib/items";
 import { articleKey, sortTime, type Article } from "@/lib/library";
 import { feedArticleOf, hostOf, isItemArticle, siteOf, sourceOf } from "@/lib/saved";
+import { extensionPresent } from "@/lib/extension";
 import { FetchError } from "@/lib/proxy";
 import { resolveText } from "@/lib/sharedText";
 import { sanitizeArticle, showsPicture } from "@/lib/sanitize";
@@ -43,6 +44,11 @@ type Full = { link: string; html: string | null; blocked?: boolean };
 /** Kept the same between renders, so the page isn't drawn again for nothing. */
 const NO_HIGHLIGHTS: Highlight[] = [];
 
+/** How long an article that opens where it was left keeps to that place while its pictures load. */
+const SETTLE_MS = 3000;
+/** What a reader moves through an article with. */
+const MOVES = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+
 export function ArticleView({
   article,
   onBack,
@@ -70,7 +76,8 @@ export function ArticleView({
   // A saved one whose email is gone here has its text in the account (app.keepNewsletterTexts).
   const newsletterText = newsletter && (!saved || !!feedArticleOf(saved, library));
   const canLoad = !!link && !newsletterText;
-  const [useFull, setUseFull] = useState(() => canLoad && wantsFullText(settings.fullArticles, !fromSaved, needsFullText(article.html, link), !!saved));
+  const [longText] = useState(() => !needsFullText(article.html, link));
+  const [useFull, setUseFull] = useState(() => canLoad && wantsFullText(settings.fullArticles, !fromSaved, !longText, !!saved));
   const [full, setFull] = useState<Full | null>(() => {
     const known = link ? cachedNow(link) : null;
     return link && known ? { link, html: known } : null;
@@ -95,7 +102,7 @@ export function ArticleView({
       );
       if (html) void keep(link, html);
       if (!cancelled) setFull({ link, html });
-    })().catch((e) => !cancelled && setFull({ link, html: null, blocked: e instanceof FetchError && e.kind === "blocked" }));
+    })().catch((e) => !cancelled && setFull({ link, html: null, blocked: e instanceof FetchError && e.kind === "blocked" && !extensionPresent() }));
     return () => {
       cancelled = true;
     };
@@ -171,11 +178,15 @@ export function ArticleView({
   const position = useRef<number | null>(null);
   /** Where it opened, or was last stored: staying there stores nothing. */
   const known = useRef<number | null>(null);
+  /** Until when, and to where, the page goes back again as its pictures come in and make it longer; null once the reader moved. */
+  const settling = useRef<{ progress: number; until: number } | null>(null);
   const progressKey = saved?.key ?? null;
   const startAt = saved?.progress ?? 0;
   const stored = useRef(startAt);
   useEffect(() => void (stored.current = startAt), [startAt]);
   const textReady = !useFull || !!loaded;
+  // What a saved article lacks (its picture, a title from another device), once it is opened, as on Android.
+  useEffect(() => void (progressKey && app.describe(progressKey)), [progressKey]);
   // So that space, Page Down and the arrow keys read on at once.
   useEffect(() => page.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
@@ -192,6 +203,7 @@ export function ArticleView({
     if (left !== null) app.setProgress(progressKey, left);
     const top = scrollFor(left ?? startAt, el.scrollHeight, el.clientHeight);
     if (top !== null) el.scrollTop = top;
+    settling.current = top === null ? null : { progress: left ?? startAt, until: Date.now() + SETTLE_MS };
     position.current = positionOf(el.scrollTop, el.scrollHeight, el.clientHeight);
     // Saved while reading it: nothing was stored yet, so where the reader is is new.
     known.current = (left ?? startAt) === 0 ? 0 : position.current;
@@ -201,6 +213,15 @@ export function ArticleView({
     if (!progressKey || !el) return;
     const onScroll = () => {
       if (restored.current) position.current = positionOf(el.scrollTop, el.scrollHeight, el.clientHeight);
+    };
+    const onMoved = () => void (settling.current = null);
+    const onPicture = () => {
+      if (!settling.current) return;
+      if (Date.now() > settling.current.until) return void (settling.current = null);
+      const top = scrollFor(settling.current.progress, el.scrollHeight, el.clientHeight);
+      if (top !== null) el.scrollTop = top;
+      // The page got longer, the reader stayed: nothing to store.
+      known.current = position.current = positionOf(el.scrollTop, el.scrollHeight, el.clientHeight);
     };
     const report = () => {
       const now = progressToStore(known.current, position.current);
@@ -215,9 +236,14 @@ export function ArticleView({
       report();
     };
     el.addEventListener("scroll", onScroll, { passive: true });
+    // A picture's "load" doesn't bubble.
+    el.addEventListener("load", onPicture, true);
+    for (const name of MOVES) el.addEventListener(name, onMoved, { passive: true });
     document.addEventListener("visibilitychange", onHidden);
     return () => {
       el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("load", onPicture, true);
+      for (const name of MOVES) el.removeEventListener(name, onMoved);
       document.removeEventListener("visibilitychange", onHidden);
       report();
     };
@@ -253,10 +279,10 @@ export function ArticleView({
           {menuOpen ? (
             <>
               <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} aria-hidden="true" />
-              <div role="menu" ref={menu} onKeyDown={(e) => (e.key === "Tab" ? setMenuOpen(false) : menuKeys(e))} className="absolute right-0 z-30 mt-1 w-60 max-w-[calc(100vw-1rem)] rounded-md border bg-card p-1 shadow-md">
+              <div role="menu" aria-label={t("moreOptions")} ref={menu} onKeyDown={(e) => (e.key === "Tab" ? setMenuOpen(false) : menuKeys(e))} className="absolute right-0 z-30 mt-1 w-60 max-w-[calc(100vw-1rem)] rounded-md border bg-card p-1 shadow-md">
                 {saved ? <MenuItem icon={<Tag />} label={t("tags")} onClick={() => app.openTopics(saved.key)} close={() => setMenuOpen(false)} className={NARROW_ONLY} /> : null}
                 {/* What it offers follows readerMenu: a saved article's menu as soon as it is saved. */}
-                {readerMenu({ feedArticle: !fromSaved, saved: !!saved, hasLink: !!article.link, canLoad, newsletter: newsletter || isNewsletterEmail(article.link), canUnsubscribe: canUnsubscribe(current) && !!sender, isPrivate: instapaperBookmarkId(article.link) !== null }).map((entry) => {
+                {readerMenu({ feedArticle: !fromSaved, saved: !!saved, hasLink: !!article.link, canLoad, longText, newsletter: newsletter || isNewsletterEmail(article.link), canUnsubscribe: canUnsubscribe(current) && !!sender, isPrivate: instapaperBookmarkId(article.link) !== null }).map((entry) => {
                   const close = () => setMenuOpen(false);
                   switch (entry) {
                     case "markRead":
@@ -328,7 +354,7 @@ export function ArticleView({
                 <FeedIcon feed={sender} className="size-5" envelopeBadge={hasEnvelopeBadge(feed, sender)} />
                 <span className="truncate font-medium text-foreground">{sender.title}</span>
               </button>
-            ) : (
+            ) : !(sender ?? feed) ? null : (
               <span className="flex max-w-full min-w-0 items-center gap-2">
                 <FeedIcon feed={sender ?? feed} className="size-5" envelopeBadge={hasEnvelopeBadge(feed, sender)} />
                 <span className="truncate font-medium text-foreground">{(sender ?? feed)?.title}</span>
@@ -402,12 +428,29 @@ export function ArticleView({
               className="mt-6"
               action={
                 article.link ? (
-                  <Button variant="outline" size="sm" asChild>
-                    <a href={article.link} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink />
-                      {t("readOnWebsite")}
-                    </a>
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    {loaded.blocked ? null : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          // The button goes: the page keeps the focus.
+                          page.current?.focus({ preventScroll: true });
+                          // The place is looked up again, in the whole text.
+                          restored.current = false;
+                          setFull(null);
+                        }}
+                      >
+                        {t("retry")}
+                      </Button>
+                    )}
+                    <Button variant="outline" size="sm" asChild>
+                      <a href={article.link} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink />
+                        {t("readOnWebsite")}
+                      </a>
+                    </Button>
+                  </div>
                 ) : null
               }
             >

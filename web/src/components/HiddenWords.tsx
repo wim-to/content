@@ -68,7 +68,7 @@ function HiddenWordsDialog({ initial, onClose }: { initial: string; onClose: () 
         {entries.length > 0 ? (
           <ul className="flex flex-wrap gap-2 pb-1">
             {entries.map((entry) => (
-              <li key={entry}>
+              <li key={entry} className="max-w-full min-w-0">
                 <span className="inline-flex h-8 max-w-full items-center gap-1 rounded-lg border pr-1 pl-3 text-sm">
                   <span className="max-w-48 min-w-0 truncate">{entry}</span>
                   <button

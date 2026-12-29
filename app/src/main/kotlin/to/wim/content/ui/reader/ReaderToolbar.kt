@@ -1,8 +1,7 @@
 package to.wim.content.ui.reader
 
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
@@ -16,8 +15,14 @@ import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 /**
@@ -28,12 +33,15 @@ import androidx.compose.ui.unit.dp
 object ReaderToolbarVisibility {
     /**
      * [collapsedFraction]: how far the top bar has slid away (0 shown, 1 gone; it follows the
-     * scrolling); [atEnd]: the article is scrolled to its end, or too short to scroll.
+     * scrolling); [atEnd]: the article is scrolled to its end, or too short to scroll;
+     * [touchExploration]: a screen reader is on, which scrolls by itself and only finds what is on
+     * screen, so the toolbar stays.
      */
     fun shown(
         collapsedFraction: Float,
         atEnd: Boolean,
-    ): Boolean = atEnd || collapsedFraction < 0.5f
+        touchExploration: Boolean = false,
+    ): Boolean = touchExploration || atEnd || collapsedFraction < 0.5f
 }
 
 /**
@@ -56,6 +64,8 @@ object ReaderMenu {
         /** It is in Saved (to read or archived). */
         saved: Boolean,
         hasLink: Boolean,
+        /** Its feed sent more than a short intro: a saved article then has the text switch too. */
+        longText: Boolean = false,
         canSignIn: Boolean,
         canReport: Boolean,
         /** Already signed in to the article's site: Sign in again replaces that sign-in. */
@@ -69,7 +79,7 @@ object ReaderMenu {
     ): List<Entry> =
         buildList {
             if (feedArticle && !saved) add(Entry.MarkUnread)
-            if (hasLink && !saved && !newsletter) add(Entry.ToggleText)
+            if (hasLink && (!saved || (longText && !private)) && !newsletter) add(Entry.ToggleText)
             // A newsletter's link is the email itself as a page: Show original email.
             if (hasLink) add(if (newsletter) Entry.OriginalEmail else Entry.OpenInBrowser)
             if (newsletter && canUnsubscribe) add(Entry.Unsubscribe)
@@ -82,6 +92,9 @@ object ReaderMenu {
 /** The toolbar's height, and the room it keeps from the bottom edge. */
 internal val ReaderToolbarHeight = 64.dp
 internal val ReaderToolbarMargin = 16.dp
+
+/** One shadow for the toolbar and Share beside it: they float at the same height. */
+internal val ReaderToolbarElevation = 3.dp
 
 /**
  * The reader's actions as a floating toolbar (Material 3 Expressive): a pill above the article, at
@@ -102,8 +115,9 @@ internal fun ReaderToolbar(
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = slideInVertically { it * 2 } + fadeIn(),
-        exit = slideOutVertically { it * 2 } + fadeOut(),
+        // Only sliding, as Material's own: fading, the page showed through it and its shadow was cut off.
+        enter = slideInVertically { it * 2 },
+        exit = slideOutVertically { it * 2 },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HorizontalFloatingToolbar(
@@ -111,7 +125,7 @@ internal fun ReaderToolbar(
                 // Share beside it keeps its size; with very large text the pill takes what is left.
                 modifier = Modifier.weight(1f, fill = false).height(ReaderToolbarHeight),
                 colors = FloatingToolbarDefaults.standardFloatingToolbarColors(toolbarContentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                expandedShadowElevation = 3.dp,
+                expandedShadowElevation = ReaderToolbarElevation,
                 content = content,
             )
             separate?.invoke()
@@ -122,3 +136,16 @@ internal fun ReaderToolbar(
 /** A text button in the toolbar takes the toolbar's neutral colour, like its icon buttons. */
 @Composable
 internal fun toolbarTextButtonColors(): ButtonColors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)
+
+/** Whether a screen reader (TalkBack) is on, also when that changes. */
+@Composable
+internal fun rememberTouchExploration(): Boolean {
+    val manager = LocalContext.current.getSystemService(AccessibilityManager::class.java)
+    var on by remember { mutableStateOf(manager?.isTouchExplorationEnabled == true) }
+    DisposableEffect(manager) {
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { on = it }
+        manager?.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager?.removeTouchExplorationStateChangeListener(listener) }
+    }
+    return on
+}

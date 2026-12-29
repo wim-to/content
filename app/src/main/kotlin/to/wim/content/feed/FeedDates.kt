@@ -3,6 +3,7 @@ package to.wim.content.feed
 import java.time.DateTimeException
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import kotlin.math.abs
 
 /**
  * Reads the dates feeds use: RFC 822 in RSS ("Tue, 3 Jun 2008 11:05:30 GMT") and ISO 8601 in
@@ -26,6 +27,7 @@ object FeedDates {
     /** "GMT+0200", "+0200 (CEST)": what says the same as the offset. */
     private val AROUND_OFFSET = Regex("""^\s*(?:GMT|UTC|UT)(?=[+-])|(?<=\S)\s*\([^()]*\)\s*$""", RegexOption.IGNORE_CASE)
     private const val OLDEST_YEAR = 1900
+    private const val DAY_MS = 24 * 60 * 60 * 1000L
     private val months = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
     private val zones =
         mapOf(
@@ -108,6 +110,8 @@ object FeedDates {
                 .of(year, month, day, hour, minute, second.coerceAtMost(59), nanos)
                 .toInstant(ZoneOffset.ofTotalSeconds(offsetSeconds))
                 .toEpochMilli()
+                // 1 January 1970: a site that couldn't read its own date.
+                .takeIf { abs(it) > DAY_MS }
         } catch (_: DateTimeException) {
             null
         }

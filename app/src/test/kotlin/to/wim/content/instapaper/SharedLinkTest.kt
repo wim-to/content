@@ -25,6 +25,10 @@ class SharedLinkTest {
     fun `the first link is used and punctuation after it is left out`() {
         assertEquals("https://example.com/a", SharedLink.of(null, "See https://example.com/a. And https://example.com/b")?.url)
         assertEquals("http://example.com/x", SharedLink.of(null, "(http://example.com/x)")?.url)
+        assertEquals("https://example.com/x", SharedLink.of(null, "(see https://example.com/x).")?.url)
+        // A bracket of the link itself stays.
+        assertEquals("https://en.example/Mercury_(planet)", SharedLink.of(null, "https://en.example/Mercury_(planet)")?.url)
+        assertEquals("https://en.example/x_(y)", SharedLink.of(null, "See (https://en.example/x_(y)).")?.url)
     }
 
     @Test

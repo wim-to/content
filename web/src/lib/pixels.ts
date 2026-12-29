@@ -41,6 +41,10 @@ export const isEmoji = (img: Element) => {
   return alt !== "" && alt.length <= LONGEST_EMOJI && (/\/emoji\//i.test(img.getAttribute("src") ?? "") || /(?:^|\s)(?:emoji|wp-smiley)(?:\s|$)/i.test(img.getAttribute("class") ?? ""));
 };
 
+/** WordPress and wikis write formulas as pictures, with the formula as alt text: "latex", "wp-katex-image", "mwe-math-fallback-image-inline", not "img-text" or "math-lesson". As on Android. */
+const FORMULA = /^(?:latex|tex|math|mathjax|mathml|(?:wp-)?katex(?:-[a-z-]+)?|wp-latex|mwe-math-[a-z-]+)$/;
+export const isFormula = (img: Element) => (img.getAttribute("class") ?? "").toLowerCase().split(/\s+/).some((name) => FORMULA.test(name)) && !!img.getAttribute("alt")?.trim();
+
 /** ":slightly_smiling_face:" fits; a sentence about a picture doesn't. */
 const LONGEST_EMOJI = 24;
 
@@ -62,7 +66,7 @@ const SAYS_NOTHING = /^(?:\d{0,5}|(?:image|img|image-asset|picture|pic|file|cove
 function pictureName(url: string): string | null {
   // Next.js and Substack have another picture's address in their own.
   const own = /\/_next\/image\/?\?(?:[^#]*&)?url=([^&#]+)/.exec(url)?.[1]?.split(/%3F/i, 1)[0] ?? url;
-  const path = own.split(/[?#]/, 1)[0]!.replace(/%2F/gi, "/").toLowerCase();
+  const path = own.split(/[?#]/, 1)[0]!.replace(/%2F/gi, "/").toLowerCase().replace(/\/\/i\d\.ytimg\.com\//, "//i.ytimg.com/"); // YouTube's feeds have the same picture on i1 to i4.
   const name = path.slice(path.lastIndexOf("/") + 1).replace(/(?:-\d+x\d+|@\dx)(?=\.[a-z]+$)/, "");
   const file = /^(.*)\.(?:jpe?g|png|webp|gif|avif)$/.exec(name);
   // Then only the same picture in the same place.

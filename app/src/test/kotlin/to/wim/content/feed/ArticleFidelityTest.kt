@@ -38,6 +38,7 @@ class ArticleFidelityTest {
         assertEquals(listOf("One <span data-x=\"&lt;b&gt;\">two</span>"), shape("<p title='x > y'>One <span data-x=\"<b>\">two</span></p>"))
         assertEquals("One", Html.toPlainText("<p title='x > y'>One</p>"))
         assertEquals("https://i.example/1.jpg", ArticleBlocks.firstImage("<img alt='>' src='https://i.example/1.jpg'>", base))
+        assertEquals("https://i.example/2.jpg", ArticleBlocks.firstImage("<!-- <img src='https://i.example/old.jpg'> --><img src='https://i.example/2.jpg'>", base))
     }
 
     @Test
@@ -141,6 +142,7 @@ class ArticleFidelityTest {
         val columns = "<div style=\"font-size:0\"><div style=\"display:inline-block;font-size:16px\">Column</div></div>"
         assertEquals(columns, EmailCleanup.removeHidden(columns))
         assertEquals("x", EmailCleanup.removeHidden("<div style=\"font-size:0\"><span>Hidden</span></div>x"))
+        assertEquals("<p>ab<img src='https://t.example/p'></p>", EmailCleanup.removeHidden("<p>a<img src='https://t.example/o' style='display: none'>b<img src='https://t.example/p'></p>"))
         assertEquals("x", EmailCleanup.removeHidden("<div style=\"font-size:0\"><span style=\"font-size:0px\">Hidden</span></div>x"))
         assertEquals("x", EmailCleanup.removeHidden("<div style=\"font-size:0;max-height:0\"><span style=\"font-size:14px\">Hidden</span></div>x"))
     }
@@ -187,6 +189,25 @@ class ArticleFidelityTest {
             val text = shape(rows(start)).joinToString(" ") { Html.toPlainText(it) }
             assertEquals(start, true, listOf("Ann", "12", "Bob", "7").all { it in text })
         }
+    }
+
+    @Test
+    fun `a formula of WordPress, which doesn't say its size, stays in its sentence`() {
+        val tex = "<img src=\"https://s0.example/latex.php?latex=n\" alt=\"{n}\" class=\"latex\" />"
+        assertEquals(listOf("Let {n} be a prime"), shape("<p>Let $tex be a prime</p>"))
+        assertEquals("https://a.example/one.jpg", ArticleBlocks.firstImage("<p>$tex</p><img src=\"https://a.example/one.jpg\">", "https://a.example/"))
+        assertEquals(listOf("[eq.jpg]"), shape("<p><img src=\"https://a.example/eq.jpg\" alt=\"\\displaystyle x^2\" class=\"latex\"></p>"))
+        assertEquals(listOf("[n.jpg]"), shape("<img src=\"https://a.example/n.jpg\" class=\"math-lesson\" alt=\"x\">"))
+        assertEquals(listOf("Let n be"), shape("<p>Let <img src=\"https://a.example/n.png\" width=\"10\" height=\"10\" class=\"quicklatex-auto-format\" alt=\"n\"> be</p>"))
+        assertEquals(listOf("[big.png]"), shape("<img src=\"https://a.example/big.png\" width=\"600\" class=\"latex\" alt=\"x\">"))
+    }
+
+    @Test
+    fun `attributes without a space between them don't become part of the tag`() {
+        assertEquals("<a href=\"https://a.example/\">x</a>", Html.clean("<a class=\"btn\"href=\"https://a.example/\">x</a>"))
+        assertEquals("<p>x</p>", Html.clean("<p class=\"a\"style=\"color:red\">x</p>"))
+        assertEquals("<p>She said “no”.</p>", Html.clean("<p>She said <q>no</q>.</p>"))
+        assertEquals(listOf("One", "Two"), shape("<p style=\"a\"class=\"b\">One</p><p style=\"a\"class=\"b\">Two</p>"))
     }
 
     @Test

@@ -38,6 +38,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import to.wim.content.R
 import to.wim.content.ui.reader.ContentSheet
@@ -163,13 +164,15 @@ fun ManageFeedsSheet(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     FeedIcon(feed, FeedIconSize.Medium)
+                    val problem = problems[feed.url]?.let { problemText(it) }
                     Text(
                         feed.title,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = if (problems.containsKey(feed.url)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                        color = if (problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                        // The color alone says nothing to a screen reader.
+                        modifier = Modifier.weight(1f).semantics { if (problem != null) stateDescription = problem },
                     )
                     // A pen before the grip (2026-11-02): tapping the row edits it, as the web's chips show.
                     Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

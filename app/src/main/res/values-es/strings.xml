@@ -99,8 +99,8 @@
     <string name="share_user_no_account">No hay ninguna cuenta de Content para esta dirección.</string>
     <string name="share_user_signed_out">Inicia sesión primero en tu cuenta de Content.</string>
     <plurals name="share_user_received">
-        <item quantity="one">%1$s compartió %2$d artículo contigo</item>
-        <item quantity="other">%1$s compartió %2$d artículos contigo</item>
+        <item quantity="one">%2$d artículo de parte de %1$s</item>
+        <item quantity="other">%2$d artículos de parte de %1$s</item>
     </plurals>
     <string name="site_sign_in_menu">Iniciar sesión en este sitio</string>
     <string name="site_sign_in_again_menu">Volver a iniciar sesión en este sitio</string>
@@ -256,8 +256,8 @@
     <string name="action_search">Buscar</string>
     <string name="search_hint">Buscar artículos</string>
     <string name="action_clear">Borrar</string>
-    <string name="search_start_title">Buscar en tus feeds</string>
-    <string name="search_start_body">Encuentra palabras en los títulos y el texto de los artículos de tus feeds.</string>
+    <string name="search_start_title">Buscar en tus feeds y elementos guardados</string>
+    <string name="search_start_body">Encuentra palabras en los artículos de tus feeds y en los títulos, descripciones, etiquetas, notas y resaltados de lo que guardaste.</string>
     <string name="search_none_title">Sin resultados</string>
     <string name="search_none_body">Ningún artículo contiene todas estas palabras.</string>
     <string name="search_label_feed">Feed</string>
@@ -381,6 +381,7 @@
     <string name="newsletter_own_pending">Esta dirección aún no está lista. Inténtalo de nuevo en un momento.</string>
     <string name="newsletter_own_copy">Copiar dirección</string>
     <string name="newsletter_address_explained">Usa esta dirección para suscribirte a boletines. Llegan bajo %1$s en Feed.</string>
+    <string name="newsletter_address_no_tag">Usa esta dirección para suscribirte a boletines. Llegan a Feed.</string>
     <string name="newsletter_help_title">Cómo usarla</string>
     <string name="newsletter_help_new_title">Un boletín nuevo</string>
     <string name="newsletter_help_new_body">Introduce esta dirección en el formulario de suscripción del boletín.</string>

@@ -3,7 +3,7 @@
     "message": "Content"
   },
   "extDescription": {
-    "message": "Lädt Seiten für die Content-Web-App aus deinem eigenen Browser, mit deinen eigenen Anmeldungen, und speichert die Seite, auf der du bist, oder einen Link in Content."
+    "message": "Lädt Seiten für die Content-Web-App aus deinem Browser, mit deinen Anmeldungen, und speichert Seiten und Links in Content."
   },
   "saveToContent": {
     "message": "In Content speichern",

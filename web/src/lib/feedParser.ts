@@ -3,7 +3,7 @@ import { escapeHtml, javaHashCode, snippet, toPlainText } from "./html";
 import { shallow } from "./shallow";
 import { onlyFeed, outsideCdata, repairedXml } from "./xmlRepair";
 import { isPixelStyle } from "./emailCleanup";
-import { isEmoji, isPixel, isTracker, pixels, SMALL_IMAGE } from "./pixels";
+import { isEmoji, isFormula, isPixel, isTracker, pixels, SMALL_IMAGE } from "./pixels";
 import { chosenSource } from "./srcset";
 
 /** Reads RSS 2.0, RSS 1.0 (RDF) and Atom like the Android app (feed/FeedParser.kt), with the same article ids. */
@@ -123,13 +123,37 @@ function parseRss(channel: Element, root: Element, baseUrl: string): ParsedFeed 
       title: title || snippet(html, 80),
       link,
       author: authorText ? authorName(toPlainText(authorText)) || null : null,
-      html,
+      html: html ? asHtml(html) : otherText(item),
       publishedAt: date,
       imageUrl: itemImage(item, html, link ?? linkBase),
     };
   });
   const feedTitle = childText(channel, "title", own);
   return { title: feedTitle ? toPlainText(feedTitle) : "", siteUrl, items };
+}
+
+/** What an item without a text of its own says elsewhere: a video's description (YouTube), or a podcast's. */
+function otherText(item: Element): string {
+  const text = childText(child(item, "group", [MEDIA_NS]), "description", [MEDIA_NS]) ?? childText(item, "description", [MEDIA_NS]) ?? childText(item, "summary", [ITUNES_NS]) ?? "";
+  // The player above its description.
+  const video = item.namespaceURI !== null && YOUTUBE_ID.exec(childText(item, "videoId", [YOUTUBE_NS]) ?? "");
+  return (video ? `<iframe src="https://www.youtube.com/embed/${video[0]}"></iframe>` : "") + (TAG.test(text) ? text : paragraphs(text));
+}
+const YOUTUBE_NS = "http://www.youtube.com/xml/schemas/2015";
+const YOUTUBE_ID = /^[\w-]{5,20}$/;
+
+/** A real tag: an address between < and > isn't one. */
+const TAG = /<!--|<\/?(?:p|br|a|div|span|ul|ol|li|dl|dt|dd|b|i|u|s|strong|em|small|big|sub|sup|del|ins|strike|mark|cite|q|abbr|time|kbd|var|tt|img|picture|h[1-6]|hr|pre|code|table|tr|td|blockquote|figure|figcaption|details|summary|iframe|embed|object|video|audio|font|center|section|article|main|aside|header|footer|style|script)(?:\s[^<>]*)?\/?>/i;
+
+/** A text written without HTML, with blank lines between its paragraphs. */
+const asHtml = (text: string) => (/\n\s*\n/.test(text.trim()) && !TAG.test(text) && !/&(?:#\w+|\w+);/.test(text) ? paragraphs(text) : text);
+
+function paragraphs(text: string): string {
+  return text
+    .split(/\n\s*\n/)
+    .filter((part) => part.trim())
+    .map((part) => `<p>${escapeHtml(part.trim()).replace(/\r?\n/g, "<br>")}</p>`)
+    .join("");
 }
 
 function parseAtom(feed: Element, baseUrl: string): ParsedFeed {
@@ -151,7 +175,7 @@ function parseAtom(feed: Element, baseUrl: string): ParsedFeed {
       title: title || snippet(html, 80),
       link,
       author: childText(child(entry, "author", ATOM_NSS), "name", ATOM_NSS) ?? feedAuthor,
-      html,
+      html: html ? asHtml(html) : otherText(entry),
       publishedAt: date,
       imageUrl: itemImage(entry, html, link ?? entryBase),
       authorUrl: childText(child(entry, "author", ATOM_NSS), "uri", ATOM_NSS),
@@ -204,11 +228,12 @@ function itemImage(item: Element, html: string, base: string): string | null {
   const first = (urls: string[]) => {
     for (const c of urls) {
       const url = imageUrl(c, base);
-      if (url) return url;
+      if (url && !isTracker(url)) return url;
     }
     return null;
   };
-  return first(candidates) ?? firstImage(html, base) ?? first(addresses(pictures.filter(isSmall)));
+  // One of a pixel or two only counts who opened it.
+  return first(candidates) ?? firstImage(html, base) ?? first(addresses(pictures.filter((el) => isSmall(el) && widthOf(el) > 2)));
 }
 
 /** An https picture address, resolved against [base]; null for inline or insecure ones. */
@@ -231,7 +256,7 @@ function firstImage(html: string, base: string): string | null {
     // An icon or the writer's portrait isn't the article's picture. In a percentage it is as wide as the text.
     const size = pixels(img.getAttribute("width")) ?? (img.getAttribute("width")?.trim().endsWith("%") ? null : pixels(img.getAttribute("height")));
     // A tracking pixel would tell the site that the list was opened (as on Android).
-    if ((size !== null && size <= SMALL_IMAGE) || isPixel(img) || isEmoji(img) || isPixelStyle(img.getAttribute("style") ?? "")) continue;
+    if ((size !== null && size <= SMALL_IMAGE) || isPixel(img) || isEmoji(img) || isFormula(img) || isPixelStyle(img.getAttribute("style") ?? "")) continue;
     const url = chosenSource(img, (address) => {
       const picture = imageUrl(address, base);
       return picture && !isTracker(picture) ? picture : null;

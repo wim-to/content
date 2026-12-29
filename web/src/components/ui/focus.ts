@@ -4,7 +4,7 @@
  * with a trigger of its own, and what opened one may itself be gone by then (a menu's entry).
  */
 const recent: HTMLElement[] = [];
-const KEPT = 12;
+const KEPT = 200;
 
 if (typeof document !== "undefined") {
   document.addEventListener("focusin", (e) => {
@@ -20,7 +20,7 @@ if (typeof document !== "undefined") {
 /** Focuses the last thing that had it, outside `closing`. A text field is left alone: on a phone it would open the keyboard. */
 export function giveFocusBack(closing: Element | null) {
   for (const el of [...recent].reverse()) {
-    if (!el.isConnected || closing?.contains(el) || el.closest('[role="menu"]')) continue;
+    if (!el.isConnected || closing?.contains(el) || el.closest('[role="menu"]') || el.getAttribute("role") === "dialog") continue;
     if (el.matches("input, textarea")) return;
     el.focus({ preventScroll: true });
     if (document.activeElement === el) return;

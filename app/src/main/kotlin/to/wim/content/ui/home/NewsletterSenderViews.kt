@@ -16,11 +16,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -86,7 +89,11 @@ internal fun SenderList(
 /** "Newest yesterday · About weekly · 2 unread": when the newest came, how often they come (left out under 3 issues) and how many are unread. */
 @Composable
 private fun senderFacts(sender: NewsletterSender): String {
-    val newest = DateUtils.getRelativeTimeSpanString(sender.newestAt, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString()
+    val now = System.currentTimeMillis()
+    val day = DateUtils.getRelativeTimeSpanString(sender.newestAt, now, DateUtils.DAY_IN_MILLIS).toString()
+    // "Newest today", in the middle of a line; after a week it is a date, which keeps its month's capital.
+    val locale = LocalConfiguration.current.locales[0]
+    val newest = if (now - sender.newestAt < DateUtils.WEEK_IN_MILLIS) day.replaceFirstChar { it.lowercase(locale) } else day
     val cadence =
         when (NewsletterSenders.cadence(sender.times)) {
             Cadence.Daily -> stringResource(R.string.newsletter_cadence_daily)
@@ -120,6 +127,9 @@ internal fun SenderPage(
             before = name.trim()
         }
     }
+    // Also when the whole sheet is swiped away, which doesn't ask its pages.
+    val saveLast by rememberUpdatedState(save)
+    DisposableEffect(sender.key) { onDispose { saveLast() } }
     ContentSheet(onDismiss = {
         save()
         onBack()
@@ -135,7 +145,10 @@ internal fun SenderPage(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(senderFacts(sender), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 sender.newestKey?.let { key ->
-                    TextButton(onClick = { actions.onOpenNewest(key) }) { Text(stringResource(R.string.newsletter_sender_open_newest)) }
+                    TextButton(onClick = {
+                        save()
+                        actions.onOpenNewest(key)
+                    }) { Text(stringResource(R.string.newsletter_sender_open_newest)) }
                 }
             }
             OutlinedTextField(

@@ -84,6 +84,16 @@ export function savedInGone(lib: Library, after: { url: string }[]): KeptNewslet
   return savedOf(lib, gone).filter((n) => n.html !== null);
 }
 
+/**
+ * The newsletters saved lately whose email is here. Their text goes to the account after a sync, as another device may
+ * not have the email. As Android's NewsletterAddresses.savedLately.
+ */
+export function savedLately(lib: Library, now: number): KeptNewsletter[] {
+  const lately = new Set(lib.items.filter((i) => i.readingList && i.readingList.addedAt > now - LATELY_MS).map((i) => i.key));
+  return lately.size === 0 ? [] : savedOf(lib, lib.feeds.map((f) => f.url)).filter((n) => n.html !== null && lately.has(n.key));
+}
+const LATELY_MS = 2 * 24 * 60 * 60 * 1000;
+
 /** The code of the address a newsletter email's link (isNewsletterEmail) belongs to; null for any other link. */
 export const codeOfEmail = (url: string | null | undefined): string | null =>
   isNewsletterEmail(url) ? (url!.split("/newsletters/")[1]?.split("/")[0] ?? null) : null;

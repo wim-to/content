@@ -121,7 +121,7 @@ fun MainNavigationRail(
 /** On one line: with very large text it gets smaller rather than breaking inside a word ("Save-d"). */
 @Composable
 private fun TabLabel(tab: MainTab) {
-    Text(stringResource(tab.label), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = LocalTextStyle.current.fontSize, stepSize = 0.5.sp))
+    Text(stringResource(tab.label), Modifier.padding(horizontal = 4.dp), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = LocalTextStyle.current.fontSize, stepSize = 0.5.sp))
 }
 
 /** The Inbox read out as "Inbox, something new" while its badge shows; Saved as "Saved, a newsletter waits". */

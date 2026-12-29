@@ -221,7 +221,7 @@ fun AddFeedSheet(
     }
 }
 
-/** One topic to pick in the Add feed and Edit feed sheets: its icon (a check when chosen) and name. */
+/** One topic to pick in the Add feed and Edit feed sheets: its icon and name, no check (#314). */
 @Composable
 internal fun TopicChip(
     label: String,
@@ -237,9 +237,6 @@ internal fun TopicChip(
         label = { Text(label) },
         leadingIcon =
             when {
-                selected -> {
-                    { Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
-                }
                 icon != null -> {
                     { Icon(rememberFolderIconPainter(icon), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
                 }

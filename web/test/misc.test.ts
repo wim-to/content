@@ -415,6 +415,8 @@ describe("sanitize", () => {
     expect(isSameImage(substack, "https://substack-post-media.s3.amazonaws.com/public/images/1a2b_1200x800.png")).toBe(true);
     expect(isSameImage("https://a.com/wp/photo-1024x768.jpg", "https://a.com/wp/photo.jpg?w=2000")).toBe(true);
     expect(isSameImage("https://a.com/x/photo@2x.png", "https://cdn.a.com/photo.png")).toBe(true);
+    expect(isSameImage("https://i3.ytimg.com/vi/abc/hqdefault.jpg", "https://i.ytimg.com/vi/abc/hqdefault.jpg")).toBe(true);
+    expect(isSameImage("https://i3.ytimg.com/vi/abc/hqdefault.jpg", "https://i.ytimg.com/vi/xyz/hqdefault.jpg")).toBe(false);
     expect(isSameImage("https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=400", "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=2000")).toBe(true);
     expect(isSameImage("https://a.com/image.php?id=5", "https://a.com/image.php?id=5")).toBe(true);
     expect(isSameImage("https://a.com/image.php?id=5", "https://a.com/image.php?id=6")).toBe(false);
@@ -571,7 +573,8 @@ describe("full articles from the web", () => {
       ["https://s.w.org/images/core/emoji/15/svg/1f600.svg", "20", "small"],
       ["https://a.example/wide.jpg", null, null],
     ]);
-    expect(doc.querySelector("[height]")).toBeNull();
+    // The height only where it keeps room for a picture of which both are known.
+    expect(Array.from(doc.querySelectorAll("[height]")).map((img) => [img.getAttribute("src"), img.getAttribute("height")])).toEqual([["https://a.example/photo.jpg", "800"]]);
   });
 
   it("uses the largest picture a lazy-loading page offers", () => {
@@ -685,6 +688,9 @@ describe("full articles", () => {
     expect(needsFullText(long + '<a href="http://www.a.example/post/#more">Read full article</a>', "https://a.example/post")).toBe(true);
     expect(needsFullText(long + '<a href="https://a.example/other">Elsewhere</a>', "https://a.example/post")).toBe(false);
     expect(needsFullText(long, null)).toBe(false);
+    // A video with its player has nothing more on its page.
+    expect(needsFullText('<iframe src="https://www.youtube.com/embed/1"></iframe><p>Short.</p>', "https://www.youtube.com/watch?v=1")).toBe(false);
+    expect(needsFullText("", "https://www.youtube.com/watch?v=1")).toBe(true);
     // WordPress puts these under whole articles too.
     expect(needsFullText(long + '<p>The post <a href="https://a.example/post/">T</a> appeared first on <a href="https://a.example">A</a>.</p>', "https://a.example/post")).toBe(false);
     expect(needsFullText(long + '<p><a href="https://a.example/post/#comments">3 comments</a></p>', "https://a.example/post")).toBe(false);

@@ -43,6 +43,8 @@ enum class SyncProblem {
 class SyncException(
     val problem: SyncProblem,
     cause: Throwable? = null,
+    /** The server takes no more questions this minute. */
+    val tooSoon: Boolean = false,
 ) : Exception(problem.name, cause)
 
 /** Another email was asked for a moment ago: the server sends one a minute at most. */
@@ -288,7 +290,7 @@ class AccountClient(
                     } catch (e: IOException) {
                         throw SyncException(SyncProblem.Offline, e)
                     }
-                if (!r.isSuccessful && r.code != 304 && r.code != alsoOk) throw SyncException(problemOf(r.code))
+                if (!r.isSuccessful && r.code != 304 && r.code != alsoOk) throw SyncException(problemOf(r.code), tooSoon = r.code == 429)
                 read(r.code, text)
             }
         }

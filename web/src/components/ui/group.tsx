@@ -24,7 +24,7 @@ function RowText({ icon: Icon, title, summary }: { icon?: LucideIcon; title: str
     <>
       {Icon ? <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" /> : null}
       {/* A width of its own, so a wide control moves under the text and never squeezes it. */}
-      <span className="min-w-[min(8rem,100%)] flex-1 wrap-anywhere">
+      <span className="min-w-[min(8rem,100%)] flex-1 wrap-anywhere hyphens-auto">
         <span className="block text-sm font-medium">{title}</span>
         {summary ? <span className="block text-sm text-muted-foreground">{summary}</span> : null}
       </span>
@@ -33,9 +33,9 @@ function RowText({ icon: Icon, title, summary }: { icon?: LucideIcon; title: str
 }
 
 /** A row that leads to a page: icon, title, what it holds, chevron. */
-export function GroupLink({ icon, title, summary, onClick }: { icon?: LucideIcon; title: string; summary?: string; onClick: () => void }) {
+export function GroupLink({ icon, title, summary, onClick, autoFocus }: { icon?: LucideIcon; title: string; summary?: string; onClick: () => void; autoFocus?: boolean }) {
   return (
-    <button type="button" onClick={onClick} className={cn(rowBox, "flex-wrap cursor-pointer transition-colors hover:bg-accent focus-visible:-outline-offset-2")}>
+    <button type="button" autoFocus={autoFocus} onClick={onClick} className={cn(rowBox, "flex-wrap cursor-pointer transition-colors hover:bg-accent focus-visible:-outline-offset-2")}>
       <RowText icon={icon} title={title} summary={summary ? <span className="block truncate">{summary}</span> : undefined} />
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
     </button>

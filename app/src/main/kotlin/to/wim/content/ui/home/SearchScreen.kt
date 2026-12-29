@@ -39,6 +39,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -68,6 +73,8 @@ import to.wim.content.ui.theme.readableWidth
 data class SearchState(
     val query: String,
     val results: List<SearchHit>?,
+    /** The words and filters that [results] are for: while new ones are searched for, the ones before stay. */
+    val resultsFor: Pair<String, SearchFilters>? = null,
     val feeds: List<Feed>,
     val listView: ListView,
     val showImages: Boolean,
@@ -128,6 +135,8 @@ fun SearchScreen(
                         onValueChange = actions.onQueryChange,
                         placeholder = { Text(stringResource(R.string.search_hint)) },
                         singleLine = true,
+                        // As its hint: in the top bar it would take a title's size.
+                        textStyle = MaterialTheme.typography.bodyLarge,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                         colors =
@@ -168,7 +177,10 @@ fun SearchScreen(
                     val feedsByUrl = remember(state.feeds) { state.feeds.associateBy { it.url } }
                     val feedLabel = stringResource(R.string.search_label_feed)
                     val itemLabel = stringResource(R.string.saved_title)
+                    val list = rememberLazyListState()
+                    TopOnNewSearch(state) { list.scrollToItem(0) }
                     LazyColumn(
+                        state = list,
                         modifier = Modifier.fillMaxSize().readableWidth(),
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -205,6 +217,23 @@ fun SearchScreen(
 }
 
 /**
+ * The results of other words or filters start at the top: a list follows the row that was on top, and what
+ * matches better would be hidden above it. Not on coming back from an article.
+ */
+@Composable
+private fun TopOnNewSearch(
+    state: SearchState,
+    toTop: suspend () -> Unit,
+) {
+    var listed by remember { mutableStateOf(state.resultsFor) }
+    LaunchedEffect(state.resultsFor) {
+        if (state.resultsFor == listed) return@LaunchedEffect
+        listed = state.resultsFor
+        toTop()
+    }
+}
+
+/**
  * All and Saved as notes (#171 follow-up), like Saved's folders: a staggered grid of cards, two
  * columns on a phone. Feeds stays a list of rows, like the feeds.
  */
@@ -218,8 +247,11 @@ private fun SearchNotes(
     val feedLabel = stringResource(R.string.search_label_feed)
     val itemLabel = stringResource(R.string.saved_title)
     val labelled = state.hasItems && state.filters.scope == SearchFilter.All
+    val grid = rememberLazyStaggeredGridState()
+    TopOnNewSearch(state) { grid.scrollToItem(0) }
     LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Adaptive(160.dp),
+        state = grid,
+        columns = StaggeredGridCells.Adaptive(cardWidth()),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalItemSpacing = 8.dp,

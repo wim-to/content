@@ -175,11 +175,12 @@ function Status({ anchor }: { anchor: Anchor | undefined }) {
   return null;
 }
 
+/** Not a blockquote: in a button, a screen reader would leave its words out of the name. */
 function Quote({ text, lines }: { text: string; lines: number }) {
   return (
-    <blockquote dir="auto" className="border-s-[3px] border-primary ps-3 text-start text-sm wrap-anywhere italic" style={{ display: "-webkit-box", WebkitLineClamp: lines, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+    <div dir="auto" className="border-s-[3px] border-primary ps-3 text-start text-sm wrap-anywhere italic" style={{ display: "-webkit-box", WebkitLineClamp: lines, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
       {text}
-    </blockquote>
+    </div>
   );
 }
 
@@ -212,6 +213,7 @@ export function HighlightDialog({
           {onRemove ? (
             <Button
               variant="destructive"
+              title={t("highlightRemove")}
               // At the other end, away from Cancel and Save.
               className="order-first mr-auto"
               onClick={() => {
@@ -220,7 +222,7 @@ export function HighlightDialog({
               }}
             >
               <Trash2 />
-              <span className="max-sm:sr-only">{t("highlightRemove")}</span>
+              <span className="sr-only">{t("highlightRemove")}</span>
             </Button>
           ) : null}
           <Button

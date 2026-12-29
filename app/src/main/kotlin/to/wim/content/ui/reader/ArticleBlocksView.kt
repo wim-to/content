@@ -1,5 +1,6 @@
 package to.wim.content.ui.reader
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.geometry.Offset
 import android.content.ClipData
@@ -96,7 +97,7 @@ fun HeroImage(url: String) {
     if (open) ImageViewer(url, null) { open = false }
     AsyncImage(
         model = url,
-        contentDescription = null,
+        contentDescription = stringResource(R.string.reader_image_view),
         contentScale = ContentScale.Crop,
         onError = { failed = true },
         modifier =
@@ -172,7 +173,7 @@ private fun MarkedText(
 ) {
     val openHighlight by rememberUpdatedState(paragraph?.highlighting?.onOpen)
     val marks = paragraph?.let { it.highlighting.marks[it.index] }.orEmpty()
-    val exactColor = HIGHLIGHT
+    val exactColor = HIGHLIGHT.copy(alpha = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) 0.28f else 0.45f)
     val roughColor = HIGHLIGHT.copy(alpha = 0.18f)
     val text =
         remember(base, marks, paragraph == null) {
@@ -272,8 +273,8 @@ private val WORD = Regex("""\S+""")
 /** The apps that act on selected text (Translate, …), asked for once per article: that takes a moment. */
 val LocalTextApps = staticCompositionLocalOf<List<ExternalApps.TextApp>> { emptyList() }
 
-/** A highlight's colour: a marker yellow that reads on the light, sepia and dark pages. */
-private val HIGHLIGHT = Color(0xFFFFD54F).copy(alpha = 0.45f)
+/** A highlight's colour: a marker yellow, thinner on the dark page so the light text on it reads (as the web app's). */
+private val HIGHLIGHT = Color(0xFFFFD54F)
 
 /** A highlight can be tapped but isn't a link: without a style of its own it would get a link's colour and underline. */
 private val MARK_STYLES = TextLinkStyles(SpanStyle())
@@ -398,7 +399,7 @@ fun ListBlockView(
         }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         block.items.forEachIndexed { i, item ->
-            Row(Modifier.padding(start = (20 * (item.depth - 1)).dp)) {
+            Row(Modifier.padding(start = (20 * minOf(item.depth - 1, DEEPEST_INDENT)).dp)) {
                 Text(
                     item.marker,
                     style = style,
@@ -570,3 +571,5 @@ private fun AnnotatedString.trimmed(): AnnotatedString {
     return subSequence(start, end)
 }
 
+/** Lists in lists move to the right up to here: further on no room would be left for their text. */
+private const val DEEPEST_INDENT = 6

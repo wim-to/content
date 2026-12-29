@@ -8,16 +8,24 @@ export const drawnFormulas = (within: ParentNode): Element[] =>
   // Some feeds emptied the first one: then the second is all there is.
   Array.from(within.querySelectorAll(".katex-mathml + .katex-html")).filter((drawn) => drawn.previousElementSibling!.textContent!.trim() !== "");
 
+/** What these hold is only for browsers that can't show them ("Your browser doesn't support …", an address). */
+const PLAYERS = ["iframe", "video", "audio", "object"];
+/** Whether every `tag` of `html` is closed: everything after one that isn't (a title about the `<video>` tag) would count as in it. */
+const isClosed = (html: string, tag: string) => {
+  const opened = html.match(new RegExp(`<${tag}\\b`, "gi"))?.length ?? 0;
+  return opened > 0 && opened === (html.match(new RegExp(`</${tag}\\b`, "gi"))?.length ?? 0);
+};
+
 /** Plain text of an HTML fragment, with whitespace collapsed (like Html.toPlainText on Android). */
 export function toPlainText(html: string): string {
   if (!/[<&]/.test(html)) return html.replace(/\s+/g, " ").trim();
   // Only up to the last ">": past it there is no whole tag, and every "<p" would be searched to the end for one.
   const end = html.lastIndexOf(">") + 1;
   const spaced = html.slice(0, end).replace(/<(br|hr|\/?(?:p|div|li|[uod]l|d[td]|h[1-6]|blockquote|tr|table|section|article|figure|figcaption|pre)|\/t[dh])\b[^>]*>/gi, " ") + html.slice(end).replace(LONE_LESS, "&lt;");
-  const doc = new DOMParser().parseFromString(`<body>${shallow(spaced)}</body>`, "text/html");
+  const doc = new DOMParser().parseFromString(`<body>${shallow(spaced)}`, "text/html");
   // Emptied here, not with a pattern: thousands of unclosed ones would each be searched to the end (a frozen page).
   // Not taken out either: with thousands in one formula that takes seconds.
-  for (const hidden of [...drawnFormulas(doc.body), ...Array.from(doc.body.querySelectorAll("script, style, title, annotation, annotation-xml"))]) hidden.textContent = " ";
+  for (const hidden of [...drawnFormulas(doc.body), ...Array.from(doc.body.querySelectorAll(["script, style, title, annotation, annotation-xml", ...PLAYERS.filter((tag) => isClosed(spaced, tag))].join(", ")))]) hidden.textContent = " ";
   return (doc.body.textContent ?? "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
 }
 

@@ -32,6 +32,13 @@ class ArticleSearchTest {
     private fun ids(query: String) = ArticleSearch(library).search(query).map { it.id }
 
     @Test
+    fun `what a site prints is found with what a keyboard has`() {
+        assertEquals("don't look up", ArticleSearch.normalize("Don’t look up"))
+        assertEquals("l'europe et la soeur", ArticleSearch.normalize("L’Europe et la sœur"))
+        assertEquals("covid-19 \"soft\"", ArticleSearch.normalize("COVID\u201119 “so\u00adft”"))
+    }
+
+    @Test
     fun `finds words in the title and the text, ignoring case and accents`() {
         assertEquals(listOf("1", "2"), ids("CAFE"))
         assertEquals(listOf("1"), ids("waffles"))

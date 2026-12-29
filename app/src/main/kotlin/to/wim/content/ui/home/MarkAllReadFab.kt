@@ -1,10 +1,10 @@
 package to.wim.content.ui.home
 
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,7 +65,8 @@ fun MarkAllReadFab(
     AnimatedVisibility(
         visible = shown,
         enter = scaleIn() + fadeIn(),
-        exit = scaleOut() + fadeOut(),
+        // At once: the message with Undo comes in its place, and a shrinking button lay over it.
+        exit = fadeOut(tween(75)),
     ) {
         // Its height while it is on screen (fading out too); none once it is gone.
         DisposableEffect(room) { onDispose { room?.height = 0 } }

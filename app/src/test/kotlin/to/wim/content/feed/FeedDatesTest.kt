@@ -1,6 +1,7 @@
 package to.wim.content.feed
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -34,6 +35,10 @@ class FeedDatesTest {
         assertNull(FeedDates.parse("Tue, 31 Feb 2008 11:05:30 GMT"))
         assertNull(FeedDates.parse("2008-13-03T11:05:30Z"))
         assertNull(FeedDates.parse("0001-01-01T00:00:00Z"))
+        // An empty date in a site's database.
+        assertNull(FeedDates.parse("Thu, 01 Jan 1970 00:00:00 +0000"))
+        assertNull(FeedDates.parse("1970-01-01T00:00:00+01:00"))
+        assertNotNull(FeedDates.parse("1969-07-20T20:17:00Z"))
         assertNull(FeedDates.parse("June 2008"))
     }
 

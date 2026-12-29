@@ -40,4 +40,18 @@ describe("the extension's fetch", () => {
   it("doesn't fetch a refused address", async () => {
     expect(await load("https://192.168.1.1/")).toEqual({ ok: false, problem: "notAllowed" });
   });
+
+  it("stops at 10 MB instead of taking in all of a huge file", async () => {
+    const megabyte = new Uint8Array(1024 * 1024);
+    const answer = (most: number) => {
+      let sent = 0;
+      const body = new ReadableStream<Uint8Array>({ pull: (to) => (sent++ < most ? to.enqueue(megabyte) : to.close()) });
+      const own = new Function("chrome", "fetch", `${source}\nreturn load;`)(chrome, async () => new Response(body)) as typeof load;
+      return own("https://example.com/a").then((result) => ({ ...result, sent }));
+    };
+    expect(await answer(3)).toMatchObject({ ok: true });
+    const huge = await answer(500);
+    expect(huge).toMatchObject({ ok: false, problem: "tooLarge" });
+    expect(huge.sent).toBeLessThan(20);
+  });
 });

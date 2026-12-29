@@ -232,7 +232,8 @@ internal fun FeedSheet(
         ) {
             SheetHeader(stringResource(R.string.feed_edit), onCancel = onDismiss, onDelete = { removing = true })
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FeedIcon(feed, FeedIconSize.Large)
+                // Beside the field, not its help text under it.
+                FeedIcon(feed, FeedIconSize.Large, modifier = Modifier.align(Alignment.Top).padding(top = 16.dp))
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it.take(MAX_FEED_TITLE_LENGTH) },

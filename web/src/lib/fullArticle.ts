@@ -22,8 +22,12 @@ export function wantsFullText(setting: boolean, hasFeedText: boolean, isSummary:
  * article", "Continue reading"), which feeds do under a teaser of a few paragraphs.
  */
 export function needsFullText(html: string, link?: string | null): boolean {
+  // A video with its player and description: its page has nothing more to read.
+  if (link && VIDEO_PAGE.test(link) && html.includes("youtube.com/embed/")) return false;
   return toPlainText(html).length < FULL_TEXT_THRESHOLD || (!!link && linksTo(html, link));
 }
+
+const VIDEO_PAGE = /^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch|shorts\/|live\/)|youtu\.be\/)/i;
 
 /**
  * Whether html has a link to link (ignoring http/https, "www.", a trailing slash and utm_ parameters).

@@ -13,9 +13,13 @@ let loading: Promise<Map<string, SymbolIcon>> | null = null;
 
 export function loadIcons(): Promise<Map<string, SymbolIcon>> {
   loading ??= fetch("/material_symbols.txt")
-    .then((r) => (r.ok ? r.text() : ""))
+    .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`${r.status}`))))
     .then(parseIcons)
-    .catch(() => new Map());
+    .catch(() => {
+      // Tried again the next time something needs them.
+      loading = null;
+      return new Map();
+    });
   return loading;
 }
 

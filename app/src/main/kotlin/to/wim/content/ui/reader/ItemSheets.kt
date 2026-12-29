@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -126,6 +127,7 @@ fun SaveSheet(
     topicActions: TopicEditActions? = null,
 ) {
     var address by rememberSaveable(key) { mutableStateOf(url.orEmpty()) }
+    var addressLeft by rememberSaveable(key) { mutableStateOf(false) }
     // A typed address may leave out https://.
     val link = remember(address) { url ?: FeedDiscovery.normalizeUrl(address)?.takeIf { ItemKeys.isWebLink(it) } }
     // Kept when Android ends the app meanwhile: the sheet opens again, with what was typed.
@@ -193,9 +195,12 @@ fun SaveSheet(
                         value = address,
                         onValueChange = { address = it },
                         label = { Text(stringResource(R.string.add_link_address)) },
+                        // Once typed: why Save stays off.
+                        isError = addressLeft && link == null,
+                        supportingText = if (addressLeft && link == null) ({ Text(stringResource(R.string.add_link_invalid)) }) else null,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { addressLeft = !it.isFocused && address.isNotBlank() },
                     )
                 } else {
                     Column {

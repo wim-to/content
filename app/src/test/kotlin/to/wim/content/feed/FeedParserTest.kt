@@ -12,6 +12,37 @@ class FeedParserTest {
     ) = FeedParser.parse(xml.toByteArray(), base)
 
     @Test
+    fun `a file that says UTF-16 and isn't is read`() {
+        val feed = """<?xml version="1.0" encoding="utf-16"?><rss version="2.0"><channel><title>Café</title><item><title>Eén</title><link>https://a.example/1</link></item></channel></rss>"""
+        assertEquals("Café", FeedParser.parse(feed.toByteArray(), "https://a.example/feed").title)
+        assertEquals("Café", FeedParser.parse(feed.toByteArray(Charsets.UTF_16), "https://a.example/feed").title)
+        val opml = """<?xml version="1.0" encoding="utf-16"?><opml version="2.0"><body><outline text="Café" xmlUrl="https://a.example/feed"/></body></opml>"""
+        assertEquals(listOf("Café"), Opml.parse(opml.toByteArray()).map { it.title })
+        assertEquals(listOf("Café"), Opml.parse(opml.toByteArray(Charsets.UTF_16)).map { it.title })
+    }
+
+    @Test
+    fun `a video or podcast without a text shows its description`() {
+        val video = parse("""<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xmlns:yt="http://www.youtube.com/xml/schemas/2015"><title>T</title><entry><id>yt:video:abcdefg_-12</id><yt:videoId>abcdefg_-12</yt:videoId><title>V</title><link rel="alternate" href="https://www.youtube.com/watch?v=1"/><media:group><media:title>V</media:title><media:description>One &lt;3 line.
+Second line.
+
+New part.</media:description></media:group></entry></feed>""")
+        assertEquals("""<iframe src="https://www.youtube.com/embed/abcdefg_-12"></iframe><p>One &lt;3 line.<br>Second line.</p><p>New part.</p>""", video.items.single().html)
+        val bare = parse("""<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xmlns:yt="http://www.youtube.com/xml/schemas/2015"><title>T</title><entry><id>1</id><yt:videoId>abcdefg_-12</yt:videoId><title>V</title><media:group><media:title>V</media:title></media:group></entry></feed>""")
+        assertEquals("""<iframe src="https://www.youtube.com/embed/abcdefg_-12"></iframe>""", bare.items.single().html)
+        val podcast = parse("""<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>T</title><item><guid>1</guid><title>E</title><itunes:summary>What we talk about.</itunes:summary></item></channel></rss>""")
+        assertEquals("<p>What we talk about.</p>", podcast.items.single().html)
+    }
+
+    @Test
+    fun `gives a text without tags its paragraphs, and leaves out a picture that only counts`() {
+        fun item(xml: String) = parse("""<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>T</title><item><guid>1</guid><title>E</title>$xml</item></channel></rss>""").items.single()
+        assertEquals("<p>One, by &lt;jo@pod.example&gt;.</p><p>Two.</p>", item("<description>One, by &lt;jo@pod.example&gt;.\n\nTwo.</description>").html)
+        assertEquals("One.\n\n<b>Two</b>.", item("<description>One.\n\n&lt;b&gt;Two&lt;/b&gt;.</description>").html)
+        assertEquals(null, item("""<media:content medium="image" url="https://pixel.wp.com/g.gif?x=1"/><media:thumbnail url="https://s.example/p.gif" width="1" height="1"/>""").imageUrl)
+    }
+
+    @Test
     fun `reads an RSS 2 feed`() {
         val feed =
             parse(

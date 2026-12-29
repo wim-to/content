@@ -88,7 +88,8 @@ const LONGEST_SRCSET = 10_000;
  * of a very long one only the largest version. Null when nothing is left.
  */
 export function shortSrcset(srcset: string): string | null {
-  if (srcset.length <= SHORT_SRCSET && !/data:/i.test(srcset)) return srcset;
+  // With a comma it is written anew: Defuddle splits an address with commas in it.
+  if (srcset.length <= SHORT_SRCSET && !/data:|,/i.test(srcset)) return srcset;
   const kept = parseSrcset(srcset).filter((c) => !/^data:/i.test(c.url) && c.url.length <= LONGEST_SRCSET && c.descriptor.length <= 20);
   const written = kept.map((c) => `${c.url} ${c.descriptor || "1x"}`).join(", ");
   if (written.length <= LONGEST_SRCSET) return written || null;

@@ -97,8 +97,8 @@
     <string name="share_user_no_account">Für diese Adresse gibt es kein Content-Konto.</string>
     <string name="share_user_signed_out">Melde dich zuerst bei deinem Content-Konto an.</string>
     <plurals name="share_user_received">
-        <item quantity="one">%1$s hat %2$d Artikel mit dir geteilt</item>
-        <item quantity="other">%1$s hat %2$d Artikel mit dir geteilt</item>
+        <item quantity="one">%2$d Artikel von %1$s mit dir geteilt</item>
+        <item quantity="other">%2$d Artikel von %1$s mit dir geteilt</item>
     </plurals>
     <string name="site_sign_in_menu">Bei dieser Website anmelden</string>
     <string name="site_sign_in_again_menu">Erneut bei dieser Website anmelden</string>
@@ -249,8 +249,8 @@
     <string name="action_search">Suchen</string>
     <string name="search_hint">Artikel suchen</string>
     <string name="action_clear">Löschen</string>
-    <string name="search_start_title">In deinen Feeds suchen</string>
-    <string name="search_start_body">Findet Wörter in den Titeln und Texten der Artikel deiner Feeds.</string>
+    <string name="search_start_title">In deinen Feeds und gespeicherten Elementen suchen</string>
+    <string name="search_start_body">Findet Wörter in den Artikeln deiner Feeds und in Titeln, Beschreibungen, Tags, Notizen und Markierungen deiner gespeicherten Einträge.</string>
     <string name="search_none_title">Nichts gefunden</string>
     <string name="search_none_body">Kein Artikel enthält all diese Wörter.</string>
     <string name="search_label_feed">Feed</string>
@@ -371,6 +371,7 @@
     <string name="newsletter_own_pending">Diese Adresse ist noch nicht fertig. Versuch es gleich noch einmal.</string>
     <string name="newsletter_own_copy">Adresse kopieren</string>
     <string name="newsletter_address_explained">Nutze diese Adresse, um dich für Newsletter anzumelden. Sie landen unter %1$s in Feed.</string>
+    <string name="newsletter_address_no_tag">Nutze diese Adresse, um dich für Newsletter anzumelden. Sie landen in Feed.</string>
     <string name="newsletter_help_title">So nutzt du sie</string>
     <string name="newsletter_help_new_title">Ein neuer Newsletter</string>
     <string name="newsletter_help_new_body">Trag diese Adresse im Anmeldeformular des Newsletters ein.</string>

@@ -103,6 +103,7 @@ fun SettingsScaffold(
                 title = title,
                 navigationIcon = { BackButton(label = backLabel, onClick = onBack) },
                 scrollBehavior = scrollBehavior,
+                contentMaxWidth = SettingsMaxWidth,
             )
         },
     ) { innerPadding ->

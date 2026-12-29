@@ -50,6 +50,14 @@
   --unread: oklch(0.72 0.14 240);
 }
 
+/* Until the app has started and set the theme: on a dark device not a light page first. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-themed]) {
+    color-scheme: dark;
+    --background: oklch(0.17 0.01 250);
+  }
+}
+
 /*
  * The reader's sepia page (Settings › Reader › Background), the Android app's sepia colours. Not
  * called .sepia: that is Tailwind's sepia filter, which turned the whole page and its pictures yellow.
@@ -157,6 +165,13 @@ body {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
+  :is(button, a):is(.bg-primary, .bg-secondary, .bg-destructive) {
+    border: 1px solid ButtonText;
+  }
+  :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], input, textarea):focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: -2px;
+  }
   .bg-unread {
     background: Highlight;
   }
@@ -210,6 +225,10 @@ body {
   color: var(--primary);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+/* Nothing of a drawing outside its own place: a link in it could lie over the page. */
+.article svg {
+  overflow: hidden;
 }
 .article img {
   max-width: 100%;
@@ -312,7 +331,8 @@ body {
 .article q::before { content: "\201C"; }
 .article q::after { content: "\201D"; }
 /* Whole words in a table: with "anywhere" its columns shrink to a letter each instead of scrolling. */
-.article table { display: block; overflow-x: auto; font-size: 0.95rem; overflow-wrap: break-word; }
+.article math { max-width: 100%; overflow-x: auto; }
+.article table { display: block; overflow-x: auto; font-size: 0.95rem; overflow-wrap: normal; }
 .article td, .article th { border: 1px solid var(--border); padding: 0.3em 0.5em; }
 
 /* Highlights (#102): a marker yellow that reads on the light, sepia and dark pages; lighter and underlined when only found roughly. */

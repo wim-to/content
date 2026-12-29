@@ -4,7 +4,12 @@ import to.wim.content.instapaper.InstapaperText
 import to.wim.content.data.InstapaperLinks
 import android.app.Application
 import android.content.Context
+import android.database.SQLException
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
+import android.widget.Toast
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -43,6 +48,7 @@ import to.wim.content.sync.SyncManager
 import to.wim.content.sync.SyncSettings
 import okhttp3.OkHttpClient
 import java.io.File
+import java.io.IOException
 
 class RssReaderApp :
     Application(),
@@ -58,7 +64,31 @@ class RssReaderApp :
             .build()
 
     /** Process-wide scope for work that must outlive a single screen, such as a refresh. */
-    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + LoggingExceptionHandler)
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { context, error ->
+        LoggingExceptionHandler.handleException(context, error)
+        if (error is SQLException) sayNotSaved()
+    })
+
+    /** Stores something for a screen: on a full phone it says so instead of closing the app. */
+    suspend fun saving(store: suspend RssReaderApp.() -> Unit) =
+        try {
+            store()
+        } catch (e: IOException) {
+            Log.w("RssReader", "Not stored", e)
+            sayNotSaved()
+        }
+
+    private var saidNotSavedAt = 0L
+
+    /** A change couldn't be written, mostly as the phone is full: said once for several at a time, over any "Saved to". */
+    private fun sayNotSaved() {
+        Handler(Looper.getMainLooper()).post {
+            val now = SystemClock.elapsedRealtime()
+            if (saidNotSavedAt != 0L && now - saidNotSavedAt < NOT_SAVED_AGAIN_MS) return@post
+            saidNotSavedAt = now
+            Toast.makeText(this, R.string.sync_failed_storage, Toast.LENGTH_LONG).show()
+        }
+    }
 
     val settings: SettingsStore by lazy { SettingsStore(this, appScope) }
 
@@ -97,6 +127,11 @@ class RssReaderApp :
             services.leave()
             push.leftAccount()
             fullArticles.forgetAll()
+            // Nor the sites the other account read signed in.
+            siteSignIns.loaded().forEach {
+                SiteCookieJar.forget(it)
+                siteSignIns.remove(it.site)
+            }
         }, onSynced = { services.accountSynced() })
     }
 
@@ -224,6 +259,8 @@ class RssReaderApp :
     /** The article list refreshes once per app start; later refreshes are pull-to-refresh. */
     var refreshedThisSession = false
 }
+
+private const val NOT_SAVED_AGAIN_MS = 10_000L
 
 /**
  * Background work here is best effort (a failed write must not crash the app, e.g. when

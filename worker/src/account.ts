@@ -284,6 +284,8 @@ interface SealedRow {
 /** A waiting message; [by] stands for the account that sent it, and says nothing without ACCOUNT_KEY. */
 interface InboxRow extends SealedRow {
   by?: string;
+  /** How many articles are in it; missing from before 2026-12-29. */
+  n?: number;
 }
 
 export type ReadResult = { kind: "unchanged"; version: number } | { kind: "document"; version: number; text: string | null };
@@ -639,11 +641,14 @@ export class AccountData {
       const plain = new TextEncoder().encode(JSON.stringify(message));
       const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: this.inboxLabel(message.id) }, await this.cipher(), plain));
       const by = await this.rowId(`sender:${sender}`);
-      const waiting = [...(await this.storage.list<InboxRow>({ prefix: "i:" })).entries()].map(([key, row]) => ({ key, by: row.by, size: row.data.byteLength }));
+      const waiting = [...(await this.storage.list<InboxRow>({ prefix: "i:" })).entries()].map(([key, row]) => ({ key, by: row.by, n: row.n ?? 1, size: row.data.byteLength }));
+      const n = message.items.length;
       const theirs = waiting.filter((m) => m.by === by);
       const sizeOf = (rows: { size: number }[]) => rows.reduce((sum, m) => sum + m.size, 0);
-      if (theirs.length >= MAX_INBOX_PER_SENDER || (theirs.length > 0 && sizeOf(theirs) + data.byteLength > MAX_INBOX_BYTES_PER_SENDER)) return "full";
-      await this.storage.put(`i:${String(message.at).padStart(15, "0")}:${message.id}`, { iv, data, by } satisfies InboxRow);
+      // One share of a whole tag may pass the limits, with nothing else of theirs waiting.
+      const articles = theirs.reduce((sum, m) => sum + m.n, n);
+      if (theirs.length > 0 && (articles > MAX_INBOX_PER_SENDER || sizeOf(theirs) + data.byteLength > MAX_INBOX_BYTES_PER_SENDER)) return "full";
+      await this.storage.put(`i:${String(message.at).padStart(15, "0")}:${message.id}`, { iv, data, by, n } satisfies InboxRow);
       // Past the limits the oldest goes of whoever has most waiting: a few senders can't push out what others shared.
       while (waiting.length + 1 > MAX_INBOX || sizeOf(waiting) + data.byteLength > MAX_INBOX_BYTES) {
         const share = new Map<string, number>();

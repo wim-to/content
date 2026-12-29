@@ -106,6 +106,13 @@ object EmailCleanup {
         while (i < tokens.size) {
             val open = tokens[i]
             val name = open.groupValues[2].lowercase()
+            // A picture hidden by itself: only there to be loaded.
+            if (open.groupValues[1].isEmpty() && name == "img" && styleOf(open.groupValues[3])?.contains("display:none") == true) {
+                out.append(html, copied, open.range.first)
+                copied = open.range.last + 1
+                i++
+                continue
+            }
             val style =
                 if (open.groupValues[1].isEmpty() && name in hideable && !open.value.endsWith("/>")) styleOf(open.groupValues[3]) else null
             val strong = style != null && "display:none" in style
