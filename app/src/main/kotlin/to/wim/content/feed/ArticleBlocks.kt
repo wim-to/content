@@ -282,7 +282,8 @@ object ArticleBlocks {
             val name = imageFor(shown.value, baseUrl)?.let { pictureName(it) ?: it } ?: continue
             if (name != imageFor(spare.value, baseUrl)?.let { pictureName(it) ?: it }) continue
             val from = element.start - before.length
-            val better = if ("srcset" in attributes(shown.value) || "data-srcset" in attributes(shown.value)) shown.value else spare.value
+            val own = attributes(shown.value)
+            val better = if (listOf("srcset", "data-srcset").any { loadable(largestFromSrcset(own[it]), baseUrl) != null }) shown.value else spare.value
             out.append(html, last, from + shown.range.first).append(better).append(html, from + shown.range.last + 1, element.start)
             last = element.end
         }

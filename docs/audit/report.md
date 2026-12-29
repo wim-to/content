@@ -25,6 +25,9 @@ about 20 Low.
 | Screens | Web: chosen tags look fainter than other chosen filters, and the chosen half of a switch hardly shows in dark; the text moves when the large picture loads; Settings' focus after Back; the icons of Edit tag at 200% text | Low | OPEN |
 | Security | An added email address still opens the account after Sign out other devices; sign-in emails have no limit for all together; the release builds with npm packages while the signing key is there | Low | PROPOSAL (known, see before) |
 
+**The fixes were reviewed by two others** before the merge: nothing Critical or High, 2 Medium and 4 Low, all fixed except one: three
+new articles in a row that Instapaper always refuses with a server error hold up the ones after them on Android, as on the web already.
+
 **Not checked:** a real phone, a real Instapaper or email account, Semgrep's own rule sets (their repository's were used).
 
 # Full audit 15, 2026-12-28 (second of the new series)

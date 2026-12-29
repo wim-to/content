@@ -106,22 +106,23 @@ function withoutHiddenAddresses(root: DocumentFragment) {
   }
 }
 
-/** Rows and columns that an article's cells may take besides their own: more than any real table, and a browser lays it out at once. */
-const MOST_SPANNED = 10_000;
+/** Places in a table that cells may take besides their own, in one article: more than any real one has, and a browser lays it out at once. */
+const MOST_SPANNED = 50_000;
 
 /** A page of a few kilobytes with cells over a thousand rows and columns each keeps a browser busy for minutes, or closes the tab. */
 function limitSpans(root: DocumentFragment) {
+  const spanning = Array.from(root.querySelectorAll("[colspan], [rowspan], col[span], colgroup[span]"));
+  if (spanning.length === 0) return;
+  const rows = Math.max(root.querySelectorAll("tr").length, 1);
   let left = MOST_SPANNED;
-  for (const element of Array.from(root.querySelectorAll("[colspan], [rowspan], col[span], colgroup[span]"))) {
-    for (const name of ["colspan", "rowspan", "span"]) {
-      const written = element.getAttribute(name);
-      if (written === null) continue;
-      // As a browser reads it: the number it starts with, at most 1000 columns; 0 rows is the rest of the table.
-      const number = Number.parseInt(written, 10);
-      const more = number > 0 ? Math.min(number, 65_534) - 1 : number === 0 && name === "rowspan" ? 100 : 0;
-      if (more > left) element.removeAttribute(name);
-      else left -= more;
-    }
+  for (const element of spanning) {
+    // As a browser reads it: the number it starts with, at most 1000 columns; 0 rows is the rest of the table.
+    const number = (name: string) => Number.parseInt(element.getAttribute(name) ?? "", 10);
+    const columns = (name: string) => Math.min(Math.max(number(name) || 1, 1), 1000);
+    const down = number("rowspan");
+    const more = columns("colspan") * columns("span") * (down === 0 ? rows : Math.min(down > 0 ? down : 1, rows)) - 1;
+    if (more <= left) left -= more;
+    else for (const name of ["colspan", "rowspan", "span"]) element.removeAttribute(name);
   }
 }
 

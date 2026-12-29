@@ -509,4 +509,10 @@ class ArticleBlocksTest {
         assertEquals(ArticleBlock.Image(real, null, "A chart of \"x > y\""), ArticleBlocks.split("""<img src="$real" alt=" A chart of &quot;x > y&quot; ">""", base).single())
         assertEquals(ArticleBlock.Image(real, "Caption", "A chart"), ArticleBlocks.split("""<figure><img src="$real" alt="A chart"><figcaption>Caption</figcaption></figure>""", base).single())
     }
+
+    @Test
+    fun `the picture for browsers without scripts wins from a blurred one with a placeholder`() {
+        val html = """<img src="https://c.example/photo-20x20.jpg" srcset="data:image/gif;base64,R0"><noscript><img src="https://c.example/photo.jpg"></noscript>"""
+        assertEquals(listOf("https://c.example/photo.jpg"), ArticleBlocks.split(html, base).map { (it as ArticleBlock.Image).url })
+    }
 }

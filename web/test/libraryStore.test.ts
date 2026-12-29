@@ -21,4 +21,9 @@ it("an article that is new here while another tab heard it was read elsewhere is
   const after = rebase(base, local, { ...base, readElsewhere: { [key]: 5, other: 6 } });
   expect(after.articles.map((a) => a.read)).toEqual([true]);
   expect(after.readElsewhere).toEqual({ other: 6 });
+  // This tab heard it, and the other one stored the article.
+  const heard = { ...base, readElsewhere: { [key]: 5, other: 6 } };
+  const turned = rebase(base, heard, local);
+  expect(turned.articles.map((a) => a.read)).toEqual([true]);
+  expect(turned.readElsewhere).toEqual({ other: 6 });
 });

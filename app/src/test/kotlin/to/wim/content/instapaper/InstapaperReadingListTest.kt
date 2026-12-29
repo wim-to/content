@@ -259,4 +259,14 @@ class InstapaperReadingListTest {
             val save = assertThrows(InstapaperException::class.java) { runBlocking { InstapaperClient(http, "token").save("https://a.example/6", "T") } }
             assertEquals(InstapaperProblem.ServerError, save.problem)
         }
+
+    @Test
+    fun `a connection dropped over a large text sends the link alone, and without a connection it says so`() =
+        runBlocking {
+            answer = { _, _, body -> if ("content" in body.orEmpty()) throw java.io.IOException("reset") else 200 to bookmark(5, "https://a.example/5") }
+            assertEquals("5", service.add("https://a.example/5", "T", emptyList(), false, null, "", "<p>content</p>").remoteId)
+            answer = { _, _, _ -> throw java.io.IOException("no network") }
+            val e = assertThrows(ServiceException::class.java) { runBlocking { service.add("https://a.example/5", "T", emptyList(), false, null, "", "<p>text</p>") } }
+            assertEquals(ServiceProblem.Offline, e.problem)
+        }
 }

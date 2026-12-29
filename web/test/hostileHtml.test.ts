@@ -127,8 +127,10 @@ it("a placeholder doesn't hide the picture's real address", () => {
 
 it("cells over a thousand rows and columns don't pile up", () => {
   const spans = (html: string) => Array.from(html.matchAll(/(?:col|row)?span="(\d+)"/g), (m) => Number(m[1])).reduce((a, b) => a + b, 0);
-  expect(spans(sanitizeArticle(`<table>${'<tr><td rowspan="1000" colspan="1000">a</td><td>b</td></tr>'.repeat(200)}</table>`, BASE))).toBeLessThan(11_000);
-  expect(spans(sanitizeArticle(`<table>${'<colgroup><col span="1000"></colgroup>'.repeat(200)}<tr><td>a</td></tr></table>`, BASE))).toBeLessThan(11_000);
+  expect(spans(sanitizeArticle(`<table>${'<tr><td rowspan="1000" colspan="1000">a</td><td>b</td></tr>'.repeat(200)}</table>`, BASE))).toBeLessThan(51_000);
+  expect(spans(sanitizeArticle(`<table>${'<colgroup><col span="1000"></colgroup>'.repeat(200)}<tr><td>a</td></tr></table>`, BASE))).toBeLessThan(51_000);
+  // To the end of the table, over a thousand columns.
+  expect(sanitizeArticle(`<table>${'<tr><td rowspan="0" colspan="1000">a</td></tr>'.repeat(9)}${"<tr><td>x</td></tr>".repeat(10_000)}</table>`, BASE)).not.toContain("span=");
   const real = `<table><tbody>${'<tr><td rowspan="2" colspan="3">a</td></tr><tr><td>b</td></tr>'.repeat(500)}</tbody></table>`;
   expect(sanitizeArticle(real, BASE)).toBe(real);
 });
