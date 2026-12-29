@@ -464,6 +464,11 @@ object TextLayout {
 
     private const val MOST_CLOSED_AT_ONCE = 20
 
+    private val codeTag = Regex("""<(/?)code(?=[\s>])[^>]*>""", RegexOption.IGNORE_CASE)
+
+    /** [html] with code in a line in its own letters: Android's `Html.fromHtml` knows `<tt>`, not `<code>`. */
+    fun withCodeStyle(html: String): String = if (html.contains("<code", ignoreCase = true)) html.replace(codeTag, "<$1tt>") else html
+
     /** Links and text styles that a browser opens again in the next paragraph when they weren't closed. */
     private val STYLES = setOf("a", "b", "big", "code", "del", "em", "i", "s", "small", "strike", "strong", "tt", "u")
     private val CELLS = setOf("td", "th", "caption")

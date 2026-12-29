@@ -42,7 +42,10 @@ export function HighlightedText({
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
+    // Only once the text is in it: with it Chromium looks for the first letter again for everything it adds.
+    el.removeAttribute("dir");
     el.innerHTML = html;
+    el.dir = "auto";
     // Pictures that open full screen can be reached and opened with the keyboard too. One inside a
     // link is reached through its link, which keeps going where it points.
     if (opensPictures) {
@@ -134,7 +137,6 @@ export function HighlightedText({
       ) : null}
       <div
         ref={root}
-        dir="auto"
         className={className}
         style={style}
         onKeyDown={(e) => {
@@ -236,7 +238,7 @@ export function HighlightDialog({
         <Quote text={highlight.quote} lines={8} />
         <Status anchor={anchor} />
         <label className="block space-y-2 text-sm">
-          <span className="font-medium">{t("note")}</span>
+          <span className="block font-medium">{t("note")}</span>
           <textarea
             autoFocus
             value={note}

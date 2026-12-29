@@ -53,11 +53,14 @@ async function fromExtension(url: string): Promise<Fetched | null> {
   }
 }
 
+/** The feed loader gives up on a site well before this; a connection that died without a word would hold up every later refresh. */
+const TIMEOUT_MS = 90_000;
+
 /** Loads `url` through the Worker. */
 async function fromWorker(url: string, page: boolean): Promise<Fetched> {
   let response: Response;
   try {
-    response = await fetch(`${PROXY_URL}/?url=${encodeURIComponent(url)}${page ? "&kind=page" : ""}`);
+    response = await fetch(`${PROXY_URL}/?url=${encodeURIComponent(url)}${page ? "&kind=page" : ""}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch {
     throw new FetchError("offline");
   }
@@ -66,7 +69,13 @@ async function fromWorker(url: string, page: boolean): Promise<Fetched> {
   if (response.status === 413) throw new FetchError("tooLarge");
   if (response.status === 429) throw new FetchError("busy");
   if (!response.ok) throw new FetchError("server");
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await response.arrayBuffer());
+  } catch {
+    // Cut off halfway.
+    throw new FetchError("offline");
+  }
   return { text: decodeText(bytes, response.headers.get("Content-Type") ?? ""), url: response.headers.get("X-Final-Url") ?? url };
 }
 

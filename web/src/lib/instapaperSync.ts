@@ -103,10 +103,11 @@ export class InstapaperSync implements SavedSyncService, HighlightService {
     return guarded(async () => {
       const named = title && title !== url ? title : undefined;
       // With Content's text (#247), so Instapaper shows the same article; should it refuse the text
-      // (too large, say), the link alone, as before.
+      // (too large, say), the link alone, as before. "offline": the connection may also be dropped over
+      // it; without one the next call fails too.
       let saved = content
         ? await this.api.save(url, named, content).catch((e: unknown) => {
-            if (e instanceof InstapaperError && (e.problem === "invalid" || e.problem === "server")) return null;
+            if (e instanceof InstapaperError && ["invalid", "server", "offline"].includes(e.problem)) return null;
             throw e;
           })
         : null;

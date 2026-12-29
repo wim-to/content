@@ -195,9 +195,26 @@ export function rebase(base: Library, local: Library, disk: Library): Library {
   }
   const was = new Map(mine.articles.length > 0 ? base.articles.map((a) => [articleKey(a), a]) : []);
   const theirs = new Map(mine.articles.length > 0 ? disk.articles.map((a) => [articleKey(a), a]) : []);
+  // New here while another tab heard that it was read on another device: read, and not marked unread there.
+  const readThere = (a: Article): Article => {
+    const key = articleKey(a);
+    if (was.has(key) || theirs.has(key) || !(key in readElsewhere)) return a;
+    delete readElsewhere[key];
+    return { ...a, read: true };
+  };
+  // The other way around: this tab heard it, and another one just stored the article.
+  const here = mine.readElsewhere ? new Set(base.articles.map(articleKey)) : null;
+  const stored = here
+    ? lists.articles.map((a) => {
+        const key = articleKey(a);
+        if (here.has(key) || !(key in readElsewhere)) return a;
+        delete readElsewhere[key];
+        return { ...a, read: true };
+      })
+    : lists.articles;
   return {
     ...lists,
-    articles: patch(lists.articles, mine.articles.filter((a) => urls.has(a.feedUrl)).map((a) => readInEither(a, was, theirs)), mine.deletedArticles, articleKey),
+    articles: patch(stored, mine.articles.filter((a) => urls.has(a.feedUrl)).map((a) => readThere(readInEither(a, was, theirs))), mine.deletedArticles, articleKey),
     items: patch(lists.items, mine.items.map((i) => bothTabs(base, i, disk)), mine.deletedItems, (i) => i.key),
     readElsewhere,
   };

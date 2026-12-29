@@ -145,6 +145,10 @@ body {
     --border: #bbb;
     --primary: #000;
   }
+  /* Paper doesn't scroll. */
+  .article pre {
+    white-space: pre-wrap;
+  }
 }
 
 /* Windows' high contrast leaves out every background: what is chosen or unread shows by the system's own colours. */
@@ -176,7 +180,7 @@ body {
 }
 /* Paragraphs, lists, quotes and pictures are spaced at any depth: full articles from the web
    come wrapped in one or more <div>s, so spacing only the direct children ran them together. */
-.article :where(p, ul, ol, blockquote, pre, figure, table, hr, h1, h2, h3, h4, h5, h6, div, img:not(.small), a.embed) {
+.article :where(p, ul, ol, blockquote, pre, figure, table, hr, h1, h2, h3, h4, h5, h6, div, section, article, dl, details, address, img:not(.small), a.embed) {
   margin-top: 1em;
 }
 .article :where(*):first-child {

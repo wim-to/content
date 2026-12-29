@@ -8,7 +8,7 @@
  * checked here.
  */
 
-import { parseSrcset } from "./srcset";
+import { parseSrcset, shortSrcset } from "./srcset";
 import Defuddle from "defuddle";
 import { embedFor, frameAddress } from "./embeds";
 import { escapeHtml, toPlainText } from "./html";
@@ -64,6 +64,13 @@ export function extractArticle(html: string, pageUrl: string): string | null {
 /** The page without what Defuddle takes very long over or throws away with a word in it. */
 function prepared(page: Document): Document {
   for (const audio of Array.from(page.querySelectorAll("audio"))) audio.remove();
+  for (const name of ["srcset", "data-srcset", "data-lazy-srcset"]) {
+    for (const element of Array.from(page.querySelectorAll(`[${name}]`))) {
+      const short = shortSrcset(element.getAttribute(name)!);
+      if (short === null) element.removeAttribute(name);
+      else element.setAttribute(name, short);
+    }
+  }
   // Lines with nothing between them are one; Defuddle takes very long over thousands.
   for (const line of Array.from(page.querySelectorAll("hr"))) {
     let next = line.nextSibling;

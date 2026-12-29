@@ -214,7 +214,7 @@ function itemImage(item: Element, html: string, base: string): string | null {
 /** An https picture address, resolved against [base]; null for inline or insecure ones. */
 export function imageUrl(raw: string, base: string): string | null {
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.startsWith("data:")) return null;
+  if (!trimmed || /^data:/i.test(trimmed)) return null;
   try {
     const url = new URL(trimmed, base);
     if (url.protocol === "http:") url.protocol = "https:";
@@ -232,8 +232,11 @@ function firstImage(html: string, base: string): string | null {
     const size = pixels(img.getAttribute("width")) ?? (img.getAttribute("width")?.trim().endsWith("%") ? null : pixels(img.getAttribute("height")));
     // A tracking pixel would tell the site that the list was opened (as on Android).
     if ((size !== null && size <= SMALL_IMAGE) || isPixel(img) || isEmoji(img) || isPixelStyle(img.getAttribute("style") ?? "")) continue;
-    const url = imageUrl(chosenSource(img) ?? "", base);
-    if (url && !isTracker(url)) return url;
+    const url = chosenSource(img, (address) => {
+      const picture = imageUrl(address, base);
+      return picture && !isTracker(picture) ? picture : null;
+    });
+    if (url) return url;
   }
   return null;
 }

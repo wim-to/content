@@ -146,4 +146,11 @@ describe("what stays of a page", () => {
     article(`<div>${'<img src="/a.jpg" width="800" height="600">'.repeat(20_000)}</div><audio src="/a.mp3"></audio>`);
     expect(performance.now() - start).toBeLessThan(8000);
   });
+
+  it("in a moment, also with a large picture written into the page itself", () => {
+    const start = performance.now();
+    const html = article(`<picture><source srcset="data:image/webp;base64,${"A".repeat(200_000)}"><img src="/a.jpg" width="800" height="600"></picture><p>${paragraph}</p><img src="/b.jpg" width="800" height="600" srcset="${"a (,".repeat(25_000)}">`);
+    expect(performance.now() - start).toBeLessThan(8000);
+    expect(html).toContain("a.jpg");
+  });
 });

@@ -130,4 +130,10 @@ class TextLayoutTest {
         assertTrue(shown, Regex("One[^–]*–[^–]*6 inch").containsMatchIn(shown))
         assertFalse(TextLayout.blocks(table.replace("th>", "td>")).toString().contains("–"))
     }
+
+    @Test
+    fun `code in a line gets the tag that Android shows in its own letters`() {
+        assertEquals("Run <tt>ls <b>-l</b></tt> or <tt>a</tt>, not <codec>", TextLayout.withCodeStyle("Run <code class=\"x\">ls <b>-l</b></code> or <CODE>a</CODE>, not <codec>"))
+        assertEquals("No code", TextLayout.withCodeStyle("No code"))
+    }
 }

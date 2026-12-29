@@ -166,3 +166,7 @@ describe("a sender's facts, as on Android", () => {
     expect(sender.newestKey).toBe(articleKey(bozarEvents));
   });
 });
+
+it("an email sent without a name shows its website, and doesn't close the app", () => {
+  expect(senderList([], [issue("1", null, "https://evil.example"), issue("2", "  ", "https://b.example")], feedUrl).map((s) => s.name)).toEqual(["b.example", "evil.example"]);
+});

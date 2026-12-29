@@ -846,3 +846,10 @@ describe("details of other people's files", () => {
     expect(embedOf("https://player.vimeo.com/video/123456?h=abcdef").player).toContain("h=abcdef");
   });
 });
+
+it("a busy feed loader or a dropped connection isn't taken for a site without a feed", async () => {
+  const site = (kind: "busy" | "offline" | "notFound") => (url: string) => (url === "https://a.example/" ? Promise.resolve({ text: "<html></html>", url }) : Promise.reject(new FetchError(kind)));
+  expect(await findFeed("a.example", site("busy"))).toMatchObject({ kind: "failed", error: { kind: "busy" } });
+  expect(await findFeed("a.example", site("offline"))).toMatchObject({ kind: "failed", error: { kind: "offline" } });
+  expect(await findFeed("a.example", site("notFound"))).toEqual({ kind: "none" });
+});

@@ -872,3 +872,9 @@ describe("a newsletter in plain text", () => {
     expect(performance.now() - start).toBeLessThan(2000);
   });
 });
+
+it("a sender's name of only control characters is no name, also of an email kept before", async () => {
+  const email = await emailOf(new TextEncoder().encode(rawEmail({ from: "=?utf-8?Q?=01?= <x@evil.example>" })), 5);
+  expect(email.from).toBe("x@evil.example");
+  expect(feedOf("https://w.example/f", [{ ...email, from: "\u0001", subject: "\ufffe" }])).toContain("<author><name>Newsletter</name>");
+});

@@ -111,7 +111,8 @@ class InstapaperReadingList(
                     try {
                         client.save(url, named, it)
                     } catch (e: InstapaperException) {
-                        if (e.problem != InstapaperProblem.Invalid && e.problem != InstapaperProblem.ServerError) throw e
+                        // Offline: a server may also drop the connection over a text that is too large. Without a connection the next call fails too.
+                        if (e.problem !in setOf(InstapaperProblem.Invalid, InstapaperProblem.ServerError, InstapaperProblem.Offline)) throw e
                         null
                     }
                 } ?: client.save(url, named) ?: throw ServiceException(ServiceProblem.Invalid)
