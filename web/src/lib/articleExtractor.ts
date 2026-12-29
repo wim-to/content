@@ -599,9 +599,8 @@ function keepLastSection(prose: Prose) {
     }
     // Defuddle leaves the end of a short article alone: with our words in it, it would be a long one, and lose a last section we don't keep.
     const isLastKept = !last || words.length > LONGEST_LAST || !INVITES.test(words);
-    const end = children.at(-1);
-    // A box with a title of its own is one too ("Opening hours").
-    const isBoxLast = end !== undefined && !isHeading(end) && end.textContent!.length <= LONGEST_LAST && end.querySelector("h2, h3, h4, h5, h6") !== null;
+    // A box with a title of its own is one too ("Opening hours"), or the last but one (tags come after it).
+    const isBoxLast = children.slice(-3).some((end) => end.textContent!.length <= LONGEST_LAST && end.querySelector("h2, h3, h4, h5, h6") !== null);
     const isShort = (!isLastKept || isBoxLast) && parent.textContent!.length < SHORT_ARTICLE;
     for (const title of children.filter(isHeading).slice(-MOST_LAST)) {
       // "Read more" with only links under it, after the article.
@@ -614,7 +613,7 @@ function keepLastSection(prose: Prose) {
       const before = title.previousElementSibling;
       if (before && !isShort && /^(?:p|ul|ol|dl|blockquote|table)$/.test(before.localName) && proseBeside(title, "previousElementSibling", prose)) lengthen(before, before.textContent!);
     }
-    if (last && words.length <= LONGEST_LAST) lengthen(last, words, true);
+    if (last && !(isShort && isBoxLast) && words.length <= LONGEST_LAST) lengthen(last, words, true);
   }
 }
 

@@ -438,7 +438,7 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
     for (let n = 1; n <= 5; n++) expect(extract(`<article>${lines(1, 3)}</article>${reviews}`)).toContain(`LAMP${n}`);
     expect(extract(`<article>${lines(1, 4)}</article><article>${lines(5, 6)}<h3><a href="/topics/oak">Oak</a></h3>${lines(7, 7)}</article>`)).toContain("Paragraph 7");
     expect(extract(`<article>${lines(1, 3)}<section id="setting-cookies"><h2>Setting cookies</h2><p>SETS cookies with one call.</p><pre><code>set("a", 1)</code></pre><button>Copy</button></section>${lines(4, 5)}</article>`)).toContain("SETS cookies");
-    expect(extract(`<article><h1>T</h1>${lines(1, 5)}<h2>The house</h2><p>It was a school first.</p>${lines(6, 6)}<div class="wp-block-group"><h3>Opening hours</h3><p>Every day from ten to five.</p></div></article>`)).toContain("from ten to five");
+    expect(extract(`<article><h1>T</h1>${lines(1, 5)}<h2>The house</h2><p>It was a school first.</p>${lines(6, 7)}<div class="wp-block-group"><h3>Opening hours</h3><p>Every day from ten to five.</p></div></article>`)).toContain("from ten to five");
   });
 
   it("reads a Hacker News discussion", () => {
