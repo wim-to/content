@@ -156,7 +156,9 @@ function prepared(page: Document): Document {
 const isQuestion = (button: Element) =>
   button.hasAttribute("aria-expanded") &&
   !button.closest(`form, ${PAGE_PARTS}`) &&
-  (/\?\s*$/.test(button.textContent ?? "") || /accordion|faq/i.test(`${button.getAttribute("class") ?? ""} ${button.parentElement?.getAttribute("class") ?? ""}`));
+  (/\?\s*$/.test(button.textContent ?? "") ||
+    // Not "Expand all", which stands with all of them.
+    (button.parentElement!.querySelectorAll("[aria-expanded]").length === 1 && /accordion|faq/i.test(`${button.getAttribute("class") ?? ""} ${button.parentElement!.getAttribute("class") ?? ""}`)));
 
 /**
  * A picture that a `<noscript>` right after or before it has again, for browsers without scripts, comes once: that
@@ -175,8 +177,12 @@ function withoutSpare(spare: Element) {
     const shown = beside.localName === "img" ? beside : beside.querySelector("img");
     const address = shown && pictureOf(shown);
     if (!address || !isSameImage(address, own)) continue;
-    const versions = ["srcset", "data-srcset"].some((name) => usable(largestFromSrcset(shown.getAttribute(name)) ?? ""));
-    if (!versions) beside.replaceWith(pictures[0]!);
+    // A <picture> has its versions beside the picture.
+    const versions = [shown, ...Array.from(beside.querySelectorAll("source"))].some((el) => ["srcset", "data-srcset"].some((name) => usable(largestFromSrcset(el.getAttribute(name)) ?? "")));
+    if (!versions && address !== own) {
+      for (const name of ["alt", "width", "height"]) if (!pictures[0]!.getAttribute(name) && shown.getAttribute(name)) pictures[0]!.setAttribute(name, shown.getAttribute(name)!);
+      beside.replaceWith(pictures[0]!.closest("picture") ?? pictures[0]!);
+    }
     spare.remove();
     return;
   }

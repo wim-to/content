@@ -369,18 +369,13 @@ fun RssReaderNavigation(
         }
     }
 
-    // The sender page open over the lists or the reader: its feed and its key.
-    var senderPageFeed by rememberSaveable { mutableStateOf<String?>(null) }
-    var senderPageKey by rememberSaveable { mutableStateOf<String?>(null) }
-
     // Unsubscribe (2026-11-15): the feed loader unsubscribes with the sender's newest email, or says what to open.
     fun unsubscribe(
         sender: NewsletterSender,
         open: Article? = null,
     ) {
-        val fromPage = senderPageFeed != null
-        // Its page lies over where messages show.
-        fun tell(text: String) = if (fromPage) showOverSheet(text) else showMessage(text)
+        // A sender's page (without an opened newsletter) is a sheet over where messages show.
+        fun tell(text: String) = if (open == null) showOverSheet(text) else showMessage(text)
         val emails = NewsletterUnsubscribe.toTry(library.articles, sender, open)
         if (emails.isEmpty()) {
             tell(resources.getString(R.string.newsletter_unsubscribe_none, sender.name))
@@ -411,6 +406,10 @@ fun RssReaderNavigation(
             onRename = { key, name -> editSenders { it.renamed(key, name) } },
             onUnsubscribe = { unsubscribe(it) },
         )
+
+    // The sender page open over the lists or the reader: its feed and its key.
+    var senderPageFeed by rememberSaveable { mutableStateOf<String?>(null) }
+    var senderPageKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun openSenderPage(sender: NewsletterSender?) {
         senderPageFeed = sender?.feedUrl
@@ -1565,7 +1564,9 @@ fun RssReaderNavigation(
                                 selection = FeedSelection.Single(result.feed.url)
                                 section = HomeSection.Feeds
                             }
-                            showMessage(resources.getString(R.string.add_feed_added, result.feed.title))
+                            val added = resources.getString(R.string.add_feed_added, result.feed.title)
+                            // Manage feeds is still open over the lists.
+                            if (fromTopicPage != null) showOverSheet(added) else showMessage(added)
                         }
                     }
                 },

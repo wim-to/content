@@ -185,6 +185,10 @@ describe("what the finder would lose or take very long over (2026-12-29)", () =>
     const spare = `<noscript><img src="${full}" srcset="${full} 1024w, https://s.example/up/one-1536x1024.jpg 1536w" alt=""></noscript>`;
     const lazy = `<img src="data:image/svg+xml;base64,PHN2Zz4=" data-src="${full}" alt="">`;
     for (const inner of [`<p>${lazy}${spare}</p>`, `<p>${spare}${lazy}</p>`, `<div>${spare} ${lazy}</div>`]) expect(page(inner).match(/<img/g), inner).toHaveLength(1);
+    // One with versions beside it, or that is the real one already, stays as it is.
+    const versions = `<picture><source srcset="https://s.example/up/one-1600x900.jpg 1600w"><img src="https://s.example/up/one.jpg" alt="Red ones"></picture><noscript><img src="https://s.example/up/one.jpg"></noscript>`;
+    expect(page(`<p>${versions}</p>`)).toContain("one-1600x900.jpg");
+    expect(page(`<p><img src="${full}" alt="Red ones" width="800"><noscript><img src="${full}"></noscript></p>`)).toContain('alt="Red ones"');
     // Another picture stays.
     expect(page(`<p><img src="https://s.example/up/two.jpg" alt="">${lazy}${spare}</p>`).match(/<img/g)).toHaveLength(2);
   });
@@ -192,6 +196,10 @@ describe("what the finder would lose or take very long over (2026-12-29)", () =>
   it("keeps the question on a button, and the words of a heading apart", () => {
     expect(page("<h3><button aria-expanded=false>How much water?</button></h3><div><p>Two cans for every plant, in the morning.</p></div>")).toContain("<h3>How much water?</h3>");
     expect(page('<div class="faq"><button aria-expanded="false">How much water?</button><div><p>Two cans for every plant, in the morning.</p></div></div>')).toContain("How much water?");
+    const parts = [1, 2].map((n) => `<div class="faq-item"><button aria-expanded="false">Part ${n}</button><div><p>Two cans for every plant, in the morning.</p></div></div>`).join("");
+    const all = page(`<div class="faq"><button aria-expanded="false">Expand all</button>${parts}</div>`);
+    expect(all).toContain("Part 2");
+    expect(all).not.toContain("Expand all");
     expect(page("<h2>Two<br>lines</h2><p>And a paragraph below it, about the tomatoes.</p>")).toMatch(/Two\s+(<br>)?lines/);
   });
 });

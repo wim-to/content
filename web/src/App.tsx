@@ -225,9 +225,13 @@ export default function App() {
     setMessage({ text: added === null ? t("importFailed") : added === 0 ? t("importNothingNew") : plural("importAdded", added) });
   };
 
-  /** The list goes to a feed just added, unless another dialog was opened while it was looked for. */
+  /** The list goes to a feed just added, unless something else was opened while it was looked for. */
+  const elsewhere = useRef(false);
+  useEffect(() => {
+    elsewhere.current = searching || openArticle !== null;
+  });
   const showAddedFeed = (url: string, waiting: boolean) => {
-    if (!waiting && document.querySelector('[role="dialog"]')) return;
+    if (!waiting && (elsewhere.current || document.querySelector('[role="dialog"]'))) return;
     setSearching(false);
     app.select({ kind: "feed", feedUrl: url });
   };
