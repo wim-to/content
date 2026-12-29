@@ -526,4 +526,11 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
     }
     expect(text(`${Array.from({ length: 8 }, (_, i) => box(lines(i + 1, i + 1))).join("")}${box("<h2>Popular choices</h2>")}${box("<p>Then the mayor left.</p>")}`)).toMatch(/Popular choices[^]*Then the mayor left/);
   });
+
+  it("opens every answer once one of them is under a question, and keeps a table at the end", () => {
+    const item = (n: number) => `<h3>${n % 2 ? `How long does part ${n} take?` : `Shipping ${n}`}</h3><div style="display:none"><p>Answer ${n} says that it takes as long as the weather allows, and usually a little longer than that.</p></div>`;
+    const page = text(`${lines(1, 2)}${Array.from({ length: 12 }, (_, n) => item(n)).join("")}`);
+    for (let n = 0; n < 12; n++) expect(page).toContain(`Answer ${n} says`);
+    for (const count of [5, 8, 20]) expect(text(`${lines(1, 2)}<h2>The plan</h2>${lines(3, count)}<h2>The numbers</h2><table><tr><th>Year</th><th>Piles</th></tr><tr><td>2025</td><td>Forty-two</td></tr></table>`)).toContain("Forty-two");
+  });
 });

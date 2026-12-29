@@ -80,7 +80,7 @@ function RootDialog({ open, onOpenChange, title, description, children, footer, 
   // A page that closed took the focus with it: back to what opened it.
   const hadPages = useRef(0);
   useEffect(() => {
-    if (pages.length < hadPages.current && (!document.activeElement || document.activeElement === document.body)) giveFocusBack(null);
+    if (pages.length < hadPages.current && (!document.activeElement || document.activeElement === document.body || document.activeElement === content.current)) giveFocusBack(null);
     hadPages.current = pages.length;
   }, [pages.length]);
   return (

@@ -135,6 +135,8 @@ fun SearchScreen(
                         onValueChange = actions.onQueryChange,
                         placeholder = { Text(stringResource(R.string.search_hint)) },
                         singleLine = true,
+                        // As its hint: in the top bar it would take a title's size.
+                        textStyle = MaterialTheme.typography.bodyLarge,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                         colors =

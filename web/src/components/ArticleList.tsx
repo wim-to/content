@@ -1055,7 +1055,9 @@ export function NoteCard(props: { /** For j and k, which bring it into view. */ 
 function NoteCardButton({ rowKey, note, feed, open, onOpen, label }: { rowKey: string; note: NoteContent; feed: Feed | undefined; open: boolean; onOpen: () => void; label?: string }) {
   const settings = useSettings();
   const body = note.body;
-  const image = settings.showImages ? note.imageUrl : null;
+  // One that doesn't load leaves no gap, and the card's button gets its room again.
+  const [broken, setBroken] = useState<string | null>(null);
+  const image = settings.showImages && note.imageUrl !== broken ? note.imageUrl : null;
   const highlights = note.highlights;
   return (
     <button
@@ -1065,7 +1067,7 @@ function NoteCardButton({ rowKey, note, feed, open, onOpen, label }: { rowKey: s
       aria-current={open ? "true" : undefined}
       className={cn("flex w-full cursor-pointer flex-col overflow-hidden rounded-lg border text-left", open ? "bg-accent" : "bg-background hover:bg-muted")}
     >
-      {image ? <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-24 w-full bg-muted object-cover" onError={(e) => (e.currentTarget.style.display = "none")} /> : null}
+      {image ? <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-24 w-full bg-muted object-cover" onError={() => setBroken(image)} /> : null}
       <div className="flex flex-col gap-2 px-4 py-3">
         {label ? <span className="text-xs font-medium text-muted-foreground">{label}</span> : null}
         {/* An unread newsletter: bold, with a dot, as unread articles in Feeds and the Inbox. */}
@@ -1203,8 +1205,10 @@ function RowButton({
   const view = settings.listView;
   const unread = !article.read && !noReadState;
   const text = useMemo(() => snippet(article.html, 160), [article.html]);
-  const image = settings.showImages && view !== "small" ? article.imageUrl : null;
-  const hide = (e: React.SyntheticEvent<HTMLImageElement>) => (e.currentTarget.style.display = "none");
+  // One that doesn't load leaves no gap, and the row's buttons get their room again.
+  const [broken, setBroken] = useState<string | null>(null);
+  const image = settings.showImages && view !== "small" && article.imageUrl !== broken ? article.imageUrl : null;
+  const hide = () => setBroken(image);
   // A newsletter shows who sent it, with their website's icon.
   const shown = shownSender(rules, feed, article) ?? feed;
   return (

@@ -1,3 +1,27 @@
+# Full audit 29, 2026-12-29 (fourteenth of the new series, with a visual round)
+
+One round over the whole app by seven new reviewers: articles, how Android looks and moves, how the web app looks and works with a keyboard, lost
+data and sync, security and privacy, feeds from adding to reading, and everything that changed since 6.21.2. **Nothing Critical or High**, in the
+app or in the changes. The first clean round since the fixes of rounds 12 and 13.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Answers hidden under a title without a question mark stayed away when others had one (both, in the branch) | Medium | FIXED |
+| Screens | Web, touch: a picture that doesn't load left the row's buttons over the text | Medium | FIXED |
+| Bugs | A table at the very end of an article went missing (both) | Medium | FIXED |
+| Bugs | Teasers with a picture and a summary in a box without a telling name can show under an article (both; most also in the released version) | Medium | OPEN: guessing harder would lose articles |
+| Bugs | An introduction in the article's header, the newest version on some changelogs, very short posts beside teasers (both, also in the released version) | Medium | OPEN |
+| Bugs | A YouTube video showed its picture above the title and again as the player (both) | Low | FIXED |
+| Screens | Android: text in the search field jumped to a title's size; "Unread" broke over two lines in Italian and French with large text; the wrong button was the round one when they stand under each other; the icon beside a feed's name; menu icons a size too large | Low | FIXED |
+| Screens | Android: TalkBack called tags checkboxes where only one can be chosen | Low | FIXED |
+| Screens | A newsletter address that couldn't be loaded had no Retry (both) | Low | FIXED |
+| Screens | Web: focus after closing a page in a dialog, focus marks in high contrast, a long email address, Save on a line of its own in the highlight dialog | Low | FIXED |
+| Security | Web: `<dialog>` in a feed's text; PRIVACY.md didn't name one thing the extension loads | Low | FIXED |
+| Security | The web app's deploy may fetch the newest Wrangler instead of a fixed version | Low | PROPOSAL: a new package in `web/` |
+| Data | Two links that are one article at Instapaper: deleted there, one stays here and can't be sent anymore (both) | Low | OPEN: very rare |
+| Bugs | Accents in feeds of 1999 with a DOCTYPE, `http://` links and pictures only in `<noscript>` (web); links in captions, rare signs, "No feed found" when a feed can't be reached (Android) | Low | OPEN |
+| Screens | Android: French with very large text on a small phone: the feed's name beside Saved, "Boîte de réception" | Low | OPEN |
+
 # Full audit 28, 2026-12-29 (thirteenth of the new series, with a visual round)
 
 One round over the whole app by new reviewers, among them one only for the changes waiting to be merged and one only for how Android looks and

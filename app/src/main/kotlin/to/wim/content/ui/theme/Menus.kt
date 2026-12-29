@@ -1,5 +1,6 @@
 package to.wim.content.ui.theme
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Column
@@ -49,7 +50,7 @@ fun PageMenu(
                         },
                         text = { Text(item.label) },
                         shape = MenuDefaults.itemShape(index, items.size).shape,
-                        leadingIcon = { Icon(painterResource(item.icon), contentDescription = null) },
+                        leadingIcon = { Icon(painterResource(item.icon), contentDescription = null, modifier = Modifier.size(MenuDefaults.LeadingIconSize)) },
                     )
                 }
             }

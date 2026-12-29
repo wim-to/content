@@ -371,6 +371,7 @@ function TagAddresses({ onSignIn, initialTag }: { onSignIn: () => void; initialT
   const { account, library } = useApp();
   // Not loaded yet (undefined); then the addresses, or null when they couldn't be read.
   const [addresses, setAddresses] = useState<NewsletterAddress[] | null | undefined>(undefined);
+  const [tries, setTries] = useState(0);
   const [hashes, setHashes] = useState<Map<string, string>>(new Map());
   // The tag picked (its id, or NO_TAG); null: none yet, so the first tag.
   const [picked, setPicked] = useState<string | null>(initialTag);
@@ -388,7 +389,7 @@ function TagAddresses({ onSignIn, initialTag }: { onSignIn: () => void; initialT
     return () => {
       live = false;
     };
-  }, [signedIn, tagIds]);
+  }, [signedIn, tagIds, tries]);
   if (!signedIn) {
     return (
       <div className="flex flex-col items-center gap-3 py-4 text-center">
@@ -424,7 +425,19 @@ function TagAddresses({ onSignIn, initialTag }: { onSignIn: () => void; initialT
         {addresses === undefined ? (
           <p className="text-sm text-muted-foreground">…</p>
         ) : addresses === null ? (
-          <p className="text-sm">{t("newsletterOwnOffline")}</p>
+          <div className="space-y-2">
+            <p className="text-sm">{t("newsletterOwnOffline")}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setAddresses(undefined);
+                setTries(tries + 1);
+              }}
+            >
+              {t("retry")}
+            </Button>
+          </div>
         ) : !address ? (
           <p className="text-sm">{t("newsletterOwnPending")}</p>
         ) : (
@@ -1148,7 +1161,7 @@ export function EmailLinkForm({ id = "account-email" }: { id?: string } = {}) {
       <Button type="submit" disabled={!valid || sending}>
         {t("accountEmailSend")}
       </Button>
-      {sentTo ? <p role="status" className="text-sm">{t("accountEmailSent").replace("{email}", () => sentTo)}</p> : null}
+      {sentTo ? <p role="status" className="text-sm wrap-anywhere">{t("accountEmailSent").replace("{email}", () => sentTo)}</p> : null}
       {failed ? (
         <p className="text-sm text-destructive" role="alert">
           {t(failed === "tooSoon" ? "accountEmailTooSoon" : "accountEmailFailed")}

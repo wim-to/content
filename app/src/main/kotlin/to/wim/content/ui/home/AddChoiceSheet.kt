@@ -1,5 +1,6 @@
 package to.wim.content.ui.home
 
+import androidx.compose.runtime.mutableIntStateOf
 import to.wim.content.data.NewsletterAddresses
 import to.wim.content.data.NewsletterActivity
 import to.wim.content.data.NewsletterSender
@@ -181,8 +182,10 @@ fun NewsletterFeedPage(
     // The sender whose page is open, by its key.
     var openSender by rememberSaveable { mutableStateOf<String?>(null) }
     val tagIds = choices.topics.map { it.id }
-    LaunchedEffect(choices.signedIn, tagIds) {
+    var tries by remember { mutableIntStateOf(0) }
+    LaunchedEffect(choices.signedIn, tagIds, tries) {
         if (!choices.signedIn) return@LaunchedEffect
+        if (addresses == null) loaded = false
         addresses = choices.loadAddresses()
         loaded = true
     }
@@ -231,6 +234,7 @@ fun NewsletterFeedPage(
                     },
                 copied = copied,
                 activity = choices.activity,
+                onRetry = { tries++ },
                 onCopy = {
                     choices.onCopy(it)
                     copied = it
@@ -297,6 +301,7 @@ private fun AddressCard(
     activity: (String) -> NewsletterActivity,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
+    onRetry: () -> Unit,
     renewing: Boolean,
     /** The code of the address whose Get a new address last failed. */
     renewFailed: String?,
@@ -309,7 +314,10 @@ private fun AddressCard(
                 Text(stringResource(R.string.newsletter_address_explained, tagName), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when {
                     state == AddressState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp))
-                    state == AddressState.Offline -> Text(stringResource(R.string.newsletter_own_offline), style = MaterialTheme.typography.bodyMedium)
+                    state == AddressState.Offline -> {
+                        Text(stringResource(R.string.newsletter_own_offline), style = MaterialTheme.typography.bodyMedium)
+                        OutlinedButton(onClick = onRetry, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.retry)) }
+                    }
                     address == null -> Text(stringResource(R.string.newsletter_own_pending), style = MaterialTheme.typography.bodyMedium)
                     else -> SelectionContainer { Text(address.address, style = MaterialTheme.typography.titleMedium) }
                 }

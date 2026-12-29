@@ -668,7 +668,7 @@ private class PreparedArticle(
             .filterNot { it is ArticleBlock.Image && !source.showImages }
 
     /** The picture above the title: not when the text shows it itself, with its caption and where it belongs. */
-    val hero: String? = source.hero?.takeIf { hero -> blocks.none { it is ArticleBlock.Image && ArticleBlocks.isSameImage(it.url, hero) } }
+    val hero: String? = source.hero?.takeIf { hero -> blocks.none { ArticleBlocks.isSameImage((it as? ArticleBlock.Image)?.url ?: (it as? ArticleBlock.Embed)?.thumbnailUrl, hero) } }
 
     /** The text's paragraphs, in order, as one text that highlights are anchored in (#102). */
     val text =

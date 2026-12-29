@@ -230,6 +230,8 @@ class ArticleBlocksTest {
     fun `the same picture in another size counts as the same`() {
         assertTrue(ArticleBlocks.isSameImage("https://a.com/wp/photo-1024x768.jpg", "https://a.com/wp/photo.jpg?w=2000"))
         assertTrue(ArticleBlocks.isSameImage("https://a.com/x/photo@2x.png", "https://cdn.a.com/photo.png"))
+        assertTrue(ArticleBlocks.isSameImage("https://i3.ytimg.com/vi/abc/hqdefault.jpg", "https://i.ytimg.com/vi/abc/hqdefault.jpg"))
+        assertFalse(ArticleBlocks.isSameImage("https://i3.ytimg.com/vi/abc/hqdefault.jpg", "https://i.ytimg.com/vi/xyz/hqdefault.jpg"))
         assertFalse(ArticleBlocks.isSameImage("https://a.com/one.jpg", "https://a.com/two.jpg"))
         assertFalse(ArticleBlocks.isSameImage(null, "https://a.com/one.jpg"))
         // Names that many sites give every picture.

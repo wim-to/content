@@ -165,9 +165,12 @@ body {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
-  button.bg-primary,
-  a.bg-primary {
+  :is(button, a):is(.bg-primary, .bg-secondary, .bg-destructive) {
     border: 1px solid ButtonText;
+  }
+  :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], input, textarea):focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: -2px;
   }
   .bg-unread {
     background: Highlight;

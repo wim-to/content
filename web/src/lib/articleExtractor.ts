@@ -267,10 +267,18 @@ function showAnswers(page: Document) {
     if (!panel?.matches(HIDDEN) || panel.closest(PAGE_PARTS) || panel.closest(CHOICES) || isLink(panel)) continue;
     for (const name of ["hidden", "aria-hidden", "style"]) panel.removeAttribute(name);
   }
-  // Without such a mark: what is hidden right under a question.
+  // Without such a mark: what is hidden right under a question, and under the titles like it ("Shipping").
+  const kinds = new Set<string>();
+  const kind = (heading: Element, panel: Element) => `${kindOf(heading)} ${kindOf(panel)}`;
+  const hidden: [Element, Element][] = [];
   for (const heading of Array.from(page.querySelectorAll("h2, h3, h4, h5, h6, dt")).slice(0, MOST_ANSWERS)) {
     const panel = heading.nextElementSibling;
-    if (!/\?\s*$/.test(heading.textContent!) || !panel?.matches(HIDDEN) || panel.closest(PAGE_PARTS) || panel.closest(CHOICES) || panel.querySelector("form, input") || isLink(panel)) continue;
+    if (!panel?.matches(HIDDEN) || END_HEADING.test(heading.textContent!.trim()) || panel.closest(PAGE_PARTS) || panel.closest(CHOICES) || panel.querySelector("form, input") || isLink(panel)) continue;
+    hidden.push([heading, panel]);
+    if (/\?\s*$/.test(heading.textContent!)) kinds.add(kind(heading, panel));
+  }
+  for (const [heading, panel] of hidden) {
+    if (!kinds.has(kind(heading, panel))) continue;
     for (const name of ["hidden", "aria-hidden", "style"]) panel.removeAttribute(name);
   }
   // Webflow's questions, which are made of its menus.
@@ -645,7 +653,7 @@ function keepLastSection(prose: Prose) {
       // Site builders put the text under a heading in a box.
       let text = next;
       while (/^(?:div|section)$/.test(text.localName) && text.lastElementChild) text = text.lastElementChild;
-      if (/^(?:p|ul|ol|dl|blockquote)$/.test(text.localName) && text.textContent!.trim()) last = text;
+      if (/^(?:p|ul|ol|dl|blockquote|table)$/.test(text.localName) && text.textContent!.trim()) last = text;
     }
     // Defuddle leaves the end of a short article alone: with our words in it, it would be a long one, and lose a last section we don't keep.
     const isLastKept = !last || words.length > LONGEST_LAST || !INVITES.test(words);

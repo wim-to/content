@@ -213,6 +213,7 @@ export function HighlightDialog({
           {onRemove ? (
             <Button
               variant="destructive"
+              title={t("highlightRemove")}
               // At the other end, away from Cancel and Save.
               className="order-first mr-auto"
               onClick={() => {
@@ -221,7 +222,7 @@ export function HighlightDialog({
               }}
             >
               <Trash2 />
-              <span className="max-sm:sr-only">{t("highlightRemove")}</span>
+              <span className="sr-only">{t("highlightRemove")}</span>
             </Button>
           ) : null}
           <Button

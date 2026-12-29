@@ -1,5 +1,8 @@
 package to.wim.content.ui.feeds
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import to.wim.content.ui.reader.rememberSheetClose
 import to.wim.content.ui.theme.ReorderableColumn
 import to.wim.content.ui.theme.DragHandle
@@ -120,6 +123,8 @@ fun TopicChipRow(
                         selected = selected(topic),
                         onClick = { onToggle(topic) },
                         enabled = enabled,
+                        // With No tag before them it is one choice, as that chip says too.
+                        modifier = if (leading != null) Modifier.semantics { role = Role.RadioButton } else Modifier,
                         label = { Text(topic.title) },
                         leadingIcon = { Icon(rememberFolderIconPainter(topic.icon), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
                     )

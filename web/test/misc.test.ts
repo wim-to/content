@@ -415,6 +415,8 @@ describe("sanitize", () => {
     expect(isSameImage(substack, "https://substack-post-media.s3.amazonaws.com/public/images/1a2b_1200x800.png")).toBe(true);
     expect(isSameImage("https://a.com/wp/photo-1024x768.jpg", "https://a.com/wp/photo.jpg?w=2000")).toBe(true);
     expect(isSameImage("https://a.com/x/photo@2x.png", "https://cdn.a.com/photo.png")).toBe(true);
+    expect(isSameImage("https://i3.ytimg.com/vi/abc/hqdefault.jpg", "https://i.ytimg.com/vi/abc/hqdefault.jpg")).toBe(true);
+    expect(isSameImage("https://i3.ytimg.com/vi/abc/hqdefault.jpg", "https://i.ytimg.com/vi/xyz/hqdefault.jpg")).toBe(false);
     expect(isSameImage("https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=400", "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=2000")).toBe(true);
     expect(isSameImage("https://a.com/image.php?id=5", "https://a.com/image.php?id=5")).toBe(true);
     expect(isSameImage("https://a.com/image.php?id=5", "https://a.com/image.php?id=6")).toBe(false);

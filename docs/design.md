@@ -104,7 +104,7 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   an action in the top bar of both destinations (a magnifier) that opens one search page for
   everything: the field in its top bar, filter chips above the results (**Feeds** and **Saved**,
   toggles; a divider; the tag chips; with Feeds on, a second row of every feed as a chip with its
-  icon, several can be picked, 2026-11-02, instead of a menu with check boxes), and the results as one list of article rows ranked by relevance, each with a small label
+  icon, several can be picked, 2026-11-02, instead of a menu with check boxes), and the results ranked by relevance: article rows with Feeds on, else notes as in Saved, each with a small label
   (Feed or Saved). It is not a navigation bar item: it acts on the content of both
   destinations rather than being a place of its own. **Android has no ☰ drawer** (the owner's
   choice): Feeds, Saved and the Inbox are the navigation bar, and every place inside them is a chip.
@@ -153,9 +153,8 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
 - An article in Saved shows a tonal **Saved** label (Saved's list icon and the word, in
   `secondaryContainer`, the same kind of label as Search's Feed / Saved) at the end of its card's
   top line in Feeds.
-- Saved's lists look like what they are for: To read and All are read through, so they use
-  the feed list's rows and its view setting (Small, Medium, Large), with no line above them (their
-  number is on the switch); a folder is a collection to browse, so its items are notes in Noter's style:
+- Saved's lists (To read, All and a tag) show their items as notes in Noter's style, with no line above
+  them (their number is on the switch):
   `OutlinedCard`s on `surface` in a staggered grid (cells at least 160dp: two columns on a phone),
   the picture on top (96dp, cropped), the title (Title Medium, Medium weight, the reader's font, up to
   three lines), the first highlight (a `primary` quote mark and the reader's font in `onSurface`) or

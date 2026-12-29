@@ -300,7 +300,7 @@ Questions: open an issue in this repository.
 ## The browser extension (optional, #168)
 
 The Content browser extension (`extension/`) only works with the Content web app: it runs on the web
-app's own address and nowhere else. When the web app opens or saves an article, or loads a feed that refuses the feed loader, it asks the extension to load
+app's own address and nowhere else. When the web app opens or saves an article, loads a feed that refuses the feed loader, or looks up the feed or icon of a site that does, it asks the extension to load
 that page from your browser, with your browser's cookies for that site (so sites you're signed in to
 load as you see them); that request goes from your computer straight to the site, not through the
 owner's feed loader. **Save to Content** (the toolbar button, or right-click on a page or a link)

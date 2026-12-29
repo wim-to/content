@@ -171,7 +171,7 @@ object ArticleBlocks {
     private fun pictureName(url: String): String? {
         // Next.js and Substack have another picture's address in their own.
         val own = nextPicture.find(url)?.let { it.groupValues[1].replace("%3f", "%3F").substringBefore("%3F") } ?: url
-        val path = own.substringBefore('?').substringBefore('#').replace("%2F", "/", ignoreCase = true).lowercase()
+        val path = own.substringBefore('?').substringBefore('#').replace("%2F", "/", ignoreCase = true).lowercase().replace(youTubeHost, "//i.ytimg.com/")
         val name = path.substringAfterLast('/').replace(pictureSize, "")
         val file = pictureFile.find(name)
         return when {
@@ -182,6 +182,8 @@ object ArticleBlocks {
         }
     }
 
+    /** YouTube's feeds have the same picture on i1 to i4. */
+    private val youTubeHost = Regex("""//i\d\.ytimg\.com/""")
     private val nextPicture = Regex("""/_next/image/?\?(?:[^#]*&)?url=([^&#]+)""")
 
     /** What many sites call every picture: "image.png", the Guardian's "5000.jpg", YouTube's "hqdefault.jpg". */
