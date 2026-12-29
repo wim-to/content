@@ -225,6 +225,7 @@ fun NewsletterFeedPage(
             val tagName = choices.topics.firstOrNull { it.id == chosen }?.title ?: stringResource(R.string.folder_none)
             AddressCard(
                 tagName = tagName,
+                hasTag = chosen != null,
                 address = if (loaded) addresses?.let { NewsletterAddresses.forTag(it, chosen) } else null,
                 state =
                     when {
@@ -295,6 +296,7 @@ private enum class AddressState { Loading, Offline, Ready }
 @Composable
 private fun AddressCard(
     tagName: String,
+    hasTag: Boolean,
     address: NewsletterAddress?,
     state: AddressState,
     copied: String?,
@@ -311,7 +313,7 @@ private fun AddressCard(
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.newsletter_address_for, tagName), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(stringResource(R.string.newsletter_address_explained, tagName), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (hasTag) stringResource(R.string.newsletter_address_explained, tagName) else stringResource(R.string.newsletter_address_no_tag), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when {
                     state == AddressState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp))
                     state == AddressState.Offline -> {

@@ -425,7 +425,7 @@ function TagAddresses({ onSignIn, initialTag }: { onSignIn: () => void; initialT
       </section>
       <section className="space-y-3 rounded-lg border p-4" aria-live="polite">
         <p className="text-xs text-muted-foreground">{t("newsletterAddressFor").replace("{name}", () => tagName)}</p>
-        <p className="text-sm text-muted-foreground">{t("newsletterAddressExplained").replace("{name}", () => tagName)}</p>
+        <p className="text-sm text-muted-foreground">{chosen === null ? t("newsletterAddressNoTag") : t("newsletterAddressExplained").replace("{name}", () => tagName)}</p>
         {addresses === undefined ? (
           <p className="text-sm text-muted-foreground">…</p>
         ) : addresses === null ? (

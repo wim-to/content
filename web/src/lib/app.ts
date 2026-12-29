@@ -884,7 +884,7 @@ class AppStore {
     const client = new AccountClient(account);
     const keep = async ({ key, url, html }: KeptNewsletter): Promise<boolean> => {
       // A long email is here only in part (library.ts); its page has all of it.
-      const whole = html !== null && html.length < L.MAX_HTML_LENGTH ? html : await this.loadEmail(url);
+      const whole = html && html.length < L.MAX_HTML_LENGTH ? html : await this.loadEmail(url);
       const own = whole ?? html;
       if (!own) return true;
       return (await client.storeEmail(key, own)) !== null;

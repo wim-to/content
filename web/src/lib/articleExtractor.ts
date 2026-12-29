@@ -61,14 +61,17 @@ export function extractArticle(html: string, pageUrl: string): string | null {
   if (!missed) return first.html;
   const second = extracted(html, pageUrl, missed);
   const count = (article: string | null) => (article === null ? 0 : foundParts(missed.map((i) => first.parts[i]!), article).filter(Boolean).length);
-  return count(second.html) > count(first.html) && isMore(second.html!, first.html) ? second.html : first.html;
+  return count(second.html) > count(first.html) && isMore(second.html!, first.html, first.main) ? second.html : first.html;
 }
-/** Whether an article says what another one says and more. One that doesn't is only better when it is much longer: else the first one was right. */
-function isMore(article: string, than: string | null): boolean {
+/**
+ * Whether an article says what another one says and more. One that doesn't is only better when it is much longer and
+ * the first one didn't come from [main], the page's own `<article>`: else the readers' comments could take its place.
+ */
+function isMore(article: string, than: string | null, main = ""): boolean {
   if (than === null) return true;
-  const paragraphs = toPlainText(than).split("\n").map(letters).filter((text) => text.length > LONG_PARAGRAPH);
+  const paragraphs = Array.from(new DOMParser().parseFromString(than, "text/html").querySelectorAll("p, li, blockquote, td"), (p) => letters(p.textContent!)).filter((text) => text.length > LONG_PARAGRAPH);
   const text = letters(toPlainText(article));
-  return paragraphs.filter((paragraph) => text.includes(paragraph)).length * 2 >= paragraphs.length || wordsOf(article) > 3 * wordsOf(than);
+  return paragraphs.filter((paragraph) => text.includes(paragraph)).length * 2 >= paragraphs.length || (wordsOf(article) > 3 * wordsOf(than) && paragraphs.filter((paragraph) => main.includes(paragraph)).length < 3);
 }
 const LONGEST_FIRST_MS = 4_000;
 const wordsOf = (article: string | null) => (article === null ? 0 : countWords(toPlainText(article)));
@@ -82,6 +85,8 @@ interface Extracted {
   /** How many words the long paragraphs of the page have. */
   words: number;
   isKnownSite: boolean;
+  /** The text of the page's `<article>` with a title in it. */
+  main: string;
 }
 
 /** One go at it. `where`: which parts of the page (partsOf) are the article's, when that is known. `plain`: leave more of it to Defuddle. */
@@ -91,10 +96,12 @@ function extracted(html: string, pageUrl: string, where: number[] | null, plain 
   let parts: Part[] = [];
   let words = 0;
   let isKnownSite = false;
-  const none = () => ({ html: null, parts, words, isKnownSite });
+  let main = "";
+  const none = () => ({ html: null, parts, words, isKnownSite, main });
   try {
     // Only the page itself: no site-specific lookups on other servers.
     const page = new DOMParser().parseFromString(shallow(html, DEEPEST), "text/html");
+    main = letters(Array.from(page.querySelectorAll("article")).find((a) => a.querySelector("h1") && a.querySelectorAll("p").length >= 3)?.textContent ?? "");
     ({ parts, words } = prepared(page, pageUrl, links, where, plain));
     const result = new Defuddle(page, { url: pageUrl, useAsync: false }).parse();
     content = result.content;
@@ -108,7 +115,7 @@ function extracted(html: string, pageUrl: string, where: number[] | null, plain 
   const result = introsAsParagraphs(serialize(new DOMParser().parseFromString(`<body>${shallow(content, DEEPEST)}</body>`, "text/html").body, pageUrl).trim()).replace(MARKS, "").replaceAll(JOINER, "\u200D");
   const text = toPlainText(result);
   // A sign of Chinese or Japanese says about as much as three letters.
-  return text.length + 2 * (text.match(SIGNS)?.length ?? 0) < MIN_TEXT_LENGTH ? none() : { html: result, parts, words, isKnownSite };
+  return text.length + 2 * (text.match(SIGNS)?.length ?? 0) < MIN_TEXT_LENGTH ? none() : { html: result, parts, words, isKnownSite, main };
 }
 
 const SIGNS = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g;
@@ -915,7 +922,7 @@ const PAGES_OWN_ID = /^(?:related|popular|most-(?:read|popular)|recommended|tren
 const plainName = (text: string) => text.normalize("NFD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 /** Names of what isn't the article, also between its paragraphs. */
 const OWN_PART =
-  /(?:^|[\s_-])(?:shar(?:e|ing)|sharedaddy|jp-relatedposts|social|newsletter|subscri\w*|sign-?up|promo\w*|advert\w*|ads?|sponsor\w*|comments?|commentlinks?|respond|related|recommend\w*|recirc\w*|trending|author|byline|meta|metadata|cookies?|paywall|toc|table-of-contents|nav\w*|menu|breadcrumbs?|sidebar|hidden|sr-only|visually-hidden|screen-reader\w*|modal|popup|pull-?quote|pull|cta|log-?in|register|donat\w*|ratings?|tags?|likes?|reactions?|poll|teasers?|outbrain|taboola|print-only|lees-?ook|read-?(?:also|next)|prev\w*|pagination|more-(?:stories|articles|posts|news|from|on|like\w*)|most-\w+|next-(?:article|story|post)|article-card|error-message|loader|spinner|loading-(?:spinner|indicator|message|text)|no-?print|adslot|ad-?box)(?:$|[\s_-])/i;
+  /(?:^|[\s_-])(?:shar(?:e|ing)|sharedaddy|jp-relatedposts|social|newsletter|subscri\w*|sign-?up|promo\w*|advert\w*|ads?|sponsor\w*|comments?|commentlinks?|reacties|kommentare|commentaires|comentarios|commenti|respond|related|recommend\w*|recirc\w*|trending|author|byline|meta|metadata|cookies?|paywall|toc|table-of-contents|nav\w*|menu|breadcrumbs?|sidebar|hidden|sr-only|visually-hidden|screen-reader\w*|modal|popup|pull-?quote|pull|cta|log-?in|register|donat\w*|ratings?|tags?|likes?|reactions?|poll|teasers?|outbrain|taboola|print-only|lees-?ook|read-?(?:also|next)|prev\w*|pagination|more-(?:stories|articles|posts|news|from|on|like\w*)|most-\w+|next-(?:article|story|post)|article-card|error-message|loader|spinner|loading-(?:spinner|indicator|message|text)|no-?print|adslot|ad-?box)(?:$|[\s_-])/i;
 /** And these, unless they have a paragraph of the article in them. */
 const LIKELY_OWN_PART = /(?:^|[\s_-])(?:popular|read-?more\w*|feedback|stories)(?:$|[\s_-])/i;
 /** Names Defuddle removes that are often the article's own. */

@@ -155,7 +155,7 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   top line in Feeds.
 - Saved's lists (To read, All and a tag) show their items as notes in Noter's style, with no line above
   them (their number is on the switch):
-  `OutlinedCard`s on `surface` in a staggered grid (cells at least 160dp: two columns on a phone),
+  `OutlinedCard`s on `surface` in a staggered grid (cells at least 160dp (wider with very large text): two columns on a phone),
   the picture on top (96dp, cropped), the title (Title Medium, Medium weight, the reader's font, up to
   three lines), the first highlight (a `primary` quote mark and the reader's font in `onSurface`) or
   else the description (Body Medium, `onSurfaceVariant`), up to three lines either way; then your

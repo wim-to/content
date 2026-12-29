@@ -371,6 +371,7 @@
     <string name="newsletter_own_pending">Diese Adresse ist noch nicht fertig. Versuch es gleich noch einmal.</string>
     <string name="newsletter_own_copy">Adresse kopieren</string>
     <string name="newsletter_address_explained">Nutze diese Adresse, um dich für Newsletter anzumelden. Sie landen unter %1$s in Feed.</string>
+    <string name="newsletter_address_no_tag">Nutze diese Adresse, um dich für Newsletter anzumelden. Sie landen in Feed.</string>
     <string name="newsletter_help_title">So nutzt du sie</string>
     <string name="newsletter_help_new_title">Ein neuer Newsletter</string>
     <string name="newsletter_help_new_body">Trag diese Adresse im Anmeldeformular des Newsletters ein.</string>

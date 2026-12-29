@@ -227,7 +227,7 @@ object NewsletterAddresses {
         newsletter: Kept,
         page: suspend () -> String,
     ): String? {
-        val here = newsletter.html
+        val here = newsletter.html?.ifBlank { null }
         if (here != null && here.length < Library.MAX_HTML_LENGTH) return here
         return try {
             emailIn(page())

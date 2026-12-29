@@ -895,10 +895,11 @@ fun RssReaderNavigation(
             onNotifyShared = { on, result ->
                 uiScope.launch {
                     if (on) {
-                        var ok = false
+                        // Null: it couldn't be stored, which is said already.
+                        var ok: Boolean? = null
                         app.saving { ok = push.turnOn() }
-                        if (!ok) showMessage(resources.getString(R.string.sync_failed_offline))
-                        result(ok)
+                        if (ok == false) showMessage(resources.getString(R.string.sync_failed_offline))
+                        result(ok == true)
                     } else {
                         app.saving { push.turnOff() }
                         result(true)

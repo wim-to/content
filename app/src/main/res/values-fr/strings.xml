@@ -381,6 +381,7 @@
     <string name="newsletter_own_pending">Cette adresse n’est pas encore prête. Réessayez dans un instant.</string>
     <string name="newsletter_own_copy">Copier l’adresse</string>
     <string name="newsletter_address_explained">Utilisez cette adresse pour vous abonner à des newsletters. Elles arrivent sous %1$s dans Flux.</string>
+    <string name="newsletter_address_no_tag">Utilisez cette adresse pour vous abonner à des newsletters. Elles arrivent dans Flux.</string>
     <string name="newsletter_help_title">Comment l’utiliser</string>
     <string name="newsletter_help_new_title">Une nouvelle newsletter</string>
     <string name="newsletter_help_new_body">Saisissez cette adresse dans le formulaire d’inscription de la newsletter.</string>

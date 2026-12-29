@@ -226,6 +226,10 @@ body {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/* Nothing of a drawing outside its own place: a link in it could lie over the page. */
+.article svg {
+  overflow: hidden;
+}
 .article img {
   max-width: 100%;
   height: auto;

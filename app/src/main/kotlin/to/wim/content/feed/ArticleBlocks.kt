@@ -148,7 +148,7 @@ object ArticleBlocks {
         html: String,
         baseUrl: String,
     ): String? =
-        img.hits(HtmlScan.upToLastTag(HtmlScan.withPlainAttributes(html))).firstNotNullOfOrNull {
+        img.hits(HtmlScan.upToLastTag(HtmlScan.withPlainAttributes(HtmlScan.withoutComments(html)))).firstNotNullOfOrNull {
             val attrs = attributes(it.value)
             // An icon or the writer's portrait isn't the article's picture.
             if (isEmoji(attrs) || isSmall(attrs) || isUnsizedFormula(attrs)) null else imageFor(it.value, baseUrl)

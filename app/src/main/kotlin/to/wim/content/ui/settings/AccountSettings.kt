@@ -1,5 +1,8 @@
 package to.wim.content.ui.settings
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import android.Manifest
 import android.content.pm.PackageManager
 import android.text.format.DateUtils
@@ -284,6 +287,9 @@ fun EmailLinkFields(
             if (result == LinkSent.Sent) sentTo = to else failed = result
         }
     }
+    // On a low screen the answer would be under the edge.
+    val answer = remember { BringIntoViewRequester() }
+    LaunchedEffect(sentTo, failed) { if (sentTo != null || failed != null) answer.bringIntoView() }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = email,
@@ -298,14 +304,14 @@ fun EmailLinkFields(
             modifier = Modifier.fillMaxWidth(),
         )
         Button(enabled = valid && !sending, onClick = send, modifier = if (wideButton) Modifier.fillMaxWidth() else Modifier) { Text(stringResource(button), textAlign = TextAlign.Center) }
-        sentTo?.let { Text(stringResource(R.string.account_email_sent, it), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        sentTo?.let { Text(stringResource(R.string.account_email_sent, it), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.bringIntoViewRequester(answer).semantics { liveRegion = LiveRegionMode.Polite }) }
         failed?.let {
             val text = if (it == LinkSent.TooSoon) R.string.account_email_too_soon else R.string.account_email_failed
             Text(
                 stringResource(text),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier.bringIntoViewRequester(answer).semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
     }

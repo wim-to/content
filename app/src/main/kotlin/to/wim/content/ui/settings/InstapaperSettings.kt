@@ -1,5 +1,6 @@
 package to.wim.content.ui.settings
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -69,7 +70,7 @@ fun InstapaperSettings(
     SettingsBlock {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (signedIn == null) {
-                Button(onClick = onSignIn, enabled = state.instapaper !is InstapaperState.Loading) { Text(stringResource(R.string.instapaper_sign_in)) }
+                Button(onClick = onSignIn, enabled = state.instapaper !is InstapaperState.Loading) { Text(stringResource(R.string.instapaper_sign_in), textAlign = TextAlign.Center) }
             } else if (status is ServiceStatus.ImportChoice) {
                 Button(onClick = { onChooseImport(true) }) { Text(stringResource(R.string.service_import_title)) }
                 OutlinedButton(onClick = { onChooseImport(false) }) { Text(stringResource(R.string.instapaper_import_skip)) }

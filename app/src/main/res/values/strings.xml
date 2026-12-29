@@ -373,6 +373,7 @@
     <string name="newsletter_own_pending">This address isn\'t ready yet. Try again in a moment.</string>
     <string name="newsletter_own_copy">Copy address</string>
     <string name="newsletter_address_explained">Use this address to sign up for newsletters. They arrive under %1$s in Feed.</string>
+    <string name="newsletter_address_no_tag">Use this address to sign up for newsletters. They arrive in Feed.</string>
     <string name="newsletter_help_title">How to use it</string>
     <string name="newsletter_help_new_title">A new newsletter</string>
     <string name="newsletter_help_new_body">Enter this address in the newsletter\'s sign-up form.</string>

@@ -1,6 +1,5 @@
 package to.wim.content.ui.home
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Badge
@@ -112,7 +111,7 @@ fun MainNavigationRail(
                 selected = selected == tab,
                 onClick = { if (selected != tab) onSelect(tab) },
                 icon = { TabIcon(tab, inboxUnread, savedDot) },
-                label = { Box(Modifier.padding(horizontal = 4.dp)) { TabLabel(tab) } },
+                label = { TabLabel(tab) },
                 modifier = Modifier.tabDescription(tab, inboxUnread, savedDot),
             )
         }
@@ -122,7 +121,7 @@ fun MainNavigationRail(
 /** On one line: with very large text it gets smaller rather than breaking inside a word ("Save-d"). */
 @Composable
 private fun TabLabel(tab: MainTab) {
-    Text(stringResource(tab.label), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = LocalTextStyle.current.fontSize, stepSize = 0.5.sp))
+    Text(stringResource(tab.label), Modifier.padding(horizontal = 4.dp), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = LocalTextStyle.current.fontSize, stepSize = 0.5.sp))
 }
 
 /** The Inbox read out as "Inbox, something new" while its badge shows; Saved as "Saved, a newsletter waits". */

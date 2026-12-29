@@ -381,6 +381,7 @@
     <string name="newsletter_own_pending">Questo indirizzo non è ancora pronto. Riprova tra un momento.</string>
     <string name="newsletter_own_copy">Copia indirizzo</string>
     <string name="newsletter_address_explained">Usa questo indirizzo per iscriverti alle newsletter. Arrivano sotto %1$s in Feed.</string>
+    <string name="newsletter_address_no_tag">Usa questo indirizzo per iscriverti alle newsletter. Arrivano in Feed.</string>
     <string name="newsletter_help_title">Come usarlo</string>
     <string name="newsletter_help_new_title">Una nuova newsletter</string>
     <string name="newsletter_help_new_body">Inserisci questo indirizzo nel modulo di iscrizione della newsletter.</string>

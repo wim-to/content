@@ -204,6 +204,8 @@ class NewsletterAddressesTest {
             assertEquals("whole", NewsletterAddresses.wholeText(kept(part)) { "<body>whole</body>" })
             assertEquals(part, NewsletterAddresses.wholeText(kept(part)) { throw FetchException(FetchError.NotFound) })
             assertNull(NewsletterAddresses.wholeText(kept(null)) { throw FetchException(FetchError.NotFound) })
+            // Emptied to fit in a backup: not a text, so the account is still asked.
+            assertNull(NewsletterAddresses.wholeText(kept("")) { throw FetchException(FetchError.NotFound) })
         }
 
     @Test

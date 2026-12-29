@@ -97,7 +97,7 @@ fun HeroImage(url: String) {
     if (open) ImageViewer(url, null) { open = false }
     AsyncImage(
         model = url,
-        contentDescription = null,
+        contentDescription = stringResource(R.string.reader_image_view),
         contentScale = ContentScale.Crop,
         onError = { failed = true },
         modifier =

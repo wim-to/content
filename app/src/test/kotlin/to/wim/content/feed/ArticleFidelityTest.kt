@@ -38,6 +38,7 @@ class ArticleFidelityTest {
         assertEquals(listOf("One <span data-x=\"&lt;b&gt;\">two</span>"), shape("<p title='x > y'>One <span data-x=\"<b>\">two</span></p>"))
         assertEquals("One", Html.toPlainText("<p title='x > y'>One</p>"))
         assertEquals("https://i.example/1.jpg", ArticleBlocks.firstImage("<img alt='>' src='https://i.example/1.jpg'>", base))
+        assertEquals("https://i.example/2.jpg", ArticleBlocks.firstImage("<!-- <img src='https://i.example/old.jpg'> --><img src='https://i.example/2.jpg'>", base))
     }
 
     @Test

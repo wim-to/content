@@ -436,6 +436,8 @@ export function ArticleView({
                         onClick={() => {
                           // The button goes: the page keeps the focus.
                           page.current?.focus({ preventScroll: true });
+                          // The place is looked up again, in the whole text.
+                          restored.current = false;
                           setFull(null);
                         }}
                       >

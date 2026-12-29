@@ -251,7 +251,7 @@ private fun SearchNotes(
     TopOnNewSearch(state) { grid.scrollToItem(0) }
     LazyVerticalStaggeredGrid(
         state = grid,
-        columns = StaggeredGridCells.Adaptive(160.dp),
+        columns = StaggeredGridCells.Adaptive(cardWidth()),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalItemSpacing = 8.dp,

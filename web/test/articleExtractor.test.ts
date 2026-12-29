@@ -552,4 +552,13 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
     expect(text(`${lines(1, 4)}${picture}${lines(5, 9)}`)).toMatch(/[^]{300}/);
     expect(text(`${lines(1, 4)}<div class="navbox"><a href="/a">Quays of the north</a></div>${lines(5, 9)}<p>Then the mayor left.</p>`)).toContain("Then the mayor left");
   });
+
+  it("never shows only the readers' comments", () => {
+    const own = Array.from({ length: 6 }, (_, i) => `<p>Article paragraph ${i + 1} tells how the harbour council decided on the new quay after a long evening of talks with the skippers.</p>`).join("");
+    for (const name of ["reacties", "kommentare", "thread"]) {
+      const comments = Array.from({ length: 20 }, (_, i) => `<div class="item"><b>Jan</b><p>Reader ${i} thinks this whole business about the water is a waste of money and says so in many words here. And another thing, the ferry was late again and no one of the staff said sorry about it to us.</p></div>`).join("");
+      const article = extractArticle(`<html><head><title>Harbour gets a new quay</title></head><body><article><h1>Harbour gets a new quay</h1><div class="article-body paywall">${own}</div></article><section class="${name}"><h3>What readers say</h3>${comments}</section></body></html>`, "https://news.example/2026/harbour/") ?? "";
+      expect(article.match(/Article paragraph/g), name).toHaveLength(6);
+    }
+  });
 });

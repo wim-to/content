@@ -1,3 +1,22 @@
+# Full audit 31, 2026-12-29 (sixteenth of the new series, with a visual round)
+
+One round over the whole app by seven new reviewers. **Nothing Critical or High**: the first clean round of the two in a row. On the 1,568 real
+pages the article finder does as well as in round 30.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | The readers' comments could come instead of the article, on a paid article with far more comments than text (both, in the branch) | Medium | FIXED |
+| Bugs | Android: an article that isn't saved opens at the top again after Android closed the app halfway (also in the released version) | Medium | OPEN |
+| Data | A long saved newsletter comes back cut after Delete synced data and signing in again (both); before, it was lost altogether | Low | OPEN: very rare |
+| Data | Android: a newsletter emptied to fit in a backup counted as a text | Low | FIXED (web too) |
+| Security | Web: a drawing in an article could lay an invisible link over the article | Low | FIXED |
+| Screens | Android: the answer after sending the sign-in link was under the edge of a phone on its side; words broken in Saved with very large text; "Address for No tag … under No tag" (web too); "Neueste Gestern"; the article's picture had no name for TalkBack; tab names against the edge; a button's text to the left | Low | FIXED |
+| Screens | Web: focus after going back in Settings; buttons over a title's last letters; Retry opened a half-read article at the top | Low | FIXED |
+| Bugs | Android: a picture between comment signs became the thumbnail; two messages when notifications can't be stored | Low | FIXED |
+| Screens | Android: on a very small phone a row can lack the feed's name; web: the list moves when a feed turns out to be broken; the Newsletters page says "check your connection" when signed out elsewhere | Low | OPEN |
+| Bugs | Feeds: words a feed declares itself (Android), a title that names an HTML tag (web), wrong encoding names (Android), slight differences in finding a feed | Low | OPEN: very rare |
+| Speed | Web: hundreds of feeds without a tag; thousands of tables in each other | Low | OPEN |
+
 # Full audit 30, 2026-12-29 (fifteenth of the new series, with a visual round)
 
 One round over the whole app by seven new reviewers. **Two High, both in the article finder** and none elsewhere. The finder was compared on 1,568

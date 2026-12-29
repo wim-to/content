@@ -1044,7 +1044,7 @@ export function NoteCard(props: { /** For j and k, which bring it into view. */ 
         rel="noopener noreferrer"
         aria-label={t("openInNewTab")}
         title={t("openInNewTab")}
-        className="absolute top-1.5 right-1.5 flex size-8 cursor-pointer items-center justify-center rounded-md border bg-background text-muted-foreground opacity-0 shadow-xs transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [&_svg]:size-4"
+        className="absolute top-0.5 right-1.5 flex size-8 cursor-pointer items-center justify-center rounded-md border bg-background text-muted-foreground opacity-0 shadow-xs transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [&_svg]:size-4"
       >
         <ExternalLink />
       </a>
@@ -1159,7 +1159,7 @@ export function Row({
   return (
     <div className="group relative">
       {row}
-      <div className="absolute top-1.5 right-1.5 flex gap-1">
+      <div className="absolute top-0.5 right-1.5 flex gap-1">
         {article.link ? (
           // The article's own page in a new tab, without opening it in the reader.
           <a href={article.link} target="_blank" rel="noopener noreferrer" aria-label={t("openInNewTab")} title={t("openInNewTab")} className={hoverButton}>
