@@ -41,8 +41,9 @@ export const isEmoji = (img: Element) => {
   return alt !== "" && alt.length <= LONGEST_EMOJI && (/\/emoji\//i.test(img.getAttribute("src") ?? "") || /(?:^|\s)(?:emoji|wp-smiley)(?:\s|$)/i.test(img.getAttribute("class") ?? ""));
 };
 
-/** WordPress and wikis write formulas as pictures, with the formula as alt text: "latex", "wp-katex-image", "mathjax", not "img-text". As on Android. */
-export const isFormula = (img: Element) => /(?:^|[^a-z])(?:la|ka)?tex(?:[^a-z]|$)|(?:^|[^a-z])math(?:jax|ml|tex)?(?:[^a-z]|$)/i.test(img.getAttribute("class") ?? "") && !!img.getAttribute("alt")?.trim();
+/** WordPress and wikis write formulas as pictures, with the formula as alt text: "latex", "wp-katex-image", "mwe-math-fallback-image-inline", not "img-text" or "math-lesson". As on Android. */
+const FORMULA = /^(?:latex|tex|math|mathjax|mathml|(?:wp-)?katex(?:-[a-z-]+)?|wp-latex|mwe-math-[a-z-]+)$/;
+export const isFormula = (img: Element) => (img.getAttribute("class") ?? "").toLowerCase().split(/\s+/).some((name) => FORMULA.test(name)) && !!img.getAttribute("alt")?.trim();
 
 /** ":slightly_smiling_face:" fits; a sentence about a picture doesn't. */
 const LONGEST_EMOJI = 24;

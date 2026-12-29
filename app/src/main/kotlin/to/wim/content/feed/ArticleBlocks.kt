@@ -113,7 +113,7 @@ object ArticleBlocks {
                     when {
                         isEmoji(attrs) -> addText(Html.escape(attrs["alt"].orEmpty()))
                         // An icon in a sentence, or a formula: as a picture of its own it would be as wide as the page.
-                        isFormula(attrs) && (isSmall(attrs) || (attrs["width"] == null && attrs["height"] == null && !attrs["alt"].isNullOrBlank())) ->
+                        (isFormula(attrs) && isSmall(attrs)) || (isUnsizedFormula(attrs) && depth == 0) ->
                             addText(Html.escape(attrs["alt"].orEmpty()))
                         isSmall(attrs) -> Unit
                         else -> imageFor(element.tag, baseUrl)?.let { add(ArticleBlock.Image(it, null, attrs["alt"]?.trim()?.take(LONGEST_ALT)?.ifEmpty { null })) }
@@ -151,7 +151,7 @@ object ArticleBlocks {
         img.hits(HtmlScan.upToLastTag(HtmlScan.withPlainAttributes(html))).firstNotNullOfOrNull {
             val attrs = attributes(it.value)
             // An icon or the writer's portrait isn't the article's picture.
-            if (isEmoji(attrs) || isSmall(attrs) || (isFormula(attrs) && !attrs["alt"].isNullOrBlank())) null else imageFor(it.value, baseUrl)
+            if (isEmoji(attrs) || isSmall(attrs) || isUnsizedFormula(attrs)) null else imageFor(it.value, baseUrl)
         }
 
     /**
@@ -224,8 +224,15 @@ object ArticleBlocks {
     /** WordPress and wikis write formulas as small pictures, with the formula as alt text. */
     private fun isFormula(attrs: Map<String, String>): Boolean = formula.containsMatchIn(attrs["class"].orEmpty())
 
-    /** "latex", "wp-katex-image", "mathjax", not "img-text". */
-    private val formula = Regex("(?:^|[^a-z])(?:la|ka)?tex(?:[^a-z]|$)|(?:^|[^a-z])math(?:jax|ml|tex)?(?:[^a-z]|$)", RegexOption.IGNORE_CASE)
+    /** "latex", "quicklatex-auto-format", "wp-katex-image", "mathjax", not "img-text". */
+    private val formula = Regex("(?:^|[^a-z])(?:quick)?(?:la|ka)?tex(?:[^a-z]|$)|math", RegexOption.IGNORE_CASE)
+
+    /** Without its size only what surely is one: it would be as wide as the page. As the web app's isFormula. */
+    private fun isUnsizedFormula(attrs: Map<String, String>): Boolean =
+        attrs["width"] == null && attrs["height"] == null && !attrs["alt"].isNullOrBlank() &&
+            attrs["class"].orEmpty().lowercase().split(' ', '\n', '\t').any(formulaClass::matches)
+
+    private val formulaClass = Regex("latex|tex|math|mathjax|mathml|(?:wp-)?katex(?:-[a-z-]+)?|wp-latex|mwe-math-[a-z-]+")
 
     /** ":slightly_smiling_face:" fits; a sentence about a picture doesn't. */
     private const val LONGEST_EMOJI = 24

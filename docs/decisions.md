@@ -420,8 +420,8 @@ Second round of the audit, in both apps and the feed loader:
   email. Rejected: one bigger download, as large emails together pass what an app accepts.
 - **Sign out other devices** (Settings › Account), for a lost phone. Before, only Delete synced data
   could sign out a device you no longer have, and it deleted the account's data as well.
-- An inbox takes at most 4 MB, and 50 articles or 1 MB from one sender, so nobody can fill someone
-  else's account. Sharing more says it couldn't be sent.
+- An inbox takes at most 4 MB, and 50 articles or 1 MB from one sender (a larger tag only on its own),
+  so nobody can fill someone else's account. Sharing more says it couldn't be sent.
 - A share shows up at once on a device that is on screen; before, it waited for the next sync.
 - Emails past 90 days are deleted by a timer, not only when the feed is read.
 - Two devices that take in the same share at the same moment agree on it: the share has the server's

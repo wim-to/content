@@ -473,6 +473,23 @@ describe("accounts in one browser", () => {
     expect(storage.stores.kv.get("signInWaiting")).toBeUndefined();
   });
 
+  it("a sync doesn't put back a setting that another tab changed", async () => {
+    signedIn();
+    const one = await openTab();
+    await one.sync();
+    one.updateSettings({ theme: "light" }, false);
+    await settle();
+    // The other tab's change is stored, and this one hasn't read it yet.
+    storage.stores.kv.set("settings", { ...(storage.stores.kv.get("settings") as object), theme: "dark" });
+    await one.sync();
+    await settle();
+    expect(storage.stores.kv.get("settings")).toMatchObject({ theme: "dark" });
+    Channel.open = [];
+    const later = await openTab();
+    expect(later.get().settings.lastSyncedAt).toBeGreaterThan(0);
+    expect(later.get().settings.theme).toBe("dark");
+  });
+
   it("two links in two tabs each keep their own question", async () => {
     server.account("b");
     server.account("c");

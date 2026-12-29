@@ -261,21 +261,21 @@ class AppStore {
     try {
       // The revision first: a library another tab writes in between is then read again.
       const revision = await libraryRevision();
-      read = { revision, all: await Promise.all([loadLibrary(), load<Partial<Settings>>("settings"), load<InstapaperSession>("instapaper"), load<AccountSession>("account")]) };
+      read = { revision, all: await Promise.all([loadLibrary(), load<Partial<Settings>>("settings"), load<InstapaperSession>("instapaper"), load<AccountSession>("account"), load<number | null>(LAST_SYNCED_KEY)]) };
     } catch {
       // Going on with an empty library would sync as if everything had been removed.
       this.frozen = true;
       this.set({ loaded: true, unreadable: true });
       return;
     }
-    const [library, settings, instapaper, stored] = read.all;
+    const [library, settings, instapaper, stored, lastSyncedAt] = read.all;
     this.stored = library;
     this.revision = read.revision;
     const account = stored?.key ? { key: stored.key, email: stored.email ?? null } : null;
     // Signed in before this browser remembered whose library it holds: remembered now.
     if (account) void save(LAST_ACCOUNT_KEY, lastAccountOf(account)).catch(() => undefined);
     this.followOtherTabs();
-    this.set({ loaded: true, library, settings: settingsOf(settings), instapaper: instapaperOf(instapaper), account });
+    this.set({ loaded: true, library, settings: settingsOf(settings, lastSyncedAt), instapaper: instapaperOf(instapaper), account });
     // Folders became tags (#187): the library read from this browser moves over once.
     this.updateLibrary((lib) => lib);
     this.resolveLibrary();
@@ -493,8 +493,20 @@ class AppStore {
     const before = this.state.settings;
     const settings = { ...before, ...patch };
     this.set({ settings });
-    if (!this.frozen) this.storeSettings();
+    if (this.frozen) return;
+    if (Object.keys(patch).every((key) => key === "lastSyncedAt")) this.storeLastSynced();
+    else void this.storeSettings();
     if (syncSoon && !sameValues(SS.syncedSettings(before), SS.syncedSettings(settings))) this.syncSoon();
+  }
+
+  /**
+   * When the last sync was goes apart from the settings: every sync ends with it, and storing them all then
+   * would put back what another tab changed a moment before.
+   */
+  private storeLastSynced() {
+    save(LAST_SYNCED_KEY, this.state.settings.lastSyncedAt).then(() => this.tell("settings"), () => undefined);
+    // Settings on their way to storage count as stored once these are the ones that were.
+    if (this.settingsPending) void this.storeSettings();
   }
 
   private settingsStored: Promise<void> = Promise.resolve();
@@ -518,10 +530,10 @@ class AppStore {
     await this.settingsStored.catch(() => this.storeSettings()).catch(() => undefined);
     await this.flush();
     const before = this.state;
-    const [settings, instapaper] = await Promise.all([load<Partial<Settings>>("settings"), load<InstapaperSession>("instapaper")]);
+    const [settings, instapaper, lastSyncedAt] = await Promise.all([load<Partial<Settings>>("settings"), load<InstapaperSession>("instapaper"), load<number | null>(LAST_SYNCED_KEY)]);
     // Changed here meanwhile: that change is stored after what was just read.
     if (settings && !this.settingsPending && this.state.settings === before.settings) {
-      const next = { ...settingsOf(settings), unreadOnly: before.settings.unreadOnly };
+      const next = { ...settingsOf(settings, lastSyncedAt), unreadOnly: before.settings.unreadOnly };
       if (JSON.stringify(next) !== JSON.stringify(before.settings)) this.set({ settings: next });
     }
     if (this.state.instapaper === before.instapaper && instapaper?.token !== before.instapaper?.token) this.set({ instapaper: instapaperOf(instapaper) });
@@ -719,9 +731,9 @@ class AppStore {
 
   /** Website icons: the icon the home page names, else /favicon.ico (loaded by the browser). */
   private async findIcons() {
-    for (const feed of this.state.library.feeds.filter((f) => !f.iconUrl && f.siteUrl && !this.iconsTried.has(f.url))) {
+    for (const feed of this.state.library.feeds.filter((f) => !f.iconUrl && siteOfFeed(f) && !this.iconsTried.has(f.url))) {
       try {
-        const page = await this.fetch(feed.siteUrl!);
+        const page = await this.fetch(siteOfFeed(feed)!);
         const doc = new DOMParser().parseFromString(shallow(page.text), "text/html");
         const links = Array.from(doc.querySelectorAll<HTMLLinkElement>("link[rel~='icon'][href], link[rel='apple-touch-icon'][href]"));
         const best = links
@@ -2121,10 +2133,20 @@ function tidied(lib: L.Library, tagsToo = true): L.Library {
 }
 
 /** The settings as stored, with the defaults for what an older version didn't have. */
-function settingsOf(stored: Partial<Settings> | undefined): Settings {
+/** The page a feed's icon comes from: its site, else where the feed itself is (as Android's SiteIcon). */
+function siteOfFeed(feed: L.Feed): string | null {
+  if (feed.siteUrl || codeOfFeed(feed.url)) return feed.siteUrl;
+  return /^https?:\/\//.test(feed.url) && URL.canParse(feed.url) ? `${new URL(feed.url).origin}/` : null;
+}
+
+/** When this browser last synced: beside the settings, which held it before (6.21.2 and older). */
+const LAST_SYNCED_KEY = "lastSyncedAt";
+
+function settingsOf(stored: Partial<Settings> | undefined, lastSyncedAt?: number | null): Settings {
   return {
     ...defaultSettings,
     ...stored,
+    lastSyncedAt: lastSyncedAt === undefined ? (stored?.lastSyncedAt ?? null) : lastSyncedAt,
     readerStyle: readerStyleOf(stored?.readerStyle),
     imports: stored?.imports ?? {},
     recipients: Array.isArray(stored?.recipients) ? stored.recipients : [],

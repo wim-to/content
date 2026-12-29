@@ -148,7 +148,7 @@ is open goes into that tag. Long-pressing Content's icon on the home screen offe
 tags: tap one to open the app on it (#251).
 
 **Sheets:** every sheet (Add, save, Add feed, Edit feed, a tag, a highlight, Report a
-problem) has **Cancel** at the bottom left and its main button at the bottom right (Manage feeds and Manage tags: **Done** at the bottom right). On the web, **+** in the
+problem) has **Cancel** at the bottom left and its main button at the bottom right (Manage feeds and Manage tags: **Done** at the bottom right; on the web an arrow back at the top). On the web, **+** in the
 search bar asks the same as on the phone, and Settings has the same two buttons and pages. A tall sheet stops
 just below the status bar. With the keyboard open, Back, a swipe down or a tap beside the sheet
 closes the keyboard first; the sheet stays until you do it again.

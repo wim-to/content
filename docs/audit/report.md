@@ -1,3 +1,23 @@
+# Full audit 19, 2026-12-29 (fourth of the new series)
+
+One round over all five areas by five new reviewers, and one more who only looked at the fixes of round 18. **One High**, so the count
+of two clean rounds in a row starts again. The fixes of round 18 had five smaller faults of their own, all fixed.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Full articles stopped at a line like "© 2024 …" under a photo or "Originally published in 1962, the novel …": the rest of the article was gone (both) | High | FIXED |
+| Security | One share of up to 500 articles counted as one, so someone could fill your inbox past the 50 articles per sender | Medium | FIXED: articles are counted; a larger tag only with nothing else waiting |
+| Bugs | Posts of X, Instagram and Bluesky, and Ghost's link cards, were gone from full articles when in an element of their own (both) | Medium | FIXED |
+| Bugs | Full articles had spaces within words with formatting in them, "the.NET" and joined emoji taken apart (both) | Medium | FIXED |
+| Bugs | A short last part ("Verdict", two lines) was gone from long full articles (both) | Medium | FIXED |
+| Screens | Web: a saved article with pictures opened at another place than where it was left | Medium | FIXED |
+| Sync | Web: with two windows open, a sync in one could undo a setting changed in the other | Medium | FIXED |
+| Bugs | A feed that doesn't answer holds up the new articles of all others for up to 30 seconds (both) | Medium | OPEN |
+| Data | Web: a browser short of room may clear Content's storage; without an account that is everything | Medium | PROPOSAL: ask the browser to keep it (`navigator.storage.persist`); Firefox shows a question for it |
+| Bugs | Android: a tap that has to store something when the phone is full closes the app | Low | OPEN |
+| Screens | Struck out words and quotes in full articles; texts from right to left in the list; web: Settings pages opened halfway, a long hidden word, the icon chooser with the keyboard, icons of feeds without a website | Low | FIXED |
+| Performance | Web: texts of full articles pile up when two tabs are open | Low | OPEN |
+
 # Full audit 18, 2026-12-29 (third of the new series)
 
 One round over all five areas by six new reviewers, and one more who only looked at the fixes of round 17. **Nothing Critical or High:

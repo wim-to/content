@@ -722,12 +722,14 @@ export function FolderDialog({
           <Label htmlFor="icon-search">{t("icon")}</Label>
           <Input id="icon-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchIcons")} />
           <div className="grid grid-cols-8 gap-1 pt-2" role="radiogroup" onKeyDown={radioKeys} aria-label={t("icon")}>
-            {found.map((i) => (
+            {found.map((i, at) => (
               <button
                 key={i.name}
                 type="button"
                 role="radio"
                 aria-checked={icon === i.name}
+                // One stop for Tab, the arrows go along them.
+                tabIndex={icon === i.name || (at === 0 && !found.some((f) => f.name === icon)) ? 0 : -1}
                 aria-label={i.name}
                 title={i.name}
                 onClick={() => setIcon(i.name)}
@@ -757,6 +759,11 @@ export function FolderDialog({
 
 /** Settings' pages, one per part of the app (2026-11-11): Feed, Saved, the article, and how everything looks. */
 type SettingsPage = "account" | "feed" | "saved" | "reader" | "appearance";
+
+/** Another page of the settings starts at its top, not where the one before was scrolled to. */
+function fromTop(page: HTMLElement | null) {
+  if (page?.parentElement) page.parentElement.scrollTop = 0;
+}
 
 /**
  * Settings, as on Android (2026-11-11): two large buttons side by side for the two kinds of feed,
@@ -811,7 +818,7 @@ export function SettingsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={page ? titles[page] : t("settings")} closeLabel={t("close")} onBack={page ? () => setPage(null) : undefined} wide>
       {page === null ? (
-        <div className="space-y-4">
+        <div key="settings" ref={fromTop} className="space-y-4">
           {/* Side by side, or under each other when large text leaves no room for that. */}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8.5rem,100%),1fr))] gap-3">
             {big(Rss, t("rssFeeds"), plural("feedsCount", rssCount), () => onManageFeeds("rss"))}
@@ -840,7 +847,7 @@ export function SettingsDialog({
           </p>
         </div>
       ) : (
-        <div className="space-y-5">
+        <div key={page} ref={fromTop} className="space-y-5">
           <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setPage(null)}>
             <ArrowLeft />
             {t("settings")}

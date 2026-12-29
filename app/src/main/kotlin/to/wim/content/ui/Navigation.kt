@@ -1348,19 +1348,20 @@ fun RssReaderNavigation(
                         val search by produceState<ArticleSearch?>(null, library) { value = withContext(Dispatchers.Default) { ArticleSearch(library) } }
                         // Without words typed, the list is everything the filters let through (#171).
                         // So is searching itself, or typing stutters; the results before stay until the new ones are there.
-                        val results by produceState<List<SearchHit>?>(null, search, library, searchQuery, searchFilters) {
+                        val found by produceState<Pair<Pair<String, SearchFilters>, List<SearchHit>?>?>(null, search, library, searchQuery, searchFilters) {
                             value =
                                 withContext(Dispatchers.Default) {
                                     val feedMatches = if (searchQuery.isBlank()) emptyList() else search?.search(searchQuery) { ensureActive() }
                                     val itemMatches = ItemSearch.search(library.items.filter { it.readingList != null }, searchQuery)
-                                    feedMatches?.let { SearchResults.of(searchQuery, library, it, itemMatches, searchFilters) }
+                                    (searchQuery to searchFilters) to feedMatches?.let { SearchResults.of(searchQuery, library, it, itemMatches, searchFilters) }
                                 }
                         }
                         SearchScreen(
                             state =
                                 SearchState(
                                     query = searchQuery,
-                                    results = results,
+                                    results = found?.second,
+                                    resultsFor = found?.first,
                                     feeds = library.feeds,
                                     listView = current.listView,
                                     showImages = current.showImages,

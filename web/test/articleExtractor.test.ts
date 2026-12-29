@@ -201,6 +201,12 @@ describe("what the finder would lose or take very long over (2026-12-29)", () =>
     }
   });
 
+  it("takes no menu for a list to tick off", () => {
+    expect(page('<input type="checkbox" id="m"><label for="m"><span>Open the menu</span></label>')).not.toContain("Open the menu");
+    const list = page('<h2>Ingredients</h2><ul><li><input type="checkbox" id="a"><span></span><label for="a">200 g flour</label></li><li><input type="checkbox" id="b"><span></span><label for="b">3 eggs</label></li></ul>');
+    expect(list).toContain("200 g flour");
+  });
+
   it("keeps the question on a button, and the words of a heading apart", () => {
     expect(page("<h3><button aria-expanded=false>How much water?</button></h3><div><p>Two cans for every plant, in the morning.</p></div>")).toContain("<h3>How much water?</h3>");
     expect(page('<div class="faq"><button aria-expanded="false">How much water?</button><div><p>Two cans for every plant, in the morning.</p></div></div>')).toContain("How much water?");
@@ -209,5 +215,68 @@ describe("what the finder would lose or take very long over (2026-12-29)", () =>
     expect(all).toContain("Part 2");
     expect(all).not.toContain("Expand all");
     expect(page("<h2>Two<br>lines</h2><p>And a paragraph below it, about the tomatoes.</p>")).toMatch(/Two\s+(<br>)?lines/);
+  });
+});
+
+describe("what the finder takes away from the middle of an article (2026-12-29, round 4)", () => {
+  const line = (n: number) => `<p>Paragraph ${n} of the story tells at some length how the garden was watered through the whole of that dry summer, and what grew in it.</p>`;
+  const lines = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => line(from + i)).join("");
+  const read = (html: string) => extractArticle(`<html><body><nav><a href="/">Home</a></nav><article><h1>The garden</h1>${html}</article></body></html>`, "https://s.example/garden")!;
+  const text = (html: string) => toPlainText(read(html));
+
+  it("reads on after a line that looks like the end of the article", () => {
+    const middles = [
+      '<figure><img src="https://s.example/one.jpg" alt=""><figcaption><span>The pond.</span> <span>© 2024 Ann Example</span></figcaption></figure>',
+      "<p>© 2024 Ann Example</p>",
+      "<p>Originally published in 1962, the novel sold badly for years.</p>",
+      "<div><span>This article originally appeared in The Weekly.</span></div>",
+      "<p>A version of this story was published in May.</p>",
+      "<p>Affiliate links in this article may earn us a commission.</p>",
+      "<div>Loading...</div>",
+      "<div class=bar><span>Comments</span></div>",
+      "<p>Please read our Comment Policy before you write.</p>",
+    ];
+    for (const middle of middles) {
+      for (const at of [2, 5]) expect(text(`${lines(1, at)}${middle}${lines(at + 1, 8)}`), `${middle} after ${at}`).toContain("Paragraph 8 of");
+      const part = (from: number, to: number, more = "") => `<section class="part">${lines(from, to)}${more}</section>`;
+      expect(text(`${part(1, 3, middle)}${part(4, 8)}`), `${middle} in a section`).toContain("Paragraph 8 of");
+    }
+  });
+
+  it("still stops at the real end", () => {
+    const end = text(`${lines(1, 8)}<p>Originally published in The Weekly.</p><div class="more"><p>Another story about something else that has nothing to do with the garden, told at length in this little text.</p></div>`);
+    expect(end).toContain("Paragraph 8 of");
+    expect(end).not.toContain("Another story");
+    expect(text(`${lines(1, 8)}<p>© 2024 The Weekly</p><p>All rights reserved</p>`)).not.toContain("The Weekly");
+  });
+
+  it("keeps a short last part, not an invitation to subscribe", () => {
+    const end = read(`${lines(1, 14)}<h2>Verdict</h2><p>Buy it if you have a garden, and water it well.</p>`);
+    expect(end).toContain("<h2>Verdict</h2>");
+    expect(end).toContain("<p>Buy it if you have a garden, and water it well.</p>");
+    expect(text(`${lines(1, 14)}<h2>Stay informed</h2><p>Sign up for our weekly newsletter today.</p>`)).not.toContain("Stay informed");
+  });
+
+  it("keeps words and the signs around them as the page has them", () => {
+    const html = read(`${lines(1, 3)}<p>It was un<em>believ</em>able: the .NET <b>S</b>DK and <a href="https://s.example/iphone">iPhone</a>s, 5<span class="u">km</span> on, a "<i>quote</i>" and family 👨‍👩‍👧 :-) in one <strong>line</strong> of text.</p><p><span class="drop">O</span>nce more, ${"it was dry. ".repeat(9)}</p>${lines(4, 6)}`);
+    expect(html).toContain("un<em>believ</em>able: the .NET <b>S</b>DK".replace(/b>/g, html.includes("<strong>S") ? "strong>" : "b>"));
+    expect(html).toContain('iPhone</a>s, 5km on, a &quot;<');
+    expect(html).toContain('>&quot; and family 👨‍👩‍👧 :-) in one <strong>line</strong> of text.');
+    expect(html).toContain("<p>Once more, it was dry.");
+    expect(html).not.toMatch(/[\uE000-\uE00F]/);
+  });
+
+  it("keeps posts in an element of their own, bookmarks, quotes and what was struck out", () => {
+    const tweet = '<div class="embed-twitter"><blockquote class="twitter-tweet"><p>The garden is dry, says the gardener.</p>&mdash; Ann (@ann) <a href="https://twitter.com/ann/status/123456789">May 1, 2024</a></blockquote><script src="https://platform.twitter.com/widgets.js"></script></div>';
+    const instagram = '<div class="social-embed"><blockquote class="instagram-media" data-instgrm-permalink="https://www.instagram.com/p/Abc123/?utm_source=ig_embed"><a href="https://www.instagram.com/p/Abc123/">View this post on Instagram</a></blockquote></div>';
+    const bluesky = '<div class="social-embed"><blockquote class="bluesky-embed" data-bluesky-uri="at://did:plc:abc/app.bsky.feed.post/3kabc"><p>Hi</p></blockquote></div>';
+    const html = read(`${lines(1, 3)}${tweet}${lines(4, 5)}${instagram}${lines(6, 7)}${bluesky}<p>She said <q>water it</q> for <del>€20</del> €10, and that was all there was to it that summer.</p>${lines(8, 9)}`);
+    expect(html).toContain("The garden is dry, says the gardener.");
+    expect(html).toContain("https://twitter.com/ann/status/123456789");
+    expect(html).toContain('<iframe src="https://www.instagram.com/p/Abc123/embed');
+    expect(html).toContain("https://embed.bsky.app/embed/did:plc:abc/app.bsky.feed.post/3kabc");
+    expect(html).toContain("“water it” for <s>€20</s> €10");
+    const card = '<figure class="kg-card kg-bookmark-card"><a class="kg-bookmark-container" href="https://o.example/x"><div class="kg-bookmark-content"><div class="kg-bookmark-title">A bookmark</div></div></a></figure>';
+    expect(text(`${lines(1, 3)}${card}${lines(4, 6)}`)).toContain("A bookmark");
   });
 });

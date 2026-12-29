@@ -194,12 +194,16 @@ class ArticleFidelityTest {
         val tex = "<img src=\"https://s0.example/latex.php?latex=n\" alt=\"{n}\" class=\"latex\" />"
         assertEquals(listOf("Let {n} be a prime"), shape("<p>Let $tex be a prime</p>"))
         assertEquals("https://a.example/one.jpg", ArticleBlocks.firstImage("<p>$tex</p><img src=\"https://a.example/one.jpg\">", "https://a.example/"))
+        assertEquals(listOf("[n.jpg]"), shape("<img src=\"https://a.example/n.jpg\" class=\"math-lesson\" alt=\"x\">"))
+        assertEquals(listOf("Let n be"), shape("<p>Let <img src=\"https://a.example/n.png\" width=\"10\" height=\"10\" class=\"quicklatex-auto-format\" alt=\"n\"> be</p>"))
         assertEquals(listOf("[big.png]"), shape("<img src=\"https://a.example/big.png\" width=\"600\" class=\"latex\" alt=\"x\">"))
     }
 
     @Test
     fun `attributes without a space between them don't become part of the tag`() {
         assertEquals("<a href=\"https://a.example/\">x</a>", Html.clean("<a class=\"btn\"href=\"https://a.example/\">x</a>"))
+        assertEquals("<p>x</p>", Html.clean("<p class=\"a\"style=\"color:red\">x</p>"))
+        assertEquals("<p>She said “no”.</p>", Html.clean("<p>She said <q>no</q>.</p>"))
         assertEquals(listOf("One", "Two"), shape("<p style=\"a\"class=\"b\">One</p><p style=\"a\"class=\"b\">Two</p>"))
     }
 

@@ -37,7 +37,7 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
   }) ?? document.createDocumentFragment();
   for (const img of Array.from(clean.querySelectorAll("img"))) if (isEmoji(img)) img.replaceWith(img.getAttribute("alt")!.trim());
   // Without its size it would stand on a line of its own, as wide as the text.
-  for (const img of Array.from(clean.querySelectorAll("img:not([width], [height])"))) if (isFormula(img)) img.replaceWith(img.getAttribute("alt")!.trim());
+  for (const img of Array.from(clean.querySelectorAll("img:not([width], [height])"))) if (isFormula(img) && !img.closest("figure")) img.replaceWith(img.getAttribute("alt")!.trim());
   // KaTeX draws a formula twice, and hides one of the two with its own styles.
   for (const drawn of drawnFormulas(clean)) drawn.remove();
   // Only for that: a site's classes would get this app's own styles.
@@ -209,9 +209,12 @@ function fixImage(img: Element, baseUrl: string) {
     return;
   }
   img.setAttribute("src", url);
-  for (const name of ["srcset", "data-srcset", "data-src", "data-lazy-src", "sizes", "height"]) img.removeAttribute(name);
+  for (const name of ["srcset", "data-srcset", "data-src", "data-lazy-src", "sizes"]) img.removeAttribute(name);
   if (width !== null) img.setAttribute("width", String(width));
   else img.removeAttribute("width");
+  // With both the page keeps room for it before it is there (its height on the page follows from its width).
+  if (width !== null && width > SMALL_IMAGE && height !== null) img.setAttribute("height", String(height));
+  else img.removeAttribute("height");
   if ((width !== null && width <= SMALL_IMAGE) || (width === null && height !== null && height <= SMALL_IMAGE) || /\/emoji\//i.test(url)) {
     img.setAttribute("class", "small");
     if (width === null) img.setAttribute("width", String(Math.min(height ?? 20, SMALL_IMAGE)));

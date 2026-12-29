@@ -10,7 +10,7 @@
 
 import { chosenSource, largestFromSrcset, parseSrcset, shortSrcset } from "./srcset";
 import Defuddle from "defuddle";
-import { embedFor, frameAddress } from "./embeds";
+import { embedFor, frameAddress, postQuotesToFrames } from "./embeds";
 import { escapeHtml, toPlainText } from "./html";
 import { isEmoji, isSameImage } from "./pixels";
 import { FIELDSET, shallow } from "./shallow";
@@ -57,7 +57,7 @@ export function extractArticle(html: string, pageUrl: string): string | null {
     return null;
   }
   if (!content) return null;
-  const result = introsAsParagraphs(serialize(new DOMParser().parseFromString(`<body>${shallow(content, DEEPEST)}</body>`, "text/html").body, pageUrl).trim()).replaceAll(KEEP, "").replaceAll(SPLIT, "");
+  const result = introsAsParagraphs(serialize(new DOMParser().parseFromString(`<body>${shallow(content, DEEPEST)}</body>`, "text/html").body, pageUrl).trim()).replace(MARKS, "").replaceAll(JOINER, "\u200D");
   return toPlainText(result).length < MIN_TEXT_LENGTH ? null : result;
 }
 
@@ -109,11 +109,14 @@ function prepared(page: Document): Document {
   }
   // A list to tick off: Defuddle takes a label for a form's, with the ingredient in it.
   for (const box of Array.from(page.querySelectorAll('input[type="checkbox" i]'))) {
-    // Around it, or beside it (written so to give the box a look of its own).
-    const label = box.closest("label") ?? [box.nextElementSibling, box.previousElementSibling].find((beside) => beside?.localName === "label");
+    // Around it, or beside it (written so to give the box a look of its own): then only in a list, as a menu opens with such a box too.
+    const label = box.closest("label") ?? besideBox(box);
     box.remove();
     label?.replaceWith(...Array.from(label.childNodes));
   }
+  // Ghost's cards for a link, which Defuddle takes for a bookmark button.
+  for (const card of Array.from(page.querySelectorAll('[class*="kg-bookmark"]'))) card.removeAttribute("class");
+  showPosts(page);
   // A wiki hides its formula behind a picture of it.
   for (const math of Array.from(page.querySelectorAll(".mwe-math-element math"))) math.closest(".mwe-math-element")!.replaceWith(math);
   // Code with an element for each line: they would run together. The inner ones first: a line ends once.
@@ -142,6 +145,10 @@ function prepared(page: Document): Document {
     const versions = img.parentElement!.querySelector("source[srcset], source[data-srcset]");
     if (versions) img.setAttribute("srcset", versions.getAttribute("srcset") || versions.getAttribute("data-srcset")!);
   }
+  const prose = proseOf(page);
+  keepAfterBoilerplate(page, prose);
+  keepLastSection(prose);
+  keepSpaces(page);
   // What comes before the first of the text (author, date, share buttons) is the page's own.
   // In the order of the page: asking of every list whether it comes after a paragraph takes seconds with thousands of them.
   let inText = false;
@@ -152,6 +159,14 @@ function prepared(page: Document): Document {
   }
   return page;
 }
+
+/** The label with words that belongs to a box in a list, elsewhere in its item. */
+function besideBox(box: Element): Element | undefined {
+  const labels = Array.from(box.closest("li")?.querySelectorAll("label") ?? []).slice(0, MOST_LABELS);
+  const own = box.id ? labels.filter((label) => label.getAttribute("for") === box.id) : labels.filter((label) => label === box.nextElementSibling || label === box.previousElementSibling);
+  return own.find((label) => /[\p{L}\p{N}]/u.test(label.textContent ?? ""));
+}
+const MOST_LABELS = 20;
 
 /** A button that opens an answer or a part of the article: its words are that part's title. */
 const isQuestion = (button: Element) =>
@@ -217,8 +232,152 @@ const DATED = /(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,10}\s+
 const MONTH = /(j(?=an|un|ul)|f(?=eb)|m(?=ar|ay)|a(?=pr|ug)|s(?=ep)|o(?=ct)|n(?=ov)|d(?=ec))/gi;
 const YEAR_FIRST = /(\d{3})(?=\d[-/]\d)/g;
 
+/** Paragraphs long enough to be the article's own text, and the elements they are in. */
+function proseOf(page: Document): Prose {
+  const paragraphs = Array.from(page.querySelectorAll("p")).filter((p) => (p.textContent ?? "").trim().length > LONG_PARAGRAPH && !p.closest(PAGE_PARTS) && !isLink(p));
+  return { paragraphs: new Set(paragraphs), holders: new Set(paragraphs.map((p) => p.parentElement!)) };
+}
+interface Prose {
+  paragraphs: Set<Element>;
+  holders: Set<Element>;
+}
+const LONG_PARAGRAPH = 80;
+
+/**
+ * Lines Defuddle takes for the end of the article ("© 2024 …" under a photo, "Originally published in 1962, the
+ * novel …"): it removes everything after them. With the article's text going on after one, it gets a sign in it.
+ */
+function keepAfterBoilerplate(page: Document, prose: Prose) {
+  const walker = page.createTreeWalker(page.body, NodeFilter.SHOW_TEXT);
+  const lines: Text[] = [];
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    if (node.data.length < LONGEST_LINE && (ENDING.test(node.data) || PLACEHOLDER.test(node.data))) lines.push(node);
+  }
+  for (const line of lines.slice(0, MOST_LINES)) {
+    if (!inProse(line.parentElement!, prose)) continue;
+    // A widget's own word, standing in the text.
+    if (PLACEHOLDER.test(line.data)) {
+      if (line.parentElement!.localName !== "p") line.data = " ";
+    } else line.data = line.data.replace(ENDING, (words) => words.replace(/\S/, `${SPLIT}$&`)).replace(/comment policy/i, (words) => words.replace(" ", ` ${SPLIT}`));
+  }
+}
+const ENDING = /^\s*(?:this (?:article|story|piece)\s|a version of this\s|originally\s|any re-?use\s|©|affiliate links|thank you for\s)|\bread our comment policy\b/i;
+const PLACEHOLDER = /^\s*(?:loading\.{3}|comments|leave a (?:comment|reply))\s*$/i;
+/** Defuddle looks at up to 50 words. */
+const LONGEST_LINE = 1_000;
+const MOST_LINES = 200;
+
+/** Whether the article's text is on both sides of `element`: paragraphs beside it, or beside what it is in, or in more of the same element. */
+function inProse(element: Element, prose: Prose): boolean {
+  for (let at: Element | null = element; at && at.localName !== "body"; at = at.parentElement) {
+    const before = proseBeside(at, "previousElementSibling", prose);
+    if (!before) continue;
+    const after = proseBeside(at, "nextElementSibling", prose);
+    if (after && (after.localName === "p" || (after.localName === before.localName && after.className === before.className))) return true;
+  }
+  return false;
+}
+
+function proseBeside(element: Element, side: "previousElementSibling" | "nextElementSibling", prose: Prose): Element | null {
+  let left = MOST_BESIDE;
+  for (let beside = element[side]; beside && left > 0; beside = beside[side], left--) {
+    if (prose.paragraphs.has(beside) || (prose.holders.has(beside) && /^(?:div|section)$/.test(beside.localName))) return beside;
+  }
+  return null;
+}
+const MOST_BESIDE = 50;
+
+/** A last heading with a line or two under it is taken for an invitation to subscribe: words to be taken out again make it long enough. */
+function keepLastSection(prose: Prose) {
+  for (const parent of prose.holders) {
+    const heading = Array.from(parent.children).slice(-MOST_LAST).filter((child) => /^h[1-6]$/.test(child.localName)).at(-1);
+    if (!heading || !proseBeside(heading, "previousElementSibling", prose)) continue;
+    let last: Element | null = null;
+    let words = heading.textContent ?? "";
+    for (let next = heading.nextElementSibling; next; next = next.nextElementSibling) {
+      words += ` ${next.textContent ?? ""}`;
+      if (/^(?:p|ul|ol|blockquote)$/.test(next.localName) && next.textContent!.trim()) last = next;
+    }
+    if (!last || words.length > LONGEST_LAST || isLink(last) || INVITES.test(words) || !/[.!?…]["'”’»)]*\s*$/.test(last.textContent!)) continue;
+    (last.lastElementChild?.localName === "li" ? last.lastElementChild : last).append(` ${FILLER}`.repeat(26));
+  }
+}
+const MOST_LAST = 10;
+const LONGEST_LAST = 400;
+const INVITES = /subscri|newsletter|sign[- ]?up|log ?in|follow us|donat|support (?:us|our)|sponsor|download|share this|comment|contact|cookie|copyright|©|all rights|related|read more|more from|about the author|abonne|inschrijv|schrijf je in|nieuwsbrief|volg ons|anmeld|suscr|inscri|iscri|seguici|folge uns|suivez|síguenos/i;
+
+/**
+ * Defuddle puts a space between a formatted word and the text it touches ("un<em>real</em>"), removes one before
+ * a dot ("the .NET framework") and takes joined emoji apart.
+ */
+function keepSpaces(page: Document) {
+  const walker = page.createTreeWalker(page.body, NodeFilter.SHOW_TEXT);
+  const texts: Text[] = [];
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) if (node.data) texts.push(node);
+  const joined: Text[] = [];
+  texts.forEach((text, i) => {
+    const data = text.data;
+    if (/ [.:;!?,](?=[\p{L}\p{N}()-])|\u200D/u.test(data) && !text.parentElement!.closest("pre, code, script, style")) {
+      text.data = data.replace(/ (?=[.:;!?,][\p{L}\p{N}()-])/gu, ` ${SPLIT}`).replace(/(?<=\S)\u200D(?=\S)/g, JOINER);
+    }
+    const next = texts[i + 1];
+    if (next && touch(text, next)) joined.push(text);
+  });
+  for (const text of joined) text.data += OPEN;
+}
+
+/** Whether two texts are one word or phrase on the page, with only formatting between them. */
+function touch(text: Text, next: Text): boolean {
+  if (text.parentElement === next.parentElement || /[\s,.!?:;([“‘'—–]$/.test(text.data) || /^[\s,.!?:;)\]”’'—–]/.test(next.data)) return false;
+  const [inner, outer] = text.parentElement!.contains(next) ? [next, text] : [text, next];
+  const block = outer.parentElement!;
+  if (!block.contains(inner)) return false;
+  let top: Element = inner.parentElement!;
+  let isSpan = false;
+  for (let at = top; at !== block; at = at.parentElement!) {
+    if (!FORMATS.has(at.localName) || (at.localName === "a" && !/^https?:|^\//i.test(at.getAttribute("href") ?? ""))) return false;
+    if (at.localName === "span") isSpan = true;
+    top = at;
+  }
+  if ((inner === text ? top.nextSibling : top.previousSibling) !== outer) return false;
+  // A site can give a span room of its own ("<span class=label>Update</span>The …"): only within a word.
+  if (isSpan && !(/[\p{L}\p{N}]$/u.test(text.data) && /^[\p{Ll}\p{N}]/u.test(next.data))) return false;
+  return !!block.closest("p, li, td, th, dd, dt, blockquote, figcaption") && !block.closest("pre, code, sup, sub, h1, h2, h3, h4, h5, h6");
+}
+const FORMATS = new Set(["em", "i", "strong", "b", "u", "s", "a", "span", "mark", "small", "abbr", "cite", "q", "del", "ins", "strike", "dfn", "var", "kbd"]);
+
+/** Posts that a service's script would draw: Defuddle takes one in an element of its own for something beside the article. */
+function showPosts(page: Document) {
+  for (const quote of Array.from(page.querySelectorAll("blockquote[class]"))) {
+    const written = postQuotesToFrames(quote.outerHTML);
+    const instagram = quote.classList.contains("instagram-media") && INSTAGRAM_POST.exec(quote.getAttribute("data-instgrm-permalink") ?? "");
+    let post: Element | null = null;
+    if (instagram || written.startsWith("<iframe")) {
+      post = page.createElement("iframe");
+      post.setAttribute("src", instagram ? `https://www.instagram.com/${instagram[1]}/embed` : frameAddress(new DOMParser().parseFromString(written, "text/html").querySelector("iframe")!)!);
+    } else if (/^twitter-(?:tweet|video)$/.test(quote.classList.item(0) ?? "")) {
+      post = quote;
+      quote.removeAttribute("class");
+    }
+    if (!post) continue;
+    let place: Element = quote;
+    while (place.parentElement && /^(?:div|figure)$/.test(place.parentElement.localName) && isOnlyPost(place)) place = place.parentElement;
+    place.replaceWith(post);
+  }
+}
+const INSTAGRAM_POST = /^https:\/\/(?:www\.)?instagram\.com\/((?:p|reel|tv)\/[A-Za-z0-9_-]+)/;
+
+/** Whether nothing to read stands beside a post in its element. */
+const isOnlyPost = (post: Element) => Array.from(post.parentNode!.childNodes).every((node) => node === post || node.nodeType === Node.COMMENT_NODE || node.nodeName === "SCRIPT" || !(node.textContent?.trim() || (node instanceof Element && node.matches("img, iframe, video, picture"))));
+
 /** Defuddle removes a short list as the page's own (date, author, share buttons) unless an item ends a sentence. Taken out again after it. */
 const KEEP = "\uE000.";
+/** After it Defuddle puts no space. */
+const OPEN = "\uE002(";
+const FILLER = "\uE003";
+/** Stands for the sign that joins emoji, which Defuddle removes. */
+const JOINER = "\uE004";
+const MARKS = /\uE000\.|\uE001|\uE002\(| ?\uE003/g;
 
 const BLOCKS = /^(?:p|h[1-6]|ul|ol|dl|blockquote|pre|figure|table|div|hr|section|article)$/;
 
@@ -273,6 +432,8 @@ function serializeElement(el: Element, pageUrl: string): string {
   const tag = el.localName;
   if (DROPPED_TAGS.has(tag)) return "";
   if (tag === "math") return formula(el);
+  if (tag === "q") return `“${serialize(el, pageUrl)}”`;
+  if (tag === "del" || tag === "strike") return `<s>${serialize(el, pageUrl)}</s>`;
   if (!KEPT_TAGS.has(tag)) return serialize(el, pageUrl);
   if (TABLE_TAGS.has(tag) && !hasData(tag === "table" ? el : el.closest("table"))) {
     const inner = serialize(el, pageUrl);

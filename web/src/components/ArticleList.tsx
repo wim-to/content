@@ -1278,7 +1278,7 @@ function RowButton({
             {article.title}
           </h3>
         </div>
-        {text && view !== "small" ? <p className={cn("mt-1 text-sm wrap-anywhere text-muted-foreground", view === "large" ? "line-clamp-3" : "line-clamp-2")}>{text}</p> : null}
+        {text && view !== "small" ? <p dir="auto" className={cn("mt-1 text-sm wrap-anywhere text-muted-foreground", view === "large" ? "line-clamp-3" : "line-clamp-2")}>{text}</p> : null}
       </div>
       {view === "medium" && image ? (
         <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-18 shrink-0 rounded-lg bg-muted object-cover [@media(hover:none)]:mt-10" onError={hide} />

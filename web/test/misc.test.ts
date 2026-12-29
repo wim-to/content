@@ -571,7 +571,8 @@ describe("full articles from the web", () => {
       ["https://s.w.org/images/core/emoji/15/svg/1f600.svg", "20", "small"],
       ["https://a.example/wide.jpg", null, null],
     ]);
-    expect(doc.querySelector("[height]")).toBeNull();
+    // The height only where it keeps room for a picture of which both are known.
+    expect(Array.from(doc.querySelectorAll("[height]")).map((img) => [img.getAttribute("src"), img.getAttribute("height")])).toEqual([["https://a.example/photo.jpg", "800"]]);
   });
 
   it("uses the largest picture a lazy-loading page offers", () => {

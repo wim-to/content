@@ -24,6 +24,9 @@ it("a formula without its size stays in its sentence, and an embed's words for o
   const tex = '<img src="https://s0.test/latex.php?latex=n" alt="{n}" class="latex" />';
   expect(sanitizeArticle(`<p>Let ${tex} be a prime</p>`, BASE)).toBe("<p>Let {n} be a prime</p>");
   expect(sanitizeArticle('<p><img src="https://x.test/latex-tips.png" alt="Tips" class="wp-image-1"></p>', BASE)).toContain("<img");
+  expect(sanitizeArticle('<p><img src="https://x.test/n.jpg" alt="Lesson" class="math-lesson"></p>', BASE)).toContain("<img");
+  expect(sanitizeArticle('<figure><img src="https://x.test/n.jpg" alt="x" class="latex"></figure>', BASE)).toContain("<img");
+  expect(toPlainText("How to use the <video> tag in <iframe> pages")).toBe("How to use the tag in pages");
   expect(toPlainText('Start. <iframe src="https://x.test/"><a href="https://x.test/">https://x.test/</a></iframe> End.')).toBe("Start. End.");
 });
 

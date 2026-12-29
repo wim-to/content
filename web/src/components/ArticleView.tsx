@@ -43,6 +43,11 @@ type Full = { link: string; html: string | null; blocked?: boolean };
 /** Kept the same between renders, so the page isn't drawn again for nothing. */
 const NO_HIGHLIGHTS: Highlight[] = [];
 
+/** How long an article that opens where it was left keeps to that place while its pictures load. */
+const SETTLE_MS = 3000;
+/** What a reader moves through an article with. */
+const MOVES = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+
 export function ArticleView({
   article,
   onBack,
@@ -171,6 +176,8 @@ export function ArticleView({
   const position = useRef<number | null>(null);
   /** Where it opened, or was last stored: staying there stores nothing. */
   const known = useRef<number | null>(null);
+  /** Until when, and to where, the page goes back again as its pictures come in and make it longer; null once the reader moved. */
+  const settling = useRef<{ progress: number; until: number } | null>(null);
   const progressKey = saved?.key ?? null;
   const startAt = saved?.progress ?? 0;
   const stored = useRef(startAt);
@@ -192,6 +199,7 @@ export function ArticleView({
     if (left !== null) app.setProgress(progressKey, left);
     const top = scrollFor(left ?? startAt, el.scrollHeight, el.clientHeight);
     if (top !== null) el.scrollTop = top;
+    settling.current = top === null ? null : { progress: left ?? startAt, until: Date.now() + SETTLE_MS };
     position.current = positionOf(el.scrollTop, el.scrollHeight, el.clientHeight);
     // Saved while reading it: nothing was stored yet, so where the reader is is new.
     known.current = (left ?? startAt) === 0 ? 0 : position.current;
@@ -201,6 +209,14 @@ export function ArticleView({
     if (!progressKey || !el) return;
     const onScroll = () => {
       if (restored.current) position.current = positionOf(el.scrollTop, el.scrollHeight, el.clientHeight);
+    };
+    const onMoved = () => void (settling.current = null);
+    const onPicture = () => {
+      if (!settling.current) return;
+      const top = Date.now() < settling.current.until ? scrollFor(settling.current.progress, el.scrollHeight, el.clientHeight) : null;
+      if (top !== null) el.scrollTop = top;
+      // The page got longer, the reader stayed: nothing to store.
+      known.current = position.current = positionOf(el.scrollTop, el.scrollHeight, el.clientHeight);
     };
     const report = () => {
       const now = progressToStore(known.current, position.current);
@@ -215,9 +231,14 @@ export function ArticleView({
       report();
     };
     el.addEventListener("scroll", onScroll, { passive: true });
+    // A picture's "load" doesn't bubble.
+    el.addEventListener("load", onPicture, true);
+    for (const name of MOVES) el.addEventListener(name, onMoved, { passive: true });
     document.addEventListener("visibilitychange", onHidden);
     return () => {
       el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("load", onPicture, true);
+      for (const name of MOVES) el.removeEventListener(name, onMoved);
       document.removeEventListener("visibilitychange", onHidden);
       report();
     };

@@ -73,6 +73,8 @@ import to.wim.content.ui.theme.readableWidth
 data class SearchState(
     val query: String,
     val results: List<SearchHit>?,
+    /** The words and filters that [results] are for: while new ones are searched for, the ones before stay. */
+    val resultsFor: Pair<String, SearchFilters>? = null,
     val feeds: List<Feed>,
     val listView: ListView,
     val showImages: Boolean,
@@ -213,26 +215,18 @@ fun SearchScreen(
 }
 
 /**
- * Other words or filters start at the top, when they are chosen and again when their results are there: a list
- * follows the row that was on top, and what matches better would be hidden above it. Not on coming back from an article.
+ * The results of other words or filters start at the top: a list follows the row that was on top, and what
+ * matches better would be hidden above it. Not on coming back from an article.
  */
 @Composable
 private fun TopOnNewSearch(
     state: SearchState,
     toTop: suspend () -> Unit,
 ) {
-    val asked = state.query to state.filters
-    var listed by remember { mutableStateOf(asked) }
-    var waiting by remember { mutableStateOf(false) }
-    LaunchedEffect(asked) {
-        if (asked == listed) return@LaunchedEffect
-        listed = asked
-        waiting = true
-        toTop()
-    }
-    LaunchedEffect(state.results) {
-        if (!waiting) return@LaunchedEffect
-        waiting = false
+    var listed by remember { mutableStateOf(state.resultsFor) }
+    LaunchedEffect(state.resultsFor) {
+        if (state.resultsFor == listed) return@LaunchedEffect
+        listed = state.resultsFor
         toTop()
     }
 }
