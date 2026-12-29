@@ -1,3 +1,20 @@
+# Full audit 32, 2026-12-29 (seventeenth of the new series, with a visual round)
+
+One round over the whole app by seven new reviewers. **Nothing Critical or High: the second clean round in a row**, which was the goal. The
+fixes below were made after it, small and each with a test or a comparison on the 1,568 real pages (no page came out differently).
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | On some layouts a long discussion could still come instead of the article (both, in the branch) | Medium | FIXED |
+| Screens | Web on a phone, with many chips: after a tap on a feed's name the chosen chip can be out of sight, so nothing says which feed it is | Medium | OPEN |
+| Data | Web: a setting changed right after a sync with full storage was put back | Low | FIXED |
+| Privacy | Newsletters: a picture hidden by its own style was still loaded (both) | Low | FIXED |
+| Bugs | Android: text in lists more than 15 deep had no room left | Low | FIXED |
+| Bugs | Web: the Inbox stayed after signing out, and didn't look for new shares when opened; new articles stayed out of sight above the list after a tap while scrolling | Low | FIXED |
+| Docs | Sentences in the user guide about settings that are gone; the date in PRIVACY.md | Low | FIXED |
+| Screens | Android: with very large text on a small phone the Undo message breaks words; newsletters in Search show "Newsletters" instead of the sender; web: a message over the Done button after Unsubscribe | Low | OPEN |
+| Data | Android: one article with more than 2 MB of notes makes the library unreadable; far beyond normal use | Low | OPEN |
+
 # Full audit 31, 2026-12-29 (sixteenth of the new series, with a visual round)
 
 One round over the whole app by seven new reviewers. **Nothing Critical or High**: the first clean round of the two in a row. On the 1,568 real

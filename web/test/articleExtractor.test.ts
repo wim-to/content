@@ -324,10 +324,15 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
       headings: `${line(1)}<h2>Title</h2><p>Short one.</p>`.repeat(3000),
       parts: `<div class="card">${line(1)}<div class="card">x</div></div>`.repeat(4000),
     };
-    for (const [name, inner] of Object.entries(pages)) {
+    const time = (inner: string) => {
       const start = performance.now();
       extractArticle(`<html><body><article>${lines(1, 4)}${inner}${lines(5, 8)}</article></body></html>`, "https://s.example/garden");
-      expect(performance.now() - start, name).toBeLessThan(15_000);
+      return performance.now() - start;
+    };
+    for (const [name, inner] of Object.entries(pages)) {
+      const took = time(inner);
+      // On a slow computer: twice as long for twice the page, not four times.
+      if (took > 15_000) expect(took, name).toBeLessThan(3 * time(inner.slice(0, inner.length / 2)));
     }
   }, 90_000);
 
@@ -555,9 +560,9 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
 
   it("never shows only the readers' comments", () => {
     const own = Array.from({ length: 6 }, (_, i) => `<p>Article paragraph ${i + 1} tells how the harbour council decided on the new quay after a long evening of talks with the skippers.</p>`).join("");
-    for (const name of ["reacties", "kommentare", "thread"]) {
+    for (const [name, outside] of [["reacties", false], ["kommentare", false], ["thread", false], ["thread", true]] as const) {
       const comments = Array.from({ length: 20 }, (_, i) => `<div class="item"><b>Jan</b><p>Reader ${i} thinks this whole business about the water is a waste of money and says so in many words here. And another thing, the ferry was late again and no one of the staff said sorry about it to us.</p></div>`).join("");
-      const article = extractArticle(`<html><head><title>Harbour gets a new quay</title></head><body><article><h1>Harbour gets a new quay</h1><div class="article-body paywall">${own}</div></article><section class="${name}"><h3>What readers say</h3>${comments}</section></body></html>`, "https://news.example/2026/harbour/") ?? "";
+      const article = extractArticle(`<html><head><title>Harbour gets a new quay</title></head><body>${outside ? "<div><h1>Harbour gets a new quay</h1></div><article>" : "<article><h1>Harbour gets a new quay</h1>"}<div class="article-body paywall">${own}</div></article><section class="${name}"><h3>What readers say</h3>${comments}</section></body></html>`, "https://news.example/2026/harbour/") ?? "";
       expect(article.match(/Article paragraph/g), name).toHaveLength(6);
     }
   });

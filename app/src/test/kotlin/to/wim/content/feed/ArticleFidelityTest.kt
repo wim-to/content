@@ -142,6 +142,7 @@ class ArticleFidelityTest {
         val columns = "<div style=\"font-size:0\"><div style=\"display:inline-block;font-size:16px\">Column</div></div>"
         assertEquals(columns, EmailCleanup.removeHidden(columns))
         assertEquals("x", EmailCleanup.removeHidden("<div style=\"font-size:0\"><span>Hidden</span></div>x"))
+        assertEquals("<p>ab<img src='https://t.example/p'></p>", EmailCleanup.removeHidden("<p>a<img src='https://t.example/o' style='display: none'>b<img src='https://t.example/p'></p>"))
         assertEquals("x", EmailCleanup.removeHidden("<div style=\"font-size:0\"><span style=\"font-size:0px\">Hidden</span></div>x"))
         assertEquals("x", EmailCleanup.removeHidden("<div style=\"font-size:0;max-height:0\"><span style=\"font-size:14px\">Hidden</span></div>x"))
     }

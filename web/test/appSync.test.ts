@@ -200,6 +200,27 @@ describe("storage that fails", () => {
     expect(server.feeds("a")).toEqual([A]);
   });
 
+  it("a setting changed after a sync with full storage isn't put back by the next one", async () => {
+    signedIn();
+    const one = await openTab();
+    one.updateSettings({ hiddenWords: "first" });
+    await one.sync();
+    const account = server.account("a");
+    const data = structuredClone(account.document.data) as { settings: Record<string, string> };
+    data.settings["articles.hiddenWords"] = "football";
+    account.document = { version: account.document.version + 1, data };
+    storage.full = true;
+    await one.sync();
+    await settle();
+    storage.full = false;
+    one.updateSettings({ hiddenWords: "mine" });
+    await settle();
+    await one.sync();
+    await settle();
+    expect(one.get().settings.hiddenWords).toBe("mine");
+    expect(storage.stores.kv.get("settings")).toMatchObject({ hiddenWords: "mine" });
+  });
+
   it("shared articles stay in the account until they are stored here", async () => {
     signedIn();
     const one = await openTab();

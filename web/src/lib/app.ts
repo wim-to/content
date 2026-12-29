@@ -445,7 +445,8 @@ class AppStore {
     const library = this.state.library;
     const along = this.along;
     // A base says what the settings were too: stored without them, another device's change would look undone here.
-    if (this.settingsPending && along.bound?.values.has("syncBase")) along.bound.values.set("settings", this.state.settings);
+    // So too when the ones of a refused write still wait here: what was set since is newer.
+    if (along.bound?.values.has("settings") || (this.settingsPending && along.bound?.values.has("syncBase"))) along.bound!.values.set("settings", this.state.settings);
     this.along = { values: new Map(), bound: null };
     const changes = changesBetween(this.stored, library);
     const mine = crypto.randomUUID();
@@ -1410,7 +1411,8 @@ class AppStore {
     await this.forgetSync();
     this.tell("changed");
     this.updateLive();
-    this.set({ syncStatus: { kind: "idle" } });
+    // Without an account there is no Inbox to be in.
+    this.set({ syncStatus: { kind: "idle" }, inboxOpen: false });
   }
 
   /**
@@ -1706,7 +1708,11 @@ class AppStore {
   archiveItem = (key: string, archived: boolean) => this.updateLibrary((lib) => Saved.archiveItem(lib, key, archived));
   /** Into a folder, or To read with null. */
   /** The inbox (#246) in place of the list, or the list again. */
-  showInbox = (open: boolean) => this.set({ inboxOpen: open });
+  showInbox = (open: boolean) => {
+    this.set({ inboxOpen: open });
+    // As on Android: new shares first, also without the live connection.
+    if (open) void this.syncIfDue();
+  };
   markInboxRead = (key: string, read = true) => this.updateLibrary((lib) => markInboxRead(lib, key, read));
   /** Everything in the inbox read; the keys that were unread, for Undo. */
   markInboxAllRead = (): string[] => {

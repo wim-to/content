@@ -1,6 +1,6 @@
 # Privacy policy
 
-_Last updated: 2026-12-23 (the text of saved newsletters)_
+_Last updated: 2026-12-29 (what stays after Delete synced data, and what the extension loads)_
 
 Reader has no analytics, advertising or crash reporting. It works without an account. If you sign
 in with your email address, Reader keeps your feed list,

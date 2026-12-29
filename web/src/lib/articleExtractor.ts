@@ -61,17 +61,18 @@ export function extractArticle(html: string, pageUrl: string): string | null {
   if (!missed) return first.html;
   const second = extracted(html, pageUrl, missed);
   const count = (article: string | null) => (article === null ? 0 : foundParts(missed.map((i) => first.parts[i]!), article).filter(Boolean).length);
-  return count(second.html) > count(first.html) && isMore(second.html!, first.html, first.main) ? second.html : first.html;
+  return count(second.html) > count(first.html) && isMore(second.html!, first.html) ? second.html : first.html;
 }
 /**
  * Whether an article says what another one says and more. One that doesn't is only better when it is much longer and
- * the first one didn't come from [main], the page's own `<article>`: else the readers' comments could take its place.
+ * the first one hardly has a paragraph of its own: else the readers' comments could take the article's place.
  */
-function isMore(article: string, than: string | null, main = ""): boolean {
+function isMore(article: string, than: string | null): boolean {
   if (than === null) return true;
-  const paragraphs = Array.from(new DOMParser().parseFromString(than, "text/html").querySelectorAll("p, li, blockquote, td"), (p) => letters(p.textContent!)).filter((text) => text.length > LONG_PARAGRAPH);
+  const long = Array.from(new DOMParser().parseFromString(than, "text/html").querySelectorAll("p, li, blockquote, td")).filter((p) => letters(p.textContent!).length > LONG_PARAGRAPH);
   const text = letters(toPlainText(article));
-  return paragraphs.filter((paragraph) => text.includes(paragraph)).length * 2 >= paragraphs.length || (wordsOf(article) > 3 * wordsOf(than) && paragraphs.filter((paragraph) => main.includes(paragraph)).length < 3);
+  if (long.filter((paragraph) => text.includes(letters(paragraph.textContent!))).length * 2 >= long.length) return true;
+  return wordsOf(article) > 3 * wordsOf(than) && long.filter((paragraph) => paragraph.localName === "p" && !isLink(paragraph)).length < 2;
 }
 const LONGEST_FIRST_MS = 4_000;
 const wordsOf = (article: string | null) => (article === null ? 0 : countWords(toPlainText(article)));
@@ -85,8 +86,6 @@ interface Extracted {
   /** How many words the long paragraphs of the page have. */
   words: number;
   isKnownSite: boolean;
-  /** The text of the page's `<article>` with a title in it. */
-  main: string;
 }
 
 /** One go at it. `where`: which parts of the page (partsOf) are the article's, when that is known. `plain`: leave more of it to Defuddle. */
@@ -96,12 +95,10 @@ function extracted(html: string, pageUrl: string, where: number[] | null, plain 
   let parts: Part[] = [];
   let words = 0;
   let isKnownSite = false;
-  let main = "";
-  const none = () => ({ html: null, parts, words, isKnownSite, main });
+  const none = () => ({ html: null, parts, words, isKnownSite });
   try {
     // Only the page itself: no site-specific lookups on other servers.
     const page = new DOMParser().parseFromString(shallow(html, DEEPEST), "text/html");
-    main = letters(Array.from(page.querySelectorAll("article")).find((a) => a.querySelector("h1") && a.querySelectorAll("p").length >= 3)?.textContent ?? "");
     ({ parts, words } = prepared(page, pageUrl, links, where, plain));
     const result = new Defuddle(page, { url: pageUrl, useAsync: false }).parse();
     content = result.content;
@@ -115,7 +112,7 @@ function extracted(html: string, pageUrl: string, where: number[] | null, plain 
   const result = introsAsParagraphs(serialize(new DOMParser().parseFromString(`<body>${shallow(content, DEEPEST)}</body>`, "text/html").body, pageUrl).trim()).replace(MARKS, "").replaceAll(JOINER, "\u200D");
   const text = toPlainText(result);
   // A sign of Chinese or Japanese says about as much as three letters.
-  return text.length + 2 * (text.match(SIGNS)?.length ?? 0) < MIN_TEXT_LENGTH ? none() : { html: result, parts, words, isKnownSite, main };
+  return text.length + 2 * (text.match(SIGNS)?.length ?? 0) < MIN_TEXT_LENGTH ? none() : { html: result, parts, words, isKnownSite };
 }
 
 const SIGNS = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g;

@@ -259,7 +259,7 @@ See [account.md](account.md) and [sync.md](sync.md) for how it works.
   again for both kinds. **Saved** shows only Saved; tap it again for both. A **tag** narrows both kinds: feeds with that tag and
   saved articles with it. With nothing typed,
   Search lists everything those chips let through, newest first: with no filter that is all your
-  feed articles and all of Saved (archive included).
+  feed articles and all of Saved (archive included), up to 500 of them.
   Everything and **Saved** show their results as notes; **Feeds** shows rows, like your feeds.
   The web app has the same chips.
 - Articles are grouped under **Today**, **Yesterday** and then the date; the date stays at the
@@ -350,12 +350,11 @@ website (in the web app, in a new tab) (the same as ⋮ › **Open in browser**,
 | ⋮ | In this order: **Mark as unread** (back to the list, where it waits unread; the web app keeps the article open and offers **Mark as read** too), **Show full article** / **Show feed text** (a feed article: the whole article from the website, or the feed's own text; a saved article shows the whole article when its feed only sent a short text, and has this switch when the feed sent more), **Open in browser**, **Sign in to this site** (#180: for a site you pay for, such as standaard.be; sign in on its page and tap **Done**, and from then on its articles load in full; once signed in it reads **Sign in to this site again**, for when the site's sign-in has run out and its articles stop loading: its page usually still knows you, so tap **Done** (sign in first if it asks), and the new sign-in replaces the old one; Content uses that small browser's own sign-in, so it stays valid as long as the site keeps you signed in there; when the site's own sign-in runs out but its sign-in service (such as the Mediahuis account) still knows you, Content renews it by itself, as the site does when you tap its profile icon; a sign-in made before 5 December 2026 needs **Sign in again** once for that; a full article that doesn't load while you're signed in to its site also offers **Sign in again**; a saved article opened or saved while you're signed in to its site replaces the preview your other devices and Instapaper had with the whole article (#467, #468; in the web app with the extension); Settings › Article view › Sites you're signed in to lists them, with **Remove**), **Report a problem with this article** (#181: pick what is wrong, add a comment if you like, and **Send** opens a pre-filled report on GitHub in your browser, with the article's link and the text Content shows, #251, so it can be compared with the website; a text too long for the address is cut short there and put whole on the clipboard to paste; submit it there). **Remove from Saved** (a saved article: instead of Mark as unread). A newsletter feed's article has neither the text switch nor **Sign in to this site**: its text is the whole newsletter, so it never loads the website's text. There **Open in browser** reads **Show original email** and opens the email as it was sent (the reader itself leaves out its "View in browser" link, hidden preview text and spacer pictures). After it comes **Unsubscribe** (see Newsletters, Unsubscribe). Open in browser, and links in an article, open in a tab of your browser on top of Content, with a **Save** button in its toolbar: it opens the save sheet over the page (see Saving from other apps); save or close it to keep reading. |
 
 The **floating toolbar** (a rounded bar at the bottom in the middle, over the text) is the article
-in your library, with **Share** in its own button beside it, shaped like **+** in the lists (Content's share sheet, or
-straight to the app you chose). It slides out of the way while you read down, and comes back when you scroll up a little,
+in your library, with **Share** in its own button beside it, shaped like **+** in the lists (Content's share sheet). It slides out of the way while you read down, and comes back when you scroll up a little,
 at the top and at the end of the article. (In the web app these buttons sit in the reader's top
 bar, before Aa and ⋮, and stay there; on a narrow window Save and Archive show only their icon.)
 Before it is saved it has **Save** on the left: it
-saves the article to **To read** (by default), or sends it to the app you chose (see below). Once
+saves the article to **To read**. Once
 saved (right away, without leaving the article) the toolbar is **Archive** (in words; once
 archived, the To read icon puts it back), **Like**, **Tags** and Share; one tap on Archive archives
 it, the article stays open and says **Archived** with **Undo**. No button has a colour of its own:
@@ -388,9 +387,7 @@ order, tap to turn one on or off; **Edit tags** opens Manage tags over the sheet
 doesn't send: to send an article to people with Content, use **Share** (or the share menu's **Send
 with Content**). Above the tags, **To read** or **Archive** says where the article goes (To read
 to start with when saving; Archive for something you've read already and only want to keep); the
-**Save** button shows the same icon. Save keeps what you chose, also a tag you typed but didn't
-add yet, and a message says where it went ("Saved to Archive"), with **Undo** when you saved from
-the article. **Cancel** (at the bottom left, or closing the sheet) saves nothing: right after Save
+**Save** button shows the same icon. Save keeps what you chose, and a message says where it went ("Saved to Archive"). **Cancel** (at the bottom left, or closing the sheet) saves nothing: right after Save
 in the reader, it takes the save back, as if you never saved it.
 For an article saved before there is no big sheet: its toolbar in the reader has each action as a
 button (see Saved), and pressing and holding it in Saved (web: right-click) offers **Archive** (or
@@ -632,6 +629,6 @@ block. The **Content extension** (Chrome, Edge, Firefox and other Chromium brows
 | Problem | What to do |
 |---|---|
 | "No feed found at this address" | Try the site's feed address instead; look for an RSS or feed link on the site. |
-| "Couldn't connect" | Check the internet connection and pull down to try again. |
+| "Couldn't connect" ("No connection" in the web app) | Check the internet connection and pull down to try again. |
 | A feed shows only short summaries | That is what the site publishes; tap ⋮ › **Open in browser** (**Open website** in the web app). |
 | Not sure Save worked | The **Save** sheet opens and the message says "Saved to To read"; the article is in **Saved › To read**. |

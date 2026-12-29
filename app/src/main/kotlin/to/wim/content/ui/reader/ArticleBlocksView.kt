@@ -399,7 +399,7 @@ fun ListBlockView(
         }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         block.items.forEachIndexed { i, item ->
-            Row(Modifier.padding(start = (20 * (item.depth - 1)).dp)) {
+            Row(Modifier.padding(start = (20 * minOf(item.depth - 1, DEEPEST_INDENT)).dp)) {
                 Text(
                     item.marker,
                     style = style,
@@ -571,3 +571,5 @@ private fun AnnotatedString.trimmed(): AnnotatedString {
     return subSequence(start, end)
 }
 
+/** Lists in lists move to the right up to here: further on no room would be left for their text. */
+private const val DEEPEST_INDENT = 6

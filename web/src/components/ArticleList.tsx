@@ -246,6 +246,8 @@ function FeedArticles({ openKey, onOpen, onSettings, onAddFeed, onAdd, onImport,
   // Back from Saved, the Inbox or Search: the list where it was, as on Android.
   useListPlace(listRef, "feeds", JSON.stringify(selection));
   const noteOnScreen = (list: HTMLElement) => {
+    // Under an article opened meanwhile nothing is on screen: what was still counts.
+    if (list.clientHeight === 0) return;
     const { rows, first, after } = onScreen(list);
     feedListOnScreen.current = rows.slice(first, after).map((row) => row.dataset.key!);
   };
