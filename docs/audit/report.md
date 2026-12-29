@@ -1,3 +1,23 @@
+# Full audit 30, 2026-12-29 (fifteenth of the new series, with a visual round)
+
+One round over the whole app by seven new reviewers. **Two High, both in the article finder** and none elsewhere. The finder was compared on 1,568
+saved pages of real websites this time, which showed what made-up pages hadn't. After the fixes it finds 2,893 of the sentences that must be
+there on those pages (the released version: 2,830), gives no article on 54 (released: 65), and shows somewhat more that isn't the article
+(635 against 616). The count of two clean rounds in a row starts again.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | On 8 of the 1,568 pages the teasers beside the article came instead of the article: WordPress' own `tag-…` names and Drupal's `label-hidden` were read as the site's names for tags and hidden things (both, in the branch) | High | FIXED |
+| Bugs | No article at all where a picture has its spare copy inside `<picture>` (both, also in the released version) | High | FIXED |
+| Bugs | The readers' comments of taz.de came along, or its box halfway cut the article (both) | Medium | FIXED |
+| Data | Web: after settings couldn't be stored (a full disk), the next try can put back what another tab changed meanwhile | Medium | OPEN: needs a full disk and two changes at once |
+| Data | Android: a phone restored from an old backup combines its library with the account's, so what was removed since comes back | Medium | OPEN: chosen so nothing gets lost; needs a look at how old the backup is |
+| Screens | Android: buttons of unequal height when a label takes two lines; no reason beside an address that isn't one; tab names against the edge on wide screens; "Newest Today" | Low | FIXED |
+| Bugs | Android: a setting changed on a full phone could close the app | Low | FIXED: it says so |
+| Screens | Web: Escape in a row's menu closed the article too; dots in high contrast; focus after Undo; long words on the Add tiles; right-click on a sender in the side menu | Low | FIXED |
+| Bugs | Web: "Install the extension" where it is installed | Low | FIXED |
+| Bugs | Signing in to a site on a phone without Android's WebView; a very long article is laid out in one go (Android); a feed's own name comes back only at the next refresh (both); a page's language isn't part of the feed loader's cache | Low | OPEN |
+
 # Full audit 29, 2026-12-29 (fourteenth of the new series, with a visual round)
 
 One round over the whole app by seven new reviewers: articles, how Android looks and moves, how the web app looks and works with a keyboard, lost

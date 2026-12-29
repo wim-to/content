@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -88,7 +89,11 @@ internal fun SenderList(
 /** "Newest yesterday · About weekly · 2 unread": when the newest came, how often they come (left out under 3 issues) and how many are unread. */
 @Composable
 private fun senderFacts(sender: NewsletterSender): String {
-    val newest = DateUtils.getRelativeTimeSpanString(sender.newestAt, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString()
+    val newest = DateUtils.getRelativeTimeSpanString(sender.newestAt, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString().let { day ->
+            // "Newest today", in the middle of a line; a date keeps its month's capital, and German its own.
+            val locale = LocalConfiguration.current.locales[0]
+            if (locale.language == "de" || day.any(Char::isDigit)) day else day.replaceFirstChar { it.lowercase(locale) }
+        }
     val cadence =
         when (NewsletterSenders.cadence(sender.times)) {
             Cadence.Daily -> stringResource(R.string.newsletter_cadence_daily)

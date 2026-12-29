@@ -1,5 +1,6 @@
 package to.wim.content.ui.home
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Badge
@@ -111,7 +112,7 @@ fun MainNavigationRail(
                 selected = selected == tab,
                 onClick = { if (selected != tab) onSelect(tab) },
                 icon = { TabIcon(tab, inboxUnread, savedDot) },
-                label = { TabLabel(tab) },
+                label = { Box(Modifier.padding(horizontal = 4.dp)) { TabLabel(tab) } },
                 modifier = Modifier.tabDescription(tab, inboxUnread, savedDot),
             )
         }

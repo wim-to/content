@@ -895,11 +895,12 @@ fun RssReaderNavigation(
             onNotifyShared = { on, result ->
                 uiScope.launch {
                     if (on) {
-                        val ok = app.push.turnOn()
+                        var ok = false
+                        app.saving { ok = push.turnOn() }
                         if (!ok) showMessage(resources.getString(R.string.sync_failed_offline))
                         result(ok)
                     } else {
-                        app.push.turnOff()
+                        app.saving { push.turnOff() }
                         result(true)
                     }
                 }

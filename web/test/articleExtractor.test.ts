@@ -533,4 +533,23 @@ describe("what the finder takes away from the middle of an article (2026-12-29, 
     for (let n = 0; n < 12; n++) expect(page).toContain(`Answer ${n} says`);
     for (const count of [5, 8, 20]) expect(text(`${lines(1, 2)}<h2>The plan</h2>${lines(3, count)}<h2>The numbers</h2><table><tr><th>Year</th><th>Piles</th></tr><tr><td>2025</td><td>Forty-two</td></tr></table>`)).toContain("Forty-two");
   });
+
+  it("shows the article and not the cards beside it, whatever the site calls it", () => {
+    const own = (n: number) => Array.from({ length: n }, (_, i) => `<p>Article paragraph ${i + 1} tells how the harbour council decided on the new quay after a long evening of talks with the skippers.</p>`).join("");
+    const cards = (n: number) => Array.from({ length: n }, (_, i) => `<div class="card"><h3><a href="/other-${i}/">Other story ${i}</a></h3><p>Teaser ${i} about something else entirely that happened in the city this week, in one or two lines of text.</p></div>`).join("");
+    const wordpress = (a: string, t: string) => `<main><article class="post-1 post type-post hentry category-news tag-harbour"><h1>Harbour gets a new quay</h1><div class="entry-content">${a}</div></article></main><section class="latest"><div class="grid">${t}</div></section>`;
+    const drupal = (a: string, t: string) => `<main><div class="node node-promoted"><h1>Harbour gets a new quay</h1><div class="field field-name-body field-label-hidden"><div class="field-items"><div class="field-item even">${a}</div></div></div></div></main><section class="view-latest">${t}</section>`;
+    for (const [a, t] of [[4, 5], [6, 7], [8, 9], [6, 12], [12, 20]])
+      for (const site of [wordpress, drupal]) {
+        const article = extractArticle(`<html><head><title>Harbour gets a new quay</title></head><body><header><nav><a href="/">Home</a></nav></header>${site(own(a), cards(t))}<footer>x</footer></body></html>`, "https://news.example/2026/harbour/") ?? "";
+        expect(article.match(/Article paragraph/g), `${a} beside ${t}`).toHaveLength(a);
+        expect(article, `${a} beside ${t}`).not.toContain("about something else entirely");
+      }
+  });
+
+  it("reads a page with a spare picture inside a picture, and one with a box of links halfway", () => {
+    const picture = `<picture><source srcset="https://s.example/up/one-1600x900.jpg 1600w"><noscript><img src="https://s.example/up/one.jpg"></noscript><img src="data:image/svg+xml;base64,PHN2Zz4=" data-src="https://s.example/up/one.jpg" alt=""></picture>`;
+    expect(text(`${lines(1, 4)}${picture}${lines(5, 9)}`)).toMatch(/[^]{300}/);
+    expect(text(`${lines(1, 4)}<div class="navbox"><a href="/a">Quays of the north</a></div>${lines(5, 9)}<p>Then the mayor left.</p>`)).toContain("Then the mayor left");
+  });
 });

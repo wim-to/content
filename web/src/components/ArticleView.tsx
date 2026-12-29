@@ -10,6 +10,7 @@ import { formatDateTime, plural, t, type Key } from "@/lib/i18n";
 import { itemForArticle, type Highlight } from "@/lib/items";
 import { articleKey, sortTime, type Article } from "@/lib/library";
 import { feedArticleOf, hostOf, isItemArticle, siteOf, sourceOf } from "@/lib/saved";
+import { extensionPresent } from "@/lib/extension";
 import { FetchError } from "@/lib/proxy";
 import { resolveText } from "@/lib/sharedText";
 import { sanitizeArticle, showsPicture } from "@/lib/sanitize";
@@ -101,7 +102,7 @@ export function ArticleView({
       );
       if (html) void keep(link, html);
       if (!cancelled) setFull({ link, html });
-    })().catch((e) => !cancelled && setFull({ link, html: null, blocked: e instanceof FetchError && e.kind === "blocked" }));
+    })().catch((e) => !cancelled && setFull({ link, html: null, blocked: e instanceof FetchError && e.kind === "blocked" && !extensionPresent() }));
     return () => {
       cancelled = true;
     };

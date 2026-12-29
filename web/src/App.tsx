@@ -408,6 +408,8 @@ export default function App() {
                 onClick={() => {
                   shown.action?.run();
                   setMessage(null);
+                  // The button that had the focus is gone.
+                  focusAfterClosing();
                 }}
               >
                 {shown.action.label}

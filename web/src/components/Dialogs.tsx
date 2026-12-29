@@ -1,3 +1,4 @@
+import { extensionPresent } from "@/lib/extension";
 import { Smartphone, ArrowLeft, Bell, BookmarkPlus, BookOpenText, Check, CheckCheck, ChevronDown, ChevronRight, Copy, Download, FileText, Globe, Image as ImageIcon, ListChecks, Share2, BookOpen, Mail, Palette, Plus, RefreshCw, Rows3, Rss, SunMoon, Tag as TagIcon, Trash2, Upload, UserRound } from "lucide-react";
 import { ConfirmRemove, RemoveButton } from "./ConfirmRemove";
 import { HiddenWordsRow } from "./HiddenWords";
@@ -60,9 +61,9 @@ export function AddFeedDialog({ open, onOpenChange, folderId, onAdded, onMessage
     const result = await app.addFeed(input, chosen);
     if (typeof result === "string") {
       // Closed while it looked: the problem comes as a message instead, as on Android.
-      if (!alive.current) return onMessage(t(addErrors[result]));
+      if (!alive.current) return onMessage(t(addError(result)));
       setBusy(false);
-      setError(t(addErrors[result]));
+      setError(t(addError(result)));
       return;
     }
     const waiting = alive.current;
@@ -126,6 +127,9 @@ const addErrors: Record<string, Key> = {
   blocked: "errorBlocked",
   busy: "errorServer",
 };
+
+/** What to say; "install the extension" only where it isn't. */
+const addError = (result: string): Key => addErrors[result === "blocked" && extensionPresent() ? "server" : result];
 
 /** Downloads the feed list as an OPML file. */
 function exportOpml() {
@@ -827,7 +831,7 @@ export function SettingsDialog({
       )}
     >
       <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span className="min-w-0 flex-1">
+      <span className="max-w-full min-w-0 flex-1 wrap-break-word hyphens-auto">
         <span className="block text-sm font-semibold">{title}</span>
         <span className="block text-sm text-muted-foreground">{detail}</span>
       </span>

@@ -61,7 +61,14 @@ export function extractArticle(html: string, pageUrl: string): string | null {
   if (!missed) return first.html;
   const second = extracted(html, pageUrl, missed);
   const count = (article: string | null) => (article === null ? 0 : foundParts(missed.map((i) => first.parts[i]!), article).filter(Boolean).length);
-  return count(second.html) > count(first.html) ? second.html : first.html;
+  return count(second.html) > count(first.html) && isMore(second.html!, first.html) ? second.html : first.html;
+}
+/** Whether an article says what another one says and more. One that doesn't is only better when it is much longer: else the first one was right. */
+function isMore(article: string, than: string | null): boolean {
+  if (than === null) return true;
+  const paragraphs = toPlainText(than).split("\n").map(letters).filter((text) => text.length > LONG_PARAGRAPH);
+  const text = letters(toPlainText(article));
+  return paragraphs.filter((paragraph) => text.includes(paragraph)).length * 2 >= paragraphs.length || wordsOf(article) > 3 * wordsOf(than);
 }
 const LONGEST_FIRST_MS = 4_000;
 const wordsOf = (article: string | null) => (article === null ? 0 : countWords(toPlainText(article)));
@@ -179,7 +186,12 @@ function prepared(page: Document, pageUrl: string, links: string[], where: numbe
   for (const card of Array.from(page.querySelectorAll('[class*="kg-bookmark"]'))) card.removeAttribute("class");
   showPosts(page);
   // A wiki's boxes of links to its other articles, under the article.
-  for (const box of Array.from(page.querySelectorAll("div.navbox, table.navbox"))) box.remove();
+  for (const box of Array.from(page.querySelectorAll("div.navbox, table.navbox"))) {
+    let after = box.nextElementSibling;
+    for (let left = MOST_BESIDE; after && left > 0 && !(after.localName === "p" && after.textContent!.trim().length > LONG_PARAGRAPH); left--) after = after.nextElementSibling;
+    // One between its paragraphs is a table of the text.
+    if (after?.localName !== "p") box.remove();
+  }
   // A wiki hides its formula behind a picture of it.
   for (const math of Array.from(page.querySelectorAll(".mwe-math-element math"))) math.closest(".mwe-math-element")!.replaceWith(math);
   // Code with an element for each line: they would run together. The inner ones first: a line ends once.
@@ -336,12 +348,16 @@ interface Part {
 
 /** The paragraphs of the page that may be the article's, and what is written in blocks like theirs without one ("The good", "The bad"). */
 function partsOf(page: Document, prose: Prose, pageUrl: string): Part[] {
+  const titles = page.querySelectorAll("h1");
+  const title = titles.length === 1 ? titles[0]! : null;
   const own = new Map<Element, boolean>();
   const isOwn = (element: Element | null): boolean => {
     if (!element || element.localName === "body") return false;
     let known = own.get(element);
     if (known === undefined) {
-      const isMost = (prose.counts.get(element) ?? 0) * 2 >= prose.paragraphs.size;
+      // Most of the text, and hardly any beside it: many comments aren't the article for that.
+      const count = prose.counts.get(element) ?? 0;
+      const isMost = (count * 2 >= prose.paragraphs.size && prose.paragraphs.size - count < 4) || element.contains(title);
       known = isOwn(element.parentElement) || (!isMost && (OWN_PART.test(namesOf(element)) || element.matches(HIDDEN) || (element.matches(ENTRIES) && isTeaser(element, pageUrl))));
       own.set(element, known);
     }
@@ -524,7 +540,9 @@ function withoutSpare(spare: Element) {
     const versions = [shown, ...Array.from(beside.querySelectorAll("source"))].some((el) => ["srcset", "data-srcset"].some((name) => usable(largestFromSrcset(el.getAttribute(name)) ?? "")));
     if (!versions && address !== own) {
       for (const name of ["alt", "width", "height"]) if (!pictures[0]!.getAttribute(name) && shown.getAttribute(name)) pictures[0]!.setAttribute(name, shown.getAttribute(name)!);
-      beside.replaceWith(pictures[0]!.closest("picture") ?? pictures[0]!);
+      const whole = pictures[0]!.closest("picture");
+      // The other one can stand in the same <picture>.
+      beside.replaceWith(whole && spare.contains(whole) ? whole : pictures[0]!);
     }
     spare.remove();
     return;
@@ -708,7 +726,7 @@ const INVITES_IN_BOX = /download|comment|contact|\bjoin\b|\bmember(?:ship)?\b|co
 const MORE_HEADING = /^(?:read (?:next|also|more)|(?:related|recent|popular|latest|more|other|similar) (?:posts|articles|stories|news)|lees ook|lees meer|gerelateerde (?:artikel(?:s|en)|berichten)|lire aussi|à lire aussi|lesen sie auch|mehr zum thema|leggi anche|lee también)\s*:?$/i;
 /** What stands over the page's own parts after the article. */
 const END_HEADING =
-  /^(?:related|popular|trending|recommended)$|^(?:\d+ )?(?:comments?|responses?|replies|reacties|kommentare|commentaires|comentarios|commenti)\b|^leave a |^(?:related|recent|popular|latest|more|other|similar) (?:posts?|articles?|stories|news|reading|content|from|on|like|links)\b|^(?:read|see) (?:next|also|more)\b|^(?:lees ook|lees meer|gerelateerd|lire aussi|à lire|mehr zum|lesen sie|leggi anche|lee también)|^about the author|^share\b|^(?:newsletter|subscribe|follow us|tags|advertisement)\b/i;
+  /^(?:related|popular|trending|recommended)$|^(?:\d+ )?(?:comments?|responses?|replies|reacties|(?:leser)?kommentare|commentaires|comentarios|commenti)\b|^leave a |^(?:related|recent|popular|latest|more|other|similar) (?:posts?|articles?|stories|news|reading|content|from|on|like|links)\b|^(?:read|see) (?:next|also|more)\b|^(?:lees ook|lees meer|gerelateerd|lire aussi|à lire|mehr zum|lesen sie|leggi anche|lee también)|^about the author|^share\b|^(?:newsletter|subscribe|follow us|tags|advertisement)\b/i;
 
 /**
  * What stands between the article's paragraphs is the article's, unless it says otherwise: Defuddle goes by words in
@@ -886,13 +904,18 @@ function isAbove(href: string, path: string): boolean {
 }
 
 const NAMES = ["class", "id", "data-component", "data-test", "data-testid", "data-test-id", "data-qa", "data-cy"];
-const namesOf = (element: Element) => NAMES.map((name) => element.getAttribute(name) ?? "").join(" ").replace(/([a-z])([A-Z])/g, "$1-$2");
+const namesOf = (element: Element) => {
+  const names = NAMES.map((name) => element.getAttribute(name) ?? "").join(" ").replace(/([a-z])([A-Z])/g, "$1-$2");
+  // WordPress names an article after its tags ("tag-news"), Drupal says how it shows a field.
+  return (WORDPRESS_POST.test(names) ? names.replace(/(?:^|\s)(?:tag|category)-\S+/g, " ") : names).replace(/\bfield-+label-+(?:hidden|above|inline)\b|\bnode-+promoted\b/g, " ");
+};
+const WORDPRESS_POST = /(?:^|\s)(?:hentry|type-\w+|status-publish|post-\d+)(?:\s|$)/;
 /** Ids that a widget after the article has as often as a chapter ("discussion" in a paper). */
 const PAGES_OWN_ID = /^(?:related|popular|most-(?:read|popular)|recommended|trending|discussion|reactions|you-might[\w-]*|(?:further|keep)-reading|sponsored|feedback|donate|register|footer|table-of-contents|disclaimer|(?:similar|recent)-(?:posts|articles|stories|recipes|comments|news|products)|similar|recent|privacy|contact(?:-us)?|filed|profile|next-(?:post|article|story|up)|social)/i;
 const plainName = (text: string) => text.normalize("NFD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 /** Names of what isn't the article, also between its paragraphs. */
 const OWN_PART =
-  /(?:^|[\s_-])(?:shar(?:e|ing)|sharedaddy|jp-relatedposts|social|newsletter|subscri\w*|sign-?up|promo\w*|advert\w*|ads?|sponsor\w*|comments?|respond|related|recommend\w*|recirc\w*|trending|author|byline|meta|metadata|cookies?|paywall|toc|table-of-contents|nav\w*|menu|breadcrumbs?|sidebar|hidden|sr-only|visually-hidden|screen-reader\w*|modal|popup|pull-?quote|pull|cta|log-?in|register|donat\w*|ratings?|tags?|likes?|reactions?|poll|teasers?|outbrain|taboola|print-only|lees-?ook|read-?(?:also|next)|prev\w*|pagination|more-(?:stories|articles|posts|news|from|on|like\w*)|most-\w+|next-(?:article|story|post)|article-card|error-message|loader|spinner|loading-(?:spinner|indicator|message|text)|no-?print|adslot|ad-?box)(?:$|[\s_-])/i;
+  /(?:^|[\s_-])(?:shar(?:e|ing)|sharedaddy|jp-relatedposts|social|newsletter|subscri\w*|sign-?up|promo\w*|advert\w*|ads?|sponsor\w*|comments?|commentlinks?|respond|related|recommend\w*|recirc\w*|trending|author|byline|meta|metadata|cookies?|paywall|toc|table-of-contents|nav\w*|menu|breadcrumbs?|sidebar|hidden|sr-only|visually-hidden|screen-reader\w*|modal|popup|pull-?quote|pull|cta|log-?in|register|donat\w*|ratings?|tags?|likes?|reactions?|poll|teasers?|outbrain|taboola|print-only|lees-?ook|read-?(?:also|next)|prev\w*|pagination|more-(?:stories|articles|posts|news|from|on|like\w*)|most-\w+|next-(?:article|story|post)|article-card|error-message|loader|spinner|loading-(?:spinner|indicator|message|text)|no-?print|adslot|ad-?box)(?:$|[\s_-])/i;
 /** And these, unless they have a paragraph of the article in them. */
 const LIKELY_OWN_PART = /(?:^|[\s_-])(?:popular|read-?more\w*|feedback|stories)(?:$|[\s_-])/i;
 /** Names Defuddle removes that are often the article's own. */

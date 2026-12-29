@@ -48,6 +48,7 @@ import to.wim.content.sync.SyncManager
 import to.wim.content.sync.SyncSettings
 import okhttp3.OkHttpClient
 import java.io.File
+import java.io.IOException
 
 class RssReaderApp :
     Application(),
@@ -67,6 +68,15 @@ class RssReaderApp :
         LoggingExceptionHandler.handleException(context, error)
         if (error is SQLException) sayNotSaved()
     })
+
+    /** Stores something for a screen: on a full phone it says so instead of closing the app. */
+    suspend fun saving(store: suspend RssReaderApp.() -> Unit) =
+        try {
+            store()
+        } catch (e: IOException) {
+            Log.w("RssReader", "Not stored", e)
+            sayNotSaved()
+        }
 
     private var saidNotSavedAt = 0L
 

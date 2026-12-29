@@ -30,7 +30,7 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
     // background: a table's picture, which would load past those rules too.
     FORBID_ATTR: ["style", "id", "background", "usemap", "crossorigin"],
     // A formula's source, which would stand beside the formula as text.
-    ADD_FORBID_CONTENTS: ["annotation"],
+    ADD_FORBID_CONTENTS: ["annotation", "dialog"],
     ADD_TAGS: ["iframe"],
     RETURN_DOM_FRAGMENT: true,
     // DOMPurify 3.5 types the fragment as possibly null (no DOM to build it in): an empty one then.

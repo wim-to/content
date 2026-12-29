@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { giveFocusBack, menuKeys } from "./ui/focus";
+import { useEscape } from "./ui/useEscape";
 
 /** One entry of a row's menu (#221). */
 export interface RowMenuItem {
@@ -20,10 +21,12 @@ export function WithRowMenu({ items, children }: { items: RowMenuItem[]; childre
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const from = useRef({ x: 0, y: 0 });
   const opened = useRef(false);
+  // Only the menu: not the article behind it too.
+  useEscape(at !== null, () => setAt(null));
   useEffect(() => {
     if (!at) return;
     // Tab leaves the menu: it closes, as a menu does, and never stays open behind what has focus.
-    const close = (e: KeyboardEvent) => (e.key === "Escape" || e.key === "Tab") && setAt(null);
+    const close = (e: KeyboardEvent) => e.key === "Tab" && setAt(null);
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, [at]);

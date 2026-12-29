@@ -52,7 +52,7 @@ fun ProvideShareRecipients(content: @Composable () -> Unit) {
     val settings by app.settings.settings.collectAsStateWithLifecycle()
     val emails = settings?.recipients.orEmpty()
     val showImages = settings?.showImages ?: false
-    val recipients = remember(emails, showImages) { ShareRecipients(emails, showImages, app.sync::profileName, app.settings::forgetRecipient, app.settings::rememberRecipient) }
+    val recipients = remember(emails, showImages) { ShareRecipients(emails, showImages, app.sync::profileName, { app.saving { app.settings.forgetRecipient(it) } }, { app.saving { app.settings.rememberRecipient(it) } }) }
     CompositionLocalProvider(LocalShareRecipients provides recipients, content)
 }
 
