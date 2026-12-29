@@ -3,7 +3,7 @@ import { EMBED_SERVICES, embedFor, frameAddress, postQuotesToFrames, statedHeigh
 import { drawnFormulas } from "./html";
 import { cleanEmail, isPixelStyle, withoutLayoutTables } from "./emailCleanup";
 import { t, type Key } from "./i18n";
-import { isEmoji, isPixel, isSameImage, isTracker, pixels, SMALL_IMAGE } from "./pixels";
+import { isEmoji, isFormula, isPixel, isSameImage, isTracker, pixels, SMALL_IMAGE } from "./pixels";
 import { shallow, tagsIn } from "./shallow";
 import { chosenSource, parseSrcset } from "./srcset";
 
@@ -36,6 +36,8 @@ export function sanitizeArticle(html: string, baseUrl: string, showImages = true
     // DOMPurify 3.5 types the fragment as possibly null (no DOM to build it in): an empty one then.
   }) ?? document.createDocumentFragment();
   for (const img of Array.from(clean.querySelectorAll("img"))) if (isEmoji(img)) img.replaceWith(img.getAttribute("alt")!.trim());
+  // Without its size it would stand on a line of its own, as wide as the text.
+  for (const img of Array.from(clean.querySelectorAll("img:not([width], [height])"))) if (isFormula(img)) img.replaceWith(img.getAttribute("alt")!.trim());
   // KaTeX draws a formula twice, and hides one of the two with its own styles.
   for (const drawn of drawnFormulas(clean)) drawn.remove();
   // Only for that: a site's classes would get this app's own styles.

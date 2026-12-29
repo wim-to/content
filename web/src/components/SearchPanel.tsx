@@ -85,6 +85,7 @@ export function SearchPanel({ openKey, onOpen, onClose, onListed }: { openKey: s
               return (
                 <li key={articleKey(article)} className="mb-2 break-inside-avoid">
                   <NoteCard
+                    rowKey={articleKey(article)}
                     note={hit.kind === "feed" ? articleNote(hit.article) : noteOf(hit.item)}
                     feed={hit.kind === "feed" ? feeds.get(hit.article.feedUrl) : sourceOf(hit.item, library)}
                     open={openKey === articleKey(article)}

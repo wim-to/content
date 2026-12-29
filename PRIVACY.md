@@ -87,7 +87,7 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   changed. The document and each record are stored encrypted (AES-256-GCM, with a key for your
   account derived from a secret that only the feed loader has) in Cloudflare's storage (Durable
   Objects), the records under scrambled names that don't show their addresses. The feed loader can
-  decrypt them to send them to your devices; the owner could too, but doesn't look at them. Your account is found by a code derived from your email address or your Instapaper user number; each device gets
+  decrypt them to send them to your devices; the owner could too, but doesn't look at them. Your account is found by a code derived from your email address; each device gets
   its own key, of which only a scrambled form (hash) is stored. Nothing is logged. Cloudflare sees
   your IP address, under Cloudflare's privacy policy. **Sign out** (Settings › Account) forgets this
   device's key, **Sign out other devices** forgets every other device's key; **Delete synced data** deletes the document, the records, the stored article texts and every device's key from the server
@@ -268,11 +268,12 @@ Content account you sign in to with your email address.
   from `worker/`), because browsers don't let a web page load most feeds directly. It loads
   only the address the web app asks for and passes it back; it stores none of it and logs
   nothing, and only the web app loads feeds through it. Cloudflare runs it, so Cloudflare sees which feed or page is
-  loaded and your IP address, under Cloudflare's privacy policy. It keeps a copy of a feed for at
-  most five minutes in Cloudflare's cache, shared by everyone reading that feed. For an article
+  loaded and your IP address, under Cloudflare's privacy policy. It keeps a copy of a feed or page for at
+  most five minutes in Cloudflare's cache, shared by everyone reading the same one. For an article
   page it passes on your browser's preferred languages (as your browser would), so the site
   answers in your language; the site never sees your IP address, only Cloudflare's. The Android app
-  uses it only to finish signing in to Instapaper and for sync (see above).
+  loads feeds and pages itself, and uses the feed loader only for what is described above (your account and
+  sync, sharing, names from Gravatar, notifications, newsletters and Instapaper).
 - **Pictures and website icons** load directly from the websites, without telling them which
   page you came from.
 - **Embedded players** (the services named above) show inside the article as soon as you open
@@ -283,8 +284,8 @@ Content account you sign in to with your email address.
   visible. Whether a sidebar section is folded shut is remembered in the browser's local storage.
 - **Instapaper** (off unless you sign in, in Settings › Saved): the page's sign-in leaves for
   Instapaper's own website and returns to the web app, which swaps the one-time code for an access
-  token (and this browser's Reader account key) through the feed loader. Both are kept in the
-  browser's storage (IndexedDB) only. While the page is open, Saved is kept the same as your
+  token through the feed loader. It is kept in the browser's storage (IndexedDB) and, when you are signed in
+  to your Content account, in that account (see Sync above). While the page is open, Saved is kept the same as your
   Instapaper account through the feed loader to www.instapaper.com: it reads what changed there and
   sends the title, link, tags, like, archive, folder and reading progress of your saved articles,
   and removes there what you remove from Saved. The loader passes
@@ -298,7 +299,7 @@ Questions: open an issue in this repository.
 ## The browser extension (optional, #168)
 
 The Content browser extension (`extension/`) only works with the Content web app: it runs on the web
-app's own address and nowhere else. When the web app opens an article, it asks the extension to load
+app's own address and nowhere else. When the web app opens an article, or a feed that refuses the feed loader, it asks the extension to load
 that page from your browser, with your browser's cookies for that site (so sites you're signed in to
 load as you see them); that request goes from your computer straight to the site, not through the
 owner's feed loader. **Save to Content** (the toolbar button, or right-click on a page or a link)

@@ -39,6 +39,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -168,7 +173,10 @@ fun SearchScreen(
                     val feedsByUrl = remember(state.feeds) { state.feeds.associateBy { it.url } }
                     val feedLabel = stringResource(R.string.search_label_feed)
                     val itemLabel = stringResource(R.string.saved_title)
+                    val list = rememberLazyListState()
+                    TopOnNewSearch(state) { list.scrollToItem(0) }
                     LazyColumn(
+                        state = list,
                         modifier = Modifier.fillMaxSize().readableWidth(),
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -205,6 +213,31 @@ fun SearchScreen(
 }
 
 /**
+ * Other words or filters start at the top, when they are chosen and again when their results are there: a list
+ * follows the row that was on top, and what matches better would be hidden above it. Not on coming back from an article.
+ */
+@Composable
+private fun TopOnNewSearch(
+    state: SearchState,
+    toTop: suspend () -> Unit,
+) {
+    val asked = state.query to state.filters
+    var listed by remember { mutableStateOf(asked) }
+    var waiting by remember { mutableStateOf(false) }
+    LaunchedEffect(asked) {
+        if (asked == listed) return@LaunchedEffect
+        listed = asked
+        waiting = true
+        toTop()
+    }
+    LaunchedEffect(state.results) {
+        if (!waiting) return@LaunchedEffect
+        waiting = false
+        toTop()
+    }
+}
+
+/**
  * All and Saved as notes (#171 follow-up), like Saved's folders: a staggered grid of cards, two
  * columns on a phone. Feeds stays a list of rows, like the feeds.
  */
@@ -218,7 +251,10 @@ private fun SearchNotes(
     val feedLabel = stringResource(R.string.search_label_feed)
     val itemLabel = stringResource(R.string.saved_title)
     val labelled = state.hasItems && state.filters.scope == SearchFilter.All
+    val grid = rememberLazyStaggeredGridState()
+    TopOnNewSearch(state) { grid.scrollToItem(0) }
     LazyVerticalStaggeredGrid(
+        state = grid,
         columns = StaggeredGridCells.Adaptive(160.dp),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),

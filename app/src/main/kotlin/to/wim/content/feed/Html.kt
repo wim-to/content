@@ -84,9 +84,16 @@ object Html {
         val kept = HtmlScan.replaceElements(HtmlScan.withoutDrawnFormulas(withoutFormButtons(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(html)))), removedBlocks, "")
         // Only inside tags: an article about code can have " width=100" in its text.
         return HtmlScan
-            .replaceTags(HtmlScan.replaceTags(kept, removedTags) { "" }, openingTag) { it.value.replace(presentationAttributes, "") }
+            .replaceTags(HtmlScan.replaceTags(kept, removedTags) { "" }, openingTag) { tag -> withoutPresentation(tag.value) }
             .trim()
     }
+
+    private fun withoutPresentation(tag: String): String =
+        tag.replace(presentationAttributes) { attribute ->
+            // Without a space after it (`style="…"class="…"`), what follows would become part of the tag's name.
+            val next = tag.getOrNull(attribute.range.last + 1)
+            if (next == null || next.isWhitespace() || next == '>' || next == '/') "" else " "
+        }
 
     /** [html] without the buttons of its forms (Send). Any other stays, as text: the question of a list of questions is one. */
     fun withoutFormButtons(html: String): String {

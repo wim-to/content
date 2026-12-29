@@ -17,7 +17,7 @@ export function toPlainText(html: string): string {
   const doc = new DOMParser().parseFromString(`<body>${shallow(spaced)}</body>`, "text/html");
   // Emptied here, not with a pattern: thousands of unclosed ones would each be searched to the end (a frozen page).
   // Not taken out either: with thousands in one formula that takes seconds.
-  for (const hidden of [...drawnFormulas(doc.body), ...Array.from(doc.body.querySelectorAll("script, style, title, annotation, annotation-xml"))]) hidden.textContent = " ";
+  for (const hidden of [...drawnFormulas(doc.body), ...Array.from(doc.body.querySelectorAll("script, style, title, annotation, annotation-xml, iframe, video, audio, object"))]) hidden.textContent = " ";
   return (doc.body.textContent ?? "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
 }
 

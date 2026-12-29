@@ -109,7 +109,8 @@ function prepared(page: Document): Document {
   }
   // A list to tick off: Defuddle takes a label for a form's, with the ingredient in it.
   for (const box of Array.from(page.querySelectorAll('input[type="checkbox" i]'))) {
-    const label = box.closest("label");
+    // Around it, or beside it (written so to give the box a look of its own).
+    const label = box.closest("label") ?? [box.nextElementSibling, box.previousElementSibling].find((beside) => beside?.localName === "label");
     box.remove();
     label?.replaceWith(...Array.from(label.childNodes));
   }

@@ -813,7 +813,7 @@ export function SettingsDialog({
       {page === null ? (
         <div className="space-y-4">
           {/* Side by side, or under each other when large text leaves no room for that. */}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(7rem,100%),1fr))] gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8.5rem,100%),1fr))] gap-3">
             {big(Rss, t("rssFeeds"), plural("feedsCount", rssCount), () => onManageFeeds("rss"))}
             {big(Mail, t("newsletterFeeds"), plural("newsletterCount", newsletterCount), () => onManageFeeds("newsletter"))}
           </div>

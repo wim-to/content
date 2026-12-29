@@ -3,7 +3,7 @@ import { escapeHtml, javaHashCode, snippet, toPlainText } from "./html";
 import { shallow } from "./shallow";
 import { onlyFeed, outsideCdata, repairedXml } from "./xmlRepair";
 import { isPixelStyle } from "./emailCleanup";
-import { isEmoji, isPixel, isTracker, pixels, SMALL_IMAGE } from "./pixels";
+import { isEmoji, isFormula, isPixel, isTracker, pixels, SMALL_IMAGE } from "./pixels";
 import { chosenSource } from "./srcset";
 
 /** Reads RSS 2.0, RSS 1.0 (RDF) and Atom like the Android app (feed/FeedParser.kt), with the same article ids. */
@@ -231,7 +231,7 @@ function firstImage(html: string, base: string): string | null {
     // An icon or the writer's portrait isn't the article's picture. In a percentage it is as wide as the text.
     const size = pixels(img.getAttribute("width")) ?? (img.getAttribute("width")?.trim().endsWith("%") ? null : pixels(img.getAttribute("height")));
     // A tracking pixel would tell the site that the list was opened (as on Android).
-    if ((size !== null && size <= SMALL_IMAGE) || isPixel(img) || isEmoji(img) || isPixelStyle(img.getAttribute("style") ?? "")) continue;
+    if ((size !== null && size <= SMALL_IMAGE) || isPixel(img) || isEmoji(img) || isFormula(img) || isPixelStyle(img.getAttribute("style") ?? "")) continue;
     const url = chosenSource(img, (address) => {
       const picture = imageUrl(address, base);
       return picture && !isTracker(picture) ? picture : null;

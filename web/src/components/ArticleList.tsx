@@ -644,7 +644,7 @@ function SavedArticles({
                       <li key={item.key} className="mb-2 break-inside-avoid">
                         {/* Right-click or press and hold (#221, #263): Organise, Share and Remove. */}
                         <WithRowMenu items={menuOf(item)}>
-                          <NoteCard note={noteOf(item)} feed={sourceOf(item, library)} open={openKey === articleKey(article)} onOpen={() => onOpen(article)} link={item.url} />
+                          <NoteCard rowKey={articleKey(article)} note={noteOf(item)} feed={sourceOf(item, library)} open={openKey === articleKey(article)} onOpen={() => onOpen(article)} link={item.url} />
                         </WithRowMenu>
                       </li>
                     );
@@ -1032,7 +1032,7 @@ function TagChips({
  * the site, tags, highlights and a heart when liked. `label` says what kind it is in Search.
  */
 /** A card, with a button on hover that opens `link` in a new tab. */
-export function NoteCard(props: { note: NoteContent; feed: Feed | undefined; open: boolean; onOpen: () => void; label?: string; link?: string | null }) {
+export function NoteCard(props: { /** For j and k, which bring it into view. */ rowKey: string; note: NoteContent; feed: Feed | undefined; open: boolean; onOpen: () => void; label?: string; link?: string | null }) {
   const card = <NoteCardButton {...props} />;
   if (!props.link) return card;
   return (
@@ -1052,7 +1052,7 @@ export function NoteCard(props: { note: NoteContent; feed: Feed | undefined; ope
   );
 }
 
-function NoteCardButton({ note, feed, open, onOpen, label }: { note: NoteContent; feed: Feed | undefined; open: boolean; onOpen: () => void; label?: string }) {
+function NoteCardButton({ rowKey, note, feed, open, onOpen, label }: { rowKey: string; note: NoteContent; feed: Feed | undefined; open: boolean; onOpen: () => void; label?: string }) {
   const settings = useSettings();
   const body = note.body;
   const image = settings.showImages ? note.imageUrl : null;
@@ -1060,6 +1060,7 @@ function NoteCardButton({ note, feed, open, onOpen, label }: { note: NoteContent
   return (
     <button
       type="button"
+      data-key={rowKey}
       onClick={onOpen}
       aria-current={open ? "true" : undefined}
       className={cn("flex w-full cursor-pointer flex-col overflow-hidden rounded-lg border text-left", open ? "bg-accent" : "bg-background hover:bg-muted")}
@@ -1213,7 +1214,8 @@ function RowButton({
       data-key={articleKey(article)}
       aria-current={open ? "true" : undefined}
       className={cn(
-        "flex w-full cursor-pointer gap-3 rounded-lg text-left transition-colors",
+        // Not under the day's heading when j and k scroll to it.
+        "flex w-full scroll-mt-9 cursor-pointer gap-3 rounded-lg text-left transition-colors",
         view === "large" ? "flex-col overflow-hidden" : "p-3",
         open ? "bg-accent" : unread || noReadState ? "bg-card hover:bg-muted" : "hover:bg-muted",
       )}
@@ -1262,7 +1264,8 @@ function RowButton({
             {label ? <span className="ml-auto shrink-0 rounded-md bg-accent px-1.5 py-0.5 text-[0.7rem] text-accent-foreground">{label}</span> : null}
           </div>
         ) : null}
-        <div className="flex items-start gap-2">
+        {/* Without that line the title is what stops before the buttons. */}
+        <div className={cn("flex items-start gap-2", buttons && !image && !(feed || label || source || saved) && "[@media(hover:none)]:min-h-9.5 [@media(hover:none)]:pr-24")}>
           {unread ? <span className="mt-2 size-2 shrink-0 rounded-full bg-unread" aria-label={t("unread")} /> : null}
           <h3
             dir="auto"

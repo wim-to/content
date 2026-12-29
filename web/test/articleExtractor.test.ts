@@ -193,6 +193,14 @@ describe("what the finder would lose or take very long over (2026-12-29)", () =>
     expect(page(`<p><img src="https://s.example/up/two.jpg" alt="">${lazy}${spare}</p>`).match(/<img/g)).toHaveLength(2);
   });
 
+  it("keeps the words of a checkbox, around it or beside it", () => {
+    const list = (item: string) => page(`<h2>Ingredients</h2><ul><li>${item.replaceAll("#", "200 g flour")}</li><li>${item.replaceAll("#", "3 eggs")}</li></ul>`);
+    for (const item of ['<input type="checkbox" id="a"><label for="a">#</label>', '<label><input type="checkbox">#</label>', '<label for="a">#</label><input type="checkbox" id="a">']) {
+      expect(list(item), item).toContain("200 g flour");
+      expect(list(item), item).toContain("3 eggs");
+    }
+  });
+
   it("keeps the question on a button, and the words of a heading apart", () => {
     expect(page("<h3><button aria-expanded=false>How much water?</button></h3><div><p>Two cans for every plant, in the morning.</p></div>")).toContain("<h3>How much water?</h3>");
     expect(page('<div class="faq"><button aria-expanded="false">How much water?</button><div><p>Two cans for every plant, in the morning.</p></div></div>')).toContain("How much water?");

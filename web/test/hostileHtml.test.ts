@@ -20,6 +20,13 @@ it("a tel: or sms: link keeps its words, without a link to the app itself", () =
   expect(html).toContain('href="https://x.test/b"');
 });
 
+it("a formula without its size stays in its sentence, and an embed's words for old browsers stay out of a preview", () => {
+  const tex = '<img src="https://s0.test/latex.php?latex=n" alt="{n}" class="latex" />';
+  expect(sanitizeArticle(`<p>Let ${tex} be a prime</p>`, BASE)).toBe("<p>Let {n} be a prime</p>");
+  expect(sanitizeArticle('<p><img src="https://x.test/latex-tips.png" alt="Tips" class="wp-image-1"></p>', BASE)).toContain("<img");
+  expect(toPlainText('Start. <iframe src="https://x.test/"><a href="https://x.test/">https://x.test/</a></iframe> End.')).toBe("Start. End.");
+});
+
 describe("texts made to freeze the app", () => {
   const feed = (html: string) => `<rss><channel><title>F</title><item><guid>1</guid><title>${escapeHtml(html)}</title><description>${escapeHtml(html)}</description></item></channel></rss>`;
   const readers: Record<string, (html: string) => unknown> = {

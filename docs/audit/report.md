@@ -1,3 +1,28 @@
+# Full audit 18, 2026-12-29 (third of the new series)
+
+One round over all five areas by six new reviewers, and one more who only looked at the fixes of round 17. **Nothing Critical or High:
+the first clean round of two.** 9 Medium and about 20 Low.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Screens | Web on a phone: the buttons of a row covered its title in the list of one feed or sender | Medium | FIXED |
+| Screens | Web: with j and k in Saved and Search the list didn't follow; in Feeds a row could end under the day's heading | Medium | FIXED |
+| Bugs | Formulas of WordPress sites tore sentences apart (both) | Medium | FIXED: they show as their text |
+| Bugs | Ingredients were gone from full articles when the checkbox stands beside its words (both) | Medium | FIXED |
+| Bugs | Android: sharing a link that ends in a bracket (many Wikipedia pages) lost the bracket | Medium | FIXED |
+| Screens | Android: while typing in Search, the best matches could be hidden above the list | Medium | FIXED |
+| Screens | Android: very tall pictures (comics, infographics) are too blurred to read | Medium | OPEN: needs a try on a phone, as larger pictures can fail to draw |
+| Sync | Removing more than 20 saved articles, and more than half, between two syncs with Instapaper holds back every later removal there | Medium | PROPOSAL: ask once and then let them through; the brake itself is there on purpose |
+| Security | Someone with an account who knows your address can keep filling your inbox | Medium | PROPOSAL: a limit per sender per day, or blocking a sender |
+| Screens | Web: a long word on a tile of Settings and "Ongelezen" in the sidebar didn't fit | Low | FIXED |
+| Bugs | Web: previews showed the code of embeds. Android: attributes without a space between them broke a link or paragraph | Low | FIXED |
+| Privacy | Android's web views could send usage statistics to Google, for who allows that on the phone; five outdated lines in `PRIVACY.md` | Low | FIXED |
+| Sync | An article that two devices saved in the same seconds can come back once after removing it | Low | OPEN |
+| Bugs | Titles that name an HTML tag (`<template>`) lose that word; a video before the first paragraph of a full article; hidden words in Chinese or Japanese | Low | OPEN |
+| Screens | Android: new items in Inbox and Saved can arrive above the list; status bar icons when the phone goes dark with an article open; Search doesn't open the keyboard. Web: some controls at 200% text on a phone | Low | OPEN |
+
+The review of round 17's fixes found 1 Medium and 3 Low, fixed before the merge.
+
 # Full audit 17, 2026-12-29 (second of the new series)
 
 One round over all five areas by six new reviewers, with the fixes of round 16 in. **Three High** (two of them very rare), so the count

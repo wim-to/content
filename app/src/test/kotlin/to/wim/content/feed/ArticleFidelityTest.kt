@@ -190,6 +190,20 @@ class ArticleFidelityTest {
     }
 
     @Test
+    fun `a formula of WordPress, which doesn't say its size, stays in its sentence`() {
+        val tex = "<img src=\"https://s0.example/latex.php?latex=n\" alt=\"{n}\" class=\"latex\" />"
+        assertEquals(listOf("Let {n} be a prime"), shape("<p>Let $tex be a prime</p>"))
+        assertEquals("https://a.example/one.jpg", ArticleBlocks.firstImage("<p>$tex</p><img src=\"https://a.example/one.jpg\">", "https://a.example/"))
+        assertEquals(listOf("[big.png]"), shape("<img src=\"https://a.example/big.png\" width=\"600\" class=\"latex\" alt=\"x\">"))
+    }
+
+    @Test
+    fun `attributes without a space between them don't become part of the tag`() {
+        assertEquals("<a href=\"https://a.example/\">x</a>", Html.clean("<a class=\"btn\"href=\"https://a.example/\">x</a>"))
+        assertEquals(listOf("One", "Two"), shape("<p style=\"a\"class=\"b\">One</p><p style=\"a\"class=\"b\">Two</p>"))
+    }
+
+    @Test
     fun `a picture and its copy for browsers without scripts come once, whichever is first`() {
         val lazy = "<img src=\"data:image/svg+xml;base64,PHN2Zz4=\" data-src=\"https://a.example/up/one-300x200.jpg\">"
         val spare = "<noscript><img src=\"https://a.example/up/one-1024x683.jpg\"></noscript>"
