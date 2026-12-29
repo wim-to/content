@@ -1,8 +1,6 @@
 package to.wim.content.ui.home
 
 import to.wim.content.data.ReadingState
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import android.text.format.DateUtils
@@ -138,6 +136,8 @@ import to.wim.content.data.ShownList
 import to.wim.content.data.feedTagsInOrder
 import kotlinx.coroutines.flow.distinctUntilChanged
 import to.wim.content.feed.Html
+import to.wim.content.ui.theme.PageMenu
+import to.wim.content.ui.theme.PageMenuItem
 import to.wim.content.ui.theme.InTextDirection
 import to.wim.content.ui.theme.AppShapes
 import to.wim.content.ui.theme.EmptyState
@@ -934,18 +934,7 @@ internal fun RowMenu(
     open: Boolean,
     onClose: () -> Unit,
 ) {
-    DropdownMenu(expanded = open, onDismissRequest = onClose) {
-        for (action in menu) {
-            DropdownMenuItem(
-                text = { Text(action.label) },
-                leadingIcon = { Icon(painterResource(action.icon), contentDescription = null) },
-                onClick = {
-                    onClose()
-                    action.onClick()
-                },
-            )
-        }
-    }
+    PageMenu(open, onClose, menu.map { PageMenuItem(it.label, it.icon, it.onClick) })
 }
 
 @Composable
@@ -1269,18 +1258,19 @@ private fun Welcome(
         modifier = Modifier.imePadding(),
         body = stringResource(R.string.welcome_body),
     ) {
-        EmailLinkFields(R.string.account_email_send, onSendLink, Modifier.widthIn(max = 400.dp))
+        EmailLinkFields(R.string.account_email_send, onSendLink, Modifier.widthIn(max = 400.dp), wideButton = true)
         Text(
             stringResource(R.string.welcome_without_account),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 16.dp),
         )
         OutlinedButton(onClick = onAddFeed, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
             Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Text(stringResource(R.string.feeds_add), modifier = Modifier.padding(start = 8.dp))
         }
-        TextButton(onClick = onImportOpml) { Text(stringResource(R.string.welcome_import)) }
+        TextButton(onClick = onImportOpml) { Text(stringResource(R.string.welcome_import), textAlign = TextAlign.Center) }
     }
 }
 

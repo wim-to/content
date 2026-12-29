@@ -1,5 +1,11 @@
 package to.wim.content.ui.theme
 
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -31,7 +37,11 @@ fun BoldLargeTopAppBar(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null,
+    /** On a window wider than this, Back and the title start where the page's centred column does. */
+    contentMaxWidth: Dp = Dp.Infinity,
 ) {
+    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val side = if (contentMaxWidth < window) (window - contentMaxWidth) / 2 else 0.dp
     val type = MaterialTheme.typography
     // The bar reads its title styles from the theme: headlineMedium when open, titleLarge when closed.
     MaterialTheme(
@@ -46,6 +56,7 @@ fun BoldLargeTopAppBar(
             modifier = modifier,
             navigationIcon = navigationIcon,
             actions = actions,
+            windowInsets = TopAppBarDefaults.windowInsets.add(WindowInsets(left = side, right = side)),
             colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             scrollBehavior = scrollBehavior,
         )

@@ -21,11 +21,17 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   choice is the **connected button group** (`ConnectedChoice` in `ui/theme/ConnectedChoice.kt`:
   `ToggleButton`s with `ButtonGroupDefaults` connected shapes, the chosen one a full pill with a
   check, or with the option's own icon), not the older segmented button.
-- **Pull to refresh** is Material's standard indicator (there is no pull past the end of a list any
-  more, 2026-11-07), with Expressive's morphing loading indicator while it refreshes; only when new items came in does its circle, once done, smoothly become the cookie
-  in its light tone (`primaryContainer`, never the `primary` fill of actions) with "+3" for a
-  moment. Loading the full article keeps Material's thin progress bar.
+- **Pull to refresh** is Material 3 Expressive's loading indicator in its own size, colors and place
+  (2026-12-29: 48dp, `primaryContainer`, a 38dp shape that morphs with the pull and then by itself, no
+  shadow; before, a 32dp shape stood in the older 40dp spinner's box). There is no pull past the end of
+  a list any more (2026-11-07). Only when new items came in does its circle, once done, smoothly become
+  the cookie with "+3" for a moment. Loading the full article keeps Material's thin progress bar.
   Going somewhere (a next item) would never use the cookie.
+- **Menus** (⋮ in the reader, a row's long press) are Expressive's: a rounded group that springs open,
+  each item with its own corners (`PageMenu` in `ui/theme/Menus.kt`, 2026-12-29), not the older square
+  `DropdownMenu`.
+- **Shadows**: only what floats over content has one. The reader's toolbar and Share beside it share
+  one height (3dp); the Mark all as read button keeps Material's.
 - Signature element: the reader page. Its font (Sans or Serif), text size, spacing, background
   (Theme, Sepia or Dark) and Auto dark (dark page whenever the app is dark) are set in one Text sheet that is also Settings › Article view; the whole
   screen, top bar and system bar icons included, takes the page colour.
@@ -59,7 +65,7 @@ This app's own design choices. They apply to this app only (see CLAUDE.md, "Deci
   titles are Title Medium; a section label is Label Large in `primary`, lined up with the text
   inside the tiles. Screen titles are bold: `titleLarge` is SemiBold in the theme (top bars, sheet
   headings, empty pages), and a settings page has a large bold title that shrinks into the bar on
-  scroll. The Back button of a settings page is an arrow in a round `surfaceContainerHigh`
+  scroll; on a wide window Back and the title start where the page's centered column does. The Back button of a settings page is an arrow in a round `surfaceContainerHigh`
   container; every other top bar icon is a plain icon button. A switch shows a check mark in its
   thumb while it is on. A choice between two or three options is a row of connected buttons
   (Theme, View, the reader's Font, Spacing and Background). A page whose first row already names

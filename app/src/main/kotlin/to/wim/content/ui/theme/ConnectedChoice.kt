@@ -1,5 +1,6 @@
 package to.wim.content.ui.theme
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -70,11 +71,13 @@ fun <T> ConnectedChoice(
         val measurer = rememberTextMeasurer()
         val badgeStyle = MaterialTheme.typography.labelSmall
         val density = LocalDensity.current
+        // At least as wide as it is high, so one digit in large text stays in a circle.
+        val badgeWidth = with(density) { badgeStyle.lineHeight.toDp() }
         // The longest word of each option, with its badge after it.
         val words =
             options.map { option ->
                 val word = label(option).split(' ', '-').maxOf { measurer.measure(it, labelStyle(option)).size.width }
-                val count = badge(option)?.let { measurer.measure(it, badgeStyle).size.width + with(density) { (BadgeSpacing + BadgePadding * 2).roundToPx() } }
+                val count = badge(option)?.let { with(density) { BadgeSpacing.roundToPx() + maxOf(measurer.measure(it, badgeStyle).size.width + (BadgePadding * 2).roundToPx(), badgeWidth.roundToPx()) } }
                 word + (count ?: 0)
             }
         val iconSpace = ToggleButtonDefaults.IconSize + ToggleButtonDefaults.IconSpacing
@@ -113,7 +116,7 @@ fun <T> ConnectedChoice(
                     Spacer(Modifier.size(BadgeSpacing))
                     val colors = MaterialTheme.colorScheme
                     Badge(
-                        Modifier.clearAndSetSemantics {},
+                        Modifier.widthIn(min = badgeWidth).clearAndSetSemantics {},
                         containerColor = if (chosen) colors.onPrimary else colors.primary,
                         contentColor = if (chosen) colors.primary else colors.onPrimary,
                     ) { Text(count, maxLines = 1) }

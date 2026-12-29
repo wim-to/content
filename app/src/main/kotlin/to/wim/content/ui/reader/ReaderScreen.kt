@@ -22,10 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,6 +83,8 @@ import to.wim.content.data.Highlight
 import to.wim.content.data.ArticleText
 import to.wim.content.data.Anchors
 import to.wim.content.data.Anchor
+import to.wim.content.ui.theme.PageMenu
+import to.wim.content.ui.theme.PageMenuItem
 import to.wim.content.ui.theme.EmptyState
 import to.wim.content.ui.theme.InTextDirection
 import androidx.compose.foundation.layout.size
@@ -253,8 +254,10 @@ fun ReaderScreen(
                             canUnsubscribe = actions.onUnsubscribe != null,
                             private = InstapaperLinks.bookmarkId(article?.link) != null,
                         )
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        entries.forEach { entry ->
+                    PageMenu(
+                        menuOpen,
+                        onClose = { menuOpen = false },
+                        entries.map { entry ->
                             val (label, icon) =
                                 when (entry) {
                                     ReaderMenu.Entry.MarkUnread -> R.string.action_mark_unread to R.drawable.ic_mark_unread
@@ -270,24 +273,19 @@ fun ReaderScreen(
                                     ReaderMenu.Entry.Report -> R.string.report_menu to R.drawable.ic_flag
                                     ReaderMenu.Entry.Remove -> R.string.saved_remove to R.drawable.ic_delete
                                 }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(label)) },
-                                leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    when (entry) {
-                                        ReaderMenu.Entry.MarkUnread -> actions.onMarkUnread?.invoke()
-                                        ReaderMenu.Entry.ToggleText -> actions.onToggleFullText()
-                                        ReaderMenu.Entry.OpenInBrowser, ReaderMenu.Entry.OriginalEmail -> actions.onOpenInBrowser()
-                                        ReaderMenu.Entry.Unsubscribe -> actions.onUnsubscribe?.invoke()
-                                        ReaderMenu.Entry.SignIn, ReaderMenu.Entry.SignInAgain -> actions.onSignIn?.invoke()
-                                        ReaderMenu.Entry.Report -> reportOpen = true
-                                        ReaderMenu.Entry.Remove -> item?.onRemove?.invoke()
-                                    }
-                                },
-                            )
-                        }
-                    }
+                            PageMenuItem(stringResource(label), icon) {
+                                when (entry) {
+                                    ReaderMenu.Entry.MarkUnread -> actions.onMarkUnread?.invoke()
+                                    ReaderMenu.Entry.ToggleText -> actions.onToggleFullText()
+                                    ReaderMenu.Entry.OpenInBrowser, ReaderMenu.Entry.OriginalEmail -> actions.onOpenInBrowser()
+                                    ReaderMenu.Entry.Unsubscribe -> actions.onUnsubscribe?.invoke()
+                                    ReaderMenu.Entry.SignIn, ReaderMenu.Entry.SignInAgain -> actions.onSignIn?.invoke()
+                                    ReaderMenu.Entry.Report -> reportOpen = true
+                                    ReaderMenu.Entry.Remove -> item?.onRemove?.invoke()
+                                }
+                            }
+                        },
+                    )
                 },
                 scrollBehavior = scrollBehavior,
                 colors =
@@ -346,7 +344,7 @@ fun ReaderScreen(
                         if (hasLink) {
                             {
                                 Tipped(shareLabel) {
-                                    FloatingActionButton(onClick = actions.onShare) {
+                                    FloatingActionButton(onClick = actions.onShare, elevation = FloatingActionButtonDefaults.elevation(ReaderToolbarElevation, ReaderToolbarElevation, ReaderToolbarElevation)) {
                                         Icon(painterResource(R.drawable.ic_share), contentDescription = shareLabel)
                                     }
                                 }

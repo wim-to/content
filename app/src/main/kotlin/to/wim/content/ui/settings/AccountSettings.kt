@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil3.compose.SubcomposeAsyncImage
@@ -264,6 +265,8 @@ fun EmailLinkFields(
     @StringRes button: Int,
     onSendLink: (email: String, result: (LinkSent) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
+    /** As wide as the field: on a centred page, where a button at the left looks lost. */
+    wideButton: Boolean = false,
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     // Not kept: the answer goes to the screen that asked, so a new one would wait forever.
@@ -294,7 +297,7 @@ fun EmailLinkFields(
             keyboardActions = KeyboardActions(onSend = { if (valid && !sending) send() }),
             modifier = Modifier.fillMaxWidth(),
         )
-        Button(enabled = valid && !sending, onClick = send) { Text(stringResource(button)) }
+        Button(enabled = valid && !sending, onClick = send, modifier = if (wideButton) Modifier.fillMaxWidth() else Modifier) { Text(stringResource(button), textAlign = TextAlign.Center) }
         sentTo?.let { Text(stringResource(R.string.account_email_sent, it), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         failed?.let {
             val text = if (it == LinkSent.TooSoon) R.string.account_email_too_soon else R.string.account_email_failed

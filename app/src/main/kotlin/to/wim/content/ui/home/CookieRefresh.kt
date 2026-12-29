@@ -1,22 +1,17 @@
 package to.wim.content.ui.home
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -80,8 +74,8 @@ object RefreshCount {
 }
 
 /**
- * Pull to refresh (2026-11-05, owner's choice): Material's standard indicator, as everywhere on
- * Android (its box, arrow, spinner, place, shadow and the way it leaves). Only when the refresh
+ * Pull to refresh (2026-11-05, owner's choice): Material 3 Expressive's loading indicator in its own
+ * size, colours and place (as `PullToRefreshDefaults.LoadingIndicator`, 2026-12-29). Only when the refresh
  * brought new items into [shownKeys] (the list on screen) does its circle, once done, smoothly
  * become Content's cookie in its light tone with "+3", for a moment, before it slides away. Nothing
  * new: it leaves as Material's always does.
@@ -131,6 +125,9 @@ fun CookieRefreshBox(
     )
 }
 
+/** Material 3 Expressive's contained loading indicator: 48dp, with a 38dp shape in it. */
+private val INDICATOR_SIZE = 48.dp
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RefreshIndicator(
@@ -144,8 +141,7 @@ private fun RefreshIndicator(
     val grows = shown && result != null
     val form by animateFloatAsState(if (grows) 1f else 0f, if (grows) tween(500, easing = FastOutSlowInEasing) else snap(), label = "form")
     val done by animateFloatAsState(if (result != null) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow), label = "done")
-    val container by animateColorAsState(if (result != null) colors.primaryContainer else PullToRefreshDefaults.indicatorContainerColor, tween(300), label = "container")
-    val ink = PullToRefreshDefaults.indicatorColor
+    val ink = PullToRefreshDefaults.loadingIndicatorColor
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelLarge.copy(color = colors.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
     val label = result?.let { RefreshCount.label(it) }
@@ -154,8 +150,9 @@ private fun RefreshIndicator(
     PullToRefreshDefaults.IndicatorBox(
         state = state,
         isRefreshing = shown,
+        // The size of Material's own expressive indicator: the box is 40dp otherwise, for the older spinner.
         modifier =
-            modifier.semantics {
+            modifier.size(INDICATOR_SIZE).semantics {
                 if (said != null) {
                     contentDescription = said
                     liveRegion = LiveRegionMode.Polite
@@ -163,54 +160,24 @@ private fun RefreshIndicator(
             },
         maxDistance = PullToRefreshDefaults.PositionalThreshold,
         shape = shape,
-        containerColor = container,
+        containerColor = PullToRefreshDefaults.loadingIndicatorContainerColor,
+        elevation = PullToRefreshDefaults.LoadingIndicatorElevation,
     ) {
         when {
-            // Pulling: Material's arrow, a ring that grows with the pull.
-            !shown -> PullArrow({ state.distanceFraction }, ink)
-            // Refreshing: Material 3 Expressive's loading indicator (2026-12-05), shapes morphing
-            // inside the circle as it becomes the cookie.
-            result == null -> LoadingIndicator(Modifier.size(32.dp), color = ink)
+            // Pulling: the same shape, morphing with the pull, and turning on past the point where letting go refreshes.
+            !shown ->
+                LoadingIndicator(
+                    progress = { state.distanceFraction.coerceIn(0f, 1f) },
+                    modifier = Modifier.requiredSize(INDICATOR_SIZE).graphicsLayer { rotationZ = -(state.distanceFraction - 1f).coerceAtLeast(0f) * 180f },
+                    color = ink,
+                )
+            // Refreshing: the shapes morph on by themselves (2026-12-05).
+            result == null -> LoadingIndicator(Modifier.requiredSize(INDICATOR_SIZE), color = ink)
             else ->
-                Canvas(Modifier.size(40.dp).graphicsLayer { scaleX = 0.6f + 0.4f * done; scaleY = 0.6f + 0.4f * done; alpha = done.coerceIn(0f, 1f) }) {
+                Canvas(Modifier.requiredSize(INDICATOR_SIZE).graphicsLayer { scaleX = 0.6f + 0.4f * done; scaleY = 0.6f + 0.4f * done; alpha = done.coerceIn(0f, 1f) }) {
                     val text = measurer.measure(label ?: return@Canvas, labelStyle)
                     drawText(text, topLeft = Offset(center.x - text.size.width / 2f, center.y - text.size.height / 2f))
                 }
-        }
-    }
-}
-
-/** Material's pull arrow: a ring that grows with the pull, with its arrowhead; faint until far enough. */
-@Composable
-private fun PullArrow(
-    fraction: () -> Float,
-    color: Color,
-) {
-    Canvas(Modifier.size(40.dp)) {
-        val p = fraction().coerceIn(0f, 1f)
-        val alpha = if (fraction() >= 1f) 1f else 0.3f + 0.4f * p
-        val radius = 7.5.dp.toPx()
-        val stroke = 2.5.dp.toPx()
-        val start = -90f + 180f * p
-        val sweep = 300f * p
-        rotate(0f) {
-            drawArc(color.copy(alpha = alpha), start, sweep, useCenter = false, topLeft = Offset(center.x - radius, center.y - radius), size = Size(radius * 2, radius * 2), style = Stroke(stroke, cap = StrokeCap.Butt))
-            if (sweep > 2f) {
-                // The arrowhead at the end of the ring, pointing along it.
-                val end = Math.toRadians((start + sweep).toDouble())
-                val tip = Offset(center.x + radius * kotlin.math.cos(end).toFloat(), center.y + radius * kotlin.math.sin(end).toFloat())
-                val head = 5.dp.toPx() * p
-                rotate(start + sweep + 90f, pivot = tip) {
-                    val path =
-                        Path().apply {
-                            moveTo(tip.x - head, tip.y - head / 2)
-                            lineTo(tip.x + head, tip.y - head / 2)
-                            lineTo(tip.x, tip.y + head / 2)
-                            close()
-                        }
-                    drawPath(path, color.copy(alpha = alpha))
-                }
-            }
         }
     }
 }

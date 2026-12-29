@@ -85,6 +85,9 @@ object ReaderMenu {
 internal val ReaderToolbarHeight = 64.dp
 internal val ReaderToolbarMargin = 16.dp
 
+/** One shadow for the toolbar and Share beside it: they float at the same height. */
+internal val ReaderToolbarElevation = 3.dp
+
 /**
  * The reader's actions as a floating toolbar (Material 3 Expressive): a pill above the article, at
  * the bottom in the middle, that slides away while reading down: Material's own
@@ -113,7 +116,7 @@ internal fun ReaderToolbar(
                 // Share beside it keeps its size; with very large text the pill takes what is left.
                 modifier = Modifier.weight(1f, fill = false).height(ReaderToolbarHeight),
                 colors = FloatingToolbarDefaults.standardFloatingToolbarColors(toolbarContentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                expandedShadowElevation = 3.dp,
+                expandedShadowElevation = ReaderToolbarElevation,
                 content = content,
             )
             separate?.invoke()

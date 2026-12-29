@@ -2,6 +2,15 @@
 
 Newest first. Add an entry for every notable choice: what was decided, why, and what was rejected.
 
+## 2026-12-29: Material 3 Expressive, checked part by part
+
+The owner asked whether the Android apps use Expressive's own parts correctly (the refresh animation
+was too small in some). In Content it was: a 32dp shape in the 40dp box of the older spinner, on grey.
+It now has the size, colors, place and pull motion of Material's own `PullToRefreshDefaults.LoadingIndicator`;
+the app still draws it itself only because its circle becomes the cookie with "+3". The two menus
+became Expressive's (`PageMenu`), and the reader's toolbar and Share got one shadow. The web app
+doesn't follow: it is shadcn/ui, and its refresh and menus are its own.
+
 ## 2026-12-29: The article finder checks its own result
 
 The rules that keep an article's text from being taken for something of the page (Defuddle goes by class names) kept bringing faults
