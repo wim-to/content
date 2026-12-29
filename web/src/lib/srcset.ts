@@ -50,7 +50,7 @@ export function candidateSize(c: SrcsetCandidate): number {
 }
 
 /** The address of the widest picture in a srcset ("a.jpg 400w, b.jpg 800w"), or null. */
-function largestFromSrcset(srcset: string | null): string | null {
+export function largestFromSrcset(srcset: string | null): string | null {
   let best: SrcsetCandidate | null = null;
   for (const c of parseSrcset(srcset)) if (!best || candidateSize(c) > candidateSize(best)) best = c;
   return best?.url ?? null;

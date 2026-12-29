@@ -1,3 +1,25 @@
+# Full audit 17, 2026-12-29 (second of the new series)
+
+One round over all five areas by six new reviewers, with the fixes of round 16 in. **Three High** (two of them very rare), so the count
+of two clean rounds in a row starts again. 5 Medium and about 15 Low. Sync, data safety and security: nothing above Low.
+
+| Area | What | Severity | Status |
+| --- | --- | --- | --- |
+| Bugs | Android: an article with a table in which a link or bold text starts before the first cell of a row kept the reader busy forever | High | FIXED |
+| Performance | A full article with thousands of rows that each have a date took 9 to 17 seconds (both apps use this finder) | High | FIXED: half a second to 2 seconds |
+| Performance | A full article with 100,000 digits in a row took 8 seconds | High | FIXED |
+| Bugs | Pictures that load late came twice in full articles (both), and in feeds where the copy for browsers without scripts comes first (Android) | Medium | FIXED |
+| Bugs | Android: the questions of a list of questions were gone when they are buttons; in full articles in both | Medium | FIXED |
+| Screens | Web: adding a feed gave no sign that it worked, or that it didn't when the dialog was closed meanwhile; the list didn't go to the new feed, as the user guide says | Medium | FIXED, as on Android |
+| Bugs | Words on two lines of a heading ran together in full articles | Low | FIXED |
+| Screens | Android: how Unsubscribe went, and a tag that couldn't be removed, was said behind the sheet that was open | Low | FIXED |
+| Screens | Web: a stray line before the chips when there are no tags. "Done" in French and Italian wasn't the agreed word everywhere | Low | FIXED |
+| Security | A sender's name of signs that show nothing hid who shared an article; five accounts together could push out what a friend shared | Low | FIXED |
+| Docs | `PRIVACY.md` didn't say that your Gravatar name goes along when you share, and named a way to share that is gone | Low | FIXED |
+| Bugs | Web: pictures of a feed that are only in the copy for browsers without scripts don't show | Low | OPEN |
+| Screens | Web: after Back in Settings the keyboard starts at the top of the dialog again | Low | OPEN |
+| Bugs | Android: a phone without a working WebView could close the app when it opens a full article | Low | OPEN, suspected only |
+
 # Full audit 16, 2026-12-29 (first of a new series)
 
 One round over all five areas by seven new reviewers. **Two High**, so the count of two clean rounds in a row starts again. 6 Medium and

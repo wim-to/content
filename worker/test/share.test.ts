@@ -273,6 +273,8 @@ describe("sharing with other Content users (#167)", () => {
     expect(senderName("boss@x.be")).toBe("");
     expect(senderName("Ann (boss＠x.be)")).toBe("");
     expect(senderName(7)).toBe("");
+    // Nothing to see: the address is shown instead.
+    for (const blank of ["\u3164", "\u2800\u2800", "\u200D\u2060", "\u{E0020}"]) expect(senderName(blank)).toBe("");
   });
 
   it("previews the first article for a phone's notification", () => {
@@ -312,6 +314,16 @@ describe("an inbox nobody can fill (2026-12-21)", () => {
     // Once taken in, there is room again.
     await data.inboxDone(["m0"]);
     expect(await data.addToInbox(row("more", 1001), "flood")).toBe("added");
+  });
+
+  it("lets go of what the busiest senders shared first", async () => {
+    const data = new AccountData(new MemoryStorage(), MASTER, "a".repeat(32));
+    await data.addDevice();
+    await data.addToInbox(row("friend", 1), "friend");
+    for (let s = 0; s < 5; s++) for (let i = 0; i < MAX_INBOX_PER_SENDER; i++) await data.addToInbox(row(`m${s}-${i}`, 2 + s * 100 + i), `flood${s}`);
+    const kept = (await data.inbox()).map((m) => m.id);
+    expect(kept).toHaveLength(200);
+    expect(kept).toContain("friend");
   });
 
   it("keeps the inbox under its size, the oldest going first", async () => {

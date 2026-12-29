@@ -3,13 +3,15 @@ package to.wim.content.feed
 /** Small, dependency-free helpers for the HTML found in feeds. */
 object Html {
     private val removedBlocks =
-        HtmlScan.openingOf("head", "title", "script", "style", "iframe", "object", "embed", "noscript", "svg", "annotation-xml", "annotation", "video", "audio", "picture", "button", "select", "textarea")
+        HtmlScan.openingOf("head", "title", "script", "style", "iframe", "object", "embed", "noscript", "svg", "annotation-xml", "annotation", "video", "audio", "picture", "select", "textarea")
     /** Elements without text for the reader, for [snippet]. */
     private val hiddenBlocks = HtmlScan.openingOf("head", "title", "script", "style")
+    private val form = HtmlScan.openingOf("form")
+    private val button = HtmlScan.openingOf("button")
     private val unendedBlock = Regex("""<(?:script|style)\b|<!--""", RegexOption.IGNORE_CASE)
     private val removedTags =
         Regex(
-            """</?(img|source|input|font|link|meta|base|track|wbr|form|iframe|script|style|embed|object)\b[^>]*>""",
+            """</?(img|source|input|font|link|meta|base|track|wbr|form|button|iframe|script|style|embed|object)\b[^>]*>""",
             RegexOption.IGNORE_CASE,
         )
     private val presentationAttributes =
@@ -79,17 +81,29 @@ object Html {
      * fonts and sizes stripped so the reader's own style (and dark or sepia pages) apply.
      */
     fun clean(html: String): String {
-        val kept = HtmlScan.replaceElements(HtmlScan.withoutDrawnFormulas(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(html))), removedBlocks, "")
+        val kept = HtmlScan.replaceElements(HtmlScan.withoutDrawnFormulas(withoutFormButtons(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(html)))), removedBlocks, "")
         // Only inside tags: an article about code can have " width=100" in its text.
         return HtmlScan
             .replaceTags(HtmlScan.replaceTags(kept, removedTags) { "" }, openingTag) { it.value.replace(presentationAttributes, "") }
             .trim()
     }
 
+    /** [html] without the buttons of its forms (Send). Any other stays, as text: the question of a list of questions is one. */
+    fun withoutFormButtons(html: String): String {
+        if (!html.contains("<button", ignoreCase = true)) return html
+        val out = StringBuilder(html.length)
+        var last = 0
+        for (element in HtmlScan.elements(html, form)) {
+            out.append(html, last, element.start).append(element.tag).append(HtmlScan.replaceElements(element.inner.orEmpty(), button, "")).append("</form>")
+            last = element.end
+        }
+        return if (last == 0) html else out.append(html, last, html.length).toString()
+    }
+
     /** The text of some HTML, on one line: tags removed, entities decoded, whitespace collapsed. */
     fun toPlainText(html: String): String {
         if ('<' !in html) return decodeEntities(html).replace('\u00A0', ' ').replace(spaces, " ").trim()
-        val kept = HtmlScan.replaceElements(HtmlScan.withoutDrawnFormulas(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(html))), removedBlocks, " ")
+        val kept = HtmlScan.replaceElements(HtmlScan.withoutDrawnFormulas(withoutFormButtons(HtmlScan.withoutComments(HtmlScan.withPlainAttributes(html)))), removedBlocks, " ")
         val text = HtmlScan.replaceTags(HtmlScan.replaceTags(kept, blockBreaks) { " " }, tags) { "" }
         return decodeEntities(text).replace('\u00A0', ' ').replace(spaces, " ").trim()
     }

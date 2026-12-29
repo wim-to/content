@@ -225,6 +225,17 @@ export default function App() {
     setMessage({ text: added === null ? t("importFailed") : added === 0 ? t("importNothingNew") : plural("importAdded", added) });
   };
 
+  /** The list goes to a feed just added, unless something else was opened while it was looked for. */
+  const elsewhere = useRef(false);
+  useEffect(() => {
+    elsewhere.current = searching || openArticle !== null;
+  });
+  const showAddedFeed = (url: string, waiting: boolean) => {
+    if (!waiting && (elsewhere.current || document.querySelector('[role="dialog"]'))) return;
+    setSearching(false);
+    app.select({ kind: "feed", feedUrl: url });
+  };
+
   const undoMarkAll = (keys: Set<string>) => {
     if (keys.size === 0) return;
     setMessage({ text: plural("markedRead", keys.size), action: { label: t("undo"), run: () => app.setRead(keys, false) } });
@@ -245,7 +256,7 @@ export default function App() {
         }}
         onAddFeed={() => setAddFromManage(true)}
       >
-        {addFromManage ? <AddFeedDialog open onOpenChange={(o) => setAddFromManage(o)} folderId={null} /> : null}
+        {addFromManage ? <AddFeedDialog open onOpenChange={(o) => setAddFromManage(o)} folderId={null} onAdded={() => {}} onMessage={(text) => setMessage({ text })} /> : null}
       </ManageFeedsDialog>
       {/* Newsletter feeds: every tag's address, as in + › Newsletter feed. */}
       <SenderPageDialog />
@@ -328,6 +339,8 @@ export default function App() {
         open={dialog === "add"}
         onOpenChange={(o) => setDialog(o ? "add" : null)}
         folderId={selection.kind === "folder" ? selection.folderId : null}
+        onAdded={showAddedFeed}
+        onMessage={(text) => setMessage({ text })}
       />
       {dialog === "settings" ? null : manageDialogs}
       <SettingsDialog

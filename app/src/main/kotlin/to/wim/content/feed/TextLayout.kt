@@ -410,7 +410,11 @@ object TextLayout {
         // The names of what is open in the cell, which ends with it.
         val open = ArrayDeque<String>()
         fun endCell() {
-            while (open.isNotEmpty()) cells.lastOrNull()?.append("</${open.removeLast()}>")
+            // Taken off first: before the first cell there is nothing to write it to.
+            while (open.isNotEmpty()) {
+                val name = open.removeLast()
+                cells.lastOrNull()?.append("</$name>")
+            }
         }
         for (token in tokens) {
             val name = token.groupValues[2].lowercase()

@@ -106,9 +106,9 @@
     <string name="site_sign_in_again_menu">Accedi di nuovo a questo sito</string>
     <string name="site_sign_in_again">Accedi di nuovo</string>
     <string name="site_sign_in_title">Accedi a %1$s</string>
-    <string name="site_sign_in_done">Fatto</string>
+    <string name="site_sign_in_done">Fine</string>
     <string name="site_sign_in_saved">Accesso a %1$s effettuato. I suoi articoli si caricano interi.</string>
-    <string name="site_sign_in_nothing">%1$s non ha salvato alcun accesso. Accedi prima sulla pagina, poi tocca Fatto.</string>
+    <string name="site_sign_in_nothing">%1$s non ha salvato alcun accesso. Accedi prima sulla pagina, poi tocca Fine.</string>
     <string name="site_sign_ins_title">Siti a cui hai effettuato l’accesso</string>
     <string name="site_sign_ins_none">Paghi un sito? Apri uno dei suoi articoli, poi ⋮ › Accedi a questo sito. L’accesso resta su questo telefono e va solo a quel sito.</string>
     <string name="site_sign_ins_hint">I loro accessi restano su questo telefono e vanno solo a quel sito, così gli articoli che paghi si caricano interi.</string>
@@ -157,7 +157,7 @@
     <string name="import_substack_step3">Tocca Aggiungi. Fai lo stesso per ogni pubblicazione.</string>
     <string name="action_save">Salva</string>
     <string name="action_edit">Modifica</string>
-    <string name="action_done">Fatto</string>
+    <string name="action_done">Fine</string>
     <string name="action_open">Apri</string>
     <string name="action_undo">Annulla</string>
     <string name="filter_unread">Non letti</string>

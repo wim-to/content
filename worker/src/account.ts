@@ -231,7 +231,7 @@ export interface InboxMessage {
   message?: string | null;
 }
 
-/** Messages kept per inbox, and their size together; past either, the oldest go. */
+/** Messages kept per inbox, and their size together; past either, the oldest go of whoever has most waiting. */
 export const MAX_INBOX = 200;
 export const MAX_INBOX_BYTES = 4 * 1024 * 1024;
 /** What one account may have waiting in someone's inbox, so it can't push out what others shared. */
@@ -644,13 +644,17 @@ export class AccountData {
       const sizeOf = (rows: { size: number }[]) => rows.reduce((sum, m) => sum + m.size, 0);
       if (theirs.length >= MAX_INBOX_PER_SENDER || (theirs.length > 0 && sizeOf(theirs) + data.byteLength > MAX_INBOX_BYTES_PER_SENDER)) return "full";
       await this.storage.put(`i:${String(message.at).padStart(15, "0")}:${message.id}`, { iv, data, by } satisfies InboxRow);
-      let count = waiting.length + 1;
-      let size = sizeOf(waiting) + data.byteLength;
-      for (const old of waiting) {
-        if (count <= MAX_INBOX && size <= MAX_INBOX_BYTES) break;
-        await this.storage.delete(old.key);
-        count--;
-        size -= old.size;
+      // Past the limits the oldest goes of whoever has most waiting: a few senders can't push out what others shared.
+      while (waiting.length + 1 > MAX_INBOX || sizeOf(waiting) + data.byteLength > MAX_INBOX_BYTES) {
+        const share = new Map<string, number>();
+        for (const m of waiting) share.set(m.by ?? "", (share.get(m.by ?? "") ?? 0) + 1 / MAX_INBOX + m.size / MAX_INBOX_BYTES);
+        // In steps: of senders with about as much waiting, the oldest message goes.
+        const step = (m: { by?: string }) => Math.floor((share.get(m.by ?? "") ?? 0) * 50);
+        const most = Math.max(...waiting.map(step));
+        const at = waiting.findIndex((m) => step(m) === most);
+        if (at < 0) break;
+        await this.storage.delete(waiting[at]!.key);
+        waiting.splice(at, 1);
       }
       return "added";
     });

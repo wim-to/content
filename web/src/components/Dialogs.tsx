@@ -37,7 +37,7 @@ type Props = { open: boolean; onOpenChange: (open: boolean) => void };
  * chips (No topic, then every topic with its icon), with Edit topics at the end (Manage topics as a
  * page of this dialog, with a back arrow), as on Android.
  */
-export function AddFeedDialog({ open, onOpenChange, folderId }: Props & { folderId: string | null }) {
+export function AddFeedDialog({ open, onOpenChange, folderId, onAdded, onMessage }: Props & { folderId: string | null; onAdded: (url: string, waiting: boolean) => void; onMessage: (text: string) => void }) {
   const { library } = useApp();
   const [input, setInput] = useState("");
   const [topicId, setTopicId] = useState<string | null>(folderId);
@@ -58,10 +58,17 @@ export function AddFeedDialog({ open, onOpenChange, folderId }: Props & { folder
     setBusy(true);
     setError(null);
     const result = await app.addFeed(input, chosen);
-    if (!alive.current) return;
-    setBusy(false);
-    if (result === "added") onOpenChange(false);
-    else setError(t(addErrors[result]));
+    if (typeof result === "string") {
+      // Closed while it looked: the problem comes as a message instead, as on Android.
+      if (!alive.current) return onMessage(t(addErrors[result]));
+      setBusy(false);
+      setError(t(addErrors[result]));
+      return;
+    }
+    const waiting = alive.current;
+    if (waiting) onOpenChange(false);
+    onAdded(result.added, waiting);
+    onMessage(t("feedAdded").replace("{name}", () => result.title));
   };
   return (
     <Dialog

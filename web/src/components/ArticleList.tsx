@@ -1018,7 +1018,7 @@ function TagChips({
       })}
       {after ? (
         <>
-          <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
+          {state || liked || tags.length > 0 ? <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" /> : null}
           {after}
         </>
       ) : null}

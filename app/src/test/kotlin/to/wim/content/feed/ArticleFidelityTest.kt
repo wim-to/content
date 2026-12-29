@@ -174,6 +174,31 @@ class ArticleFidelityTest {
     @Test
     fun `text in a form shows, a formula shows once`() {
         assertEquals(listOf("Read this"), shape("<form><p>Read this</p><button>Send</button></form>"))
+        assertEquals("Read this", Html.toPlainText("<form><p>Read this</p><button>Send</button></form>"))
+        assertEquals(listOf("#How much water?", "Two cans."), shape("<h3><button aria-expanded=\"false\">How much water?</button></h3><p>Two cans.</p>"))
+        assertEquals(listOf("How much water?", "Two cans."), shape("<div><button>How much water?</button></div><p>Two cans.</p>"))
         assertEquals("a x b", Html.toPlainText("a <math><semantics><mi>x</mi><annotation encoding=\"application/x-tex\">x_1</annotation></semantics></math> b").replace(Regex("\\s+"), " "))
+    }
+
+    @Test
+    fun `a row with a style or link opened before its first cell is read`() {
+        val rows = { start: String -> "<table><tr>$start<td>Ann</td><td>12</td></tr><tr><td>Bob</td><td>7</td></tr></table>" }
+        for (start in listOf("<a href=\"https://a.example/\">", "<b>", "<strong><i>", "</b>")) {
+            val text = shape(rows(start)).joinToString(" ") { Html.toPlainText(it) }
+            assertEquals(start, true, listOf("Ann", "12", "Bob", "7").all { it in text })
+        }
+    }
+
+    @Test
+    fun `a picture and its copy for browsers without scripts come once, whichever is first`() {
+        val lazy = "<img src=\"data:image/svg+xml;base64,PHN2Zz4=\" data-src=\"https://a.example/up/one-300x200.jpg\">"
+        val spare = "<noscript><img src=\"https://a.example/up/one-1024x683.jpg\"></noscript>"
+        val other = "<img src=\"https://a.example/up/two.jpg\">"
+        assertEquals(listOf("[one-1024x683.jpg]"), shape("<p>$lazy$spare</p>"))
+        assertEquals(listOf("[one-1024x683.jpg]"), shape("<p>$spare $lazy</p>"))
+        assertEquals(listOf("[two.jpg]", "[one-1024x683.jpg]"), shape("<p>$other$spare$lazy</p>"))
+        assertEquals(listOf("[one-1024x683.jpg]", "[two.jpg]"), shape("<p>$spare$other</p>"))
+        // Text between them: not one beside the other.
+        assertEquals(3, shape("<p>$spare</p><p>a</p>$lazy").size)
     }
 }

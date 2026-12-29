@@ -140,11 +140,10 @@ server (the owner's Cloudflare Worker), encrypted, so your devices stay the same
   follows it through the service back to the site, sending each only its own cookies from that
   store, so the site gets a new sign-in without you signing in again. Settings › Article view › Sites you're signed in to › Remove forgets them.
 - **Sharing with another Content user (#167).** Only when you send something: Share › Send
-  with Content or a person shown with it (one article, #246) or Manage tags › the people icon (a
-  tag's articles). The app first asks
+  with Content or a person shown with it (one article, #246). The app first asks
   the owner's feed loader whether the address you typed has a Content account. What you send (each
-  article's address, title, picture address and short description, and the tag's name) and your own
-  email address go to that person's account, so their inbox shows it came from you. It waits there,
+  article's address, title, picture address and short description), your own email address and the name on your
+  Gravatar profile, if it has one, go to that person's account, so their inbox shows it came from you. It waits there,
   encrypted like everything in an account, until one of their devices takes it in, and is then
   deleted from the server. Nothing is shared unless you share it, and nobody can send something in
   your name: the feed loader checks the address is yours.
@@ -282,7 +281,7 @@ Content account you sign in to with your email address.
 - **Sync** works as described above, through the same feed loader: the web app reads and saves
   the same document in your Reader account and keeps the same live connection while the page is
   visible. Whether a sidebar section is folded shut is remembered in the browser's local storage.
-- **Instapaper** (off unless you sign in, in Settings › Account): the page's sign-in leaves for
+- **Instapaper** (off unless you sign in, in Settings › Saved): the page's sign-in leaves for
   Instapaper's own website and returns to the web app, which swaps the one-time code for an access
   token (and this browser's Reader account key) through the feed loader. Both are kept in the
   browser's storage (IndexedDB) only. While the page is open, Saved is kept the same as your

@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.widget.Toast
 import androidx.core.content.pm.ShortcutManagerCompat
 import to.wim.content.data.LauncherFolders
 import to.wim.content.data.ShareApps
@@ -313,6 +314,11 @@ fun RssReaderNavigation(
         messages.launch(messagePlace()) { snackbar.showSnackbar(text) }
     }
 
+    /** A message while a sheet is open, which covers the place of [showMessage]. */
+    fun showOverSheet(text: String) {
+        Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    }
+
     /** A feed's new name and topic, from its dialog in Manage topics or on a topic's page. */
     fun editFeed(
         feed: Feed,
@@ -368,9 +374,11 @@ fun RssReaderNavigation(
         sender: NewsletterSender,
         open: Article? = null,
     ) {
+        // A sender's page (without an opened newsletter) is a sheet over where messages show.
+        fun tell(text: String) = if (open == null) showOverSheet(text) else showMessage(text)
         val emails = NewsletterUnsubscribe.toTry(library.articles, sender, open)
         if (emails.isEmpty()) {
-            showMessage(resources.getString(R.string.newsletter_unsubscribe_none, sender.name))
+            tell(resources.getString(R.string.newsletter_unsubscribe_none, sender.name))
             return
         }
         uiScope.launch {
@@ -381,13 +389,13 @@ fun RssReaderNavigation(
                 if (answer != NewsletterUnsubscribe.Answer.None) break
             }
             when (answer) {
-                NewsletterUnsubscribe.Answer.Done -> showMessage(resources.getString(R.string.newsletter_unsubscribe_done, sender.name))
+                NewsletterUnsubscribe.Answer.Done -> tell(resources.getString(R.string.newsletter_unsubscribe_done, sender.name))
                 is NewsletterUnsubscribe.Answer.Open ->
-                    if (!ExternalApps.openInTab(context, answer.url, null)) showMessage(resources.getString(R.string.newsletter_unsubscribe_failed))
+                    if (!ExternalApps.openInTab(context, answer.url, null)) tell(resources.getString(R.string.newsletter_unsubscribe_failed))
                 is NewsletterUnsubscribe.Answer.Mailto ->
-                    if (!ExternalApps.openLink(context, answer.uri)) showMessage(resources.getString(R.string.newsletter_unsubscribe_failed))
-                NewsletterUnsubscribe.Answer.None -> showMessage(resources.getString(R.string.newsletter_unsubscribe_none, sender.name))
-                null -> showMessage(resources.getString(R.string.newsletter_unsubscribe_failed))
+                    if (!ExternalApps.openLink(context, answer.uri)) tell(resources.getString(R.string.newsletter_unsubscribe_failed))
+                NewsletterUnsubscribe.Answer.None -> tell(resources.getString(R.string.newsletter_unsubscribe_none, sender.name))
+                null -> tell(resources.getString(R.string.newsletter_unsubscribe_failed))
             }
         }
     }
@@ -398,6 +406,7 @@ fun RssReaderNavigation(
             onRename = { key, name -> editSenders { it.renamed(key, name) } },
             onUnsubscribe = { unsubscribe(it) },
         )
+
     // The sender page open over the lists or the reader: its feed and its key.
     var senderPageFeed by rememberSaveable { mutableStateOf<String?>(null) }
     var senderPageKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -420,7 +429,7 @@ fun RssReaderNavigation(
                 app.appScope.launch {
                     // Its newsletter feed goes with it, and so does its address.
                     val gone = app.sync.removeTag(topic.id)
-                    withContext(Dispatchers.Main) { if (gone) removed() else showMessage(resources.getString(R.string.folder_remove_failed, topic.title)) }
+                    withContext(Dispatchers.Main) { if (gone) removed() else showOverSheet(resources.getString(R.string.folder_remove_failed, topic.title)) }
                 }
             },
             onReorder = { ids -> app.appScope.launch { repository.reorderTopics(ids) } },
@@ -1555,7 +1564,9 @@ fun RssReaderNavigation(
                                 selection = FeedSelection.Single(result.feed.url)
                                 section = HomeSection.Feeds
                             }
-                            showMessage(resources.getString(R.string.add_feed_added, result.feed.title))
+                            val added = resources.getString(R.string.add_feed_added, result.feed.title)
+                            // Manage feeds is still open over the lists.
+                            if (fromTopicPage != null) showOverSheet(added) else showMessage(added)
                         }
                     }
                 },
